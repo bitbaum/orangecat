@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { logger } from '@/utils/logger';
 import { ROUTES } from '@/config/routes';
 import type { Task } from '@/lib/schemas/tasks';
-import type { TaskFormData } from './types';
+import type { TaskFormData } from '../../task-form-types';
 
 export function useEditTaskForm(taskId: string, enabled: boolean) {
   const router = useRouter();
