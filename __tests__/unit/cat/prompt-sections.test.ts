@@ -322,7 +322,12 @@ describe('selection is worth doing', () => {
     // clause each and four short parameter names. Reading the schedule, the
     // zone, the once-a-day rule and the routine ask itself are code
     // (services/cat/routine-schedule.ts, turn/in-code.ts), not prose here.
-    expect(remaining).toBeLessThanOrEqual(8_615);
+    //
+    // Then +150 (8,615 -> 8,765, QA 2026-11-10): create_service gains `currency`
+    // and `category` (a CHF rate was stored as BTC, and no category failed the
+    // NOT NULL insert), and one line that Cat reports a draft as a draft and
+    // keeps quoted text verbatim — it had said "published" for a draft.
+    expect(remaining).toBeLessThanOrEqual(8_765);
   });
 
   it('selects by default now, and still sends everything when told to', async () => {
