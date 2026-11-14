@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CalendarFileError, readCalendarFile } from '@/services/planner/ics-read';
 import { escapeText, fold, writeCalendarFile } from '@/services/planner/ics-write';
@@ -112,7 +115,7 @@ describe('a big calendar never holds the server', () => {
         'BEGIN:VEVENT\r\nUID:now\r\nSUMMARY:now\r\nDTSTART:20261120T100000Z\r\nEND:VEVENT',
       ].join('\r\n')
     );
-    const read = await readCalendarFile(text, from, until, 'x', 5);
+    const read = await readCalendarFile(text, from, until, 'x', { stepsMax: 5 });
     expect(read).toMatchObject({
       complete: true,
       items: [expect.objectContaining({ title: 'now' })],
@@ -142,11 +145,11 @@ describe('a big calendar never holds the server', () => {
         series(`m${i}`, '20000101T080000Z', 'FREQ=DAILY', '20000101T081500Z')
       ).join('\r\n')
     );
-    const read = await readCalendarFile(text, from, until, 'x', 3_000);
+    const read = await readCalendarFile(text, from, until, 'x', { stepsMax: 3_000 });
     expect(read.complete).toBe(false);
   });
 
-  it('hands the thread back while it reads, so other requests are answered', async () => {
+  it('reads off the app thread, so other requests are answered meanwhile', async () => {
     const text = ics(series('d', '20200101T080000Z', 'FREQ=DAILY', '20200101T081500Z'));
     let done = false;
     let doneWhenOthersRan: boolean | null = null;
@@ -158,6 +161,21 @@ describe('a big calendar never holds the server', () => {
     });
     await reading;
     expect(doneWhenOthersRan).toBe(false);
+  });
+
+  it('ends a reader that never finishes, and the app keeps answering', async () => {
+    // Stands in for ical.js spinning inside one call on a malformed file.
+    const spin = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'calendar-reader-')), 'spin.cjs');
+    fs.writeFileSync(spin, 'for (;;) {}');
+    let ticks = 0;
+    const timer = setInterval(() => ticks++, 20);
+    const started = Date.now();
+    await expect(
+      readCalendarFile('x', from, until, 'x', { readerPath: spin, timeLimitMs: 300 })
+    ).rejects.toThrow(/took too long/);
+    clearInterval(timer);
+    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(ticks).toBeGreaterThan(5);
   });
 });
 
