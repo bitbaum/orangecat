@@ -165,7 +165,7 @@ describe('a big calendar never holds the server', () => {
 
   it('ends a reader that never finishes, and the app keeps answering', async () => {
     // Stands in for ical.js spinning inside one call on a malformed file.
-    const spin = path.join(os.tmpdir(), `spin-${process.pid}.cjs`);
+    const spin = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'calendar-reader-')), 'spin.cjs');
     fs.writeFileSync(spin, 'for (;;) {}');
     let ticks = 0;
     const timer = setInterval(() => ticks++, 20);
