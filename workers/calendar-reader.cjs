@@ -17,8 +17,58 @@
  */
 'use strict';
 
-const ICAL = require('ical.js');
+const fs = require('node:fs');
+const path = require('node:path');
 const { isMainThread, parentPort, workerData } = require('node:worker_threads');
+
+/**
+ * ical.js, wherever this tree keeps it. In the repo it is a plain
+ * node_modules package. In the self-hosted standalone build Next ships it as
+ * an external under a hashed link (.next/node_modules/ical.js-<hash>) and in
+ * the pnpm store, with no plain node_modules/ical.js, so a bare require fails
+ * there. Looked for in that order; the first that loads wins.
+ */
+/** Loaded by directory, ical.js can come back as its ES module, with `default`. */
+const usable = mod => (mod && typeof mod.parse === 'function' ? mod : mod && mod.default);
+
+function loadIcal() {
+  try {
+    return usable(require('ical.js'));
+  } catch {
+    // Not a plain package here; look where the standalone build puts it.
+  }
+  const root = path.resolve(__dirname, '..');
+  const candidates = [];
+  const hashed = path.join(root, '.next', 'node_modules');
+  if (fs.existsSync(hashed)) {
+    for (const name of fs.readdirSync(hashed)) {
+      if (name === 'ical.js' || name.startsWith('ical.js-')) {
+        candidates.push(path.join(hashed, name));
+      }
+    }
+  }
+  const store = path.join(root, 'node_modules', '.pnpm');
+  if (fs.existsSync(store)) {
+    for (const name of fs.readdirSync(store)) {
+      if (name.startsWith('ical.js@')) {
+        candidates.push(path.join(store, name, 'node_modules', 'ical.js'));
+      }
+    }
+  }
+  for (const dir of candidates) {
+    try {
+      const ical = usable(require(dir));
+      if (ical && typeof ical.parse === 'function') {
+        return ical;
+      }
+    } catch {
+      // Try the next one.
+    }
+  }
+  throw new Error('ical.js was not found beside the calendar reader.');
+}
+
+const ICAL = loadIcal();
 
 /** Occurrences one repeating event may contribute, so a "daily forever" cannot run away. */
 const OCCURRENCES_MAX = 400;
