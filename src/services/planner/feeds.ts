@@ -185,12 +185,31 @@ export async function listLinkedCalendars(
  * Link a calendar: the address is fetched and read once first, so a wrong
  * link is refused with the reason instead of being kept and failing quietly.
  */
+/**
+ * Reading linked calendars is paused again (2026-11-14, 23:25 UTC). With
+ * reads in a time-limited worker (#1770) the app still stalled within 25
+ * minutes: Cat diagnostics showed its main thread in state D, throttled by
+ * the box's memory ceiling (__mem_cgroup_handle_over_high), at 869 MiB and
+ * climbing, with 35 outbound HTTPS sockets left in CLOSE-WAIT. While reads
+ * were paused (21:42 to 22:50) every stop was clean. Until a read is shown
+ * to hold its memory flat under load, nothing is fetched or parsed.
+ */
+export const LINKED_READS_PAUSED = true;
+const PAUSED_NOTE =
+  'Calendars linked from Google, Apple or Outlook are paused for a short while as we fix a problem. Your own entries are all here.';
+
 export async function linkCalendar(
   supabase: AnySupabaseClient,
   userId: string,
   input: { url: string; name?: string | null },
   now: Date = new Date()
 ): Promise<{ ok: true; calendar: LinkedCalendar; events: number } | { ok: false; error: string }> {
+  if (LINKED_READS_PAUSED) {
+    return {
+      ok: false,
+      error: 'Linking calendars is paused for a short while as we fix a problem. Try again later.',
+    };
+  }
   const url = normaliseFeedUrl(input.url);
   if (!url) {
     return {
@@ -258,6 +277,9 @@ export async function readLinkedCalendars(
     rows = await feedRows(supabase, userId);
   } catch {
     return { items: [], notes: [] };
+  }
+  if (LINKED_READS_PAUSED) {
+    return { items: [], notes: rows.length > 0 ? [PAUSED_NOTE] : [] };
   }
   const results = await Promise.all(
     rows.map(async row => {

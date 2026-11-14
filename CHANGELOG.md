@@ -32,6 +32,7 @@ to the map, sub-bullets stay here for the human reader.
 - **The Cat shows you your week even when no AI model answers.** Asking "what's on my calendar this week?" used to end in "Cat couldn't reach an AI model"; now you see the entries it read, in plain words. It also says "Friday, November 20 at 5:00 PM" instead of "2026-11-20", and removing an entry says "Removed: Coffee with Lea".
 - **Calendars linked from Google, Apple or Outlook are paused for now.** Since they went live the site has stopped answering three times, and reading those calendar files is the likely cause. Your own entries, the Cat, and subscribing to your OrangeCat calendar from your phone all still work. Linked calendars come back once the reader runs where it cannot hold up the site.
 - **Linked calendars are back, and can no longer hold up the site.** Each calendar file is now read in its own worker, which is stopped after a few seconds if it gets stuck; the site keeps answering either way. A calendar that cannot be read in time says so instead.
+- **Calendars linked from Google, Apple or Outlook are paused again.** Reading them in a separate worker did not stop the site from slowing to a halt; this time it ran out of memory. Your own calendar, the Cat and the subscribe link keep working.
 
 ## 2026-11-13
 
