@@ -30,6 +30,7 @@ to the map, sub-bullets stay here for the human reader.
 - **When you ask the Cat to put something in your calendar and no AI model answers, it still tells you it is done** ("Added to your calendar: dentist, Monday, November 16 at 9:00 AM.") instead of only saying it could not reach a model. The entry was always added; now you are told.
 - **Calendar is in the main menu now**, under Discover. It was folded inside "Money and work", where a new person could not find it. "Tasks" there is now called "To-do".
 - **The Cat shows you your week even when no AI model answers.** Asking "what's on my calendar this week?" used to end in "Cat couldn't reach an AI model"; now you see the entries it read, in plain words. It also says "Friday, November 20 at 5:00 PM" instead of "2026-11-20", and removing an entry says "Removed: Coffee with Lea".
+- **Calendars linked from Google, Apple or Outlook are paused for now.** Since they went live the site has stopped answering three times, and reading those calendar files is the likely cause. Your own entries, the Cat, and subscribing to your OrangeCat calendar from your phone all still work. Linked calendars come back once the reader runs where it cannot hold up the site.
 
 ## 2026-11-13
 
