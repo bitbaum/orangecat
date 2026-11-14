@@ -86,17 +86,21 @@ jobs:
           test -n "$unit" && test -n "$port"
           case "$unit$port" in *[!a-zA-Z0-9_.@-]*) exit 1 ;; esac
           ssh -i ~/.ssh/id_deploy -o BatchMode=yes -o ConnectTimeout=10 "$OC_BOX" "sudo -n bash -s" <<REMOTE \
-            | grep -E '^(== .*|thread [A-Za-z0-9 ()._:-]{0,40} state=[A-Z] wchan=[a-z0-9_]{0,40} syscall=[0-9-]{0,4}|listen recvq=[0-9]+ backlog=[0-9]+|established-to-app [0-9]+|sockets [A-Z0-9_-]+ remote-port=[0-9*]+ count=[0-9]+)$' || true
+            | grep -E '^(== .*|thread [A-Za-z0-9 ()._:-]{0,40} state=[A-Z] wchan=[a-z0-9_]{0,40} syscall=([0-9-]{0,4}|running)|main-thread-cpu-now [0-9]+%|listen recvq=[0-9]+ backlog=[0-9]+|established-to-app [0-9]+|sockets [A-Z0-9_-]+ remote-port=[0-9*]+ count=[0-9]+)$' || true
           pid=\$(systemctl show -p MainPID --value '$unit')
           [ "\$pid" != 0 ] || { echo "== no main pid"; exit 0; }
           echo "== threads"
           for t in /proc/\$pid/task/*; do
             name=\$(tr -d '\n' < \$t/comm | tr -c 'A-Za-z0-9 ()._:-' '_' | head -c 40)
-            st=\$(awk '{print \$3}' \$t/stat 2>/dev/null)
+            # Fields after the name's closing parenthesis: the name may hold spaces.
+            st=\$(sed 's/.*) //' \$t/stat 2>/dev/null | awk '{print \$1}')
             wc=\$(cat \$t/wchan 2>/dev/null | tr -c 'a-z0-9_' '_' | head -c 40)
-            sc=\$(awk '{print \$1}' \$t/syscall 2>/dev/null | head -c 4)
+            sc=\$(awk '{print \$1}' \$t/syscall 2>/dev/null | head -c 7)
             echo "thread \$name state=\$st wchan=\$wc syscall=\$sc"
           done
+          # ps's %CPU is the lifetime average; this is the main thread over 3 s.
+          hz=\$(getconf CLK_TCK); a=\$(sed 's/.*) //' /proc/\$pid/task/\$pid/stat | awk '{print \$12+\$13}'); sleep 3; b=\$(sed 's/.*) //' /proc/\$pid/task/\$pid/stat | awk '{print \$12+\$13}')
+          echo "main-thread-cpu-now \$(( (b - a) * 100 / (hz * 3) ))%"
           echo "== listening socket"
           ss -Hltn "sport = :$port" | awk '{print "listen recvq=" \$2 " backlog=" \$3}'
           echo "established-to-app \$(ss -Htn state established "sport = :$port" | wc -l)"
