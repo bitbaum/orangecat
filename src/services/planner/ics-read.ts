@@ -35,6 +35,8 @@ export class CalendarFileError extends Error {}
 /** Where the worker file is: beside the app, in the repo and in the standalone build alike. */
 export const READER_PATH = path.join(process.cwd(), 'workers', 'calendar-reader.cjs');
 
+const BOOTSTRAP = "require(require('node:worker_threads').workerData.readerPath);";
+
 type Answer = { ok: true; read: CalendarRead } | { ok: false; error: string; notCalendar: boolean };
 
 /**
@@ -51,9 +53,14 @@ export function readCalendarFile(
   const limit = opts.timeLimitMs ?? READ_TIME_LIMIT_MS;
   return new Promise((resolve, reject) => {
     let settled = false;
-    const worker = new Worker(opts.readerPath ?? READER_PATH, {
+    // Started from a one-line bootstrap, not by path: given a path built
+    // from process.cwd(), Turbopack treats it as a worker entry and tries to
+    // bundle every file in the project. The bootstrap is opaque to it.
+    const worker = new Worker(BOOTSTRAP, {
+      eval: true,
       workerData: {
         job: 'calendar-read',
+        readerPath: opts.readerPath ?? READER_PATH,
         text,
         fromMs: from.getTime(),
         untilMs: until.getTime(),
