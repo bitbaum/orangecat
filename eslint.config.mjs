@@ -340,6 +340,14 @@ const eslintConfig = [
     files: ['**/*.js', '**/*.mjs'],
     languageOptions: { parser: espree },
   },
+
+  {
+    // Worker files are started by path, outside the bundle, so they are
+    // plain CommonJS and load their packages with require().
+    files: ['workers/**/*.cjs'],
+    languageOptions: { parser: espree, sourceType: 'commonjs' },
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
 ];
 
 export default eslintConfig;
