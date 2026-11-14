@@ -185,12 +185,31 @@ export async function listLinkedCalendars(
  * Link a calendar: the address is fetched and read once first, so a wrong
  * link is refused with the reason instead of being kept and failing quietly.
  */
+/**
+ * Reading linked calendars is paused. Since linked calendars went live
+ * (2026-11-14) the app has hung three times, each needing a SIGKILL to stop
+ * (16:08, 17:12, 19:27 UTC), and the calendar file reader is the one new
+ * thing that runs a third-party parser over outside files on the app's only
+ * thread. Until the reader runs where it can be stopped after a time limit,
+ * no linked file is parsed. Listing and removing links still work, and so
+ * does the OrangeCat feed other calendars subscribe to.
+ */
+export const LINKED_READS_PAUSED = true;
+const PAUSED_NOTE =
+  'Calendars linked from Google, Apple or Outlook are paused for a short while as we fix a problem. Your own entries are all here.';
+
 export async function linkCalendar(
   supabase: AnySupabaseClient,
   userId: string,
   input: { url: string; name?: string | null },
   now: Date = new Date()
 ): Promise<{ ok: true; calendar: LinkedCalendar; events: number } | { ok: false; error: string }> {
+  if (LINKED_READS_PAUSED) {
+    return {
+      ok: false,
+      error: 'Linking calendars is paused for a short while as we fix a problem. Try again later.',
+    };
+  }
   const url = normaliseFeedUrl(input.url);
   if (!url) {
     return {
@@ -258,6 +277,9 @@ export async function readLinkedCalendars(
     rows = await feedRows(supabase, userId);
   } catch {
     return { items: [], notes: [] };
+  }
+  if (LINKED_READS_PAUSED) {
+    return { items: [], notes: rows.length > 0 ? [PAUSED_NOTE] : [] };
   }
   const results = await Promise.all(
     rows.map(async row => {
