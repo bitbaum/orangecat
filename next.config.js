@@ -33,6 +33,10 @@ const nextConfig = {
   outputFileTracingIncludes: {
     '/blog': ['./content/blog/**'],
     '/blog/[slug]': ['./content/blog/**'],
+    // The calendar reader runs in a worker started by path, outside the
+    // bundle (src/services/planner/ics-read.ts), so tracing cannot see it.
+    // Many routes read calendars (the calendar, the Cat, bots, crons).
+    '/**/*': ['./workers/calendar-reader.cjs'],
   },
 
   // Externalize Supabase packages for server-side rendering
@@ -50,6 +54,8 @@ const nextConfig = {
     'tiny-secp256k1',
     'bip32',
     'bitcoinjs-lib',
+    // Required by workers/calendar-reader.cjs from node_modules at runtime.
+    'ical.js',
   ],
 
   // Image optimization
