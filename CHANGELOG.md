@@ -21,6 +21,7 @@ to the map, sub-bullets stay here for the human reader.
 - **The Cat knows today's date.** Asked to write a refund request for this month's bill, it dated everything 2024; it is now told the day and year in your time zone. A tool call a model writes out as text ("<tool_call> …") no longer ends up in the answer.
 - **"Your day" every morning.** At 7:30 (Zurich) you get today's calendar (your entries, Google, linked calendars), what is due on your to-do list and what is overdue, one line each, with a button to open the calendar. On Telegram for the owner, in the app for everyone. Nothing on an empty day.
 - **"Your day" arrives in Messages, from the Cat.** It is a message in your conversation with the Cat, so you can answer it right there ("move the dentist to 10"). The bell is only used when that conversation cannot be written to.
+- **"What's my day?" answers in your clock.** A person who never set a time zone got their day in UTC (an hour early in Zurich); the time your browser sends is used instead. "My day" / "my week" / "mein Tag" now read the calendar before the Cat answers, like "what's on today" always did.
 
 ## 2026-11-14
 

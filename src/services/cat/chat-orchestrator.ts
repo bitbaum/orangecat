@@ -411,7 +411,9 @@ async function prepareTurn(
   // in code too (planner/chat-write.ts), so it does not depend on the model
   // choosing a tool. It is a write, so the calendar is not also read for it.
   const written = await writeCalendarFromChat(supabase, user.id, message, body.timeZone);
-  const preRead = written ? null : await preReadForTurn(supabase, user.id, message);
+  const preRead = written
+    ? null
+    : await preReadForTurn(supabase, user.id, message, { zone: body.timeZone });
   const before = written ?? preRead;
   if (before) {
     prepared.grounding.evidence.push(...before.evidence);

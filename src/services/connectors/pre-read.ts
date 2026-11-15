@@ -36,6 +36,8 @@ export interface ConnectorIntent {
 
 const CALENDAR =
   /\b(calendar|kalender|agenda|schedule|appointments?|meetings?|termin(e|en|kalender)?|besprechung(en)?)\b/i;
+/** "What's my day?", "how does my week look", "mein Tag". */
+const MY_DAY = /\b(my (day|week|morning|afternoon|evening)|mein(en)? (tag|woche))\b/i;
 /** "What do I have next week", "what's on tomorrow", "was steht morgen an". */
 const WHAT_IS_ON =
   /\b(what('?s| is| do i have| should i do)|was (steht|habe ich|ist|soll ich)|anything)\b[^.?!]{0,40}\b(today|tonight|tomorrow|this week|next week|weekend|heute|morgen|diese woche|n[aä]chste woche|wochenende)\b/i;
@@ -58,7 +60,7 @@ export function calendarReach(message: string): number {
   if (/\b(tomorrow|morgen)\b/i.test(message)) {
     return 2;
   }
-  if (/\b(today|tonight|heute)\b/i.test(message)) {
+  if (/\b(today|tonight|heute|my day|mein(en)? tag)\b/i.test(message)) {
     return 1;
   }
   return 7;
@@ -68,7 +70,7 @@ export function calendarReach(message: string): number {
 export function connectorIntent(message: string): ConnectorIntent | null {
   const text = message.slice(0, 600);
   const intent: ConnectorIntent = {};
-  if (CALENDAR.test(text) || WHAT_IS_ON.test(text)) {
+  if (CALENDAR.test(text) || WHAT_IS_ON.test(text) || MY_DAY.test(text)) {
     intent.calendar = { days: calendarReach(text) };
   }
   if (MAIL.test(text)) {
@@ -147,7 +149,12 @@ export async function preReadForTurn(
   supabase: AnySupabaseClient,
   userId: string,
   message: string,
-  opts: { allowed?: (handId: string) => boolean; hands?: Readonly<Record<string, Hand>> } = {}
+  opts: {
+    allowed?: (handId: string) => boolean;
+    hands?: Readonly<Record<string, Hand>>;
+    /** The zone the person's browser sent, for times when they set none. */
+    zone?: string | null;
+  } = {}
 ): Promise<PreRead | null> {
   const intent = connectorIntent(message);
   if (!intent) {
@@ -175,7 +182,10 @@ export async function preReadForTurn(
     );
   };
   if (intent.calendar) {
-    run('calendar_read', 'Their calendar', { days: intent.calendar.days });
+    run('calendar_read', 'Their calendar', {
+      days: intent.calendar.days,
+      ...(opts.zone ? { zone: opts.zone } : {}),
+    });
   }
   if (intent.tasks) {
     run('tasks_read', 'Their to-do list', {});
