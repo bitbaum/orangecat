@@ -11,13 +11,12 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ChevronRight, ListPlus } from 'lucide-react';
-import { formatTime, isWallTime } from '@bitbaum/whenkit';
+import { addDays, formatTime, isWallTime } from '@bitbaum/whenkit';
 import { API_ROUTES } from '@/config/api-routes';
 import { ROUTES } from '@/config/routes';
 import { LinkedCalendars } from '@/components/planner/calendar/LinkedCalendars';
 import { dayChip } from '@/components/planner/days';
 import { PrepareFor } from '@/components/planner/PrepareFor';
-import { shiftDay } from '@/services/planner/prepare';
 import type { CalendarPage, CalendarPageRow } from '@/services/planner/calendar-page';
 import { APP_LOCALE } from '@/utils/locale';
 import { browserTimeZone } from '@/utils/timezone';
@@ -79,7 +78,7 @@ export function TodayInCalendar({
     let live = true;
     const q = new URLSearchParams({
       from: today,
-      to: shiftDay(today, AHEAD_DAYS),
+      to: addDays(today, AHEAD_DAYS),
       zone: browserTimeZone(),
     });
     fetch(`${API_ROUTES.CALENDAR.BASE}?${q.toString()}`)

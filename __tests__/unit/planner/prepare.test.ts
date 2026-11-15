@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { calendarRowsAhead } from '@/app/(authenticated)/dashboard/tasks/components/TodayInCalendar';
-import { prepPrompt, readPrepAnswer, shiftDay, PREP_MAX } from '@/services/planner/prepare';
+import { prepPrompt, readPrepAnswer, PREP_MAX } from '@/services/planner/prepare';
 import type { CalendarPage, CalendarPageRow } from '@/services/planner/calendar-page';
 
 const row = (title: string, source: CalendarPageRow['source'] = 'calendar'): CalendarPageRow => ({
@@ -48,11 +48,6 @@ describe('to-dos that prepare for a calendar entry', () => {
     expect(text).toContain('Today is 2026-11-15.');
     expect(text).toContain('"Hackathon" on 2026-11-21, 09:00');
     expect(text).toContain('Where: Zurich.');
-  });
-
-  it('moves a day across a month end', () => {
-    expect(shiftDay('2026-12-01', -1)).toBe('2026-11-30');
-    expect(shiftDay('2026-11-30', 14)).toBe('2026-12-14');
   });
 });
 

@@ -9,6 +9,7 @@
  * an ordinary task, which can then be handed to a bot.
  */
 
+import { addDays } from '@bitbaum/whenkit';
 import { callPlatformJson, parseJsonLoose } from '@/services/cat/platform-llm';
 
 export const PREP_MAX = 4;
@@ -49,13 +50,6 @@ export function prepPrompt(entry: PrepEntry, today: string): string {
     .join('\n');
 }
 
-/** `day` moved by `delta` days. Pure. */
-export function shiftDay(day: string, delta: number): string {
-  const d = new Date(`${day}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + delta);
-  return d.toISOString().slice(0, 10);
-}
-
 /** The model's answer as dated to-dos; anything malformed is dropped. Pure. */
 export function readPrepAnswer(raw: string | null, entryDay: string, today: string): PrepTodo[] {
   const parsed = parseJsonLoose<{ todos?: unknown }>(raw);
@@ -76,7 +70,7 @@ export function readPrepAnswer(raw: string | null, entryDay: string, today: stri
       typeof daysBefore === 'number' && Number.isFinite(daysBefore)
         ? Math.max(0, Math.round(daysBefore))
         : 1;
-    const due = shiftDay(entryDay, -before);
+    const due = addDays(entryDay, -before);
     todos.push({
       title: text.slice(0, TITLE_MAX),
       day: due < today ? today : due,
