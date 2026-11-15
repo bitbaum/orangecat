@@ -280,6 +280,7 @@ export const COMPANION_COPY = {
         calendar_read: 'Read your calendar',
         calendar_add: 'Put an entry in your calendar',
         calendar_remove: 'Take an entry out of your calendar',
+        calendar_move: 'Move or change an entry in your calendar',
         tasks_read: 'Read your to-do list',
         create_task: 'Add a task to your to-do list',
         complete_task: 'Tick a task off',

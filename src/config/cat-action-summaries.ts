@@ -55,6 +55,7 @@ export const CAT_ACTION_SUMMARIES: Record<string, string> = {
   calendar_read: 'Read your coming days: your calendar, what falls due, and Google if connected.',
   calendar_add: 'Put an entry in your own calendar.',
   calendar_remove: 'Take an entry out of your own calendar.',
+  calendar_move: 'Move or change an entry in your own calendar.',
   tasks_read: 'Read what is open on your to-do list.',
   loki_run_status: 'Read where one Loki run is: working, merged or live.',
   file_loki_finding: 'Report a problem on one of your live apps to Loki.',

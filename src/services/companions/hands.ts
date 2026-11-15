@@ -57,6 +57,7 @@ export const COMPANION_HANDS: readonly string[] = [
   'calendar_read',
   'calendar_add',
   'calendar_remove',
+  'calendar_move',
   'tasks_read',
   'create_task',
   'complete_task',
