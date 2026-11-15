@@ -399,6 +399,8 @@ export const API_ROUTES = {
     RECEIVE_INFO: (id: string) => `/api/bookings/${id}/receive-info`,
     /** The customer pays a booking the provider accepted. */
     PAY: (id: string) => `/api/bookings/${id}/pay`,
+    /** The start times a service can really be booked at on one day. */
+    SLOTS: '/api/bookings/slots',
   },
   /** The signed-in person's rule for where money paid to them lands. */
   MONEY_ROUTES: '/api/money-routes',
