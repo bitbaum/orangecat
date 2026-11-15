@@ -36,13 +36,6 @@ jobs:
         with:
           browsers: ''
 
-      - name: Sign-in probe (temporary diagnostic)
-        env:
-          E2E_BASE_URL: https://www.orangecat.ch
-          E2E_USER_EMAIL: ${{ secrets.E2E_USER_EMAIL }}
-          E2E_USER_PASSWORD: ${{ secrets.E2E_USER_PASSWORD }}
-        run: node scripts/diag/login-probe.cjs
-
       - name: Run Playwright tests (production)
         env:
           E2E_BASE_URL: https://www.orangecat.ch

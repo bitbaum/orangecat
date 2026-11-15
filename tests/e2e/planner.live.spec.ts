@@ -86,6 +86,7 @@ test.describe('Planner (live)', () => {
     let entryId: string | undefined;
     let linkedId: string | undefined;
     let shareMadeHere = false;
+    let madeBotId: string | undefined;
     try {
       // ---- 1. A to-do for today shows in the calendar, with the id that acts on it.
       await test.step('a task due today is in the calendar and can be acted on there', async () => {
@@ -213,15 +214,22 @@ test.describe('Planner (live)', () => {
           }>,
         };
         say('own bots', { known: !!bots.userId, count: bots.rows.length });
-        if (!taskId || bots.rows.length === 0) {
-          say(
-            'handover',
-            'not tried: the account has no bot of its own (or its id is not readable from the page)'
-          );
-          return;
+        expect(taskId && userId, 'a task and a signed-in person to hand it over for').toBeTruthy();
+        let botId = bots.rows[0]?.id;
+        if (!botId) {
+          // No bot of its own yet: a private one, made for this check and removed after.
+          const made = await api(page, 'POST', '/api/ai-assistants', {
+            title: `E2E planner bot ${stamp}`,
+            system_prompt: 'You are a test bot. Answer in one short sentence.',
+          });
+          say('bot made', { status: made.status, error: made.body?.error?.message });
+          expect(made.status, JSON.stringify(made.body)).toBeLessThan(300);
+          botId = (made.body?.data as { id?: string } | undefined)?.id;
+          madeBotId = botId;
         }
+        expect(botId).toBeTruthy();
         const handed = await api(page, 'POST', `/api/planner/tasks/${taskId}/delegate`, {
-          assistantId: bots.rows[0].id,
+          assistantId: botId,
         });
         say('handover answer', { status: handed.status, body: handed.body });
         if (handed.status === 400) {
@@ -258,6 +266,9 @@ test.describe('Planner (live)', () => {
       });
     } finally {
       // Leave the account as it was found.
+      if (madeBotId) {
+        say('cleanup bot', (await api(page, 'DELETE', `/api/ai-assistants/${madeBotId}`)).status);
+      }
       if (linkedId) {
         say(
           'cleanup linked',

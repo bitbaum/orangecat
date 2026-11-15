@@ -45,7 +45,10 @@ module.exports = async () => {
       await page.locator('form button[type="submit"]:visible').first().click();
 
       // Wait for a successful redirect to an authenticated route
-      await page.waitForURL(/\/(dashboard|timeline|onboarding)/, { timeout: 15000 });
+      // The live site can take longer than 15 s to land after sign-in: on
+      // 15 Nov 2026 two of three attempts timed out while a probe with a
+      // longer wait showed the same sign-in reaching the dashboard.
+      await page.waitForURL(/\/(dashboard|timeline|onboarding)/, { timeout: 40000 });
       console.log('[global-setup] Login success. Saving storage state...');
 
       await page.context().storageState({ path: storagePath });
