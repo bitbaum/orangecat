@@ -15,7 +15,7 @@ vi.mock('@/hooks/useDisplayCurrency', () => ({
 
 import { aiAssistantDetailConfig as config } from '@/components/public/detail-configs/ai-assistant';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
-import { avatarPath, shareImageFor } from '@/config/companion-avatars';
+import { discPath, shareImageFor } from '@/config/companion-avatars';
 
 describe('a companion can be supported', () => {
   it('is a supportable type with nothing to buy', () => {
@@ -62,7 +62,8 @@ describe('a companion wears its face', () => {
 
 describe('share image', () => {
   it('drops a picked face (SVG) so the entity card stands in', () => {
-    expect(shareImageFor(avatarPath('disc', 'teal'))).toBeUndefined();
+    expect(shareImageFor(discPath('v-abc123'))).toBeUndefined();
+    expect(shareImageFor('/api/ai-assistants/avatar?shape=disc&hue=teal')).toBeUndefined();
     expect(shareImageFor('https://x.test/face.svg')).toBeUndefined();
     expect(shareImageFor(null)).toBeUndefined();
   });

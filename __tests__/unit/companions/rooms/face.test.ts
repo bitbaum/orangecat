@@ -1,32 +1,36 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { AVATAR_HUES, AVATAR_SHAPES, avatarPath, parseFaceUrl } from '@/config/companion-avatars';
+import { discPath, parseFaceUrl } from '@/config/companion-avatars';
+import { pictureUrlFor } from '@/lib/companions/picture';
 import { updateRoomSchema } from '@/lib/api/companion-rooms';
 
 /**
- * A group chat's own face: one of our shapes and colours by id, or null for
- * its members' faces again. The client never sends a URL.
+ * A group chat's own face: one of our discs by token, a picture in our own
+ * storage, or null for its members' faces again. Never any other URL.
  */
 describe('a group chat’s own face', () => {
-  const face = { shape: AVATAR_SHAPES[0].id, hue: AVATAR_HUES[0].id };
+  const face = { disc: 'v-abc123' };
 
-  it('takes a known shape and colour, null, a name, or a name and a face', () => {
+  it('takes a disc, null, a name, or a name and a face', () => {
     expect(updateRoomSchema.safeParse({ face }).success).toBe(true);
     expect(updateRoomSchema.safeParse({ face: null }).success).toBe(true);
     expect(updateRoomSchema.safeParse({ title: 'Site crew' }).success).toBe(true);
     expect(updateRoomSchema.safeParse({ title: 'Site crew', face }).success).toBe(true);
   });
 
-  it('refuses an unknown shape or colour, a URL, and a change of nothing', () => {
-    expect(updateRoomSchema.safeParse({ face: { ...face, shape: 'nope' } }).success).toBe(false);
-    expect(updateRoomSchema.safeParse({ face: { ...face, hue: 'nope' } }).success).toBe(false);
+  it('refuses a malformed disc, a picture from elsewhere, and a change of nothing', () => {
+    expect(updateRoomSchema.safeParse({ face: { disc: 'Not A Token!' } }).success).toBe(false);
     expect(updateRoomSchema.safeParse({ face: 'https://example.com/a.png' }).success).toBe(false);
+    expect(updateRoomSchema.safeParse({ face: { url: 'https://example.com/a.png' } }).success).toBe(
+      false
+    );
     expect(updateRoomSchema.safeParse({}).success).toBe(false);
     expect(updateRoomSchema.safeParse({ title: ' ' }).success).toBe(false);
   });
 
   it('is stored as a face the list can draw without a request', () => {
-    expect(parseFaceUrl(avatarPath(face.shape, face.hue))).toEqual(face);
+    expect(parseFaceUrl(pictureUrlFor(face))).toEqual(face);
+    expect(pictureUrlFor(face)).toBe(discPath(face.disc));
   });
 
   it('adds the column without touching a room that has none', () => {
