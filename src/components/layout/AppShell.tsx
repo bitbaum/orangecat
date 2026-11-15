@@ -152,8 +152,9 @@ function AppShellChrome({ children }: AppShellProps) {
   const filteredSections = getFilteredSections();
 
   // Auth surface: no global chrome at all. The /auth page is its own
-  // self-contained universe with its own minimal back-link.
-  if (isAuthSurface) {
+  // self-contained universe with its own minimal back-link. A separate app
+  // (routeChrome.ownApp, the Studio) is the same: it brings its own bar.
+  if (isAuthSurface || routeChrome.ownApp) {
     // No header or tab bar here to clear the status bar and home indicator,
     // so the screen does (globals.css, "Safe areas").
     return (

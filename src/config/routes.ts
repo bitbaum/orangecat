@@ -242,6 +242,18 @@ export interface RouteChrome {
    * one is the action.
    */
   quietHeaderSignup: boolean;
+  /**
+   * A separate app that lives at an OrangeCat address: it brings its own bar
+   * and none of the site's header, sidebar, footer or tab bar. The Studio is
+   * the first (owner, 2026-11-15: OrangeCat is so large that some things need
+   * to be their own app, installable on their own).
+   */
+  ownApp: boolean;
+}
+
+/** The Studio, a separate app at /studio. */
+export function isStudioPath(pathname: string): boolean {
+  return pathname === ROUTES.STUDIO || pathname.startsWith(`${ROUTES.STUDIO}/`);
 }
 
 /** One person's pay page (/pay/<username>), not the /pay landing. */
@@ -296,6 +308,7 @@ export function getRouteChrome(pathname: string): RouteChrome {
     // "Hide the code" (QA 2026-11-10). The edge tab is the host's quiet shape.
     feedbackTab: true,
     quietHeaderSignup: isPayPagePath(pathname) || pathname === '/',
+    ownApp: isStudioPath(pathname),
   };
 }
 
