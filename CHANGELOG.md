@@ -9,6 +9,10 @@ reads, and [orangecat.ch/changelog](https://orangecat.ch/changelog) renders
 it from there. One `## YYYY-MM-DD` heading per day; bullets under it travel
 to the map, sub-bullets stay here for the human reader.
 
+## 2026-11-15
+
+- **"Your day" every morning.** At 7:30 (Zurich) you get today's calendar (your entries, Google, linked calendars), what is due on your to-do list and what is overdue, one line each, with a button to open the calendar. On Telegram for the owner, in the app for everyone. Nothing on an empty day.
+
 ## 2026-11-14
 
 - **A seller is never shown as a raw account handle** on a listing page or a person's card on Discover; the page shows their name, or asks you to "Ask the seller".
