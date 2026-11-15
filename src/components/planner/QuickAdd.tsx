@@ -50,6 +50,7 @@ export function QuickAdd({
   onAdd,
   initialDay = null,
   initialTime = null,
+  initialLine = '',
   autoFocus = false,
 }: {
   /** A calendar entry has a time and a length; a task has at most a day. */
@@ -62,9 +63,11 @@ export function QuickAdd({
   /** The day and hour tapped to get here, used until the line says otherwise. */
   initialDay?: ISODate | null;
   initialTime?: WallTime | null;
+  /** Words already known (a task being given a time): the line starts with them. */
+  initialLine?: string;
   autoFocus?: boolean;
 }) {
-  const [line, setLine] = useState('');
+  const [line, setLine] = useState(initialLine);
   // What a tap chose. `undefined` follows the line; a tap wins until the line is sent.
   const [day, setDay] = useState<ISODate | null | undefined>(undefined);
   const [time, setTime] = useState<WallTime | null | undefined>(undefined);
