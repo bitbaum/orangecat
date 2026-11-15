@@ -51,4 +51,6 @@ export const STORAGE_KEYS = {
    * The Studio: every work made on this device, newest first
    */
   STUDIO_WORKS: 'studio_works',
+  /** Saved works removed from the Studio list on this device (they stay in My things) */
+  STUDIO_HIDDEN_DOCUMENTS: 'studio_hidden_documents',
 } as const;

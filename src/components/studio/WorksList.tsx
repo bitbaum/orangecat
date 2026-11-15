@@ -28,7 +28,8 @@ export function WorksList({ studio }: { studio: CreativeStudioState }) {
               <span className="block truncate font-medium">{work.draft.title}</span>
               <span className="block text-xs text-fg-tertiary">
                 {CREATIVE_FORMS[work.form].label}
-                {work.parentId ? ' · revision' : ''} · {formatDateTime(work.createdAt)}
+                {work.parentId ? ' · revision' : ''}
+                {work.documentId ? ' · in My things' : ''} · {formatDateTime(work.createdAt)}
               </span>
             </button>
             <button
@@ -36,7 +37,10 @@ export function WorksList({ studio }: { studio: CreativeStudioState }) {
               aria-label={`Delete ${work.draft.title}`}
               disabled={studio.busy}
               onClick={() => {
-                if (window.confirm(`Delete “${work.draft.title}” from this device?`)) {
+                const question = work.documentId
+                  ? `Remove “${work.draft.title}” from the Studio? It stays in My things.`
+                  : `Delete “${work.draft.title}”? It is only on this device.`;
+                if (window.confirm(question)) {
                   studio.removeWork(work.id);
                 }
               }}

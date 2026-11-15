@@ -16,6 +16,7 @@ describe('one line into an entry', () => {
       time: '09:00',
       minutes: 30,
       place: 'Chur',
+      links: [],
     });
   });
 
@@ -57,6 +58,7 @@ describe('one line into an entry', () => {
       time: '09:00',
       minutes: 30,
       place: 'Chur',
+      links: [],
     });
     expect(read('Steuererklärung morgen').day).toBe('2026-11-15');
     expect(read('Erinnere mich an Miete übermorgen')).toMatchObject({
@@ -78,6 +80,7 @@ describe('one line into an entry', () => {
       time: null,
       minutes: null,
       place: null,
+      links: [],
     });
     // A number that is not a time or a date stays in the title.
     expect(read('Buy 2 tickets').title).toBe('Buy 2 tickets');
