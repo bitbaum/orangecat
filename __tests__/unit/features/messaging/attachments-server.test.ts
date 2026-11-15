@@ -302,6 +302,9 @@ describe('the daily sweep', () => {
               { id: 'a2', storage_path: 'c1/a2.jpg', poster_path: null },
             ],
           },
+          // No other row points at these objects (storage paths, then stills).
+          { data: [] },
+          { data: [] },
           { data: null },
         ],
       },
@@ -326,12 +329,33 @@ describe('the daily sweep', () => {
       tables: {
         message_attachments: [
           { data: [{ id: 'a1', storage_path: 'c1/a1.jpg', poster_path: null }] },
+          { data: [] },
+          { data: [] },
         ],
       },
     });
     storage.remove.mockResolvedValueOnce({ data: [], error: { message: 'storage down' } } as never);
     await expect(sweepAttachments(admin)).rejects.toThrow(/storage down/);
     expect(calls.filter(c => steps(c, 'delete').length > 0)).toHaveLength(0);
+  });
+});
+
+describe('a forwarded file', () => {
+  it('keeps its object while another message still shows it, and removes only the row', async () => {
+    const { admin, calls, storage } = fakeAdmin({
+      tables: {
+        message_attachments: [
+          { data: [{ id: 'a1', storage_path: 'c1/a1.jpg', poster_path: null }] },
+          // A forwarded copy (another row) still points at the same object.
+          { data: [{ id: 'f9', storage_path: 'c1/a1.jpg' }] },
+          { data: [] },
+          { data: null },
+        ],
+      },
+    });
+    await sweepAttachments(admin);
+    expect(storage.remove).not.toHaveBeenCalled();
+    expect(calls.filter(c => steps(c, 'delete').length > 0)).toHaveLength(1);
   });
 });
 

@@ -96,6 +96,10 @@ export const API_ROUTES = {
     ATTACHMENT: (id: string) => `/api/messages/attachments/${encodeURIComponent(id)}`,
     /** POST {conversationIds}: the caller's device received these conversations. */
     DELIVERED: '/api/messages/delivered',
+    /** PATCH {pinned?, muted?}: the caller's own settings for a conversation. */
+    SETTINGS: (id: string) => `/api/messages/${encodeURIComponent(id)}/settings`,
+    /** POST {messageId, conversationIds}: forward a copy to these conversations. */
+    FORWARD: '/api/messages/forward',
     /** POST {messageId}: delete a message for the caller only. */
     HIDE: '/api/messages/hide',
     /** GET: who received and read the caller's message, and when. */

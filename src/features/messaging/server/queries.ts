@@ -100,7 +100,7 @@ export async function fetchUserConversations(
     const { data: allParticipants, error: participantsError } = await admin
       .from(DATABASE_TABLES.CONVERSATION_PARTICIPANTS)
       .select(
-        'conversation_id, user_id, role, joined_at, last_read_at, last_delivered_at, is_active'
+        'conversation_id, user_id, role, joined_at, last_read_at, last_delivered_at, is_active, pinned_at, muted'
       )
       .in('conversation_id', conversationIds);
 
@@ -161,9 +161,24 @@ export async function fetchUserConversations(
       (allParticipants || []) as ConversationParticipantsRow[]
     );
 
+    // The viewer's own pin and mute: theirs alone, never shown to the others.
+    const mine = new Map<string, { pinned: boolean; muted: boolean }>();
+    for (const p of (allParticipants || []) as Array<{
+      conversation_id: string;
+      user_id: string;
+      pinned_at: string | null;
+      muted: boolean | null;
+    }>) {
+      if (p.user_id === user.id) {
+        mine.set(p.conversation_id, { pinned: Boolean(p.pinned_at), muted: Boolean(p.muted) });
+      }
+    }
+
     // Build full conversation objects with all required fields
     return (conversations as ConversationsRow[]).map(c => ({
       ...c,
+      pinned: mine.get(c.id)?.pinned ?? false,
+      muted: mine.get(c.id)?.muted ?? false,
       participants: participantsByConv.get(c.id) || [],
       unread_count: unreadByConv.get(c.id) ?? 0,
       last_message_preview: c.last_message_preview || null,
