@@ -37,6 +37,8 @@ export const STORAGE_KEYS = {
    * UI state persistence
    */
   SIDEBAR_COLLAPSED: 'sidebar_collapsed',
+  /** The talk home's lane drawn as faces only (wide screens). */
+  TALK_LANE_COLLAPSED: 'talk_lane_collapsed',
   LAST_VISITED_PATH: 'last_visited_path',
   ONBOARDING_COMPLETED: 'onboarding_completed',
   ONBOARDING_STEP: 'onboarding_step',
