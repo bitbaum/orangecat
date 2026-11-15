@@ -2,7 +2,8 @@
 import Button from '@/components/ui/Button';
 import { DictationButton } from '@/components/ui/DictationButton';
 import { CREATIVE_FORMS, type CreativeForm } from '@/domain/creative/brief';
-import { EXAMPLE, type CreativeStudioState } from './useCreativeStudio';
+import { EXAMPLE } from './morningSketch';
+import type { CreativeStudioState } from './useCreativeStudio';
 
 export const STUDIO_INPUT_CLASS =
   'mt-2 w-full rounded-lg border border-default bg-surface-base p-3 text-base text-fg-primary';

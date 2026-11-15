@@ -1,17 +1,12 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { creativeDraftSchema, type CreativeForm } from '@/domain/creative/brief';
-import { MORNING_SKETCH } from '@/domain/creative/music';
 import { newStudioWork, type StudioWork } from '@/domain/creative/works';
 import { IMAGE_PROMPT_LIMITS } from '@/config/images';
 import { API_ROUTES } from '@/config/api-routes';
+import { morningSketchWork } from './morningSketch';
+import { useSavedStudioWorks } from './useSavedStudioWorks';
 import { useStudioWorks } from './useStudioWorks';
-
-export const EXAMPLE =
-  'Light sadness in the morning. Early spring in my hometown, walking to school, in love for the first time. They do not feel the same way.';
-
-/** The composed example keeps one id, so listening twice does not add it twice. */
-const SKETCH_ID = 'morning-sketch';
 
 interface Brief {
   feeling: string;
@@ -22,7 +17,8 @@ interface Brief {
 export function useCreativeStudio() {
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
-  const { works, add, update, remove } = useStudioWorks();
+  const { works, loaded, add, update, remove, mergeSaved } = useStudioWorks();
+  useSavedStudioWorks(loaded, mergeSaved);
   const [feeling, setFeeling] = useState('');
   const [form, setForm] = useState<CreativeForm>('music');
   const [style, setStyle] = useState('');
@@ -145,27 +141,13 @@ export function useCreativeStudio() {
   }
 
   function audition() {
-    const brief = { feeling: EXAMPLE, form: 'music' as const, style: 'Soft, spare, bittersweet' };
-    setFeeling(brief.feeling);
-    setForm(brief.form);
-    setStyle(brief.style);
+    const sketch = morningSketchWork();
+    setFeeling(sketch.feeling);
+    setForm(sketch.form);
+    setStyle(sketch.style);
     setError('');
-    add(
-      newStudioWork(
-        {
-          ...brief,
-          source: 'Composed example · no AI request',
-          draft: {
-            title: 'The road before the bell',
-            text: 'A hesitant melody over warm minor chords. Space between the notes leaves the feeling unresolved; the last phrase almost returns home.',
-            score: MORNING_SKETCH,
-          },
-        },
-        new Date(),
-        SKETCH_ID
-      )
-    );
-    setCurrentId(SKETCH_ID);
+    add(sketch);
+    setCurrentId(sketch.id);
   }
 
   /** The work now lives in My things too. */
