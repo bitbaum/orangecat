@@ -35,6 +35,23 @@ module.exports = async () => {
     console.log(`[global-setup] Starting login flow (attempt ${attempt}/${attempts})...`);
     const browser = await chromium.launch();
     const page = await browser.newPage();
+    // What the sign-in itself answered, for when it does not land: the
+    // status and error words of the token call, never a token.
+    const answers = [];
+    page.on('response', async res => {
+      if (/\/auth\/v1\/token/.test(res.url())) {
+        let words = '';
+        if (res.status() >= 400) {
+          try {
+            const body = JSON.parse(await res.text());
+            words = String(body.error_description || body.msg || body.error || '').slice(0, 160);
+          } catch {
+            words = '';
+          }
+        }
+        answers.push(`${res.status()} ${words}`.trim());
+      }
+    });
     try {
       await page.goto(`${baseURL}/auth?mode=login`, { waitUntil: 'domcontentloaded' });
       const emailInput = page.locator('input[type="email"]:visible').first();
@@ -45,10 +62,7 @@ module.exports = async () => {
       await page.locator('form button[type="submit"]:visible').first().click();
 
       // Wait for a successful redirect to an authenticated route
-      // The live site can take longer than 15 s to land after sign-in: on
-      // 15 Nov 2026 two of three attempts timed out while a probe with a
-      // longer wait showed the same sign-in reaching the dashboard.
-      await page.waitForURL(/\/(dashboard|timeline|onboarding)/, { timeout: 40000 });
+      await page.waitForURL(/\/(dashboard|timeline|onboarding)/, { timeout: 20000 });
       console.log('[global-setup] Login success. Saving storage state...');
 
       await page.context().storageState({ path: storagePath });
@@ -57,6 +71,18 @@ module.exports = async () => {
     } catch (err) {
       lastError = err;
       console.warn(`[global-setup] Login attempt ${attempt} failed:`, err?.message || err);
+      const shown = await page
+        .locator('[role="alert"]')
+        .allInnerTexts()
+        .catch(() => []);
+      console.warn(
+        `[global-setup]   stayed at ${page.url().split('?')[0]}; sign-in answered: ${answers.join(', ') || 'nothing'}; page said: ${
+          shown
+            .map(t => t.replace(/\s+/g, ' ').slice(0, 160))
+            .filter(Boolean)
+            .join(' | ') || 'nothing'
+        }`
+      );
     } finally {
       await browser.close();
     }
