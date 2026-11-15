@@ -1,0 +1,139 @@
+'use client';
+
+/**
+ * Hand a task to one of your own bots: pick who, and it works on it and
+ * reports back on the task. The row of bots is the person's own; with none
+ * yet, the one button leads to making one.
+ */
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { API_ROUTES } from '@/config/api-routes';
+import { ROUTES } from '@/config/routes';
+import { useAuth } from '@/hooks/useAuth';
+import type { TaskDelegate } from '@/services/planner/tasks';
+
+export const HAND_OVER_COPY = {
+  label: 'Hand it to a bot',
+  hint: 'It works on the task with what you allowed it to use, and reports back here.',
+  none: 'You have no bot yet.',
+  make: 'Make a bot',
+  handing: 'Handing over…',
+  working: (bot: string) => `${bot} is working on it.`,
+  reported: (bot: string) => `${bot} reported:`,
+  failed: (bot: string) => `${bot} could not run:`,
+  open: 'Open the chat',
+  failedToStart: 'That could not be handed over. Try again.',
+} as const;
+
+export interface Bot {
+  id: string;
+  title: string;
+}
+
+/** The person's own bots, read once per page. */
+export function useMyBots(): Bot[] | null {
+  const { user } = useAuth();
+  const [bots, setBots] = useState<Bot[] | null>(null);
+  useEffect(() => {
+    if (!user?.id) {
+      return;
+    }
+    let live = true;
+    fetch(`${API_ROUTES.AI_ASSISTANTS.BASE}?limit=50&user_id=${encodeURIComponent(user.id)}`)
+      .then(res => (res.ok ? res.json() : null))
+      .then((json: { data?: Array<{ id: string; title?: string | null }> } | null) => {
+        if (live) {
+          setBots(
+            (Array.isArray(json?.data) ? json.data : []).map(b => ({
+              id: b.id,
+              title: b.title?.trim() || 'Your bot',
+            }))
+          );
+        }
+      })
+      .catch(() => live && setBots([]));
+    return () => {
+      live = false;
+    };
+  }, [user?.id]);
+  return bots;
+}
+
+/** Hand a task over; the message to show when it could not start, else null. */
+export async function handOver(taskId: string, assistantId: string): Promise<string | null> {
+  const res = await fetch(API_ROUTES.PLANNER_TASKS.DELEGATE(taskId), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ assistantId }),
+  }).catch(() => null);
+  if (res?.ok) {
+    return null;
+  }
+  const body = (await res?.json().catch(() => null)) as { error?: { message?: string } } | null;
+  return body?.error?.message ?? HAND_OVER_COPY.failedToStart;
+}
+
+/** Who has the task and what came back, under its title. */
+export function DelegateLine({ delegate, bots }: { delegate: TaskDelegate; bots: Bot[] | null }) {
+  const bot = bots?.find(b => b.id === delegate.assistantId)?.title ?? 'Your bot';
+  return (
+    <span className="line-clamp-3 text-sm text-fg-secondary">
+      {delegate.state === 'working'
+        ? HAND_OVER_COPY.working(bot)
+        : `${delegate.state === 'reported' ? HAND_OVER_COPY.reported(bot) : HAND_OVER_COPY.failed(bot)} ${delegate.note ?? ''}`}{' '}
+      <Link
+        href={ROUTES.AI_ASSISTANTS.TALK_WITH(delegate.assistantId)}
+        className="whitespace-nowrap underline underline-offset-2"
+      >
+        {HAND_OVER_COPY.open}
+      </Link>
+    </span>
+  );
+}
+
+export function HandOver({
+  bots,
+  busy,
+  onPick,
+}: {
+  bots: Bot[] | null;
+  busy: boolean;
+  onPick: (bot: Bot) => void;
+}) {
+  return (
+    <section aria-label={HAND_OVER_COPY.label} className="flex flex-col gap-2">
+      <h3 className="mb-0 text-sm font-medium text-fg-primary">{HAND_OVER_COPY.label}</h3>
+      {bots && bots.length === 0 ? (
+        <p className="mb-0 text-sm text-fg-secondary">
+          {HAND_OVER_COPY.none}{' '}
+          <Link
+            href={ROUTES.DASHBOARD.AI_ASSISTANTS_CREATE}
+            className="underline underline-offset-2"
+          >
+            {HAND_OVER_COPY.make}
+          </Link>
+        </p>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-2">
+            {(bots ?? []).map(bot => (
+              <button
+                key={bot.id}
+                type="button"
+                disabled={busy}
+                onClick={() => onPick(bot)}
+                className="min-h-11 rounded-full border border-default px-4 text-sm text-fg-primary hover:bg-surface-raised disabled:opacity-60"
+              >
+                {bot.title}
+              </button>
+            ))}
+          </div>
+          <p className="mb-0 text-sm text-fg-secondary">
+            {busy ? HAND_OVER_COPY.handing : HAND_OVER_COPY.hint}
+          </p>
+        </>
+      )}
+    </section>
+  );
+}

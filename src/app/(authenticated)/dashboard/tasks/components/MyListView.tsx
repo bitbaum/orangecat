@@ -23,6 +23,7 @@ import type { ListTask, TaskListPage } from '@/services/planner/tasks';
 import { APP_LOCALE } from '@/utils/locale';
 import { browserTimeZone } from '@/utils/timezone';
 import { logger } from '@/utils/logger';
+import { DelegateLine, HandOver, handOver, useMyBots, type Bot } from './HandOver';
 import { TaskNextSteps } from './TaskNextSteps';
 import { TodayInCalendar } from './TodayInCalendar';
 
@@ -50,6 +51,7 @@ const COPY = {
   failed: 'Your list could not be loaded. Try again in a moment.',
   notAdded: 'That could not be added. Try again.',
   notChanged: 'That could not be changed. Try again.',
+  handed: (title: string, bot: string) => `${title} is with ${bot}.`,
   calendar: 'Calendar',
   all: 'All tasks, filters and analytics',
 } as const;
@@ -71,6 +73,8 @@ export default function MyListView() {
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [moving, setMoving] = useState<string | null>(null);
+  const bots = useMyBots();
+  const [handing, setHanding] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -123,6 +127,41 @@ export default function MyListView() {
       await load();
     }
   }
+
+  /** Give the task to a bot: shown as with it at once; the list is read again for what it reports. */
+  async function give(task: ListTask, bot: Bot) {
+    setHanding(true);
+    const refused = await handOver(task.id, bot.id);
+    setHanding(false);
+    if (refused) {
+      toast.error(refused);
+      return;
+    }
+    setMoving(null);
+    setPage(p =>
+      p
+        ? {
+            ...p,
+            tasks: p.tasks.map(t =>
+              t.id === task.id
+                ? { ...t, delegate: { assistantId: bot.id, state: 'working', note: null } }
+                : t
+            ),
+          }
+        : p
+    );
+    toast.success(COPY.handed(task.title, bot.title));
+  }
+
+  // While a bot is on a task, look again every few seconds for its report.
+  const working = (page?.tasks ?? []).some(t => t.delegate?.state === 'working');
+  useEffect(() => {
+    if (!working) {
+      return;
+    }
+    const timer = setInterval(() => void load(), 8000);
+    return () => clearInterval(timer);
+  }, [working, load]);
 
   async function move(task: ListTask, day: string | null) {
     setMoving(null);
@@ -198,6 +237,7 @@ export default function MyListView() {
                       {task.isReminder && (
                         <span className="block text-sm text-fg-secondary">{COPY.reminder}</span>
                       )}
+                      {task.delegate && <DelegateLine delegate={task.delegate} bots={bots} />}
                     </span>
                     <button
                       type="button"
@@ -223,6 +263,7 @@ export default function MyListView() {
                         otherDateLabel={COPY.quick.otherDate}
                         onChange={next => void move(task, next.date)}
                       />
+                      <HandOver bots={bots} busy={handing} onPick={bot => void give(task, bot)} />
                       <TaskNextSteps title={task.title} day={task.dueDay} />
                     </div>
                   )}
