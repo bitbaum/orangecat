@@ -254,6 +254,32 @@ export interface OpenTask {
   dueDate: string | null;
   priority: string;
   isReminder: boolean;
+  /** Who it was handed to, and how that stands. */
+  delegate: TaskDelegate | null;
+}
+
+/** A task handed to a bot: who has it, and what came back. */
+export interface TaskDelegate {
+  assistantId: string;
+  state: 'working' | 'reported' | 'failed';
+  /** The first lines of what the bot reported, or why it could not run. */
+  note: string | null;
+}
+
+const OPEN_TASK_COLUMNS =
+  'id, title, due_date, priority, is_reminder, delegate_assistant_id, delegate_state, delegate_note';
+
+/** Pure. */
+export function delegateOf(t: Record<string, unknown>): TaskDelegate | null {
+  const state = t.delegate_state;
+  return typeof t.delegate_assistant_id === 'string' &&
+    (state === 'working' || state === 'reported' || state === 'failed')
+    ? {
+        assistantId: t.delegate_assistant_id,
+        state,
+        note: typeof t.delegate_note === 'string' ? t.delegate_note : null,
+      }
+    : null;
 }
 
 /** The person's open tasks and reminders: what is due soonest first, undated last. */
@@ -263,7 +289,7 @@ export async function readOpenTasks(
 ): Promise<OpenTask[] | null> {
   const { data, error } = await supabase
     .from(DATABASE_TABLES.TASKS)
-    .select('id, title, due_date, priority, is_reminder')
+    .select(OPEN_TASK_COLUMNS)
     .eq('created_by', userId)
     .eq('is_completed', false)
     .eq('is_archived', false)
@@ -279,6 +305,7 @@ export async function readOpenTasks(
     dueDate: (t.due_date as string | null) ?? null,
     priority: String(t.priority ?? 'normal'),
     isReminder: t.is_reminder === true,
+    delegate: delegateOf(t),
   }));
 }
 
@@ -308,6 +335,7 @@ export interface ListTask {
   dueDay: string | null;
   isReminder: boolean;
   priority: string;
+  delegate: TaskDelegate | null;
 }
 
 export interface TaskListPage {
@@ -332,6 +360,7 @@ export function taskListPage(
       dueDay: t.dueDate ? dayOf(t.dueDate) : null,
       isReminder: t.isReminder,
       priority: t.priority,
+      delegate: t.delegate,
     })),
   };
 }

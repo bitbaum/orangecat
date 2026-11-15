@@ -12,6 +12,8 @@ export interface CalendarPageRow {
   source: AgendaSource;
   /** Present for an own entry, which the page can remove. */
   entryId?: string;
+  /** Present for a task or a reminder, which the page can tick off or move. */
+  taskId?: string;
   title: string;
   /** "09:00", "09:00 to 09:30", or "All day". */
   time: string;
@@ -68,6 +70,9 @@ function rowOf(item: AgendaItem, zone: string | null): { day: string; row: Calen
     row: {
       source: item.source,
       ...(item.source === 'calendar' && item.id ? { entryId: item.id } : {}),
+      ...((item.source === 'task' || item.source === 'reminder') && item.id
+        ? { taskId: item.id }
+        : {}),
       title: item.title,
       time: end && end !== clock ? `${clock} to ${end}` : clock,
       location: item.location ?? null,
