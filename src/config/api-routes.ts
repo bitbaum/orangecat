@@ -94,6 +94,14 @@ export const API_ROUTES = {
     ATTACHMENTS: '/api/messages/attachments',
     /** GET: redirects a participant to a short-lived link to the file. */
     ATTACHMENT: (id: string) => `/api/messages/attachments/${encodeURIComponent(id)}`,
+    /** POST {conversationIds}: the caller's device received these conversations. */
+    DELIVERED: '/api/messages/delivered',
+    /** POST {messageId}: delete a message for the caller only. */
+    HIDE: '/api/messages/hide',
+    /** GET: who received and read the caller's message, and when. */
+    RECEIPTS: (id: string) => `/api/messages/receipts/${encodeURIComponent(id)}`,
+    /** GET: what a message said before each edit. */
+    EDITS: (id: string) => `/api/messages/edits/${encodeURIComponent(id)}`,
     /** POST: the words of a voice message, made once and kept. */
     ATTACHMENT_TRANSCRIPT: (id: string) =>
       `/api/messages/attachments/${encodeURIComponent(id)}/transcript`,
@@ -401,6 +409,8 @@ export const API_ROUTES = {
     RECEIVE_INFO: (id: string) => `/api/bookings/${id}/receive-info`,
     /** The customer pays a booking the provider accepted. */
     PAY: (id: string) => `/api/bookings/${id}/pay`,
+    /** The start times a service can really be booked at on one day. */
+    SLOTS: '/api/bookings/slots',
   },
   /** The signed-in person's rule for where money paid to them lands. */
   MONEY_ROUTES: '/api/money-routes',
