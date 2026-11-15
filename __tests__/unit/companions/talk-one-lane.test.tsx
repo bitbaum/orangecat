@@ -1,0 +1,122 @@
+// @vitest-environment jsdom
+/**
+ * One lane for bots and their chats (owner, 2026-11-15): with the Cat open,
+ * its Bots list and chatkit's chat rail stood side by side and took half the
+ * screen. The Cat's chats now sit under its row, and the lane folds to faces.
+ */
+import { fireEvent, render, screen } from '@testing-library/react';
+import { TalkList } from '@/components/companions/talk/TalkList';
+import { CAT_CHATS_SHOWN } from '@/components/companions/talk/CatChatList';
+import { COMPANION_COPY } from '@/config/companions';
+
+vi.mock('next/link', () => ({
+  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+
+const lane = COMPANION_COPY.talk.lane;
+const home = {
+  companions: [
+    {
+      id: 'funes',
+      title: 'Funes',
+      description: 'keeps the books',
+      avatarUrl: null,
+      welcomeMessage: null,
+      mine: true,
+      lastAt: null,
+      preview: null,
+    },
+  ],
+  rooms: [],
+  fleet: { bots: [], mapReachable: true },
+} as never;
+
+const chats = (n: number, busy: string[] = []) => ({
+  conversations: Array.from({ length: n }, (_, i) => ({
+    id: `c${i}`,
+    title: `Chat ${i}`,
+    updatedAt: '2026-11-14T10:00:00Z',
+  })),
+  state: 'ready' as const,
+  activeId: 'c1',
+  busyIds: new Set(busy),
+});
+
+const base = {
+  home,
+  fleetPreviews: {},
+  onNewCompanion: () => {},
+  onNewRoom: () => {},
+};
+
+describe('the talk list as one lane', () => {
+  it('draws the open Cat’s newest chats under its row, the rest one tap away', () => {
+    const onOpen = vi.fn();
+    const onNew = vi.fn();
+    render(
+      <TalkList
+        {...base}
+        open={{ kind: 'cat' }}
+        catChats={chats(8)}
+        onOpenCatChat={onOpen}
+        onNewCatChat={onNew}
+      />
+    );
+    expect(screen.getAllByRole('button', { name: /^Chat \d/ })).toHaveLength(CAT_CHATS_SHOWN);
+    fireEvent.click(screen.getByRole('button', { name: /^Chat 3\b/ }));
+    expect(onOpen).toHaveBeenCalledWith('c3');
+    fireEvent.click(screen.getByRole('button', { name: lane.newChat }));
+    expect(onNew).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: lane.showAll(8) }));
+    expect(screen.getAllByRole('button', { name: /^Chat \d/ })).toHaveLength(8);
+    expect(screen.getByRole('button', { name: /^Chat 1\b/ }).getAttribute('aria-current')).toBe(
+      'page'
+    );
+  });
+
+  it('searches the Cat’s chats too, and keeps the Cat when only a chat matches', () => {
+    render(
+      <TalkList
+        {...base}
+        open={{ kind: 'cat' }}
+        catChats={chats(8)}
+        onOpenCatChat={() => {}}
+        onNewCatChat={() => {}}
+      />
+    );
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Chat 7' } });
+    expect(screen.getByRole('button', { name: /^Chat 7\b/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Chat 2\b/ })).toBeNull();
+    expect(screen.queryByText(/Funes/)).toBeNull();
+  });
+
+  it('shows no chats under the Cat when another bot is open', () => {
+    render(<TalkList {...base} open={{ kind: 'companion', id: 'funes' }} catChats={chats(3)} />);
+    expect(screen.queryByRole('button', { name: lane.newChat })).toBeNull();
+  });
+
+  it('folds to faces: every bot by name for a screen reader, the open one marked', () => {
+    const toggle = vi.fn();
+    render(
+      <TalkList
+        {...base}
+        open={{ kind: 'companion', id: 'funes' }}
+        collapsed
+        onToggleCollapsed={toggle}
+      />
+    );
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Funes' }).getAttribute('aria-current')).toBe('page');
+    fireEvent.click(screen.getByRole('button', { name: lane.expand }));
+    expect(toggle).toHaveBeenCalled();
+  });
+
+  it('offers the fold button only where the page passes one (wide screens)', () => {
+    render(<TalkList {...base} open={null} />);
+    expect(screen.queryByRole('button', { name: lane.collapse })).toBeNull();
+  });
+});
