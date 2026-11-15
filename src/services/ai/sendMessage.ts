@@ -28,6 +28,12 @@ import type { SendMessageResult, SendMessageError } from './sendMessage-types';
 import { recallCompanionMemories, extractCompanionMemories } from '@/services/companions/memory';
 import { buildCompanionSystemPrompt } from '@/services/companions/system-prompt';
 import { preReadForTurn } from '@/services/connectors/pre-read';
+import {
+  catEmailStep,
+  emailReply,
+  emailSubject,
+  emailToSelf,
+} from '@/services/mail/email-from-chat';
 import { adoptJob, isJobAnswer } from '@/services/companions/born';
 import {
   proposalFromMetadata,
@@ -204,11 +210,15 @@ export async function sendAiMessage(
   const offered = new Set(hands?.allowed.map(h => h.action.id) ?? []);
   // The bitcoin price is read for anyone; the owner's calendar and mail
   // only where this bot is offered that hand.
-  const readNow = (
+  const readNowCalendar = (
     await preReadForTurn(supabase, userId, content, {
       allowed: id => isOwner && offered.has(id),
     })
   )?.block;
+  // "Email me this" for any bot, done in code (services/mail/email-from-chat):
+  // only ever to the person's own address, so it needs no owner check.
+  const mail = await catEmailStep(userId, content, history);
+  const readNow = [readNowCalendar, mail?.block].filter(Boolean).join('\n\n') || undefined;
   timer.mark('context');
   const systemPrompt = buildCompanionSystemPrompt({
     definition: assistant.system_prompt,
@@ -268,9 +278,22 @@ export async function sendAiMessage(
         assistant.id
       )
     : null;
-  const aiResponse = proposed
-    ? { ...aiResult.response, content: proposed.text }
-    : aiResult.response;
+  const answered = proposed ? { ...aiResult.response, content: proposed.text } : aiResult.response;
+  // "Email me a summary of X": the answer just written goes to their inbox,
+  // and the stored answer says whether it did.
+  const aiResponse =
+    mail?.kind === 'write' && answered.content.trim()
+      ? {
+          ...answered,
+          content: `${answered.content.trim()}\n\n${emailReply(
+            await emailToSelf(userId, mail.intent, {
+              subject: emailSubject(content, assistant.title ?? 'Your bot'),
+              body: answered.content.trim(),
+              botName: assistant.title ?? 'Your bot',
+            })
+          )}`,
+        }
+      : answered;
 
   // 11. Store AI response
   const apiCostBtc = aiResponse.costBtc;
