@@ -22,6 +22,23 @@ export interface AuthFormData {
   confirmPassword: string;
 }
 
+/** The sign-in fields as they stand on the page right now; nothing on the server. */
+export function readTypedBeforeLoad(
+  doc: Pick<Document, 'getElementById'> | undefined = typeof document === 'undefined'
+    ? undefined
+    : document
+): Partial<AuthFormData> {
+  const value = (id: string) => {
+    const el = doc?.getElementById(id);
+    return el && 'value' in el && typeof el.value === 'string' ? el.value : '';
+  };
+  return {
+    email: value('email'),
+    password: value('password'),
+    confirmPassword: value('confirmPassword'),
+  };
+}
+
 export function useAuthForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -89,6 +106,26 @@ export function useAuthForm() {
     password: '',
     confirmPassword: '',
   });
+  // What was typed before the page's scripts took the form over. The form is
+  // drawn by the server first, and a person on a slow connection starts
+  // typing at once; when React took over, those fields were set back to
+  // empty and the form was sent with no address ("Enter your email
+  // address."). Read off the page during the first render, before anything
+  // is reset, and put back once mounted.
+  const typedEarly = useRef<Partial<AuthFormData> | null>(null);
+  if (typedEarly.current === null) {
+    typedEarly.current = readTypedBeforeLoad();
+  }
+  useEffect(() => {
+    const early = typedEarly.current;
+    if (early && Object.values(early).some(Boolean)) {
+      setFormData(now => ({
+        email: now.email || early.email || '',
+        password: now.password || early.password || '',
+        confirmPassword: now.confirmPassword || early.confirmPassword || '',
+      }));
+    }
+  }, []);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);

@@ -25,7 +25,7 @@ export function BlogPostCard({ post, lead = false }: BlogPostCardProps) {
     <article
       className={cn(
         'oc-card-link relative flex h-full flex-col rounded-lg border border-subtle bg-surface-base',
-        lead ? 'p-6 sm:p-10 md:col-span-2 lg:col-span-3' : 'p-6'
+        lead ? 'p-6 sm:p-10 md:col-span-2' : 'p-6'
       )}
     >
       {topic && (
