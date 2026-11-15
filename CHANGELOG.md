@@ -11,6 +11,7 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-11-15
 
+- **When your own AI key fails, the Cat says why.** It used to say "check your keys" for every failure, even when the key was fine. It now names the provider and what happened: your key refused, the account out of credit, the request too long, the provider having trouble, or no answer in time.
 - **A to-do with a time shows once in the calendar.** Picking one of a to-do's free times put it in the calendar twice: as the entry and again as "Task due" at the same minute. It shows once now. A to-do typed as "Pick up the parcel by Friday" no longer keeps the word "by" at the end of its title.
 - **The message box's buttons are plain icons, and the calendar's Add field shows one frame.** The attach and microphone buttons sat in grey circles next to a plain model button; they now match. The calendar's one-line field drew a second box when tapped; the shared chat package fixes it, and OrangeCat's own patch is gone.
 - **Every bot does the sure things the same way.** The Cat, your own bots and the bots from other bitbaum products now share one step that runs before the model answers: a sum is worked out exactly, the bitcoin price is read from OrangeCat's rate source, and "email me this" goes to your own inbox. Your own bots now also put an entry in your calendar straight away when you let them add entries without asking, and read your calendar, list and mail only where you gave them that. Bots from other products never see your calendar, list or mail.

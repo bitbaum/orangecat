@@ -15,6 +15,7 @@ import { recordCatCompletionSuccess, recordCatCompletionFailure } from './comple
 import { z } from 'zod';
 import { classifyAnswerPrefix } from '@bitbaum/ai-kit';
 import { logger } from '@/utils/logger';
+import { getAIProvider } from '@/data/aiProviders';
 import { apiSuccess } from '@/lib/api/standardResponse';
 import type { AuthenticatedRequest } from '@/lib/api/withAuth';
 import { applyRateLimitHeaders, type RateLimitResult } from '@/lib/rate-limit';
@@ -1004,11 +1005,54 @@ export function allProvidersDownMessage(now: number = Date.now()): string {
  * down" when the real cause was a config bug erodes trust and sends users
  * chasing outages.
  */
+/**
+ * What went wrong with the person's OWN key, in words they can act on.
+ * "Check your keys" was said for every failure, including the ones a key
+ * cannot cause (the provider down, a slow answer, a too-long request): seen
+ * live 2026-11-15 on the owner's xAI key. Only the status class and the
+ * provider's name are used, never the error's own text. Pure.
+ */
+export function ownKeyFailure(err: unknown, providerId: string): string | null {
+  const name = getAIProvider(providerId)?.name ?? providerId;
+  const e = err as { statusCode?: unknown; status?: unknown; name?: unknown; message?: unknown };
+  const code =
+    typeof e?.statusCode === 'number'
+      ? e.statusCode
+      : typeof e?.status === 'number'
+        ? e.status
+        : null;
+  const text = typeof e?.message === 'string' ? e.message : '';
+  if (code === 401 || code === 403) {
+    return `${name} refused your key. Open Settings → AI and check the ${name} key, then try again.`;
+  }
+  if (code === 402) {
+    return `${name} says your account is out of credit. Top it up with ${name}, or pick another model, then try again.`;
+  }
+  if (code === 413 || /context.length|too.many.tokens|maximum context/i.test(text)) {
+    return `The request was too long for ${name}. Try a shorter question, or start a new chat.`;
+  }
+  if (code !== null && code >= 500) {
+    return `${name} is having trouble right now (it answered with an error). Try again in a minute, or pick another model.`;
+  }
+  if (e?.name === 'AbortError' || /timeout|timed out|aborted/i.test(text)) {
+    return `${name} did not answer in time. Try again, or pick a faster model.`;
+  }
+  if (code === 400 || code === 404 || code === 422) {
+    return `${name} turned the request down (it answered ${code}). Try again, or pick another model in the chat.`;
+  }
+  return null;
+}
+
 function streamErrorPayload(
   err: unknown,
   hasByok: boolean,
-  attemptedFallback: boolean
+  attemptedFallback: boolean,
+  activeProvider = ''
 ): { error: string; code: string } {
+  const own = hasByok && !isAiRateLimitError(err) ? ownKeyFailure(err, activeProvider) : null;
+  if (own) {
+    return { error: own, code: attemptedFallback ? 'ALL_PROVIDERS_DOWN' : 'STREAM_ERROR' };
+  }
   if (isAiRateLimitError(err)) {
     return {
       error: hasByok
@@ -1051,7 +1095,7 @@ async function failStreamedTurn(
     { err, attemptedFallback, hasByok, provider: activeProvider, model: activeModel },
     'cat/chat'
   );
-  const errPayload = streamErrorPayload(err, hasByok, attemptedFallback);
+  const errPayload = streamErrorPayload(err, hasByok, attemptedFallback, activeProvider);
   // Persist the turn even though it failed. The success path saves
   // only `if (fullContent)`, so before this a total provider failure
   // threw away the user's own words: they reloaded to an empty thread
