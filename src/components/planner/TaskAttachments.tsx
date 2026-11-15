@@ -18,7 +18,7 @@ export const TASK_ATTACHMENTS_COPY = {
 } as const;
 
 const chip =
-  'inline-flex min-h-9 max-w-[14rem] items-center gap-1.5 rounded-full border border-subtle px-3 text-sm text-fg-secondary hover:bg-surface-raised hover:text-fg-primary';
+  'inline-flex min-h-9 pointer-coarse:min-h-11 max-w-[14rem] items-center gap-1.5 rounded-full border border-subtle px-3 text-sm text-fg-secondary hover:bg-surface-raised hover:text-fg-primary';
 
 export function TaskAttachments({
   title,

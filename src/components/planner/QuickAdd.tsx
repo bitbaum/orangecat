@@ -153,7 +153,7 @@ export function QuickAdd({
           {entry.links.map(url => (
             <li
               key={url}
-              className="inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full border border-subtle px-3 text-sm text-fg-secondary"
+              className="inline-flex min-h-9 pointer-coarse:min-h-11 max-w-full items-center gap-1.5 rounded-full border border-subtle px-3 text-sm text-fg-secondary"
             >
               <Link2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span className="truncate">{new URL(url).hostname.replace(/^www\./, '')}</span>
