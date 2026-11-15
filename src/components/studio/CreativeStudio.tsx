@@ -7,7 +7,8 @@ import { StudioComposer } from './StudioComposer';
 import { StudioTopBar } from './StudioTopBar';
 import { WorkView } from './WorkView';
 import { WorksList } from './WorksList';
-import { EXAMPLE, useCreativeStudio } from './useCreativeStudio';
+import { EXAMPLE } from './morningSketch';
+import { useCreativeStudio } from './useCreativeStudio';
 
 export function CreativeStudio() {
   const studio = useCreativeStudio();
