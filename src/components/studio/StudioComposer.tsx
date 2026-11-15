@@ -1,6 +1,6 @@
 'use client';
 import Button from '@/components/ui/Button';
-import { DictationButton } from '@/components/ui/DictationButton';
+import { Textarea } from '@/components/ui/Textarea';
 import { CREATIVE_FORMS, type CreativeForm } from '@/domain/creative/brief';
 import { EXAMPLE } from './morningSketch';
 import type { CreativeStudioState } from './useCreativeStudio';
@@ -19,25 +19,16 @@ export function StudioComposer({ studio }: { studio: CreativeStudioState }) {
       }}
       className="space-y-6 rounded-2xl border border-default bg-surface-base p-5 sm:p-6"
     >
-      <label className="block font-medium">
-        What does it feel like?
-        <textarea
-          className={STUDIO_INPUT_CLASS}
-          rows={5}
-          maxLength={2000}
-          required
-          minLength={3}
-          value={feeling}
-          onChange={e => setFeeling(e.target.value)}
-          placeholder={EXAMPLE}
-          disabled={busy}
-        />
-      </label>
-      <DictationButton
-        ariaLabel="Say what it feels like"
+      <Textarea
+        label="What does it feel like?"
+        rows={5}
+        maxLength={2000}
+        required
+        minLength={3}
+        value={feeling}
+        onValueChange={setFeeling}
+        placeholder={EXAMPLE}
         disabled={busy}
-        className="-mt-4"
-        onTranscript={t => setFeeling(prev => (prev ? `${prev} ${t}` : t))}
       />
       <fieldset disabled={busy}>
         <legend className="font-medium">Give it a form</legend>
