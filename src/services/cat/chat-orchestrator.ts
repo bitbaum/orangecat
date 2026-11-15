@@ -504,6 +504,12 @@ const IN_CODE_FIRST_WORD_MS = 15_000;
 /** A model link that was still working when the turn was answered in code. */
 class TurnAnsweredInCode extends Error {}
 
+/** The tool step's deadline on a person's own key (the platform's is 25s). */
+const OWN_KEY_TOOL_PHASE_MS = 45_000;
+
+/** How often a working turn tells the browser it is still alive. */
+const ALIVE_EVERY_MS = 15_000;
+
 /** One SSE writer per stream; each call enqueues exactly what it did inline before. */
 interface SseOut {
   controller: ReadableStreamDefaultController;
@@ -554,6 +560,10 @@ async function runStreamingTurn(turn: CatTurn, out: SseOut): Promise<void> {
     streamStarted: false,
   };
   const streamedToolCalls: ToolCallEvent[] = [];
+  // While a slow model thinks, the browser hears nothing and gives up after a
+  // minute of silence (useCatTransport). A small frame every 15s says the
+  // turn is alive; the browser ignores it beyond resetting its clock.
+  const alive = setInterval(() => sendData(out, { alive: true }), ALIVE_EVERY_MS);
   try {
     sendData(out, { model: modelToUse, provider });
 
@@ -595,6 +605,8 @@ async function runStreamingTurn(turn: CatTurn, out: SseOut): Promise<void> {
   } catch (err) {
     await failStreamedTurn(turn, out, state, err, streamedToolCalls);
   } finally {
+    clearInterval(alive);
+    out.muted = true;
     out.controller.close();
   }
 }
@@ -642,6 +654,10 @@ async function runStreamingToolPhase(
     // read-only.
     {
       actorId: turn.actorId,
+      // A person's own model may think longer than the free ones before it
+      // asks for a tool (a reminder on Grok "did not finish" at 25s, live
+      // 2026-11-15); the browser now waits on silence, not on the total.
+      ...(turn.resolved.hasByok ? { timeoutMs: OWN_KEY_TOOL_PHASE_MS } : {}),
       ephemeral: turn.prepared.ephemeral,
       ...(turn.body.currentEntity ? { currentEntity: turn.body.currentEntity } : {}),
       // The active step's own endpoint and key, so a BYOK user's tools

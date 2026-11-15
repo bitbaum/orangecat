@@ -231,7 +231,14 @@ export function useCatTransport({
   const transport: ChatTransport = useCallback(async (turn: ChatTurn): Promise<ChatTurnResult> => {
     const now = live.current;
     const timeout = new AbortController();
-    const timer = setTimeout(() => timeout.abort(), STREAM_TIMEOUT_MS);
+    // A limit on SILENCE, not on the whole answer: every word, tool event or
+    // frame that arrives starts it again. A total limit cut off a slow
+    // thinking model mid-answer at one minute (live, 2026-11-15).
+    let timer = setTimeout(() => timeout.abort(), STREAM_TIMEOUT_MS);
+    const heard = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => timeout.abort(), STREAM_TIMEOUT_MS);
+    };
     // Stop (ChatApp's signal) or the timeout, whichever comes first.
     turn.signal.addEventListener('abort', () => timeout.abort(), { once: true });
     const signal = timeout.signal;
@@ -309,6 +316,7 @@ export function useCatTransport({
             messages: prepared.messages,
             signal,
             onChunk: chunk => {
+              heard();
               text += chunk;
               show();
             },
@@ -317,6 +325,7 @@ export function useCatTransport({
               show();
             },
             onToolCall: event => {
+              heard();
               toolCalls = mergeToolCall(toolCalls, event);
               show();
             },
@@ -377,6 +386,7 @@ export function useCatTransport({
       const extras: CatTurnExtras = { modelUsed: now.model };
       let quickReplies: string[] | undefined;
       await readEventStream(res.body, (json: unknown) => {
+        heard();
         const event = json as {
           content?: string;
           done?: boolean;
