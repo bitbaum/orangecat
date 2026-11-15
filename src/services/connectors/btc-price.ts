@@ -8,6 +8,7 @@
  * number for a price is a guess dressed as a fact.
  */
 import { getRateSnapshot } from '@/services/currency/rateSource.server';
+import { APP_LOCALE } from '@/utils/locale';
 
 /** A plain ask for the bitcoin price, in English or German. Pure. */
 export function asksBtcPrice(message: string): boolean {
@@ -33,7 +34,7 @@ export function btcPriceText(
     return 'The live bitcoin rate could not be read just now. Say so; do not give a number from memory.';
   }
   const parts = ORDER.filter(c => typeof rates[c] === 'number').map(
-    c => `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(rates[c])} ${c}`
+    c => `${new Intl.NumberFormat(APP_LOCALE, { maximumFractionDigits: 0 }).format(rates[c])} ${c}`
   );
   const minutes = Math.max(0, Math.round((now.getTime() - fetchedAt) / 60_000));
   const age = minutes <= 1 ? 'just now' : `${minutes} minutes ago`;
