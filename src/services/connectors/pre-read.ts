@@ -19,6 +19,7 @@
  * Nothing here calls a model.
  */
 
+import { asksBtcPrice, readBtcPrice } from './btc-price';
 import { calculate } from './calc';
 import { dayLabel, formatTime } from '@bitbaum/whenkit';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
@@ -97,7 +98,7 @@ export interface PreRead {
 }
 
 /** Their own things, safe to show back without a model; mail is not. */
-const OWN = new Set(['calendar_read', 'tasks_read', 'calc']);
+const OWN = new Set(['calendar_read', 'tasks_read', 'calc', 'btc_price']);
 
 /**
  * A read as the person should see it: ids gone, "2026-11-20 17:00" as
@@ -158,9 +159,11 @@ export async function preReadForTurn(
   } = {}
 ): Promise<PreRead | null> {
   const intent = connectorIntent(message);
-  // A sum in the message is worked out here, not by the model (calc.ts).
+  // A sum in the message is worked out here, not by the model (calc.ts), and
+  // the bitcoin price comes from OrangeCat's rate source, not memory.
   const sum = calculate(message);
-  if (!intent && !sum) {
+  const price = asksBtcPrice(message);
+  if (!intent && !sum && !price) {
     return null;
   }
   const hands = opts.hands ?? READS;
@@ -195,6 +198,17 @@ export async function preReadForTurn(
       })
     );
   }
+  if (price) {
+    jobs.push(
+      readBtcPrice().then(text => ({
+        handId: 'btc_price',
+        title: 'The bitcoin price, read just now',
+        text,
+        ok: !text.startsWith('The live bitcoin rate could not be read'),
+        outside: false,
+      }))
+    );
+  }
   if (intent?.calendar) {
     run('calendar_read', 'Their calendar', {
       days: intent.calendar.days,
@@ -223,7 +237,13 @@ export async function preReadForTurn(
     plain:
       parts
         .filter(p => p.ok && OWN.has(p.handId))
-        .map(p => readForPerson(p.text.replace(/ Give this number as the result.*$/, '')))
+        .map(p =>
+          readForPerson(
+            p.text
+              .replace(/ Give this number as the result.*$/, '')
+              .replace(/ Use exactly these numbers.*$/, '')
+          )
+        )
         .join('\n\n') || null,
   };
 }
