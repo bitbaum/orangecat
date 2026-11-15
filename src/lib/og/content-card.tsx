@@ -18,25 +18,42 @@ export interface ContentCardProps {
   /** Meta line under the title: date, read time, author. */
   meta: string[];
   tags?: string[];
+  /**
+   * The piece's own picture as a data URL (see `coverForCard`), drawn as the
+   * right-hand panel at COVER_PANEL size. Left out, the text has the card.
+   */
+  image?: string | null;
 }
 
+/** The picture panel of a card with an image: the right 480px, full height. */
+export const COVER_PANEL = { width: 480, height: 630 } as const;
+
 /** Render the 1200×630 share card as an ImageResponse (PNG). */
-export function contentCardResponse({ kicker, title, meta, tags = [] }: ContentCardProps) {
-  // Long headlines must shrink, not overflow the fixed canvas.
-  const titleSize = title.length > 70 ? 48 : title.length > 45 ? 56 : 64;
+export function contentCardResponse({ kicker, title, meta, tags = [], image }: ContentCardProps) {
+  // Long headlines must shrink, not overflow the fixed canvas; beside a
+  // picture the column is narrower, so one step smaller.
+  const base = title.length > 70 ? 48 : title.length > 45 ? 56 : 64;
+  const titleSize = image ? base - 8 : base;
 
   return new ImageResponse(
-    (
+    <div
+      style={{
+        display: 'flex',
+        width: '100%',
+        height: '100%',
+        background: OG_COLOR.surface,
+        fontFamily: 'system-ui, sans-serif',
+        color: OG_COLOR.text,
+      }}
+    >
       <div
         style={{
           display: 'flex',
           flexDirection: 'column',
-          width: '100%',
+          flex: 1,
+          minWidth: 0,
           height: '100%',
-          padding: 64,
-          background: OG_COLOR.surface,
-          fontFamily: 'system-ui, sans-serif',
-          color: OG_COLOR.text,
+          padding: image ? 56 : 64,
         }}
       >
         <div style={{ display: 'flex', flexDirection: 'column', flex: 1, gap: 24 }}>
@@ -89,7 +106,17 @@ export function contentCardResponse({ kicker, title, meta, tags = [] }: ContentC
         </div>
         <BrandFooter wordmark={APP_NAME} tagline={APP_KICKER} />
       </div>
-    ),
+      {image && (
+        // eslint-disable-next-line @next/next/no-img-element -- satori draws <img>; next/image does not exist here
+        <img
+          src={image}
+          alt=""
+          width={COVER_PANEL.width}
+          height={COVER_PANEL.height}
+          style={{ width: COVER_PANEL.width, height: COVER_PANEL.height, objectFit: 'cover' }}
+        />
+      )}
+    </div>,
     { ...OG_SIZE, headers: { 'cache-control': 'public, max-age=3600, s-maxage=3600' } }
   );
 }

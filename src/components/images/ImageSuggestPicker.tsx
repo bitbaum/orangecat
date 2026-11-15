@@ -61,23 +61,26 @@ export default function ImageSuggestPicker({
   title,
   body,
   heading = 'Add an image',
+  ideas,
   onPick,
   onClose,
 }: {
   title: string;
   body: string;
   heading?: string;
+  /** Cat's idea: search phrases (the first searched at once) and a generation prompt. */
+  ideas?: { searchTerms: string[]; prompt: string };
   onPick: (image: StockImage) => void;
   onClose: () => void;
 }) {
-  const [mode, setMode] = useState<PickerMode>(loadSavedMode);
+  const [mode, setMode] = useState<PickerMode>(() => (ideas ? 'search' : loadSavedMode()));
   const [searchStarted, setSearchStarted] = useState(false);
   const [canGenerate, setCanGenerate] = useState<boolean | null>(null);
   const [images, setImages] = useState<StockImage[]>([]);
   const [queries, setQueries] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [manual, setManual] = useState('');
+  const [manual, setManual] = useState(ideas?.searchTerms[0] ?? '');
   const [lastQuery, setLastQuery] = useState<string | undefined>(undefined);
 
   const load = useCallback(
@@ -88,14 +91,16 @@ export default function ImageSuggestPicker({
       try {
         const result = await suggestImages(query ? { query } : { title, body });
         setImages(result.images);
-        setQueries(result.queries);
+        setQueries(
+          query && ideas?.searchTerms.includes(query) ? ideas.searchTerms : result.queries
+        );
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Could not load images. Try again.');
       } finally {
         setLoading(false);
       }
     },
-    [title, body]
+    [title, body, ideas]
   );
   const searchManual = () => {
     if (manual.trim()) {
@@ -108,9 +113,9 @@ export default function ImageSuggestPicker({
   useEffect(() => {
     if (mode === 'search' && !searchStarted) {
       setSearchStarted(true);
-      void load();
+      void load(ideas?.searchTerms[0]);
     }
-  }, [mode, searchStarted, load]);
+  }, [mode, searchStarted, load, ideas]);
 
   // Cached capability probe (generate-client) so the Generate tab can show a
   // key hint up front instead of a dead-end panel.
@@ -171,7 +176,7 @@ export default function ImageSuggestPicker({
       {mode === 'upload' ? (
         <ImageUploadPanel onPick={onPick} />
       ) : mode === 'generate' ? (
-        <ImageGeneratePanel initialPrompt={title || body} onPick={onPick} />
+        <ImageGeneratePanel initialPrompt={ideas?.prompt || title || body} onPick={onPick} />
       ) : (
         <>
           {/* Not a <form>: the picker also sits inside entity forms, where a

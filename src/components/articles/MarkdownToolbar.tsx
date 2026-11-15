@@ -10,6 +10,8 @@ import {
   Quote,
   Link2,
   Code,
+  ImagePlus,
+  BarChart3,
 } from 'lucide-react';
 import type { MarkdownActions } from './useMarkdownTextarea';
 import { cn } from '@/lib/utils';
@@ -22,9 +24,15 @@ import { cn } from '@/lib/utils';
 export default function MarkdownToolbar({
   actions,
   disabled,
+  onImage,
+  onChart,
 }: {
   actions: MarkdownActions;
   disabled?: boolean;
+  /** Open the picture picker (search, generate, upload) for the caret. */
+  onImage?: () => void;
+  /** Put a chart block at the caret: numbers the page draws. */
+  onChart?: () => void;
 }) {
   const btn =
     'flex h-8 w-8 items-center justify-center rounded-md text-fg-secondary transition-colors hover:bg-surface-raised hover:text-fg-primary disabled:cursor-not-allowed disabled:opacity-40';
@@ -33,10 +41,35 @@ export default function MarkdownToolbar({
 
   return (
     <div
-      className="flex flex-wrap items-center gap-0.5 rounded-t-md border border-b-0 border-subtle bg-surface-raised/30 px-1.5 py-1"
+      className="flex items-center gap-0.5 overflow-x-auto overscroll-x-contain rounded-t-md border border-b-0 border-subtle bg-surface-raised/30 px-1.5 py-1 [&>*]:shrink-0"
       role="toolbar"
-      aria-label="Formatting"
+      aria-label="Formatting and media"
     >
+      {onImage && (
+        <button
+          type="button"
+          className={cn(btn)}
+          disabled={disabled}
+          onClick={onImage}
+          title="Picture"
+          aria-label="Insert a picture"
+        >
+          <ImagePlus className="h-4 w-4" />
+        </button>
+      )}
+      {onChart && (
+        <button
+          type="button"
+          className={cn(btn)}
+          disabled={disabled}
+          onClick={onChart}
+          title="Chart"
+          aria-label="Insert a chart"
+        >
+          <BarChart3 className="h-4 w-4" />
+        </button>
+      )}
+      {(onImage || onChart) && <Divider />}
       <button
         type="button"
         className={cn(btn)}

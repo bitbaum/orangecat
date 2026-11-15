@@ -4,11 +4,13 @@
  * Public articles only: getArticleBySlug already gates non-public articles to
  * their author, and an anonymous previewer bot carries no session — so private
  * drafts 404 here by construction. Node.js runtime for parity with the blog
- * card (shared renderer).
+ * card (shared renderer). The cover, when there is one, is the card's picture
+ * panel beside the title; a cover that cannot be fetched leaves the text card.
  */
 
 import { getArticleBySlug } from '@/services/articles/get-article';
-import { contentCardResponse } from '@/lib/og/content-card';
+import { COVER_PANEL, contentCardResponse } from '@/lib/og/content-card';
+import { coverForCard } from '@/lib/og/cover-image';
 import { APP_LOCALE } from '@/utils/locale';
 
 export const contentType = 'image/png';
@@ -35,5 +37,6 @@ export async function GET(_req: Request, { params }: RouteContext) {
     kicker: 'Article',
     title: article.title,
     meta: [date, `${article.readingTime} min read`, article.author.name],
+    image: await coverForCard(article.coverImage, COVER_PANEL),
   });
 }

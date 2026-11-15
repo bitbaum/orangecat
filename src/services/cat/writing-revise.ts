@@ -37,6 +37,8 @@ const ACTION_INSTRUCTIONS: Record<Exclude<ReviseAction, 'tone' | 'outline'>, str
     'Expand this text with more depth — add a concrete detail, example, or consequence that follows from what is already there. Do not pad with filler or fabricate facts.',
   grammar:
     'Fix ONLY grammar, spelling, and punctuation. Do not rephrase, restructure, or change word choice beyond what correctness requires.',
+  clarify:
+    'Make this text easier to follow for a reader who does not know the subject: plainer words, one idea per sentence, the point of each paragraph first. Keep every claim, fact and the author’s voice; do not add new information.',
 };
 
 const REVISE_SYSTEM_PREAMBLE = `You are the writing companion inside OrangeCat, editing a long-form article the user is writing. You transform the user's OWN text — you never lecture, never add meta-commentary, never wrap the result in quotes or code fences. Return only the revised prose as Markdown.`;

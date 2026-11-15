@@ -4,12 +4,17 @@ import { useState, type RefObject } from 'react';
 import Button from '@/components/ui/Button';
 import AiWriterPanel from './AiWriterPanel';
 import ArticleAiControls from './ArticleAiControls';
+import ArticleSuggestion from './ArticleSuggestion';
+import ArticleMediaIdea from './ArticleMediaIdea';
 import { useArticleAi } from './useArticleAi';
+import type { ArticleMediaPlan } from '@/services/cat/writing-types';
 
 type Props = Parameters<typeof useArticleAi>[0] & {
   disabled: boolean;
   bodyRef: RefObject<HTMLTextAreaElement | null>;
   onInsertImage: () => void;
+  /** Open the image picker seeded with Cat's idea: for the cover, or at a spot in the text. */
+  onFindPicture: (target: 'cover' | 'inline', plan: ArticleMediaPlan) => void;
 };
 
 /** Mounted once per draft: one entry point, request state and safe Undo. */
@@ -17,13 +22,13 @@ export default function ArticleWritingTools({
   disabled,
   bodyRef,
   onInsertImage,
+  onFindPicture,
   ...params
 }: Props) {
   const [open, setOpen] = useState(false);
   const ai = useArticleAi({
     ...params,
     onApplied: () => {
-      setOpen(false);
       params.onApplied?.();
       requestAnimationFrame(() => {
         bodyRef.current?.focus({ preventScroll: true });
@@ -68,12 +73,31 @@ export default function ArticleWritingTools({
           {ai.error}
         </p>
       )}
+      {ai.proposal && (
+        <ArticleSuggestion
+          key={ai.proposal.suggestion.id}
+          proposal={ai.proposal}
+          onAccept={ai.acceptProposal}
+          onReject={ai.rejectProposal}
+          disabled={disabled}
+        />
+      )}
+      {ai.mediaPlan && !ai.proposal && (
+        <ArticleMediaIdea
+          plan={ai.mediaPlan}
+          onFind={target => {
+            onFindPicture(target, ai.mediaPlan!);
+            ai.dismissMediaPlan();
+          }}
+          onDismiss={ai.dismissMediaPlan}
+        />
+      )}
       {ai.canUndo && (
         <div
           role="status"
           className="flex items-center justify-between gap-2 text-sm text-fg-secondary"
         >
-          <span>Cat updated this draft.</span>
+          <span>You used Cat’s suggestion.</span>
           <Button type="button" variant="ghost" onClick={ai.undoChange}>
             Undo
           </Button>

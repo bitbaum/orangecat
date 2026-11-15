@@ -44,6 +44,9 @@ importers:
       '@bitbaum/bip-kit':
         specifier: ^0.9.1
         version: 0.9.1(katex@0.18.11)(mermaid@11.17.2)(react@19.3.1)(shiki@4.4.3)
+      '@bitbaum/chartkit':
+        specifier: ^0.8.0
+        version: 0.8.0(react@19.3.1)
       '@bitbaum/chatkit':
         specifier: ^0.36.0
         version: 0.36.0(react@19.3.1)
@@ -614,6 +617,12 @@ packages:
         optional: true
       shiki:
         optional: true
+
+  '@bitbaum/chartkit@0.8.0':
+    resolution: {integrity: sha512-dAuIGmpmHpHf+EsFOsJPyQlL5LFpp/dIQCiPIk2jWD6JjTT7LDGGUT1L/X5SNXz/lFMfYcnyxdig9Go3iaQaSQ==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      react: '>=18'
 
   '@bitbaum/chatkit@0.36.0':
     resolution: {integrity: sha512-7NjVRdLvzVXiH7FIbQ1raD3gGPv4dcqIktH1OzP3cG2HA3YOA7jqIiHKKcqvqnNICMQmHQ4ad0qc6TdRHZWVpg==}
@@ -7043,6 +7052,10 @@ snapshots:
       katex: 0.18.11
       mermaid: 11.17.2
       shiki: 4.4.3
+
+  '@bitbaum/chartkit@0.8.0(react@19.3.1)':
+    dependencies:
+      react: 19.3.1
 
   '@bitbaum/chatkit@0.36.0(react@19.3.1)':
     dependencies:
