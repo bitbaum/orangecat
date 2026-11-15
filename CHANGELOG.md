@@ -11,6 +11,7 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-11-15
 
+- **Your Cat can move an entry in your calendar.** Ask it to move the dentist to Tuesday at 10 and it changes the time, keeping how long the entry lasts unless you say otherwise; it can also change the entry's title or place. Before, it could only add or remove one. An entry from a linked calendar, Google, a booking or an event is not moved here: the Cat says where to change it instead.
 - **Forward a message, pin a conversation, mute one.** Long-press a message and tap Forward to send a copy to up to five of your conversations; it arrives marked "Forwarded", and its photos and files are not stored again. In a conversation's menu (⋯), Pin keeps it at the top of your list and Mute takes it out of the unread count in the navigation; only you see either. {#messenger-forward}
   - Opening a conversation no longer drops a message from two ticks back to one.
 - **A to-do with a time shows once in the calendar.** Picking one of a to-do's free times put it in the calendar twice: as the entry and again as "Task due" at the same minute. It shows once now. A to-do typed as "Pick up the parcel by Friday" no longer keeps the word "by" at the end of its title.
