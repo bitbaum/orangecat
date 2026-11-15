@@ -35,7 +35,7 @@ import {
 } from './server/attachments';
 
 /** What a message of only files is called in the conversation list. */
-const ATTACHMENT_PREVIEW_LABELS = {
+export const ATTACHMENT_PREVIEW_LABELS = {
   you: '',
   photo: 'Photo',
   photos: '{n} photos',
@@ -56,6 +56,9 @@ type ParticipantRow = {
   role: string;
   joined_at: string;
   last_read_at: string | null;
+  last_delivered_at: string | null;
+  pinned_at: string | null;
+  muted: boolean | null;
   is_active: boolean;
   profiles: { username: string | null; name: string | null; avatar_url: string | null } | null;
 };
@@ -70,6 +73,7 @@ export interface ConversationContext {
     role: string;
     joined_at: string;
     last_read_at: string | null;
+    last_delivered_at: string | null;
     is_active: boolean;
     /** The Cat or a bot's seat: drawn as an agent, never as a person. */
     is_agent: boolean;
@@ -77,6 +81,9 @@ export interface ConversationContext {
     agent_price_btc?: number;
   }>;
   unreadCount: number;
+  /** The viewer's own pin and mute. */
+  pinned: boolean;
+  muted: boolean;
 }
 
 /**
@@ -93,7 +100,7 @@ export async function fetchConversationContext(
     admin
       .from(DATABASE_TABLES.CONVERSATION_PARTICIPANTS)
       .select(
-        'user_id, role, joined_at, last_read_at, is_active, profiles:user_id (id, username, name, avatar_url)'
+        'user_id, role, joined_at, last_read_at, last_delivered_at, pinned_at, muted, is_active, profiles:user_id (id, username, name, avatar_url)'
       )
       .eq('conversation_id', conversationId),
   ]);
@@ -119,10 +126,12 @@ export async function fetchConversationContext(
     role: p.role,
     joined_at: p.joined_at,
     last_read_at: p.last_read_at,
+    last_delivered_at: p.last_delivered_at ?? null,
     is_active: p.is_active,
     is_agent: isCatUsername(p.profiles?.username) || seats.has(p.user_id),
     ...(prices.has(p.user_id) ? { agent_price_btc: prices.get(p.user_id) } : {}),
   }));
+  const viewerRow = rows.find(p => p.user_id === userId);
 
   const userParticipant = formattedParticipants.find(p => p.user_id === userId);
   let unreadCount = 0;
@@ -141,6 +150,8 @@ export async function fetchConversationContext(
     conversation: convResult.data as Record<string, unknown>,
     formattedParticipants,
     unreadCount,
+    pinned: Boolean(viewerRow?.pinned_at),
+    muted: Boolean(viewerRow?.muted),
   };
 }
 
@@ -238,6 +249,8 @@ export async function loadConversationMessages(
         ...ctx.conversation,
         participants: ctx.formattedParticipants,
         unread_count: ctx.unreadCount,
+        pinned: ctx.pinned,
+        muted: ctx.muted,
       },
       messages,
       pagination,

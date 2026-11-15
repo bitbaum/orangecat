@@ -21,7 +21,14 @@ export const REPLY_EXCERPT_MAX = 140;
  *  own values under these keys are dropped before the row is written. */
 export const REPLY_KEY = 'reply_to';
 export const PAYMENT_REQUEST_KEY = 'payment_request_id';
-export const SERVER_METADATA_KEYS = [REPLY_KEY, PAYMENT_REQUEST_KEY, 'client_id'] as const;
+/** A copy sent on from another conversation (./forward.ts). */
+export const FORWARDED_KEY = 'forwarded';
+export const SERVER_METADATA_KEYS = [
+  REPLY_KEY,
+  PAYMENT_REQUEST_KEY,
+  'client_id',
+  FORWARDED_KEY,
+] as const;
 
 /** A client's metadata without the keys only the server may write. */
 export function withoutServerKeys(

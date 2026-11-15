@@ -115,6 +115,7 @@ export function toMessengerMessage(message: Message, viewerId?: string): Messeng
     createdAt: message.created_at,
     editedAt: message.edited_at,
     ...(typeof clientId === 'string' && clientId ? { clientId } : {}),
+    ...(meta.forwarded === true ? { forwarded: true } : {}),
     // The Cat answers FOR the person who tagged it; the thread says so.
     ...(typeof requestedBy === 'string' && requestedBy ? { onBehalfOf: requestedBy } : {}),
     ...(message.attachments && message.attachments.length > 0
@@ -190,6 +191,8 @@ export function toMessengerConversation(conversation: Conversation): MessengerCo
         }
       : null,
     unread: conversation.unread_count ?? 0,
+    ...(conversation.pinned ? { pinned: true } : {}),
+    ...(conversation.muted ? { muted: true } : {}),
   };
 }
 
