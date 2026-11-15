@@ -5,9 +5,14 @@
  */
 
 const llm = vi.hoisted(() => ({ call: vi.fn() }));
-vi.mock('@/services/cat/platform-llm', () => ({
-  callPlatformJson: llm.call,
-  parseJsonLoose: (raw: string) => JSON.parse(raw),
+vi.mock('@/services/mentions/cat-think', () => ({
+  catThinks: (_admin: unknown, p: { systemPrompt: string; prompt: string }) =>
+    llm.call(p.systemPrompt, p.prompt),
+}));
+vi.mock('@/features/messaging/server/attachment-media', () => ({
+  mediaForAgent: async () => ({ images: [], notes: new Map(), unheard: [], spoken: new Map() }),
+  unheardWords: () => 'unheard',
+  withMediaNote: (content: string | null) => content ?? '',
 }));
 const written = vi.hoisted(() => ({ write: vi.fn() }));
 vi.mock('@/features/messaging/server/write-message', () => ({ writeMessage: written.write }));
@@ -69,7 +74,7 @@ function admin(members: string[]) {
 }
 
 beforeEach(() => {
-  llm.call.mockReset().mockResolvedValue('{"reply":"Hello."}');
+  llm.call.mockReset().mockResolvedValue({ reply: 'Hello.' });
   written.write.mockReset().mockResolvedValue('m-reply');
 });
 

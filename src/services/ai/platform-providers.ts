@@ -150,6 +150,23 @@ export interface PlatformCompletion {
 }
 
 /** Every link in the chain failed. `failures` says how, in chain order. */
+/** Does any turn carry an image part? */
+export function carriesImages(
+  messages: ReadonlyArray<{ content: string | ContentPart[] }>
+): boolean {
+  return messages.some(
+    m => Array.isArray(m.content) && m.content.some(part => part.type === 'image_url')
+  );
+}
+
+/** A turn with a photo, and no model on the free tier that can see it. */
+export class NoModelSeesImages extends Error {
+  constructor() {
+    super('No model on the shared pool can see images');
+    this.name = 'NoModelSeesImages';
+  }
+}
+
 export class PlatformChainExhausted extends Error {
   constructor(
     public readonly failures: Array<{ provider: string; model: string; error: unknown }>
@@ -222,8 +239,17 @@ export async function completeOnPlatform(
     ? [{ role: 'system' as const, content: request.systemPrompt }, ...request.messages]
     : request.messages;
 
+  // A turn carrying a photo skips the links declared blind, as the Cat's own
+  // chat does (cat/provider-resolver.ts): a model that cannot see answers the
+  // words around a picture fluently, about nothing. Bots on the free tier
+  // went to a blind link first until 2026-11-15.
+  const walk = carriesImages(request.messages) ? chain.filter(p => p.seesImages !== 'no') : chain;
+  if (walk.length === 0 && chain.length > 0) {
+    throw new NoModelSeesImages();
+  }
+
   const failures: Array<{ provider: string; model: string; error: unknown }> = [];
-  for (const provider of chain) {
+  for (const provider of walk) {
     try {
       const result = await provider.aiService.chatCompletion({
         model: provider.defaultModel,
