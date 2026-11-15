@@ -57,8 +57,35 @@ module.exports = async () => {
       const emailInput = page.locator('input[type="email"]:visible').first();
       await emailInput.waitFor({ state: 'visible', timeout: 15000 });
 
-      await emailInput.fill(email);
-      await page.locator('input[type="password"]:visible').first().fill(password);
+      // The form is server-drawn and then taken over by React. Words typed
+      // before that moment are wiped when it takes over, and the form was
+      // then sent with an empty address ("Enter your email address.", no
+      // sign-in call at all): all three attempts of 15 Nov 2026 16:20 UTC.
+      // So: type, wait a beat, and type again until both fields have kept
+      // what was typed.
+      // React marks the nodes it has taken over; wait for that mark first.
+      await page
+        .waitForFunction(
+          () =>
+            [...document.querySelectorAll('input[type="email"]')].some(el =>
+              Object.keys(el).some(key => key.startsWith('__reactProps'))
+            ),
+          null,
+          { timeout: 20000 }
+        )
+        .catch(() => undefined);
+      const passwordInput = page.locator('input[type="password"]:visible').first();
+      for (let i = 0; i < 20; i++) {
+        await emailInput.fill(email);
+        await passwordInput.fill(password);
+        await page.waitForTimeout(500);
+        const kept =
+          (await emailInput.inputValue()) === email &&
+          (await passwordInput.inputValue()) === password;
+        if (kept && i > 0) {
+          break;
+        }
+      }
       await page.locator('form button[type="submit"]:visible').first().click();
 
       // Wait for a successful redirect to an authenticated route
