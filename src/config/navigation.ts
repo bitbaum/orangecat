@@ -45,6 +45,7 @@ import {
   CalendarDays,
   UserPlus,
   Landmark,
+  Sparkles,
 } from 'lucide-react';
 import { ECOSYSTEM, ECOSYSTEM_PILLARS } from './ecosystem';
 import { SOURCE_REPO_URL } from './brand';
@@ -457,6 +458,16 @@ const simplifiedSections: NavSection[] = [
         icon: CalendarDays,
         description: 'Your days, and the calendars you linked',
         requiresAuth: true,
+      },
+      {
+        // The Studio: turn a feeling or a scene into music, writing or art
+        // direction. It only had a tile inside Create, so people who had
+        // used it could not find their way back. Top level, after Calendar.
+        name: 'Studio',
+        href: ROUTES.STUDIO,
+        icon: Sparkles,
+        description: 'Make music, writing and art from a feeling',
+        requiresAuth: false,
       },
       {
         // Everything the person made or joined, one list. Replaces the four
