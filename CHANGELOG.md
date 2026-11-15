@@ -12,6 +12,7 @@ to the map, sub-bullets stay here for the human reader.
 ## 2026-11-15
 
 - **When your own AI key fails, the Cat says why.** It used to say "check your keys" for every failure, even when the key was fine. It now names the provider and what happened: your key refused, the account out of credit, the request too long, the provider having trouble, or no answer in time.
+- **The Cat answers about your calendar like an assistant, not a reader.** Your week now comes as a short list by day, then only what needs your attention: an entry at a strange hour, two things at once, or something far from where you live that is likely from a calendar you subscribed to. It ends on something useful it can do, not on what it can't. The Cat and your bots now learn memories only from what you say, never from your calendar or mail (a subscribed hiking group in California had become "you"). Asking to translate a sentence that mentions a meeting no longer opens your calendar.
 - **Forward a message, pin a conversation, mute one.** Long-press a message and tap Forward to send a copy to up to five of your conversations; it arrives marked "Forwarded", and its photos and files are not stored again. In a conversation's menu (⋯), Pin keeps it at the top of your list and Mute takes it out of the unread count in the navigation; only you see either. {#messenger-forward}
   - Opening a conversation no longer drops a message from two ticks back to one.
 - **A to-do with a time shows once in the calendar.** Picking one of a to-do's free times put it in the calendar twice: as the entry and again as "Task due" at the same minute. It shows once now. A to-do typed as "Pick up the parcel by Friday" no longer keeps the word "by" at the end of its title.
@@ -50,6 +51,8 @@ to the map, sub-bullets stay here for the human reader.
 - **A to-do gets a time in one tap.** Tap a to-do's day and OrangeCat offers the next times that are free in your calendar before its deadline ("Tomorrow 8:00 AM"); one tap puts it in your calendar and moves it to that day in the list. Picking just a day still works. {#planner-todo-to-time}
 - **The bitcoin price is the real one.** Asked what bitcoin is worth, the Cat and your bots now give OrangeCat's live rate (CHF, EUR, USD), with its source and age, instead of a number from memory.
 - **Booking a service shows only the times that are free.** Pick a day and you see the start times the provider really has open, in their time zone; a full day says so. Before, every time inside opening hours was shown and a taken one was corrected after you tapped it.
+- **Sign-in keeps what you type, however early you start.** On a slow connection the email and password typed before the page had finished loading were wiped, and the form answered "Enter your email address." They are now kept.
+- **Hand a task to a bot from the calendar too.** A task shown on a day in your calendar offers your bots, the same as on the to-do list; what the bot reports shows on the list.
 
 ## 2026-11-14
 
