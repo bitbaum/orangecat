@@ -40,7 +40,7 @@ const ATTACHMENT_PREVIEW_LABELS = {
   photo: 'Photo',
   photos: '{n} photos',
   video: 'Video',
-  audio: 'Audio',
+  audio: 'Voice message',
   file: 'File',
   attachments: '{n} attachments',
   empty: '',

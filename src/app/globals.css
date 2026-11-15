@@ -1984,6 +1984,12 @@ body:has(.oc-messages) {
  */
 /* `*:focus-visible` draws a ring on the message field, a box inside the box
    that is already the composer. The composer's own border shows the focus. */
+/* In-app actions are monochrome; orange is Bitcoin's. Send, the voice
+   button and the Messenger's own primary buttons were the package's orange. */
+.ck-msgr {
+  --ck-accent: hsl(var(--text-primary));
+  --ck-on-accent: hsl(var(--text-inverted));
+}
 .ck-msgr .ck-input,
 .ck-msgr .ck-input:focus-visible {
   box-shadow: none;
