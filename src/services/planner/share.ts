@@ -4,8 +4,10 @@
  *
  * The secret is the only key, so it is long (32 random bytes) and the person
  * can turn the link off (the row goes) or make a new one (the old stops).
- * The feed holds their own entries only: not tasks, not what was read from
- * Google or a linked calendar, which already live where they came from.
+ * The feed holds their own entries, and the bookings and events they are
+ * committed to in OrangeCat, so the phone shows someone is coming. Not tasks,
+ * and not what was read from Google or a linked calendar, which already live
+ * where they came from.
  */
 
 import { todayIn } from '@bitbaum/whenkit';
@@ -16,6 +18,7 @@ import { DATABASE_TABLES } from '@/config/database-tables';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { fromTable } from '@/lib/supabase/untyped';
 import { getBotSettings } from '@/services/companions/rules';
+import { readCommitments } from './commitments';
 import { writeCalendarFile, type FeedEvent } from './ics-write';
 
 const TOKEN = /^[A-Za-z0-9_-]{40,64}$/;
@@ -96,7 +99,8 @@ interface EntryRow {
 export async function feedForToken(
   admin: AnySupabaseClient,
   token: string,
-  now: Date = new Date()
+  now: Date = new Date(),
+  commitments: typeof readCommitments = readCommitments
 ): Promise<string | null> {
   if (!isShareToken(token)) {
     return null;
@@ -129,6 +133,26 @@ export async function feedForToken(
     notes: e.notes,
     updatedAt: e.updated_at,
   }));
+  const committed = await commitments(
+    userId,
+    new Date(now.getTime() - PAST_DAYS * 86_400_000),
+    new Date(now.getTime() + AHEAD_DAYS * 86_400_000)
+  ).catch(() => []);
+  for (const c of committed) {
+    events.push({
+      // Its page is its identity: the same booking keeps one UID across reads.
+      uid: (c.href ?? `${c.source}-${c.start}`).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-/, ''),
+      title: c.title,
+      start: c.start,
+      end: c.end ?? null,
+      allDay: c.allDay,
+      location: c.location ?? null,
+      notes: c.href ? new URL(c.href, SITE_URL).toString() : null,
+      // No edit time is read for these; a fixed stamp keeps the file the
+      // same from one fetch to the next when nothing changed.
+      updatedAt: c.start.length === 10 ? `${c.start}T00:00:00.000Z` : c.start,
+    });
+  }
   return writeCalendarFile('OrangeCat', events);
 }
 

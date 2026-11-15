@@ -12,7 +12,10 @@ export function PeriodNav({
   onPrevious,
   onToday,
   onNext,
+  away,
 }: {
+  /** The view has left today: the way back stands out. */
+  away: boolean;
   onPrevious: () => void;
   onToday: () => void;
   onNext: () => void;
@@ -30,7 +33,12 @@ export function PeriodNav({
       <button
         type="button"
         onClick={onToday}
-        className="min-h-11 rounded-full border border-default px-3 text-sm text-fg-primary hover:bg-surface-raised"
+        aria-current={away ? undefined : 'date'}
+        className={`min-h-11 rounded-full border px-4 text-sm ${
+          away
+            ? 'border-fg-primary bg-surface-raised font-medium text-fg-primary'
+            : 'border-default text-fg-primary hover:bg-surface-raised'
+        }`}
       >
         {CALENDAR_COPY.today}
       </button>
