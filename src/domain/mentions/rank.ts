@@ -57,6 +57,8 @@ export interface MentionSuggestion {
    * Only the Messenger offers these; `assistantId` is what the send carries.
    */
   bot?: { assistantId: string; whose: 'own' | 'public' };
+  /** An agent already in the conversation (a bot's seat): drawn as a bot. */
+  isAgent?: boolean;
 }
 
 /** How many rows the menu shows. Enough to choose from, few enough to scan. */

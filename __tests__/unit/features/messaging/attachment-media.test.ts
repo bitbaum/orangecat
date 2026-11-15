@@ -125,3 +125,21 @@ describe('a bot picked from the @ menu', () => {
     expect(calledIn(picked, 'ask @Ada, then @LegalEagle')).toEqual(['a1', 'a2']);
   });
 });
+
+describe('the @ menu in a conversation', () => {
+  it('offers its members, never the viewer or the Cat, a bot by its name', async () => {
+    const { memberSuggestions } = await import('@/features/messaging/lib/named-bots');
+    const members = [
+      { user_id: 'me', username: 'me', name: 'Me', avatar_url: null },
+      { user_id: 'h', username: 'harrison', name: 'Harrison', avatar_url: null },
+      { user_id: 'c', username: 'cat', name: 'Cat', avatar_url: null, is_agent: true },
+      { user_id: 's', username: 'seat_abc', name: 'Legal Eagle', avatar_url: null, is_agent: true },
+      { user_id: 'gone', username: 'gone', name: 'Gone', avatar_url: null, is_active: false },
+    ];
+    const isCat = (u: string | null) => u === 'cat';
+    const all = memberSuggestions(members, 'me', '', isCat);
+    expect(all.map(r => r.username)).toEqual(['harrison', 'LegalEagle']);
+    expect(all[1].isAgent).toBe(true);
+    expect(memberSuggestions(members, 'me', 'leg', isCat).map(r => r.id)).toEqual(['s']);
+  });
+});

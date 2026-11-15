@@ -10,7 +10,9 @@
  */
 
 import { parseMentions } from '@/services/companions/rooms/mentions';
+import { handleOf } from '@/services/companions/rooms/mentions';
 import type { RoomMember } from '@/services/companions/rooms/types';
+import type { MentionSuggestion } from '@/domain/mentions/rank';
 
 /** How many bots one message can call on. Every answer is a model call. */
 export const MAX_BOTS_PER_MESSAGE = 3;
@@ -83,4 +85,51 @@ export function calledIn(picked: ReadonlyMap<string, string>, body: string): str
     }
   }
   return ids.slice(0, MAX_BOTS_PER_MESSAGE);
+}
+
+/**
+ * The members of a conversation the @ menu offers for what was typed: never
+ * the viewer, never the Cat (it has its own row), a bot by its name as it is
+ * named in a message. Pure.
+ */
+export function memberSuggestions(
+  members: ReadonlyArray<{
+    user_id: string;
+    username: string | null;
+    name: string | null;
+    avatar_url: string | null;
+    is_active?: boolean;
+    is_agent?: boolean;
+  }>,
+  viewerId: string,
+  query: string,
+  isCat: (username: string | null) => boolean
+): MentionSuggestion[] {
+  const asked = query.trim().toLowerCase();
+  const rows: MentionSuggestion[] = [];
+  for (const m of members) {
+    if (m.user_id === viewerId || m.is_active === false || isCat(m.username)) {
+      continue;
+    }
+    const name = m.name?.trim() || m.username || '';
+    // A bot's seat has a hidden handle; it is named by its name (namedBots).
+    const username = m.is_agent ? handleOf(name) : (m.username ?? '');
+    if (!username) {
+      continue;
+    }
+    const hay = `${name} ${username}`.toLowerCase();
+    if (asked && !hay.includes(asked)) {
+      continue;
+    }
+    rows.push({
+      id: m.user_id,
+      username,
+      name: name || username,
+      avatarUrl: m.avatar_url,
+      isCat: false,
+      isAnonymous: !m.name?.trim(),
+      isAgent: m.is_agent === true,
+    });
+  }
+  return rows;
 }

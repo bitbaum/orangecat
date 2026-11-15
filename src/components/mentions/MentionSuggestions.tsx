@@ -101,7 +101,7 @@ export default function MentionSuggestions({
                   AI
                 </span>
               )}
-              {item.bot && (
+              {(item.bot || item.isAgent) && (
                 <span className="flex-shrink-0 rounded-sm border border-subtle px-1.5 py-0.5 text-xs font-medium text-fg-secondary">
                   Bot
                 </span>
