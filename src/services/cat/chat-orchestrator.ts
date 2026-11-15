@@ -488,15 +488,34 @@ interface StreamState {
    * been sent to the user yet.
    */
   streamStarted: boolean;
+  /** The answer done in code was given; a model still working is ignored. */
+  cutOff?: boolean;
 }
+
+/**
+ * How long a turn whose answer is already done in code (a sum, the bitcoin
+ * price, a calendar write or read) waits for a model's first word before it
+ * gives that answer itself. Live, 2026-11-15: "what's the bitcoin price" sat
+ * 45s on a slow free model with the price already read, and the browser gave
+ * up at 60s with "Response timed out".
+ */
+const IN_CODE_FIRST_WORD_MS = 15_000;
+
+/** A model link that was still working when the turn was answered in code. */
+class TurnAnsweredInCode extends Error {}
 
 /** One SSE writer per stream; each call enqueues exactly what it did inline before. */
 interface SseOut {
   controller: ReadableStreamDefaultController;
   encoder: TextEncoder;
+  /** Set once the turn is answered and closed: a late model writes nothing. */
+  muted?: boolean;
 }
 
 function sendData(out: SseOut, payload: unknown): void {
+  if (out.muted) {
+    return;
+  }
   out.controller.enqueue(out.encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
 }
 
@@ -542,9 +561,36 @@ async function runStreamingTurn(turn: CatTurn, out: SseOut): Promise<void> {
     // tool results. A live-data lookup must ground the answer just as a page
     // does, or the repair can erase a correct answer as "Not in your data."
     const webEvidence: string[] = [];
-    const messages = await runStreamingToolPhase(turn, out, streamedToolCalls, webEvidence);
-
-    await walkStreamingChain(turn, out, state, messages, webEvidence);
+    const work = (async () => {
+      const messages = await runStreamingToolPhase(turn, out, streamedToolCalls, webEvidence);
+      await walkStreamingChain(turn, out, state, messages, webEvidence);
+    })();
+    const inCode = turn.doneInCode;
+    const slow = inCode
+      ? await Promise.race([
+          work.then(() => false),
+          new Promise<boolean>(resolve =>
+            setTimeout(() => resolve(!state.streamStarted), IN_CODE_FIRST_WORD_MS)
+          ),
+        ])
+      : false;
+    if (slow && inCode && !state.streamStarted) {
+      // The answer is in hand; a model that has not said a word in 15s does
+      // not hold it back. It is left to finish into nothing.
+      state.cutOff = true;
+      work.catch(() => undefined);
+      logger.warn(
+        'Cat chat: no first word in time, answered in code',
+        { provider: state.activeProvider, model: state.activeModel },
+        'cat/chat'
+      );
+      state.fullContent = inCode;
+      sendData(out, { content: inCode });
+      await emitDone(turn, out, state, webEvidence);
+      out.muted = true;
+    } else {
+      await work;
+    }
     await settleStreamedTurn(turn, state, streamedToolCalls);
   } catch (err) {
     await failStreamedTurn(turn, out, state, err, streamedToolCalls);
@@ -736,6 +782,9 @@ async function consumeStream(
     if (chunk.usage) {
       state.usage = chunk.usage;
     }
+    if (state.cutOff) {
+      throw new TurnAnsweredInCode();
+    }
     if (chunk.content) {
       let content = chunk.content;
       if (!state.streamStarted) {
@@ -845,7 +894,7 @@ async function walkStreamingChain(
     }
   }
   let fallbackIndex = 0;
-  while (lastErr && !state.streamStarted && fallbackIndex < fallbacks.length) {
+  while (lastErr && !state.streamStarted && !state.cutOff && fallbackIndex < fallbacks.length) {
     state.attemptedFallback = true;
     const reason = isAiRateLimitError(lastErr) ? 'rate_limit' : 'provider_error';
     markFailedLink(state.activeIsPlatform, state.activeProvider, state.activeModel, lastErr);
@@ -882,6 +931,9 @@ async function walkStreamingChain(
     } catch (nextErr) {
       lastErr = nextErr;
     }
+  }
+  if (state.cutOff) {
+    return;
   }
   if (lastErr) {
     markFailedLink(state.activeIsPlatform, state.activeProvider, state.activeModel, lastErr);
