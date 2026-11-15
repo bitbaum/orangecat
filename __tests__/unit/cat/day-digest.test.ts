@@ -80,3 +80,20 @@ describe('Your day, the morning message', () => {
     });
   });
 });
+
+describe('Your day as the Cat’s message in Messages', () => {
+  it('reads as a message that can be answered', async () => {
+    const { dayDigestMessage } = await import('@/services/cat/day-digest');
+    const d = composeDayDigest([entry('Dentist', '2026-11-16T08:00:00.000Z')], [], zone, today)!;
+    expect(dayDigestMessage(d, 'https://orangecat.ch/')).toBe(
+      [
+        d.title,
+        '',
+        '9:00 AM Dentist',
+        '',
+        'Your calendar: https://orangecat.ch/dashboard/calendar',
+        'Reply here to change anything.',
+      ].join('\n')
+    );
+  });
+});
