@@ -97,7 +97,7 @@ export function displayName(name: string): string {
   return (base || 'file').slice(0, 200);
 }
 
-async function isActiveParticipant(
+export async function isActiveParticipant(
   admin: SupabaseClient,
   conversationId: string,
   userId: string

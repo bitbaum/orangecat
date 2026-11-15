@@ -28,6 +28,8 @@ export interface NoteMentionInput {
   messageId: string;
   senderId: string;
   content: string;
+  /** The message carries files: a photo or a voice note to the Cat alone is for it too. */
+  hasMedia?: boolean;
 }
 
 /**
@@ -44,8 +46,9 @@ export async function noteCatMention(
   input: NoteMentionInput
 ): Promise<boolean> {
   try {
-    // A message of only files has no question in it.
-    if (!input.content.trim()) {
+    // A message of only files is for the Cat only where every message is:
+    // alone with it (a voice note spoken to it, a photo shown to it).
+    if (!input.content.trim() && !input.hasMedia) {
       return false;
     }
 

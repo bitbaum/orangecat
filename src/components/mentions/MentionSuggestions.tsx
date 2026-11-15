@@ -101,6 +101,11 @@ export default function MentionSuggestions({
                   AI
                 </span>
               )}
+              {(item.bot || item.isAgent) && (
+                <span className="flex-shrink-0 rounded-sm border border-subtle px-1.5 py-0.5 text-xs font-medium text-fg-secondary">
+                  Bot
+                </span>
+              )}
             </span>
             {/* For a named profile the handle is always shown, including for the
                 Cat: the point of the menu is that you learn `@cat` exists and
@@ -109,6 +114,7 @@ export default function MentionSuggestions({
               <span className="block truncate text-xs text-fg-tertiary">
                 @{item.username}
                 {item.isCat && ' · ask about this thread'}
+                {item.bot && (item.bot.whose === 'own' ? ' · yours' : ' · public')}
               </span>
             )}
           </span>

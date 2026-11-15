@@ -16,7 +16,11 @@ import { logger } from '@/utils/logger';
 import { createOpenRouterServiceWithByok, type OpenRouterMessage } from './openrouter';
 import { DEFAULT_FREE_MODEL_ID, getModelMetadata } from '@/config/ai-models';
 import { createAutoRouter } from '@/services/ai/auto-router';
-import { completeOnPlatform, PlatformChainExhausted } from '@/services/ai/platform-providers';
+import {
+  completeOnPlatform,
+  NoModelSeesImages,
+  PlatformChainExhausted,
+} from '@/services/ai/platform-providers';
 import {
   BOT_TURN_LOG_SOURCE,
   SHARED_POOL_DOWN_MESSAGE,
@@ -314,6 +318,16 @@ export async function generateReply(params: {
       modelLabel: getModelMetadata(provider.defaultModel)?.name || provider.defaultModel,
     };
   } catch (aiError: unknown) {
+    if (aiError instanceof NoModelSeesImages) {
+      return {
+        error: {
+          code: 'AI_ERROR',
+          message:
+            'The free models cannot see photos right now. Describe it in words, or add your own key for a model that can see in Settings → AI.',
+          sharedPool: true,
+        },
+      };
+    }
     if (aiError instanceof PlatformChainExhausted && aiError.failures.length === 0) {
       return { error: { code: 'SERVICE_UNAVAILABLE' } };
     }

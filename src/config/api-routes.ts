@@ -94,6 +94,9 @@ export const API_ROUTES = {
     ATTACHMENTS: '/api/messages/attachments',
     /** GET: redirects a participant to a short-lived link to the file. */
     ATTACHMENT: (id: string) => `/api/messages/attachments/${encodeURIComponent(id)}`,
+    /** POST: the words of a voice message, made once and kept. */
+    ATTACHMENT_TRANSCRIPT: (id: string) =>
+      `/api/messages/attachments/${encodeURIComponent(id)}/transcript`,
   },
   WALLETS: {
     BASE: ENTITY_REGISTRY['wallet'].apiEndpoint,

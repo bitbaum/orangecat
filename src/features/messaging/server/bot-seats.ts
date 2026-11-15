@@ -258,3 +258,39 @@ export async function seatPricesFor(
   }
   return prices;
 }
+
+/**
+ * Bring the bots a message calls in (picked from the @ menu) into its
+ * conversation, and say which seats came.
+ *
+ * The caller's own bots and other people's public ones only, by the same door
+ * as starting a conversation with them (`seatCompanionsFor`). Someone else's
+ * private bot is left out, never an error: the message is still sent. A bot
+ * already in the conversation stays as it was, and reads from when it first
+ * came (ADR-0015 D6).
+ */
+export async function callBotsIn(
+  admin: SupabaseClient,
+  callerId: string,
+  conversationId: string,
+  assistantIds: readonly string[]
+): Promise<string[]> {
+  const called: string[] = [];
+  for (const assistantId of [...new Set(assistantIds)]) {
+    const seats = await seatCompanionsFor(admin, callerId, [assistantId]);
+    const seat = seats?.[0];
+    if (!seat) {
+      continue;
+    }
+    const { error } = await fromTable(admin, DATABASE_TABLES.CONVERSATION_PARTICIPANTS).upsert(
+      { conversation_id: conversationId, user_id: seat.userId, is_active: true },
+      { onConflict: 'conversation_id,user_id' }
+    );
+    if (error) {
+      logger.warn('Could not bring a bot in', { error: error.message }, 'BotSeats');
+      continue;
+    }
+    called.push(seat.userId);
+  }
+  return called;
+}

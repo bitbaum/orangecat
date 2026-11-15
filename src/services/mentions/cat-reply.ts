@@ -14,8 +14,14 @@
 
 import { CAT_CONTEXT_MESSAGE_WINDOW, CAT_DISPLAY_NAME, CAT_MENTION } from '@/config/cat-identity';
 import { DATABASE_TABLES } from '@/config/database-tables';
-import { callPlatformJson, parseJsonLoose } from '@/services/cat/platform-llm';
 import { isAloneWithCat } from '@/services/mentions/cat-direct';
+import { catThinks } from '@/services/mentions/cat-think';
+import {
+  mediaForAgent,
+  unheardWords,
+  withMediaNote,
+} from '@/features/messaging/server/attachment-media';
+import { excerpt, replyOf } from '@/features/messaging/server/extras';
 import { writeMessage } from '@/features/messaging/server/write-message';
 import { logger } from '@/utils/logger';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -36,14 +42,17 @@ export function systemPrompt(direct: boolean): string {
     'Be brief and concrete — this is a chat, not an essay. Two or three sentences unless asked for more.',
     'Never repeat the conversation back to them. Never mention that you are an AI model.',
     'If the question needs information you do not have, say so plainly and say what would answer it.',
-    'Respond as JSON: {"reply": "<your message>"}',
+    'A voice message reads as its transcript in brackets; a photo you are shown is attached to the newest message.',
+    'Plain text only. Do not write your name or a label in front of your answer.',
   ].join('\n');
 }
 
 export interface ConversationMessage {
+  id?: string;
   sender_id: string;
   content: string;
   created_at: string;
+  metadata?: Record<string, unknown> | null;
 }
 
 /**
@@ -55,7 +64,7 @@ export async function loadConversationContext(
 ): Promise<ConversationMessage[]> {
   const { data, error } = await admin
     .from(DATABASE_TABLES.MESSAGES)
-    .select('sender_id, content, created_at')
+    .select('id, sender_id, content, created_at, metadata')
     .eq('conversation_id', conversationId)
     .eq('is_deleted', false)
     .order('created_at', { ascending: false })
@@ -96,6 +105,11 @@ export function buildPrompt(
 /**
  * Produce and post the Cat's answer.
  *
+ * On the asker's own key first, from whichever provider they saved, and on
+ * their free allowance otherwise (cat-think.ts): the Cat in Messages is paid
+ * for exactly as a bot is. It is shown the photos of the message that asked
+ * and of the one it replies to, and hears their voice notes.
+ *
  * @returns true when a message was written. A failure to think is still
  *   answered — see CAT_FALLBACK_REPLY — because a tag that produces silence is
  *   indistinguishable from a broken feature, and this codebase has shipped that
@@ -103,7 +117,7 @@ export function buildPrompt(
  */
 export async function replyToConversationMention(
   admin: SupabaseClient,
-  params: { conversationId: string; requesterId: string; catId: string }
+  params: { conversationId: string; requesterId: string; catId: string; messageId?: string }
 ): Promise<boolean> {
   const { conversationId, requesterId, catId } = params;
 
@@ -116,21 +130,54 @@ export async function replyToConversationMention(
   // Alone with the person, nothing tagged it: every message is for the Cat.
   const direct = await isAloneWithCat(admin, conversationId, requesterId).catch(() => false);
 
+  const asked =
+    context.find(m => m.id !== undefined && m.id === params.messageId) ??
+    [...context].reverse().find(m => m.sender_id === requesterId);
+  const replyTo = asked?.metadata ? replyOf(asked.metadata) : null;
+  const media = await mediaForAgent(admin, {
+    window: context.map(m => m.id ?? '').filter(Boolean),
+    focus: [asked?.id ?? '', replyTo?.id ?? ''],
+    payerId: requesterId,
+  }).catch(() => null);
+  const window = context.map(m => ({
+    ...m,
+    content: withMediaNote(m.content, m.id ? media?.notes.get(m.id) : undefined),
+  }));
+  let prompt = buildPrompt(window, requesterId, catId, direct);
+  if (replyTo) {
+    const quoted = window.find(m => m.id === replyTo.id)?.content ?? excerpt(replyTo.body);
+    const who =
+      replyTo.sender_id === catId
+        ? 'you'
+        : replyTo.sender_id === requesterId
+          ? 'they'
+          : 'someone else';
+    prompt += `\n\nTheir message replies to one ${who} wrote: "${quoted}". That message is what they are asking about.`;
+  }
+
+  const unheard =
+    asked && !asked.content?.trim()
+      ? media?.unheard.find(u => u.messageId === asked.id)
+      : undefined;
   let reply = '';
-  try {
-    const raw = await callPlatformJson(
-      systemPrompt(direct),
-      buildPrompt(context, requesterId, catId, direct),
-      { timeoutMs: 30_000 }
-    );
-    const parsed = parseJsonLoose<{ reply?: string }>(raw);
-    reply = (parsed?.reply ?? '').trim();
-  } catch (error) {
-    logger.error(
-      'Cat reply generation failed',
-      { conversationId, error: error instanceof Error ? error.message : String(error) },
-      'CatReply'
-    );
+  if (unheard) {
+    reply = unheardWords(unheard.reason);
+  } else {
+    const thought = await catThinks(admin, {
+      requesterId,
+      catId,
+      systemPrompt: systemPrompt(direct),
+      prompt,
+      images: media?.images,
+    }).catch(error => {
+      logger.error(
+        'Cat reply generation failed',
+        { conversationId, error: error instanceof Error ? error.message : String(error) },
+        'CatReply'
+      );
+      return null;
+    });
+    reply = thought ? ('reply' in thought ? thought.reply : thought.refusal) : '';
   }
 
   if (!reply) {

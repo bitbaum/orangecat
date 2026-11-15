@@ -19,7 +19,7 @@ import {
 } from '@/features/messaging/service.server';
 import type { Message, Pagination } from './types';
 import { attachmentSummary } from '@bitbaum/chatkit';
-import { seatPricesFor, seatsOfAccounts } from './server/bot-seats';
+import { callBotsIn, seatPricesFor, seatsOfAccounts } from './server/bot-seats';
 import {
   PAYMENT_REQUEST_KEY,
   REPLY_KEY,
@@ -257,6 +257,8 @@ export interface SendMessageInput {
   senderActorId?: string;
   replyToId?: string;
   paymentRequestId?: string;
+  /** Bots picked from the @ menu (companion ids), brought in before the message. */
+  callBotIds?: string[];
 }
 
 /**
@@ -271,7 +273,7 @@ export async function postConversationMessage(
   userId: string,
   input: SendMessageInput
 ): Promise<
-  | { ok: true; id: string; attachments: MessageAttachmentDto[] }
+  | { ok: true; id: string; attachments: MessageAttachmentDto[]; called: string[] }
   | {
       ok: false;
       code:
@@ -325,6 +327,11 @@ export async function postConversationMessage(
     requestPreview = 'Payment request';
   }
 
+  // Before the message, so a bot called in reads it as written after it came.
+  const called = input.callBotIds?.length
+    ? await callBotsIn(admin, userId, conversationId, input.callBotIds)
+    : [];
+
   const id = await svcSendMessage(
     conversationId,
     userId,
@@ -346,9 +353,10 @@ export async function postConversationMessage(
     messageId: id,
     senderId: userId,
     content: input.content,
+    hasMedia: claim.rows.length > 0,
   });
 
-  return { ok: true, id, attachments: claim.rows.map(toAttachmentDto) };
+  return { ok: true, id, attachments: claim.rows.map(toAttachmentDto), called };
 }
 
 interface ActorRow {
