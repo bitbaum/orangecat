@@ -188,6 +188,8 @@ export const API_ROUTES = {
     /** Hand one of your own tasks to one of your own bots. */
     DELEGATE: (id: string) => `/api/planner/tasks/${id}/delegate`,
   },
+  /** To-dos that prepare for a calendar entry, suggested, not saved. */
+  PLANNER_PREPARE: '/api/planner/prepare',
   TASKS: {
     BASE: '/api/tasks',
     BY_ID: (id: string) => `/api/tasks/${id}`,

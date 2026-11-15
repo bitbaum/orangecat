@@ -98,6 +98,7 @@ export default function MyListView() {
   }, [load]);
 
   const today = page?.today ?? browserToday();
+  const titles = useMemo(() => (page?.tasks ?? []).map(t => t.title), [page]);
   const sections = useMemo(
     () =>
       ORDER.map(key => ({
@@ -190,7 +191,7 @@ export default function MyListView() {
     >
       <div className="oc-planner mx-auto flex max-w-2xl flex-col gap-8">
         <QuickAdd kind="task" today={today} copy={COPY.quick} busy={busy} onAdd={add} />
-        <TodayInCalendar today={today} />
+        <TodayInCalendar today={today} taskTitles={titles} onTaskAdded={() => void load()} />
 
         {failed && (
           <p role="alert" className="mb-0 text-sm text-status-negative">
