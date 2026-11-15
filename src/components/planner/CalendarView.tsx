@@ -8,17 +8,15 @@
  * read and write this same calendar.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { Link2, Plus } from 'lucide-react';
-import { formatTime, type ISODate } from '@bitbaum/whenkit';
-import { API_ROUTES } from '@/config/api-routes';
+import { type ISODate } from '@bitbaum/whenkit';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import type { CalendarPageRow } from '@/services/planner/calendar-page';
-import { parseQuickAdd, type QuickAdd as Parsed } from '@/services/planner/quick-add';
-import { APP_LOCALE } from '@/utils/locale';
-import { browserTimeZone } from '@/utils/timezone';
+import { parseQuickAdd } from '@/services/planner/quick-add';
 import { AddSheet } from './calendar/AddSheet';
 import { ConnectSheet } from './calendar/ConnectSheet';
 import { CONNECT_COPY } from './calendar/connect-copy';
@@ -35,10 +33,13 @@ import {
 } from './calendar/grid';
 import { MonthView } from './calendar/MonthView';
 import { PeriodNav } from './calendar/PeriodNav';
+import { TodoLine } from './calendar/TodoLine';
 import { useCalendarData } from './calendar/useCalendarData';
+import { useCalendarWrites } from './calendar/useCalendarWrites';
 import { VoiceButton } from './calendar/VoiceButton';
 import { WeekView } from './calendar/WeekView';
-import { browserToday, dayHeading } from './days';
+import { browserToday } from './days';
+import { DAY_PARAM, PLAN_PARAM } from './task-actions';
 
 const CONNECT_OPEN = CONNECT_COPY.open;
 
@@ -52,7 +53,26 @@ export function CalendarView() {
   const weekWidth = isPhone ? 3 : 7;
   const [mode, setMode] = useState<CalendarMode>('month');
   const [anchor, setAnchor] = useState<ISODate>(browserToday);
-  const [adding, setAdding] = useState<{ day: ISODate; time: string | null } | null>(null);
+  const [adding, setAdding] = useState<{
+    day: ISODate;
+    time: string | null;
+    line?: string;
+  } | null>(null);
+  // Arriving from the to-do list with a task to give a time: the add sheet
+  // opens on that day with the task's words already in the line.
+  const params = useSearchParams();
+  const planned = params?.get(PLAN_PARAM) ?? null;
+  const plannedDay = params?.get(DAY_PARAM) ?? null;
+  useEffect(() => {
+    if (!planned) {
+      return;
+    }
+    const day = plannedDay && /^\d{4}-\d{2}-\d{2}$/.test(plannedDay) ? plannedDay : browserToday();
+    setAnchor(day);
+    setAdding({ day, time: null, line: planned.slice(0, 200) });
+  }, [planned, plannedDay]);
+  // Bumped when a task was added, moved or done: the to-do line counts again.
+  const [todoVersion, setTodoVersion] = useState(0);
   const [opened, setOpened] = useState<{ row: CalendarPageRow; day: ISODate } | null>(null);
   const [busy, setBusy] = useState(false);
   const [connecting, setConnecting] = useState(false);
@@ -66,62 +86,16 @@ export function CalendarView() {
       ? monthTitle(anchor)
       : spanTitle(range.from, mode === 'list' ? range.to : range.to);
 
-  /** Write one entry; on success show it, with Undo. */
-  async function add(entry: Parsed): Promise<boolean> {
-    const day = entry.day ?? anchor;
-    setBusy(true);
-    try {
-      const res = await fetch(API_ROUTES.CALENDAR.BASE, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: entry.title,
-          start: entry.time ? `${day}T${entry.time}` : day,
-          minutes: entry.time ? (entry.minutes ?? 60) : null,
-          location: entry.place,
-          zone: browserTimeZone(),
-        }),
-      });
-      const json = (await res.json().catch(() => ({}))) as { data?: { id?: string } };
-      if (!res.ok || !json.data?.id) {
-        throw new Error('not added');
-      }
-      const id = json.data.id;
-      setAnchor(day);
-      await data.reload();
-      const when = `${dayHeading(day, today)}${entry.time ? ` · ${formatTime(entry.time, APP_LOCALE)}` : ''}`;
-      toast.success(CALENDAR_COPY.added(`${entry.title} · ${when}`), {
-        action: {
-          label: CALENDAR_COPY.undo,
-          onClick: () => void remove(id, true),
-        },
-      });
-      return true;
-    } catch {
-      toast.error(CALENDAR_COPY.notAdded);
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function remove(entryId: string, quiet = false) {
-    setBusy(true);
-    const res = await fetch(API_ROUTES.CALENDAR.BY_ID(entryId), { method: 'DELETE' }).catch(
-      () => null
-    );
-    setBusy(false);
-    if (!res?.ok) {
-      toast.error(CALENDAR_COPY.notRemoved);
-      return;
-    }
-    const title = opened?.row.title;
-    setOpened(null);
-    await data.reload();
-    if (!quiet) {
-      toast.success(title ? CALENDAR_COPY.removed(title) : CALENDAR_COPY.removed('the entry'));
-    }
-  }
+  const { add, remove, addTask, changeTask } = useCalendarWrites({
+    anchor,
+    today,
+    openedTitle: opened?.row.title,
+    setBusy,
+    setAnchor,
+    reload: data.reload,
+    onClosed: () => setOpened(null),
+    onTaskChanged: () => setTodoVersion(v => v + 1),
+  });
 
   /** What was said: read it, and add it at once when it says what. */
   function spoken(words: string) {
@@ -177,6 +151,8 @@ export function CalendarView() {
           {CALENDAR_COPY.add}
         </button>
       </div>
+
+      <TodoLine version={todoVersion} />
 
       {data.failed && (
         <p role="alert" className="mb-0 text-sm text-status-negative">
@@ -249,9 +225,11 @@ export function CalendarView() {
         today={today}
         day={adding?.day ?? anchor}
         time={adding?.time ?? null}
+        line={adding?.line}
         busy={busy}
         onClose={() => setAdding(null)}
         onAdd={add}
+        onAddTask={addTask}
       />
       <ConnectSheet
         open={connecting}
@@ -266,6 +244,12 @@ export function CalendarView() {
         busy={busy}
         onClose={() => setOpened(null)}
         onRemove={id => void remove(id)}
+        onTaskDone={row => void changeTask(row, null)}
+        onTaskMove={(row, day) => void changeTask(row, day)}
+        onTaskPlan={(row, day) => {
+          setOpened(null);
+          setAdding({ day, time: null, line: row.title });
+        }}
       />
     </div>
   );

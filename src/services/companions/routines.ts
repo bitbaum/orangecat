@@ -136,8 +136,11 @@ export async function runDueRoutines(
   return result;
 }
 
-/** The routine's thread: the one it used before, else the bot's newest active one, else a new one. */
-async function ensureThread(admin: AnySupabaseClient, row: RoutineRow): Promise<string> {
+/** A bot's thread with its owner: the one used before, else the bot's newest active one, else a new one. */
+export async function ensureThread(
+  admin: AnySupabaseClient,
+  row: Pick<RoutineRow, 'conversation_id' | 'assistant_id' | 'user_id'>
+): Promise<string> {
   if (row.conversation_id) {
     return row.conversation_id;
   }

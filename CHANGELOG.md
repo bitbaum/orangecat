@@ -11,6 +11,8 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-11-15
 
+- **Hand a task to a bot.** Open a task on your to-do list and pick one of your bots: it works on the task with what you allowed it to use, on your own AI key, and reports back on the task itself: what it did, and what is left for you. The full answer is in your chat with that bot, and you get a notification when it is done. The task stays yours and stays open until it is ticked off.
+- **The calendar and the to-do list work as one.** A task shown in your calendar can be ticked off there, moved to another day, or given a time (it becomes a calendar entry with the task's words already filled in). The calendar's Add sheet adds a to-do as well as an entry. A line on the calendar says what waits on the list ("To-do · 2 late · 1 due today") and opens it. The to-do list shows what today's calendar already holds, and every task opens three next steps: Give it a time, Ask your Cat, Send to Loki. Every calendar entry has "Ask your Cat about this".
 - **You can see when your message arrived and when it was read.** Two grey ticks now mean it reached the other person's phone, not only our server; they turn dark once read. Long-press one of your messages and tap Info to see, for each person, when it arrived and when they read it. {#messenger-receipts}
   - Delete for me removes a message from your view only. Delete for everyone leaves "This message was deleted" in its place, and its words are erased from our database, not just hidden.
   - An edited message keeps what it said before: tap "edited" to read the earlier version. Anyone in the conversation can.

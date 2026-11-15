@@ -185,6 +185,8 @@ export const API_ROUTES = {
     BASE: '/api/planner/tasks',
     BY_ID: (id: string) => `/api/planner/tasks/${id}`,
     DONE: (id: string) => `/api/planner/tasks/${id}/done`,
+    /** Hand one of your own tasks to one of your own bots. */
+    DELEGATE: (id: string) => `/api/planner/tasks/${id}/delegate`,
   },
   TASKS: {
     BASE: '/api/tasks',

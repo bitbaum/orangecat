@@ -5,6 +5,7 @@
  * list, and a microphone to add to it.
  */
 
+import { Suspense } from 'react';
 import Loading from '@/components/Loading';
 import { CalendarView } from '@/components/planner/CalendarView';
 import { useRequireAuth } from '@/hooks/useAuth';
@@ -16,7 +17,10 @@ export default function CalendarPage() {
   }
   return (
     <div className="px-4 py-6 sm:px-6 lg:px-8">
-      <CalendarView />
+      {/* The view reads ?plan= and ?day= (a task being given a time). */}
+      <Suspense fallback={<Loading fullScreen message="Loading your calendar..." />}>
+        <CalendarView />
+      </Suspense>
     </div>
   );
 }

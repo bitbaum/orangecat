@@ -17,11 +17,15 @@ import { ROUTES } from '@/config/routes';
 import EntityListShell from '@/components/entity/EntityListShell';
 import { QuickAdd } from '@/components/planner/QuickAdd';
 import { browserToday, dayChip } from '@/components/planner/days';
+import { taskAdd, taskDone, taskMove } from '@/components/planner/task-actions';
 import type { QuickAdd as Parsed } from '@/services/planner/quick-add';
 import type { ListTask, TaskListPage } from '@/services/planner/tasks';
 import { APP_LOCALE } from '@/utils/locale';
 import { browserTimeZone } from '@/utils/timezone';
 import { logger } from '@/utils/logger';
+import { DelegateLine, HandOver, handOver, useMyBots, type Bot } from './HandOver';
+import { TaskNextSteps } from './TaskNextSteps';
+import { TodayInCalendar } from './TodayInCalendar';
 
 const COPY = {
   title: 'To-do',
@@ -39,7 +43,7 @@ const COPY = {
   },
   sections: { late: 'Late', today: 'Today', soon: 'Coming up', someday: 'No date' },
   done: (title: string) => `Tick off ${title}`,
-  move: (title: string) => `Change the day of ${title}`,
+  move: (title: string) => `Change the day of ${title}, or act on it`,
   noDate: 'No date',
   reminder: 'Reminder',
   emptyTitle: 'Nothing to do',
@@ -47,6 +51,7 @@ const COPY = {
   failed: 'Your list could not be loaded. Try again in a moment.',
   notAdded: 'That could not be added. Try again.',
   notChanged: 'That could not be changed. Try again.',
+  handed: (title: string, bot: string) => `${title} is with ${bot}.`,
   calendar: 'Calendar',
   all: 'All tasks, filters and analytics',
 } as const;
@@ -68,6 +73,8 @@ export default function MyListView() {
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [moving, setMoving] = useState<string | null>(null);
+  const bots = useMyBots();
+  const [handing, setHanding] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -102,48 +109,66 @@ export default function MyListView() {
 
   async function add(entry: Parsed): Promise<boolean> {
     setBusy(true);
-    try {
-      const res = await fetch(API_ROUTES.PLANNER_TASKS.BASE, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: entry.title, day: entry.day, zone: browserTimeZone() }),
-      });
-      if (!res.ok) {
-        throw new Error('not added');
-      }
-      await load();
-      return true;
-    } catch {
+    const added = await taskAdd(entry.title, entry.day);
+    setBusy(false);
+    if (!added) {
       toast.error(COPY.notAdded);
       return false;
-    } finally {
-      setBusy(false);
     }
+    await load();
+    return true;
   }
 
   async function done(task: ListTask) {
     // Gone at once: the tap is the whole gesture. It comes back if the server refused.
     setPage(p => (p ? { ...p, tasks: p.tasks.filter(t => t.id !== task.id) } : p));
-    const res = await fetch(API_ROUTES.PLANNER_TASKS.DONE(task.id), { method: 'POST' }).catch(
-      () => null
-    );
-    if (!res?.ok) {
+    if (!(await taskDone(task.id))) {
       toast.error(COPY.notChanged);
       await load();
     }
   }
+
+  /** Give the task to a bot: shown as with it at once; the list is read again for what it reports. */
+  async function give(task: ListTask, bot: Bot) {
+    setHanding(true);
+    const refused = await handOver(task.id, bot.id);
+    setHanding(false);
+    if (refused) {
+      toast.error(refused);
+      return;
+    }
+    setMoving(null);
+    setPage(p =>
+      p
+        ? {
+            ...p,
+            tasks: p.tasks.map(t =>
+              t.id === task.id
+                ? { ...t, delegate: { assistantId: bot.id, state: 'working', note: null } }
+                : t
+            ),
+          }
+        : p
+    );
+    toast.success(COPY.handed(task.title, bot.title));
+  }
+
+  // While a bot is on a task, look again every few seconds for its report.
+  const working = (page?.tasks ?? []).some(t => t.delegate?.state === 'working');
+  useEffect(() => {
+    if (!working) {
+      return;
+    }
+    const timer = setInterval(() => void load(), 8000);
+    return () => clearInterval(timer);
+  }, [working, load]);
 
   async function move(task: ListTask, day: string | null) {
     setMoving(null);
     setPage(p =>
       p ? { ...p, tasks: p.tasks.map(t => (t.id === task.id ? { ...t, dueDay: day } : t)) } : p
     );
-    const res = await fetch(API_ROUTES.PLANNER_TASKS.BY_ID(task.id), {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ day, zone: browserTimeZone() }),
-    }).catch(() => null);
-    if (!res?.ok) {
+    if (!(await taskMove(task.id, day))) {
       toast.error(COPY.notChanged);
       await load();
     }
@@ -165,6 +190,7 @@ export default function MyListView() {
     >
       <div className="oc-planner mx-auto flex max-w-2xl flex-col gap-8">
         <QuickAdd kind="task" today={today} copy={COPY.quick} busy={busy} onAdd={add} />
+        <TodayInCalendar today={today} />
 
         {failed && (
           <p role="alert" className="mb-0 text-sm text-status-negative">
@@ -211,6 +237,7 @@ export default function MyListView() {
                       {task.isReminder && (
                         <span className="block text-sm text-fg-secondary">{COPY.reminder}</span>
                       )}
+                      {task.delegate && <DelegateLine delegate={task.delegate} bots={bots} />}
                     </span>
                     <button
                       type="button"
@@ -225,7 +252,7 @@ export default function MyListView() {
                     </button>
                   </div>
                   {moving === task.id && (
-                    <div className="px-4 pb-3">
+                    <div className="flex flex-col gap-3 px-4 pb-3">
                       <DayStrip
                         label={COPY.quick.when}
                         today={today}
@@ -236,6 +263,8 @@ export default function MyListView() {
                         otherDateLabel={COPY.quick.otherDate}
                         onChange={next => void move(task, next.date)}
                       />
+                      <HandOver bots={bots} busy={handing} onPick={bot => void give(task, bot)} />
+                      <TaskNextSteps title={task.title} day={task.dueDay} />
                     </div>
                   )}
                 </li>

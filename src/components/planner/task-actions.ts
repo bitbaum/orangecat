@@ -1,0 +1,58 @@
+/**
+ * What a page can do to a task of the person's own, in one place: the to-do
+ * list and the calendar tick off, move and add through the same three calls,
+ * so a task behaves the same wherever it is met.
+ */
+
+import { API_ROUTES } from '@/config/api-routes';
+import { CAT_QUERY_PARAM } from '@/config/cat-door';
+import { ROUTES } from '@/config/routes';
+import { browserTimeZone } from '@/utils/timezone';
+
+const json = (body: unknown): RequestInit => ({
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+});
+
+const ok = (call: Promise<Response>) =>
+  call.then(
+    res => res.ok,
+    () => false
+  );
+
+export const taskDone = (taskId: string) =>
+  ok(fetch(API_ROUTES.PLANNER_TASKS.DONE(taskId), { method: 'POST' }));
+
+export const taskMove = (taskId: string, day: string | null) =>
+  ok(
+    fetch(API_ROUTES.PLANNER_TASKS.BY_ID(taskId), {
+      method: 'PATCH',
+      ...json({ day, zone: browserTimeZone() }),
+    })
+  );
+
+export const taskAdd = (title: string, day: string | null) =>
+  ok(
+    fetch(API_ROUTES.PLANNER_TASKS.BASE, {
+      method: 'POST',
+      ...json({ title, day, zone: browserTimeZone() }),
+    })
+  );
+
+/** The words the calendar opens its add sheet with: `?plan=<title>&day=<day>`. */
+export const PLAN_PARAM = 'plan';
+export const DAY_PARAM = 'day';
+
+/** The calendar, opened to give this task a time on that day. Pure. */
+export function planHref(title: string, day: string | null): string {
+  const q = new URLSearchParams({ [PLAN_PARAM]: title });
+  if (day) {
+    q.set(DAY_PARAM, day);
+  }
+  return `${ROUTES.DASHBOARD.CALENDAR}?${q.toString()}`;
+}
+
+/** The Cat, asked this in the person's own words; it is sent as if typed. Pure. */
+export function askCatHref(words: string): string {
+  return `${ROUTES.DASHBOARD.CAT}?${CAT_QUERY_PARAM}=${encodeURIComponent(words)}`;
+}
