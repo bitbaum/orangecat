@@ -64,3 +64,37 @@ describe('a participant', () => {
     );
   });
 });
+
+describe('a forwarded copy', () => {
+  it('is marked forwarded, and a browser cannot claim it', async () => {
+    const { withoutServerKeys } = await import('@/features/messaging/server/extras');
+    expect(withoutServerKeys({ forwarded: true, mood: 'x' })).toEqual({ mood: 'x' });
+    const message = {
+      id: 'm2',
+      conversation_id: 'c2',
+      sender_id: 'u1',
+      content: 'look',
+      metadata: { forwarded: true },
+      created_at: '2026-11-15T10:00:00Z',
+      is_deleted: false,
+      edited_at: null,
+    } as unknown as Message;
+    expect(toMessengerMessage(message, 'u1').forwarded).toBe(true);
+  });
+});
+
+describe('pin and mute', () => {
+  it('are the viewer’s own, carried on the conversation', () => {
+    const conversation = {
+      id: 'c1',
+      created_at: '2026-11-01T00:00:00Z',
+      participants: [],
+      unread_count: 2,
+      pinned: true,
+      muted: true,
+    } as unknown as Conversation;
+    const mapped = toMessengerConversation(conversation);
+    expect(mapped.pinned).toBe(true);
+    expect(mapped.muted).toBe(true);
+  });
+});
