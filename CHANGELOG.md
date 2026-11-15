@@ -11,6 +11,7 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-11-15
 
+- **Listen reads an answer aloud again.** The Listen button under a Cat answer, and under any bot's answer, relied only on your browser's own voice; in a browser with no voice installed the press did nothing and said nothing. Answers are now read by OrangeCat's own voice, and your browser's voice takes over when that one is unavailable. Answers in German are still read by your browser's voice.
 - **Forward a message, pin a conversation, mute one.** Long-press a message and tap Forward to send a copy to up to five of your conversations; it arrives marked "Forwarded", and its photos and files are not stored again. In a conversation's menu (⋯), Pin keeps it at the top of your list and Mute takes it out of the unread count in the navigation; only you see either. {#messenger-forward}
   - Opening a conversation no longer drops a message from two ticks back to one.
 - **A to-do with a time shows once in the calendar.** Picking one of a to-do's free times put it in the calendar twice: as the entry and again as "Task due" at the same minute. It shows once now. A to-do typed as "Pick up the parcel by Friday" no longer keeps the word "by" at the end of its title.
