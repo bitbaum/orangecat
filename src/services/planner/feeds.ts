@@ -77,6 +77,21 @@ export function feedHint(url: string): string {
   return `${u.hostname}/…${tail}`;
 }
 
+/**
+ * The calendar's own name, as the file gives it ("Work", "Family"):
+ * X-WR-CALNAME, the property calendar services write for the calendar's
+ * name. Folded lines are joined first (RFC 5545 §3.1). Pure.
+ */
+export function calendarNameIn(text: string): string | null {
+  const head = text.slice(0, 20_000).replace(/\r?\n[ \t]/g, '');
+  const match = head.match(/^X-WR-CALNAME(?:;[^:\r\n]*)?:(.*)$/im);
+  const name = match?.[1]
+    ?.replace(/\\([,;\\])/g, '$1')
+    .replace(/\\n/gi, ' ')
+    .trim();
+  return name ? name.slice(0, 80) : null;
+}
+
 const DEFAULT_NAME: Record<FeedProvider, string> = {
   google: 'Google',
   apple: 'Apple',
@@ -280,10 +295,13 @@ export async function linkCalendar(
     return { ok: false, error: `You can link up to ${FEEDS_MAX} calendars.` };
   }
   const provider = feedProvider(url);
-  const name = (input.name?.trim() || DEFAULT_NAME[provider]).slice(0, 80);
+  let name = (input.name?.trim() || DEFAULT_NAME[provider]).slice(0, 80);
   let events = 0;
   try {
     const text = await fetchFile(url, now.getTime());
+    if (!input.name?.trim()) {
+      name = calendarNameIn(text) ?? name;
+    }
     events = (await readCalendarFile(text, now, new Date(now.getTime() + 31 * 86_400_000), name))
       .items.length;
   } catch (error) {
@@ -322,6 +340,26 @@ export async function unlinkCalendar(
 }
 
 /**
+ * A calendar linked before its own name was read is called "Google" or
+ * "Apple": once its file is at hand, it takes the name the file gives.
+ * Never throws.
+ */
+async function nameFromFile(supabase: AnySupabaseClient, row: FeedRow): Promise<void> {
+  const text = cache.get(row.url)?.text;
+  const own = text ? calendarNameIn(text) : null;
+  if (!own || own === row.name || !Object.values(DEFAULT_NAME).includes(row.name)) {
+    return;
+  }
+  await fromTable(supabase, DATABASE_TABLES.CALENDAR_FEEDS)
+    .update({ name: own })
+    .eq('id', row.id)
+    .then(
+      () => undefined,
+      () => undefined
+    );
+}
+
+/**
  * Every linked calendar's events in the span. A calendar that cannot be read
  * is left out and named in `notes`, and its row keeps the reason. Never throws.
  */
@@ -344,6 +382,7 @@ export async function readLinkedCalendars(
     rows.map(async row => {
       try {
         const { items, complete } = await readFeed(row.url, from, until, row.name);
+        await nameFromFile(supabase, row);
         if (row.last_error) {
           await fromTable(supabase, DATABASE_TABLES.CALENDAR_FEEDS)
             .update({ last_error: null, last_ok_at: new Date().toISOString() })
