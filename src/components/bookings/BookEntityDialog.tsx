@@ -34,6 +34,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import Button from '@/components/ui/Button';
+import { Textarea } from '@/components/ui/Textarea';
 import { BookingRequestPicker, ChipGroup } from '@bitbaum/whenkit/react';
 import { formatTime, resolveRequest, todayIn, type BookingChoice } from '@bitbaum/whenkit';
 import '@bitbaum/whenkit/styles.css';
@@ -220,29 +221,20 @@ export function BookEntityDialog({
             </div>
           )}
 
-          <div>
-            <label
-              className="mb-1 block text-sm font-medium text-fg-primary"
-              htmlFor="booking-notes"
-            >
-              Note to the provider (optional)
-            </label>
-            {/* 16px on phones: below it iOS zooms the page when the box is focused. */}
-            <textarea
-              id="booking-notes"
-              value={notes}
-              onChange={e => setNotes(e.target.value.slice(0, 1000))}
-              disabled={submitting}
-              rows={3}
-              maxLength={1000}
-              placeholder={
-                choice?.kind === 'flexible'
-                  ? 'When suits you — e.g. weekday evenings'
-                  : 'Anything the provider should know'
-              }
-              className="w-full rounded-md border border-strong bg-surface-base px-3 py-2 text-base text-fg-primary placeholder:text-fg-tertiary focus:outline-none focus:ring-2 focus:ring-ring sm:text-sm"
-            />
-          </div>
+          <Textarea
+            id="booking-notes"
+            label="Note to the provider (optional)"
+            value={notes}
+            onValueChange={next => setNotes(next.slice(0, 1000))}
+            disabled={submitting}
+            rows={3}
+            maxLength={1000}
+            placeholder={
+              choice?.kind === 'flexible'
+                ? 'When suits you — e.g. weekday evenings'
+                : 'Anything the provider should know'
+            }
+          />
         </div>
 
         <DialogFooter className="gap-2 sm:gap-2">

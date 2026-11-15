@@ -23,13 +23,7 @@ const SHARED_COMPOSER = 'src/components/ai-chat/ModernChatPanel/components/ChatI
  * needs a reason, because "it is a bit different" is how the third chat UI got
  * written. Adding a row is a decision someone makes on purpose, in review.
  */
-const NOT_A_CONVERSATION: Record<string, string> = {
-  'src/components/create/AIFillPanel.tsx':
-    'one-shot prompt that fills a form — no turns, no history, no reply',
-  'src/components/timeline/RepostModal.tsx': 'post composer, not a conversation',
-  'src/components/raise/NeedStep.tsx':
-    'one-shot "what do you need?" prompt that returns a priced plan — no turns, no history, no reply',
-};
+const NOT_A_CONVERSATION: Record<string, string> = {};
 
 function filesUnder(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {

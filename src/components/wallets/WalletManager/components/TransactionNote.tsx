@@ -15,6 +15,7 @@ import { toast } from 'sonner';
 import { API_ROUTES } from '@/config/api-routes';
 import { apiErrorMessage } from '@/lib/api/errorMessage';
 import { logger } from '@/utils/logger';
+import { Textarea } from '@/components/ui/Textarea';
 
 /**
  * What this transaction was for, in the owner's words.
@@ -83,14 +84,14 @@ export function TransactionNote({
 
   return (
     <div className="px-3 pb-3">
-      <textarea
+      <Textarea
         value={value}
-        onChange={e => setValue(e.target.value)}
+        onValueChange={setValue}
         maxLength={500}
         rows={2}
         autoFocus
         placeholder="What was this for?"
-        className="w-full rounded-lg border border-default bg-surface-base p-2 text-sm text-fg-primary"
+        aria-label="Transaction note"
       />
       <div className="mt-2 flex gap-2">
         <button
