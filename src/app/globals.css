@@ -685,9 +685,17 @@
       transform: rotate(360deg);
     }
   }
+  /* A bot's disc (CompanionFace) turns at the Cat's thinking speed while the
+     bot answers: in a group chat you see who is working without a word. */
+  .oc-disc-turn {
+    transform-box: view-box;
+    transform-origin: 50px 50px;
+    animation: oc-mark-spin 2.4s linear infinite;
+  }
   @media (prefers-reduced-motion: reduce) {
     .oc-mark-draw,
     .oc-mark-spin,
+    .oc-disc-turn,
     .oc-mark-turn [data-turn],
     .oc-mark-draw [data-paint] {
       animation: none;
@@ -1610,13 +1618,6 @@ body:has(.oc-messages) {
   --wk-accent-soft: hsl(var(--surface-raised));
   --ck-accent: hsl(var(--text-primary));
   --ck-on-accent: hsl(var(--text-inverted));
-}
-/* The one-line field shows focus on its frame (chatkit); the app's own
-   input ring inside it drew a second box. */
-.oc-planner .ck-field-input:focus,
-.oc-planner .ck-field-input:focus-visible {
-  outline: none;
-  box-shadow: none;
 }
 /* Fifteen start times in one row that scrolls, not five rows that push the
    Add button off a phone. */

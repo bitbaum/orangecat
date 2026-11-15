@@ -2,17 +2,28 @@
 
 /**
  * The row in a group chat's details that gives it a picture of its own: a
- * shape and a colour, as for a bot, or back to its members' faces. Opens
- * inline under the row, like every other setting in the sheet.
+ * disc, an upload or one made from words, as for a bot, or back to its
+ * members' faces. Opens inline under the row, like every other setting in the
+ * sheet.
  */
 
 import { useState } from 'react';
-import { avatarPath, faceForName, parseFaceUrl } from '@/config/companion-avatars';
+import { parseFaceUrl } from '@/config/companion-avatars';
 import { COMPANION_COPY } from '@/config/companions';
 import Button from '@/components/ui/Button';
 import { Face } from './CompanionFace';
-import { FacePicker } from './FacePicker';
+import { PicturePicker } from './PicturePicker';
+import { previewUrl, type PictureChoice } from './picture-choice';
 import { DetailRow } from './TalkDetailsSheet';
+
+/** The choice a stored URL stands for, so the sheet opens on it. */
+export function choiceOf(url: string | null): PictureChoice | null {
+  if (!url) {
+    return null;
+  }
+  const disc = parseFaceUrl(url)?.disc;
+  return disc ? { disc } : { url };
+}
 
 export function RoomFaceRow({
   title,
@@ -22,18 +33,15 @@ export function RoomFaceRow({
   title: string;
   avatarUrl: string | null;
   /** Resolves true when the server took it. */
-  onSet: (face: { shape: string; hue: string } | null) => Promise<boolean>;
+  onSet: (face: PictureChoice | null) => Promise<boolean>;
 }) {
   const copy = COMPANION_COPY.talk.room.face;
-  const current = parseFaceUrl(avatarUrl);
-  const suggested = faceForName(title);
   const [open, setOpen] = useState(false);
-  const [shape, setShape] = useState(current?.shape ?? suggested.shape.id);
-  const [hue, setHue] = useState(current?.hue ?? suggested.hue.id);
+  const [choice, setChoice] = useState<PictureChoice | null>(() => choiceOf(avatarUrl));
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  async function apply(face: { shape: string; hue: string } | null) {
+  async function apply(face: PictureChoice | null) {
     setBusy(true);
     setFailed(false);
     const ok = await onSet(face).catch(() => false);
@@ -51,17 +59,19 @@ export function RoomFaceRow({
       {open && (
         <div className="flex flex-col gap-4 px-4 pb-3">
           <div className="flex justify-center">
-            <Face name={title} avatarUrl={avatarPath(shape, hue)} size={96} />
+            <Face name={title} avatarUrl={previewUrl(choice)} size={96} />
           </div>
-          <FacePicker shapeId={shape} hueId={hue} onShape={setShape} onHue={setHue} />
+          <PicturePicker name={title} value={choice} onChange={setChoice} />
           {failed && <p className="mb-0 text-sm text-status-negative">{copy.failed}</p>}
           <div className="grid grid-cols-2 gap-2">
             <Button
               type="button"
               variant="primary"
               size="sm"
-              disabled={busy}
-              onClick={() => void apply({ shape, hue })}
+              // A group without a picture wears its members' faces: nothing
+              // to save until one is picked.
+              disabled={busy || !choice}
+              onClick={() => void apply(choice)}
             >
               {busy ? copy.saving : copy.save}
             </Button>

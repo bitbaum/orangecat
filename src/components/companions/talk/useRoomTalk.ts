@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { API_ROUTES } from '@/config/api-routes';
 import { COMPANION_COPY } from '@/config/companions';
+import type { PictureChoice } from './picture-choice';
 import type { RoundState } from '@/services/companions/rooms/plan';
 import type { NewRoomMember, RoomMessage, RoomView } from '@/services/companions/rooms/types';
 import { logger } from '@/utils/logger';
@@ -200,7 +201,7 @@ export function useRoomTalk(roomId: string | null) {
 
   /** A face of its own (shape and colour), or null for its members' faces again. */
   const setFace = useCallback(
-    async (face: { shape: string; hue: string } | null): Promise<boolean> => {
+    async (face: PictureChoice | null): Promise<boolean> => {
       if (!roomId) {
         return false;
       }
