@@ -16,7 +16,7 @@ import { type ISODate } from '@bitbaum/whenkit';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import type { CalendarPageRow } from '@/services/planner/calendar-page';
-import { parseQuickAdd } from '@/services/planner/quick-add';
+import { parseQuickAdd, titleWithLinks } from '@/services/planner/quick-add';
 import { AddSheet } from './calendar/AddSheet';
 import { ConnectSheet } from './calendar/ConnectSheet';
 import { CALENDAR_COPY } from './calendar/copy';
@@ -112,7 +112,7 @@ export function CalendarView() {
       });
       return;
     }
-    void add({ ...entry, day: entry.day ?? anchor });
+    void add({ ...entry, title: titleWithLinks(entry), day: entry.day ?? anchor });
   }
 
   const open = (row: CalendarPageRow, day: ISODate) => setOpened({ row, day });

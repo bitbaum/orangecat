@@ -58,7 +58,7 @@ The same look at the page turned up a smaller thing with a bigger lesson. The li
 
 The reason was not the to-do page. The shared package every fleet app types through, chatkit, had two pieces for typing: one for sending a message in a chat, which could attach files, and one for every other field, which could not. Both had their own copy of the microphone. An agent building a form had to pick one, and whichever it picked, something was missing somewhere.
 
-The answer from first principles is that there should be one way a person types, wherever they type: the same microphone, the same paperclip, the same paste of a screenshot, from one piece of code. A chat box is that same field with a send button. That change is being made in chatkit now, so every app gets the paperclip at once instead of each building its own, and the to-do line will take photos, files and links once it lands. It is on the [roadmap](/roadmap) until then.
+The answer from first principles is that there should be one way a person types, wherever they type: the same microphone, the same paperclip, the same paste of a screenshot, from one piece of code. A chat box is that same field with a send button. That change is now in chatkit, so every app gets the paperclip at once instead of each building its own. The to-do line has it: a photo, a text file, or a link typed straight into the line, which comes out of the task's words and sits under it as a chip. PDFs, and files on calendar entries, are next on the [roadmap](/roadmap).
 
 ## What it does not do yet
 
