@@ -31,7 +31,7 @@ export const LINKED_COPY = {
 export const CONNECT_PARAM = 'connect';
 
 const chip =
-  'inline-flex min-h-9 items-center gap-1.5 rounded-full border border-subtle px-3 text-sm text-fg-secondary';
+  'inline-flex min-h-9 pointer-coarse:min-h-11 items-center gap-1.5 rounded-full border border-subtle px-3 text-sm text-fg-secondary';
 
 export function LinkedCalendars({
   version = 0,
