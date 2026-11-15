@@ -8,13 +8,28 @@
  */
 
 import { ChevronLeft } from 'lucide-react';
+import type { ChatAppHandle, ChatListState } from '@bitbaum/chatkit/react';
 import { COMPANION_COPY } from '@/config/companions';
 import { ModernChatPanel } from '@/components/ai-chat/ModernChatPanel/index';
 
-export function CatChat({ onBack }: { onBack: () => void }) {
+export function CatChat({
+  onBack,
+  hostList,
+  onListChange,
+  handleRef,
+}: {
+  onBack: () => void;
+  /** The talk list draws the Cat's chats under its row (wide screens). */
+  hostList?: boolean;
+  onListChange?: (list: ChatListState) => void;
+  handleRef?: { current: ChatAppHandle | null };
+}) {
   return (
     <ModernChatPanel
       className="min-h-0 min-w-0 flex-1"
+      hostList={hostList}
+      onListChange={onListChange}
+      handleRef={handleRef}
       headerStart={
         <button
           type="button"
