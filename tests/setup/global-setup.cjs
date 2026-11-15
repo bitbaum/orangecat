@@ -35,17 +35,61 @@ module.exports = async () => {
     console.log(`[global-setup] Starting login flow (attempt ${attempt}/${attempts})...`);
     const browser = await chromium.launch();
     const page = await browser.newPage();
+    // What the sign-in itself answered, for when it does not land: the
+    // status and error words of the token call, never a token.
+    const answers = [];
+    page.on('response', async res => {
+      if (/\/auth\/v1\/token/.test(res.url())) {
+        let words = '';
+        if (res.status() >= 400) {
+          try {
+            const body = JSON.parse(await res.text());
+            words = String(body.error_description || body.msg || body.error || '').slice(0, 160);
+          } catch {
+            words = '';
+          }
+        }
+        answers.push(`${res.status()} ${words}`.trim());
+      }
+    });
     try {
       await page.goto(`${baseURL}/auth?mode=login`, { waitUntil: 'domcontentloaded' });
       const emailInput = page.locator('input[type="email"]:visible').first();
       await emailInput.waitFor({ state: 'visible', timeout: 15000 });
 
-      await emailInput.fill(email);
-      await page.locator('input[type="password"]:visible').first().fill(password);
+      // The form is server-drawn and then taken over by React. Words typed
+      // before that moment are wiped when it takes over, and the form was
+      // then sent with an empty address ("Enter your email address.", no
+      // sign-in call at all): all three attempts of 15 Nov 2026 16:20 UTC.
+      // So: type, wait a beat, and type again until both fields have kept
+      // what was typed.
+      // React marks the nodes it has taken over; wait for that mark first.
+      await page
+        .waitForFunction(
+          () =>
+            [...document.querySelectorAll('input[type="email"]')].some(el =>
+              Object.keys(el).some(key => key.startsWith('__reactProps'))
+            ),
+          null,
+          { timeout: 20000 }
+        )
+        .catch(() => undefined);
+      const passwordInput = page.locator('input[type="password"]:visible').first();
+      for (let i = 0; i < 20; i++) {
+        await emailInput.fill(email);
+        await passwordInput.fill(password);
+        await page.waitForTimeout(500);
+        const kept =
+          (await emailInput.inputValue()) === email &&
+          (await passwordInput.inputValue()) === password;
+        if (kept && i > 0) {
+          break;
+        }
+      }
       await page.locator('form button[type="submit"]:visible').first().click();
 
       // Wait for a successful redirect to an authenticated route
-      await page.waitForURL(/\/(dashboard|timeline|onboarding)/, { timeout: 15000 });
+      await page.waitForURL(/\/(dashboard|timeline|onboarding)/, { timeout: 20000 });
       console.log('[global-setup] Login success. Saving storage state...');
 
       await page.context().storageState({ path: storagePath });
@@ -54,6 +98,18 @@ module.exports = async () => {
     } catch (err) {
       lastError = err;
       console.warn(`[global-setup] Login attempt ${attempt} failed:`, err?.message || err);
+      const shown = await page
+        .locator('[role="alert"]')
+        .allInnerTexts()
+        .catch(() => []);
+      console.warn(
+        `[global-setup]   stayed at ${page.url().split('?')[0]}; sign-in answered: ${answers.join(', ') || 'nothing'}; page said: ${
+          shown
+            .map(t => t.replace(/\s+/g, ' ').slice(0, 160))
+            .filter(Boolean)
+            .join(' | ') || 'nothing'
+        }`
+      );
     } finally {
       await browser.close();
     }
