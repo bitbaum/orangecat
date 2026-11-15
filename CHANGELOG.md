@@ -9,6 +9,11 @@ reads, and [orangecat.ch/changelog](https://orangecat.ch/changelog) renders
 it from there. One `## YYYY-MM-DD` heading per day; bullets under it travel
 to the map, sub-bullets stay here for the human reader.
 
+## 2026-11-15
+
+- **The Cat knows today's date.** Asked to write a refund request for this month's bill, it dated everything 2024; it is now told the day and year in your time zone. A tool call a model writes out as text ("<tool_call> …") no longer ends up in the answer.
+- **"Your day" every morning.** At 7:30 (Zurich) you get today's calendar (your entries, Google, linked calendars), what is due on your to-do list and what is overdue, one line each, with a button to open the calendar. On Telegram for the owner, in the app for everyone. Nothing on an empty day.
+
 ## 2026-11-14
 
 - **A seller is never shown as a raw account handle** on a listing page or a person's card on Discover; the page shows their name, or asks you to "Ask the seller".
@@ -25,6 +30,14 @@ to the map, sub-bullets stay here for the human reader.
 - **Bots' faces are no longer orange.** Orange stays for Bitcoin and for getting started.
 - **A calendar of your own, and your bots can use your to-do list.** OrangeCat now has your calendar at orangecat.ch/dashboard/calendar: add an entry yourself, or tell your Cat or one of your bots ("put dentist on Monday at 9 in my calendar"). It shows your entries, the tasks and reminders that fall due, and your Google calendar if you connected it, in one list. It needs no outside account. Your bots can now read your to-do list, add a task, change one and tick one off, and in a bot's details you choose whether it asks first or does it on its own. Asking "what is on my to-do list?" or "what do I have tomorrow?" is read for whichever model answers.
 - **Add to your calendar or your to-do list in one line.** Say or type "Dentist Monday 9am at Chur" and the day, the time and the length are filled in for you; change any of them with a tap, without a date field. The to-do list is now your own list: tick a task off with one tap, tap its day to move it, and what is late sits on top. The fuller task view with categories, filters and analytics is one link below it.
+- **A real calendar: month, week and list, and a microphone.** The calendar now opens on the month, with dots for busy days on a phone and the entries themselves on a wider screen; tap a day to see it. The week shows the hours, with each entry from its start to its end and side by side where two overlap; tap an empty hour to add something there. Tap the microphone, say "dentist Monday at nine at Chur", and it is in your calendar, with Undo. Telling your Cat "put dentist on Monday at 9 in my calendar" now adds it straight away, whatever model is answering.
+- **Your calendar and your other calendars, together.** Paste the private iCal link of a Google, Apple or Outlook calendar (or any other) and its events show in your OrangeCat calendar, repeating ones included. And one private link puts your OrangeCat calendar into Apple Calendar, Google Calendar or Outlook on your phone. Both are under the link button on the calendar.
+- **When you ask the Cat to put something in your calendar and no AI model answers, it still tells you it is done** ("Added to your calendar: dentist, Monday, November 16 at 9:00 AM.") instead of only saying it could not reach a model. The entry was always added; now you are told.
+- **Calendar is in the main menu now**, under Discover. It was folded inside "Money and work", where a new person could not find it. "Tasks" there is now called "To-do".
+- **The Cat shows you your week even when no AI model answers.** Asking "what's on my calendar this week?" used to end in "Cat couldn't reach an AI model"; now you see the entries it read, in plain words. It also says "Friday, November 20 at 5:00 PM" instead of "2026-11-20", and removing an entry says "Removed: Coffee with Lea".
+- **Calendars linked from Google, Apple or Outlook are paused for now.** Since they went live the site has stopped answering three times, and reading those calendar files is the likely cause. Your own entries, the Cat, and subscribing to your OrangeCat calendar from your phone all still work. Linked calendars come back once the reader runs where it cannot hold up the site.
+- **Linked calendars are back, and can no longer hold up the site.** Each calendar file is now read in its own worker, which is stopped after a few seconds if it gets stuck; the site keeps answering either way. A calendar that cannot be read in time says so instead.
+- **Calendars linked from Google, Apple or Outlook are paused again.** Reading them in a separate worker did not stop the site from slowing to a halt; this time it ran out of memory. Your own calendar, the Cat and the subscribe link keep working.
 
 ## 2026-11-13
 

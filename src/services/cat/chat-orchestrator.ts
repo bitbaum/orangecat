@@ -20,12 +20,13 @@ import type { AuthenticatedRequest } from '@/lib/api/withAuth';
 import { applyRateLimitHeaders, type RateLimitResult } from '@/lib/rate-limit';
 import { prepareCatChat } from '@/services/cat/chat-prepare';
 import { enforceGrounding } from '@/services/cat/grounding';
-import { parseActionsFromResponse } from '@/services/cat/response-parser';
+import { parseActionsFromResponse, stripLeakedToolCall } from '@/services/cat/response-parser';
 import { saveMessages } from '@/services/cat/conversation-history';
 import { buildFailedTurnMessages } from '@/services/cat/failed-turn';
 import { alertCatChatFailure } from '@/services/cat/failure-alert';
 import { resolveProvider, type FallbackProvider } from '@/services/cat/provider-resolver';
 import { preReadForTurn } from '@/services/connectors/pre-read';
+import { writeCalendarFromChat } from '@/services/planner/chat-write';
 import { actionsViaForModel, observedToolVerdict } from '@/services/cat/tool-capability';
 import { meterCreditUsage } from '@/services/cat/credit-metering';
 import { getAdminClient } from '@/lib/supabase/admin';
@@ -65,6 +66,8 @@ export const catChatBodySchema = z.object({
    * awareness. See RuntimeContext in document-context-types.ts.
    */
   preferredCurrency: z.string().max(8).optional(),
+  /** The browser's IANA zone, for a time said with no zone ("Monday at 9"). */
+  timeZone: z.string().max(64).optional(),
   locale: z.string().max(20).optional(),
   lastVisitedPath: z.string().max(200).optional(),
   /** The page the user is on right now (global Cat overlay), + its entity if any. */
@@ -235,6 +238,12 @@ interface CatTurn {
   baseMessages: ToolAugmentedMessage[];
   /** Puts the turn's draft photo, if any, on a prefill proposal. */
   withDraftPhoto: (proposal: PrefillProposal) => PrefillProposal;
+  /**
+   * What was already done in code this turn, as the sentence to say when no
+   * model answers: the entry is in the calendar either way, and the person
+   * must not be told only that the Cat could not reach a model.
+   */
+  doneInCode: string | null;
 }
 
 /**
@@ -371,6 +380,7 @@ async function prepareTurn(
     currentPath: body.currentPath,
     currentEntity: body.currentEntity,
     pageExcerpt: body.pageExcerpt,
+    timeZone: body.timeZone,
     actionsVia,
     tokenBudget: promptTokenBudget(resolved),
     wholePromptIfItCannotFit: hasLinkWithoutGroqCap(resolved),
@@ -397,14 +407,19 @@ async function prepareTurn(
   // A plain ask about the calendar or the mail is read in code, now, and put
   // in front of whichever model answers (connectors/pre-read.ts): the read
   // must not depend on how well that model chooses tools.
-  const preRead = await preReadForTurn(supabase, user.id, message);
-  if (preRead) {
-    prepared.grounding.evidence.push(...preRead.evidence);
+  // And a plain instruction to put something in the calendar is carried out
+  // in code too (planner/chat-write.ts), so it does not depend on the model
+  // choosing a tool. It is a write, so the calendar is not also read for it.
+  const written = await writeCalendarFromChat(supabase, user.id, message, body.timeZone);
+  const preRead = written ? null : await preReadForTurn(supabase, user.id, message);
+  const before = written ?? preRead;
+  if (before) {
+    prepared.grounding.evidence.push(...before.evidence);
   }
-  const baseMessages: ToolAugmentedMessage[] = preRead
+  const baseMessages: ToolAugmentedMessage[] = before
     ? [
         ...prepared.messages.slice(0, -1),
-        { role: 'system', content: preRead.block },
+        { role: 'system', content: before.block },
         ...prepared.messages.slice(-1),
       ]
     : prepared.messages;
@@ -436,6 +451,7 @@ async function prepareTurn(
     conversationId: prepared.conversationId,
     baseMessages,
     withDraftPhoto,
+    doneInCode: written?.reply ?? preRead?.plain ?? null,
   };
 }
 
@@ -649,12 +665,19 @@ async function emitDone(
     userId: user.id,
     conversationId: turn.conversationId,
   });
-  const correctedContent = groundingCheck.corrected;
+  let correctedContent = groundingCheck.corrected;
   if (correctedContent) {
     // Everything downstream — action parsing, persistence — must run on
     // the repaired text. Parsing actions from the ORIGINAL would let a
     // claim we just deleted still drive a side effect.
     state.fullContent = correctedContent;
+  }
+  // A tool call the model wrote out as text instead of making it streamed to
+  // the screen as it came; the finished answer replaces it without it.
+  const withoutLeak = stripLeakedToolCall(state.fullContent);
+  if (withoutLeak && withoutLeak !== state.fullContent.trim()) {
+    state.fullContent = withoutLeak;
+    correctedContent = withoutLeak;
   }
 
   const { actions, quickReplies } = parseActionsFromResponse(state.fullContent);
@@ -854,7 +877,12 @@ async function walkStreamingChain(
     // instead would replace today's polite ending with an error page,
     // which would be a regression for the one case where the apology
     // was always the correct answer.
-    if (lastErr instanceof EmptyCompletion && !state.streamStarted) {
+    if (!state.streamStarted && turn.doneInCode) {
+      // The write happened in code before any model was asked; say so.
+      state.fullContent = turn.doneInCode;
+      sendData(out, { content: state.fullContent });
+      await emitDone(turn, out, state, webEvidence);
+    } else if (lastErr instanceof EmptyCompletion && !state.streamStarted) {
       await emitDone(turn, out, state, webEvidence);
     } else {
       throw lastErr;
