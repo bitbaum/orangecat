@@ -2,8 +2,8 @@
 
 /**
  * A new bot: the shelf first (a job, a first line, one tap), then a blank
- * one from a name, a shape and a colour, whose job is the first thing it
- * asks. The full form (definition, price, visibility) stays on the edit page
+ * one from a name and a picture (its disc, a variation, an upload or one
+ * made from words), whose job is the first thing it asks. The full form (definition, price, visibility) stays on the edit page
  * for whoever wants it.
  */
 
@@ -11,7 +11,6 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Sheet } from '@bitbaum/chatkit/react';
 import { API_ROUTES } from '@/config/api-routes';
-import { AVATAR_HUES, AVATAR_SHAPES, faceForName } from '@/config/companion-avatars';
 import {
   COMPANION_COPY,
   COMPANION_SHELF,
@@ -24,7 +23,9 @@ import Input from '@/components/ui/Input';
 import type { CompanionRow } from '@/services/companions/talk-home';
 import { logger } from '@/utils/logger';
 import { Face } from './CompanionFace';
-import { FacePicker } from './FacePicker';
+import { PicturePicker } from './PicturePicker';
+import type { PictureChoice } from './picture-choice';
+import { previewUrl } from './picture-choice';
 
 export function NewCompanionSheet({
   open,
@@ -39,16 +40,9 @@ export function NewCompanionSheet({
   const router = useRouter();
   const copy = COMPANION_COPY.talk.create;
   const [name, setName] = useState('');
-  const [shape, setShape] = useState<string | null>(null);
-  const [hue, setHue] = useState<string | null>(null);
+  const [picture, setPicture] = useState<PictureChoice | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const suggested = faceForName(name || '?');
-  const shapeId = shape ?? suggested.shape.id;
-  const hueId = hue ?? suggested.hue.id;
-  const fill = AVATAR_HUES.find(h => h.id === hueId)?.fill ?? AVATAR_HUES[0].fill;
-  const path = AVATAR_SHAPES.find(s => s.id === shapeId)?.d ?? AVATAR_SHAPES[0].d;
 
   async function create(entry?: ShelfEntry) {
     const title = entry ? entry.name : name.trim();
@@ -58,14 +52,11 @@ export function NewCompanionSheet({
     setBusy(true);
     setError(null);
     try {
-      const face = entry ? faceForName(entry.name) : null;
       const res = await fetch(API_ROUTES.AI_ASSISTANTS.TALK, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(
-          entry
-            ? { title, starter: entry.id, shape: face?.shape.id, hue: face?.hue.id }
-            : { title, shape: shapeId, hue: hueId }
+          entry ? { title, starter: entry.id } : { title, ...(picture ? { picture } : {}) }
         ),
       });
       const json = (await res.json()) as { data?: { id: string }; error?: { message?: string } };
@@ -74,6 +65,7 @@ export function NewCompanionSheet({
       }
       onClose();
       setName('');
+      setPicture(null);
       router.push(ROUTES.AI_ASSISTANTS.TALK_WITH(json.data.id));
     } catch (err) {
       logger.error('companion quick create failed', err, 'NewCompanionSheet');
@@ -128,13 +120,7 @@ export function NewCompanionSheet({
       >
         <p className="mb-0 text-xs uppercase tracking-wide text-fg-tertiary">{copy.blank}</p>
         <div className="flex justify-center">
-          <svg viewBox="0 0 100 100" width={128} height={128} aria-hidden="true">
-            <path d={path} fill={fill} />
-            <g fill="#FFFFFF" fillOpacity="0.96">
-              <rect x="38" y="38" width="8" height="18" rx="4" transform="rotate(-10 42 47)" />
-              <rect x="56" y="38" width="8" height="18" rx="4" transform="rotate(-10 60 47)" />
-            </g>
-          </svg>
+          <Face name={name || '?'} avatarUrl={previewUrl(picture)} size={128} />
         </div>
         <Input
           value={name}
@@ -144,7 +130,7 @@ export function NewCompanionSheet({
           maxLength={100}
           autoFocus
         />
-        <FacePicker shapeId={shapeId} hueId={hueId} onShape={setShape} onHue={setHue} />
+        <PicturePicker name={name} value={picture} onChange={setPicture} />
         {error && <p className="mb-0 text-sm text-status-negative">{error}</p>}
         <Button type="submit" variant="primary" size="lg" disabled={!name.trim() || busy}>
           {busy ? copy.creating : copy.submit}
