@@ -30,6 +30,8 @@ import { DATABASE_TABLES } from '@/config/database-tables';
 import { apiErrorMessage } from '@/lib/api/errorMessage';
 import supabase from '@/lib/supabase/browser';
 import { fetchFollowList } from '@/services/social/followList';
+import type { MentionSuggestion } from '@/domain/mentions/rank';
+import { handleOf } from '@/services/companions/rooms/mentions';
 import { logger } from '@/utils/logger';
 import { namedBots } from './lib/named-bots';
 import { newMessageSuggestions, recentPeople } from './lib/new-suggestions';
@@ -55,6 +57,8 @@ export interface MessengerTransportOptions {
   onConversation?: (conversation: Conversation) => void;
   /** The Cat's account, once known: offered first in "New", as an agent. */
   cat?: () => MessengerPerson | null;
+  /** The bots this message calls in, picked from the @ menu (their companion ids). */
+  calledBots?: (body: string) => string[];
 }
 
 const PAGE = 50;
@@ -159,6 +163,53 @@ async function ownBots(
   const asked = query.trim().toLowerCase();
   const bots = await listBots(`limit=50&user_id=${encodeURIComponent(userId)}`, signal);
   return bots.filter(bot => (bot.title ?? '').toLowerCase().includes(asked)).map(asPerson);
+}
+
+/**
+ * The bots the @ menu offers for what was typed: the viewer's own, then other
+ * people's public ones (never someone else's private bot: the server would
+ * refuse it anyway). The handle inserted is the bot's name without spaces,
+ * which is how a bot is named in a message (lib/named-bots.ts).
+ */
+export async function mentionableBots(
+  userId: string,
+  query: string,
+  signal: AbortSignal
+): Promise<{ own: MentionSuggestion[]; shared: MentionSuggestion[] }> {
+  const asked = query.trim().toLowerCase();
+  const [own, shared] = await Promise.all([
+    listBots(`limit=50&user_id=${encodeURIComponent(userId)}`, signal).catch(() => []),
+    asked ? listBots(`limit=10&q=${encodeURIComponent(asked)}`, signal).catch(() => []) : [],
+  ]);
+  const mine = new Set(own.map(bot => bot.id));
+  const row = (bot: BotRow, whose: 'own' | 'public'): MentionSuggestion | null => {
+    const name = bot.title?.trim() || 'Bot';
+    const username = handleOf(name);
+    if (!username) {
+      return null;
+    }
+    return {
+      id: `${BOT_PERSON_PREFIX}${bot.id}`,
+      username,
+      name,
+      avatarUrl: bot.avatar_url ?? null,
+      isCat: false,
+      isAnonymous: false,
+      bot: { assistantId: bot.id, whose },
+    };
+  };
+  const matches = (bot: BotRow) =>
+    (bot.title ?? '').toLowerCase().replace(/\s+/g, '').includes(asked.replace(/\s+/g, ''));
+  return {
+    own: own
+      .filter(matches)
+      .slice(0, 4)
+      .flatMap(bot => row(bot, 'own') ?? []),
+    shared: shared
+      .filter(bot => !mine.has(bot.id))
+      .slice(0, 3)
+      .flatMap(bot => row(bot, 'public') ?? []),
+  };
 }
 
 /** Other people's public bots that match what was typed (ADR-0015, 5). */
@@ -303,6 +354,7 @@ export function createMessengerTransport(options: MessengerTransportOptions): Me
     },
 
     async send(conversationId, draft) {
+      const called = options.calledBots?.(draft.body) ?? [];
       const data = await api<{ id: string; attachments?: MessageAttachmentDto[] }>(
         API_ROUTES.MESSAGES.CONVERSATION(conversationId),
         {
@@ -314,11 +366,12 @@ export function createMessengerTransport(options: MessengerTransportOptions): Me
             senderActorId: options.senderActorId?.() ?? undefined,
             replyToId: draft.replyTo?.id,
             paymentRequestId: paymentRequestIdOfCard(draft.card),
+            callBotIds: called.length > 0 ? called : undefined,
           }),
         }
       );
       const owed = owedBy(conversationId, draft.body);
-      if (owed.length > 0) {
+      if (owed.length > 0 || called.length > 0) {
         // A push normally brings each answer; these looks are for when the
         // push does not arrive.
         owed.forEach(bot => startWriting(conversationId, bot.id));

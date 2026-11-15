@@ -93,6 +93,8 @@ async function answer(
       conversationId: mention.conversation_id,
       requesterId: mention.requester_id,
       catId,
+      // A message mention is keyed on the message that asked (note-mention.ts).
+      messageId: mention.source_type === 'message' ? mention.source_id : undefined,
     });
   }
 

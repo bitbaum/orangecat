@@ -33,6 +33,9 @@ export const sendMessageSchema = z
     /** The sender's own payment request (POST /api/payment-requests made it),
      *  shown in the conversation as a card. */
     paymentRequestId: z.string().guid().optional(),
+    /** Bots picked from the @ menu (companion ids). Each is brought into the
+     *  conversation if the sender may call it: their own, or a public one. */
+    callBotIds: z.array(z.string().guid()).max(3).optional(),
   })
   .refine(
     body =>

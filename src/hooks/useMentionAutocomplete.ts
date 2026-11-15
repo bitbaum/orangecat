@@ -87,6 +87,16 @@ interface UseMentionAutocompleteOptions {
   surface: CaretSurface;
   /** Suppress the menu entirely, e.g. while the composer is submitting. */
   disabled?: boolean;
+  /**
+   * Bots that may be called in, for what was typed: the person's own first,
+   * then other people's public ones. The Messenger passes it; a post does not.
+   */
+  bots?: (
+    query: string,
+    signal: AbortSignal
+  ) => Promise<{ own: MentionSuggestion[]; shared: MentionSuggestion[] }>;
+  /** A suggestion was picked (the Messenger remembers which bot a handle meant). */
+  onPick?: (suggestion: MentionSuggestion) => void;
 }
 
 export interface MentionAutocomplete {
@@ -109,12 +119,21 @@ export interface MentionAutocomplete {
 export function useMentionAutocomplete({
   surface,
   disabled = false,
+  bots,
+  onPick,
 }: UseMentionAutocompleteOptions): MentionAutocomplete {
   const [query, setQuery] = useState<string | null>(null);
   const [start, setStart] = useState(0);
   const [caret, setCaret] = useState(0);
   const [people, setPeople] = useState<MentionCandidateProfile[]>([]);
   const [cat, setCat] = useState<MentionCandidateProfile | null>(null);
+  const [botRows, setBotRows] = useState<{ own: MentionSuggestion[]; shared: MentionSuggestion[] }>(
+    { own: [], shared: [] }
+  );
+  const botsRef = useRef(bots);
+  botsRef.current = bots;
+  const onPickRef = useRef(onPick);
+  onPickRef.current = onPick;
   const [activeIndex, setActiveIndex] = useState(0);
   // Escape closes the menu for the handle you are on; typing a different one
   // must bring it back, so remember WHICH mention was dismissed, not just that
@@ -173,6 +192,12 @@ export function useMentionAutocomplete({
         .catch(() => {
           /* aborted or offline: keep whatever is on screen rather than flashing empty */
         });
+      botsRef
+        .current?.(query, controller.signal)
+        .then(setBotRows)
+        .catch(() => {
+          /* a list of bots that cannot be read is not a reason to find nobody */
+        });
     }, DEBOUNCE_MS);
 
     return () => {
@@ -181,10 +206,23 @@ export function useMentionAutocomplete({
     };
   }, [query]);
 
-  const items = useMemo(
-    () => (query === null ? [] : rankMentionSuggestions(query, people, cat)),
-    [query, people, cat]
-  );
+  const items = useMemo(() => {
+    if (query === null) {
+      return [];
+    }
+    const ranked = rankMentionSuggestions(query, people, cat);
+    if (botRows.own.length === 0 && botRows.shared.length === 0) {
+      return ranked;
+    }
+    // The Cat first, then the person's own bots, then people, then other
+    // people's public bots.
+    const catRow = ranked.filter(item => item.isCat);
+    const others = ranked.filter(item => !item.isCat);
+    return [...catRow, ...botRows.own, ...others, ...botRows.shared].slice(
+      0,
+      MENTION_SUGGESTION_LIMIT + 2
+    );
+  }, [query, people, cat, botRows]);
 
   // A shorter list must not leave the highlight pointing past the end.
   useEffect(() => {
@@ -202,6 +240,7 @@ export function useMentionAutocomplete({
       // The trailing space both ends the mention and puts the caret where the
       // next word goes, so choosing from the menu never needs a second keystroke.
       surfaceRef.current.replaceRange(start, caret, `@${suggestion.username} `);
+      onPickRef.current?.(suggestion);
       setQuery(null);
       setActiveIndex(0);
     },

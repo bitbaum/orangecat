@@ -130,7 +130,9 @@ export const POST = withAuth(
       }
       // A message to a bot, or one that names a bot in a group, is owed an
       // answer (ADR-0015 D3), written after this response.
-      after(() => answerAfterSend(conversationId, user.id, content.trim()));
+      after(() =>
+        answerAfterSend(conversationId, user.id, content.trim(), result.id, result.called)
+      );
       return apiCreated(
         { id: result.id, attachments: result.attachments },
         { headers: rateLimitHeaders(rateLimitResult) }

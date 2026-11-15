@@ -51,6 +51,12 @@ export interface MentionSuggestion {
    * NULL is honest, and it means most accounts genuinely have no name yet.
    */
   isAnonymous: boolean;
+  /**
+   * A bot the person may call into this conversation (ADR-0015): their own
+   * (`'own'`) or someone's public one (`'public'`). Picking it brings it in.
+   * Only the Messenger offers these; `assistantId` is what the send carries.
+   */
+  bot?: { assistantId: string; whose: 'own' | 'public' };
 }
 
 /** How many rows the menu shows. Enough to choose from, few enough to scan. */

@@ -34,7 +34,11 @@ import {
 import { ROUTES } from '@/config/routes';
 import { useMessagingActors } from '@/features/messaging/hooks/useMessagingActors';
 import { takeMessageDraft } from '@/features/messaging/lib/draft';
-import { createMessengerTransport } from '@/features/messaging/messenger-transport';
+import {
+  createMessengerTransport,
+  mentionableBots,
+} from '@/features/messaging/messenger-transport';
+import { calledIn } from '@/features/messaging/lib/named-bots';
 import { moneyActions } from '@/features/messaging/money-actions';
 import { pricedBots, sameBots, type PricedBot } from '@/features/messaging/lib/priced-bots';
 import { CHAT_VOICE } from '@/hooks/useDictation';
@@ -86,6 +90,9 @@ export default function MessagesScreen({
     ? actors.find(a => a.actor_id === selectedActorId)
     : personalActor;
 
+  // Bots picked from the @ menu: handle → companion id, read at send time.
+  const calledRef = useRef(new Map<string, string>());
+
   // What a bot in each conversation charges the viewer, so the price is on
   // the screen before the first message is written (ADR-0015, build order 5).
   const [prices, setPrices] = useState<Record<string, PricedBot[]>>({});
@@ -106,6 +113,7 @@ export default function MessagesScreen({
         },
         senderActorId: () => actorRef.current,
         cat: () => catRef.current,
+        calledBots: body => calledIn(calledRef.current, body),
         // The app shell's useUnreadMessagesSync owns the badge; this nudges it.
         onUnreadMayHaveChanged: announceMessagesRead,
       }),
@@ -144,9 +152,18 @@ export default function MessagesScreen({
     [agent]
   );
 
-  // The @mention menu is a combobox on the box the package draws.
+  // The @mention menu is a combobox on the box the package draws. Picking a
+  // bot there calls it into this conversation: its handle → its companion.
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
-  const mentions = useMentionAutocomplete({ surface: textareaSurface(inputRef) });
+  const mentions = useMentionAutocomplete({
+    surface: textareaSurface(inputRef),
+    bots: (query, signal) => mentionableBots(userId, query, signal),
+    onPick: suggestion => {
+      if (suggestion.bot) {
+        calledRef.current.set(suggestion.username, suggestion.bot.assistantId);
+      }
+    },
+  });
   const { open: menuOpen, activeIndex } = mentions;
   useEffect(() => {
     const el = inputRef.current;

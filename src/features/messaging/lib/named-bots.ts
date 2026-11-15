@@ -23,3 +23,64 @@ export function namedBots<T extends { name: string }>(text: string, bots: readon
   const found = parseMentions(text, bots as unknown as RoomMember[]).members;
   return (found as unknown as T[]).slice(0, MAX_BOTS_PER_MESSAGE);
 }
+
+/** Words a person says before a name when they call on someone out loud. */
+const CALLING_WORDS = new Set(['hey', 'hi', 'hello', 'ok', 'okay', 'hallo', 'salut', 'ciao', 'yo']);
+
+function foldWords(text: string): string[] {
+  return text
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+}
+
+/**
+ * Whom a voice message is spoken to: the names it OPENS with ("Harrison,
+ * what do you think", "Hey Cat …"). Only the opening counts, because a
+ * name said in passing ("I told Harrison") is talking about someone, not to
+ * them, and every answer is a model call. Longest name first. Pure.
+ */
+export function spokenTo<T extends { name: string }>(transcript: string, named: readonly T[]): T[] {
+  let words = foldWords(transcript);
+  if (words.length > 0 && CALLING_WORDS.has(words[0])) {
+    words = words.slice(1);
+  }
+  if (words.length === 0) {
+    return [];
+  }
+  const byLength = [...named].sort((a, b) => b.name.length - a.name.length);
+  for (const candidate of byLength) {
+    const name = foldWords(candidate.name);
+    if (name.length > 0 && name.every((word, i) => words[i] === word)) {
+      return [candidate];
+    }
+  }
+  return [];
+}
+
+/**
+ * The bots a message calls in: those picked from the @ menu whose `@Handle`
+ * is still in the words being sent (one deleted before sending is not
+ * called). Pure; the companion ids are what the send carries.
+ */
+export function calledIn(picked: ReadonlyMap<string, string>, body: string): string[] {
+  const text = body.toLowerCase();
+  const ids: string[] = [];
+  for (const [handle, assistantId] of picked) {
+    const at = `@${handle.toLowerCase()}`;
+    let from = text.indexOf(at);
+    while (from !== -1) {
+      const next = text.charAt(from + at.length);
+      if (!/[\p{L}\p{N}_]/u.test(next)) {
+        if (!ids.includes(assistantId)) {
+          ids.push(assistantId);
+        }
+        break;
+      }
+      from = text.indexOf(at, from + 1);
+    }
+  }
+  return ids.slice(0, MAX_BOTS_PER_MESSAGE);
+}
