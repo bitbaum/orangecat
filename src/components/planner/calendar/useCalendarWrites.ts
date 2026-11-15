@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import { formatTime, type ISODate } from '@bitbaum/whenkit';
 import { API_ROUTES } from '@/config/api-routes';
 import type { CalendarPageRow } from '@/services/planner/calendar-page';
+import type { Attachment } from '@bitbaum/chatkit';
 import type { QuickAdd as Parsed } from '@/services/planner/quick-add';
 import { APP_LOCALE } from '@/utils/locale';
 import { browserTimeZone } from '@/utils/timezone';
@@ -97,9 +98,9 @@ export function useCalendarWrites({
   }
 
   /** A to-do for that day, from the calendar's own add sheet. */
-  async function addTask(entry: Parsed): Promise<boolean> {
+  async function addTask(entry: Parsed, files: Attachment[] = []): Promise<boolean> {
     setBusy(true);
-    const added = await taskAdd(entry.title, entry.day ?? anchor);
+    const added = await taskAdd(entry.title, entry.day ?? anchor, files);
     setBusy(false);
     if (!added) {
       toast.error(CALENDAR_COPY.notAdded);

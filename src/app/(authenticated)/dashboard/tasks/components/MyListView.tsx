@@ -17,8 +17,10 @@ import { ROUTES } from '@/config/routes';
 import EntityListShell from '@/components/entity/EntityListShell';
 import { FreeTimes } from '@/components/planner/FreeTimes';
 import { QuickAdd } from '@/components/planner/QuickAdd';
+import { TaskAttachments } from '@/components/planner/TaskAttachments';
 import { browserToday, dayChip } from '@/components/planner/days';
 import { taskAdd, taskDone, taskMove } from '@/components/planner/task-actions';
+import type { Attachment } from '@bitbaum/chatkit';
 import type { QuickAdd as Parsed } from '@/services/planner/quick-add';
 import type { ListTask, TaskListPage } from '@/services/planner/tasks';
 import { APP_LOCALE } from '@/utils/locale';
@@ -41,6 +43,7 @@ const COPY = {
     add: 'Add task',
     adding: 'Adding…',
     otherDate: 'Another date…',
+    links: 'Links on this',
   },
   sections: { late: 'Late', today: 'Today', soon: 'Coming up', someday: 'No date' },
   done: (title: string) => `Tick off ${title}`,
@@ -99,6 +102,7 @@ export default function MyListView() {
   }, [load]);
 
   const today = page?.today ?? browserToday();
+  const titles = useMemo(() => (page?.tasks ?? []).map(t => t.title), [page]);
   const sections = useMemo(
     () =>
       ORDER.map(key => ({
@@ -108,9 +112,9 @@ export default function MyListView() {
     [page, today]
   );
 
-  async function add(entry: Parsed): Promise<boolean> {
+  async function add(entry: Parsed, files: Attachment[]): Promise<boolean> {
     setBusy(true);
-    const added = await taskAdd(entry.title, entry.day);
+    const added = await taskAdd(entry.title, entry.day, files);
     setBusy(false);
     if (!added) {
       toast.error(COPY.notAdded);
@@ -191,7 +195,7 @@ export default function MyListView() {
     >
       <div className="oc-planner mx-auto flex max-w-2xl flex-col gap-8">
         <QuickAdd kind="task" today={today} copy={COPY.quick} busy={busy} onAdd={add} />
-        <TodayInCalendar today={today} />
+        <TodayInCalendar today={today} taskTitles={titles} onTaskAdded={() => void load()} />
 
         {failed && (
           <p role="alert" className="mb-0 text-sm text-status-negative">
@@ -239,6 +243,7 @@ export default function MyListView() {
                         <span className="block text-sm text-fg-secondary">{COPY.reminder}</span>
                       )}
                       {task.delegate && <DelegateLine delegate={task.delegate} bots={bots} />}
+                      <TaskAttachments title={task.title} attachments={task.attachments ?? []} />
                     </span>
                     <button
                       type="button"
