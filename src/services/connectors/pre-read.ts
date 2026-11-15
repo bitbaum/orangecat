@@ -71,7 +71,12 @@ export function calendarReach(message: string): number {
 
 /** What the person's own words plainly ask to have read, or null. Pure. */
 export function connectorIntent(message: string): ConnectorIntent | null {
-  const text = message.slice(0, 600);
+  // Words in quotes are what the person is asking about, not the ask:
+  // "Translate 'I will be late for the meeting'" read their calendar (live,
+  // 2026-11-15).
+  const text = message
+    .slice(0, 600)
+    .replace(/"[^"]*"|“[^”]*”|„[^“”]*[“”]|«[^»]*»|(^|\s)'[^']*'(?=\W|$)|‘[^’]*’/g, ' ');
   const intent: ConnectorIntent = {};
   if (CALENDAR.test(text) || WHAT_IS_ON.test(text) || MY_DAY.test(text)) {
     intent.calendar = { days: calendarReach(text) };
@@ -115,6 +120,23 @@ function withinReadTime<T>(read: Promise<T>): Promise<T> {
       timer = setTimeout(() => reject(new ReadTooSlow()), READ_TIME_MS);
     }),
   ]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * How an answer about the calendar reads. Live, 2026-11-15: the week came
+ * back as one paragraph, an event in California was listed for a person in
+ * Zurich without a word, and the answer ended on what it could not do.
+ */
+export function calendarAnswerNote(zone: string | null | undefined): string {
+  return [
+    '### How to answer about their calendar',
+    '- A short list grouped by day: the day in bold ("**Fri 20 Nov**"), then one line per entry ("19:00 Theater"). Never a paragraph.',
+    '- Then, in one or two lines, only what needs their attention: an entry marked "check the time"; two entries at the same time; an entry far from where they are' +
+      (zone ? ` (they live in the ${zone} time zone)` : '') +
+      ', which is likely from a calendar they subscribed to or that someone shared, not something they attend: say so.',
+    '- Leave out the free times unless they asked when they are free.',
+    '- End with one useful thing you can do now, such as a reminder before an entry. Do not list what you cannot do.',
+  ].join('\n');
 }
 
 /** Their own things, safe to show back without a model; mail is not. */
@@ -270,6 +292,9 @@ export async function preReadForTurn(
       '## Read just now, for this message',
       'The person asked about this, so it was read for you, as them, before you answer. Answer from it. Do not call a tool to read the same thing again, and do not say you cannot see it. Where a read failed, say so in one plain sentence with the reason given, and nothing invented in its place.',
       ...parts.map(p => `### ${p.title}\n${p.text}`),
+      ...(parts.some(p => p.ok && p.handId === 'calendar_read')
+        ? [calendarAnswerNote(opts.zone)]
+        : []),
       ...(read ? [OUTSIDE_CONTENT_NOTE] : []),
     ].join('\n\n'),
     evidence: parts.filter(p => p.ok).map(p => p.text),
