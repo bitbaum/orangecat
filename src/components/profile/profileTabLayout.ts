@@ -23,15 +23,17 @@
  * no way to be paid: the API returned them, the tab existed, and nothing on
  * screen linked to it. Hiding the payment surface behind "More" is the one
  * ranking this list must not make.
+ *
+ * Four, not seven: with Products, Services and People up front the strip
+ * scrolled sideways on a phone and the active tab could sit off-screen (owner's
+ * phone, 2026-11-15). Four and "More" read as one row at 390px; every other
+ * tab, with its count, is in "More".
  */
 export const PRIMARY_PROFILE_TAB_IDS: readonly string[] = [
   'timeline',
   'overview',
   'projects',
   'wallets',
-  'products',
-  'services',
-  'people',
 ];
 
 export interface PartitionedTabs<T> {

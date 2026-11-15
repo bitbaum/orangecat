@@ -16,9 +16,16 @@
  * PublicEconomicProfile type this reads doesn't even carry them.
  */
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Sparkles, Plus, MinusCircle, MessageCircle } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronRight,
+  MessageCircle,
+  MinusCircle,
+  Plus,
+  Sparkles,
+} from 'lucide-react';
 import Button from '@/components/ui/Button';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
 import { ROUTES } from '@/config/routes';
@@ -49,33 +56,112 @@ const CORRECT_QUESTION =
   "and help me add what's missing.";
 
 /**
- * How many chips of a list show before "+N more". Twenty skill chips and a
- * dozen asset chips were a wall between the bio and the tabs; the first few
- * say who this is, the rest are one tap away.
+ * How many tags of a list show before "+N more". Twenty skills were a wall
+ * between the bio and the tabs; six say who this is, the rest are one tap away.
  */
-const PREVIEW_COUNT = { skills: 8, assets: 6 } as const;
+export const OFFERINGS_PREVIEW_COUNT = 6;
 
-function MoreToggle({
-  hidden,
-  expanded,
-  onToggle,
+/** One tag: the single shape every list on this card uses. */
+const TAG =
+  'inline-flex items-center rounded-full border border-default bg-surface-base px-2.5 py-0.5 text-xs';
+
+/**
+ * Short words as small tags, the first few and then "+N more". Skills, what
+ * people come for, assets and what is not taken on are all this one shape
+ * (owner's phone, 2026-11-15: the skills were large two-line "+" pills, a wall
+ * of buttons, while the assets under them were small tags).
+ */
+function TagList({
+  label,
+  items,
+  muted = false,
+  icon,
 }: {
-  hidden: number;
-  expanded: boolean;
-  onToggle: () => void;
+  label: string;
+  items: readonly string[];
+  muted?: boolean;
+  icon?: ReactNode;
 }) {
-  if (hidden <= 0) {
+  const [expanded, setExpanded] = useState(false);
+  if (items.length === 0) {
     return null;
   }
+  const shown = expanded ? items : items.slice(0, OFFERINGS_PREVIEW_COUNT);
+  const hidden = items.length - OFFERINGS_PREVIEW_COUNT;
   return (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-expanded={expanded}
-      className="inline-flex min-h-7 items-center rounded-full px-2.5 py-0.5 text-xs font-medium text-fg-secondary pointer-coarse:min-h-11 underline-offset-2 hover:text-fg-primary hover:underline"
-    >
-      {expanded ? 'Show less' : `+${hidden} more`}
-    </button>
+    <div>
+      <p className="mb-1.5 flex items-center gap-1 text-xs font-medium uppercase tracking-wide text-fg-tertiary">
+        {icon}
+        {label}
+      </p>
+      <ul className="m-0 flex list-none flex-wrap items-center gap-1.5 p-0">
+        {shown.map(item => (
+          <li
+            key={item}
+            className={muted ? `${TAG} border-dashed text-fg-tertiary` : `${TAG} text-fg-primary`}
+          >
+            {item}
+          </li>
+        ))}
+        {hidden > 0 && (
+          <li>
+            <button
+              type="button"
+              onClick={() => setExpanded(v => !v)}
+              aria-expanded={expanded}
+              className="px-1 text-xs font-medium text-fg-secondary underline-offset-2 hover:text-fg-primary hover:underline"
+            >
+              {expanded ? 'Show less' : `+${hidden} more`}
+            </button>
+          </li>
+        )}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * The owner's one action on this card: make a listing from a skill. Closed it
+ * is one line; open, the skills are rows of one anatomy (the skill, the kind
+ * of listing it becomes), each a link to the create form seeded so the
+ * AI-fill box (AIPrefillBar) can draft the listing.
+ */
+function ListingFromSkill({ skills }: { skills: PublicEconomicProfile['skills'] }) {
+  return (
+    <details className="group rounded-md border border-subtle bg-surface-base">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-medium text-fg-primary [&::-webkit-details-marker]:hidden">
+        <span className="flex items-center gap-2">
+          <Plus className="h-4 w-4" aria-hidden />
+          Create a listing from a skill
+        </span>
+        <ChevronDown
+          className="h-4 w-4 text-fg-tertiary transition-transform group-open:rotate-180"
+          aria-hidden
+        />
+      </summary>
+      <ul className="m-0 list-none divide-y divide-subtle border-t border-subtle p-0">
+        {skills.map(skill => {
+          const meta = ENTITY_REGISTRY[suggestedEntityForSkill(skill.name)];
+          const href = `${meta.createPath}?description=${encodeURIComponent(
+            `I offer ${skill.name}${skill.years ? ` (${skill.years} years of experience)` : ''}.`
+          )}`;
+          return (
+            <li key={skill.name}>
+              <Link
+                href={href}
+                className="flex min-h-11 items-center justify-between gap-3 px-3 py-2 text-sm text-fg-primary hover:bg-surface-raised"
+              >
+                <span className="min-w-0">{skill.name}</span>
+                <span className="flex flex-shrink-0 items-center gap-1 text-xs text-fg-secondary">
+                  {meta.name}
+                  <ChevronRight className="h-4 w-4" aria-hidden />
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
   );
 }
 
@@ -96,10 +182,6 @@ export default function ProfileOfferings({ economicProfile, isOwnProfile }: Prof
   const askedFor = economicProfile?.askedFor ?? [];
   const assets = economicProfile?.assets ?? [];
   const notAvailableFor = economicProfile?.notAvailableFor ?? [];
-  const [showAllSkills, setShowAllSkills] = useState(false);
-  const [showAllAssets, setShowAllAssets] = useState(false);
-  const shownSkills = showAllSkills ? skills : skills.slice(0, PREVIEW_COUNT.skills);
-  const shownAssets = showAllAssets ? assets : assets.slice(0, PREVIEW_COUNT.assets);
   const isEmpty =
     skills.length === 0 &&
     askedFor.length === 0 &&
@@ -137,118 +219,26 @@ export default function ProfileOfferings({ economicProfile, isOwnProfile }: Prof
         <h2 className="text-sm font-semibold text-fg-primary">What I can offer</h2>
       </div>
 
-      {skills.length > 0 && (
-        <div className="mb-3">
-          <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-fg-tertiary">
-            Skills
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {shownSkills.map(skill => {
-              const type = suggestedEntityForSkill(skill.name);
-              const meta = ENTITY_REGISTRY[type];
-              const label = skill.years ? `${skill.name} · ${skill.years}y` : skill.name;
-              // Owner: skill is a shortcut to the matching create form, seeded so
-              // the AI-fill box (see AIPrefillBar) can generate the entity.
-              if (isOwnProfile && meta) {
-                const href = `${meta.createPath}?description=${encodeURIComponent(
-                  `I offer ${skill.name}${skill.years ? ` (${skill.years} years of experience)` : ''}.`
-                )}`;
-                return (
-                  <Link
-                    key={skill.name}
-                    href={href}
-                    className="inline-flex items-center gap-1 rounded-full border border-default bg-surface-base px-2.5 py-0.5 text-xs font-medium text-fg-primary transition-colors hover:border-strong"
-                  >
-                    <Plus className="h-3 w-3" />
-                    {label}
-                  </Link>
-                );
-              }
-              return (
-                <span
-                  key={skill.name}
-                  className="inline-flex items-center rounded-full border border-default bg-surface-base px-2.5 py-0.5 text-xs font-medium text-fg-primary"
-                >
-                  {label}
-                </span>
-              );
-            })}
-            <MoreToggle
-              hidden={skills.length - PREVIEW_COUNT.skills}
-              expanded={showAllSkills}
-              onToggle={() => setShowAllSkills(v => !v)}
-            />
-          </div>
-        </div>
-      )}
-
-      {askedFor.length > 0 && (
-        <div className="mb-3">
-          <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-fg-tertiary">
-            People come to me for
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {askedFor.map(item => (
-              <span
-                key={item}
-                className="inline-flex items-center rounded-full border border-default bg-surface-base px-2.5 py-0.5 text-xs text-fg-secondary"
-              >
-                {item}
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {assets.length > 0 && (
-        <div className={notAvailableFor.length > 0 ? 'mb-3' : undefined}>
-          <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-fg-tertiary">
-            Assets
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {shownAssets.map(asset => (
-              <span
-                key={asset.name}
-                className="inline-flex items-center rounded-full border border-default bg-surface-base px-2.5 py-0.5 text-xs text-fg-secondary"
-              >
-                {asset.name}
-              </span>
-            ))}
-            <MoreToggle
-              hidden={assets.length - PREVIEW_COUNT.assets}
-              expanded={showAllAssets}
-              onToggle={() => setShowAllAssets(v => !v)}
-            />
-          </div>
-        </div>
-      )}
-
-      {notAvailableFor.length > 0 && (
-        <div>
-          <p className="mb-1.5 flex items-center gap-1 text-xs font-medium uppercase tracking-wide text-fg-tertiary">
-            <MinusCircle className="h-3 w-3" />
-            Not currently taking on
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {notAvailableFor.map(item => (
-              <span
-                key={item}
-                className="inline-flex items-center rounded-full border border-dashed border-default px-2.5 py-0.5 text-xs text-fg-tertiary"
-              >
-                {item}
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
+      <div className="space-y-3">
+        <TagList
+          label="Skills"
+          items={skills.map(skill =>
+            skill.years ? `${skill.name} · ${skill.years}y` : skill.name
+          )}
+        />
+        <TagList label="People come to me for" items={askedFor} />
+        <TagList label="Assets" items={assets.map(asset => asset.name)} />
+        <TagList
+          label="Not currently taking on"
+          items={notAvailableFor}
+          muted
+          icon={<MinusCircle className="h-3 w-3" aria-hidden />}
+        />
+      </div>
 
       {isOwnProfile && (
-        <div className="mt-4 flex flex-col gap-2 border-t border-subtle pt-3 sm:flex-row sm:items-center sm:justify-between">
-          {skills.length > 0 && (
-            <p className="mb-0 text-xs text-fg-tertiary">
-              Only you see the + shortcuts. Use one to create a listing.
-            </p>
-          )}
+        <div className="mt-4 space-y-3 border-t border-subtle pt-3">
+          {skills.length > 0 && <ListingFromSkill skills={skills} />}
           <AskCatLink label="Ask Cat to fix or add to this" question={CORRECT_QUESTION} />
         </div>
       )}
