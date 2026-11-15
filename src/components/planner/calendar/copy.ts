@@ -52,6 +52,7 @@ export const CALENDAR_COPY = {
     add: 'Add task',
     adding: 'Adding…',
     otherDate: 'Another date…',
+    links: 'Links on this',
   },
   openBooking: 'Open the booking',
   openEvent: 'Open the event',
@@ -80,6 +81,7 @@ export const CALENDAR_COPY = {
     add: 'Add to calendar',
     adding: 'Adding…',
     otherDate: 'Another date…',
+    links: 'Links on this',
   },
   hint: 'Or tell your Cat: "put dentist on Monday at 9 in my calendar".',
 } as const;

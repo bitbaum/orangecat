@@ -13,7 +13,7 @@
  */
 
 import type { ISODate } from '@bitbaum/whenkit';
-import { parseQuickAdd, type QuickAdd } from './quick-add';
+import { parseQuickAdd, titleWithLinks, type QuickAdd } from './quick-add';
 
 /** Where the sentence says to put it. Taken out of the line before it is read. */
 const INTO_CALENDAR =
@@ -58,7 +58,7 @@ export function calendarWriteIntent(message: string, today: ISODate): QuickAdd |
 /** The entry as the calendar's write takes it: a day alone is all day. Pure. */
 export function entryParams(entry: QuickAdd): Record<string, unknown> {
   return {
-    title: entry.title,
+    title: titleWithLinks(entry),
     start: entry.time ? `${entry.day}T${entry.time}` : entry.day,
     ...(entry.time ? { minutes: entry.minutes ?? 60 } : {}),
     ...(entry.place ? { location: entry.place } : {}),

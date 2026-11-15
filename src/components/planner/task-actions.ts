@@ -4,6 +4,7 @@
  * so a task behaves the same wherever it is met.
  */
 
+import type { Attachment } from '@bitbaum/chatkit';
 import { API_ROUTES } from '@/config/api-routes';
 import { CAT_QUERY_PARAM } from '@/config/cat-door';
 import { ROUTES } from '@/config/routes';
@@ -31,11 +32,17 @@ export const taskMove = (taskId: string, day: string | null) =>
     })
   );
 
-export const taskAdd = (title: string, day: string | null) =>
+/** Add a task; `attachments` are what chatkit's paperclip staged, in its wire shape. */
+export const taskAdd = (title: string, day: string | null, attachments: Attachment[] = []) =>
   ok(
     fetch(API_ROUTES.PLANNER_TASKS.BASE, {
       method: 'POST',
-      ...json({ title, day, zone: browserTimeZone() }),
+      ...json({
+        title,
+        day,
+        zone: browserTimeZone(),
+        ...(attachments.length ? { attachments } : {}),
+      }),
     })
   );
 

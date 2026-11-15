@@ -8,6 +8,7 @@
 import { useState } from 'react';
 import { Sheet } from '@bitbaum/chatkit/react';
 import type { ISODate } from '@bitbaum/whenkit';
+import type { Attachment } from '@bitbaum/chatkit';
 import type { QuickAdd as Parsed } from '@/services/planner/quick-add';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { QuickAdd } from '../QuickAdd';
@@ -39,10 +40,9 @@ export function AddSheet({
   onClose: () => void;
   onAdd: (entry: Parsed) => Promise<boolean>;
   /** Something to do that day rather than a time to be somewhere. */
-  onAddTask: (entry: Parsed) => Promise<boolean>;
+  onAddTask: (entry: Parsed, files: Attachment[]) => Promise<boolean>;
 }) {
   const [kind, setKind] = useState<'calendar' | 'task'>('calendar');
-  const add = kind === 'calendar' ? onAdd : onAddTask;
   return (
     <Sheet
       open={open}
@@ -69,8 +69,8 @@ export function AddSheet({
             initialTime={time}
             initialLine={line}
             autoFocus
-            onAdd={async entry => {
-              const ok = await add(entry);
+            onAdd={async (entry, files) => {
+              const ok = kind === 'calendar' ? await onAdd(entry) : await onAddTask(entry, files);
               if (ok) {
                 onClose();
               }

@@ -16,6 +16,12 @@ import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { APP_LOCALE } from '@/utils/locale';
 import { instantToWallTime, isValidTimeZone, wallTimeToUtc } from '@/utils/timezone';
 import { parseReminderDate } from './when';
+import {
+  linksIn,
+  TASK_ATTACHMENTS_MAX,
+  taskAttachmentsOf,
+  type TaskAttachment,
+} from './task-attachment-shape';
 
 export interface PlannerOutcome {
   success: boolean;
@@ -36,13 +42,21 @@ export async function createTask(
   // Accept both `description` and `notes` — system prompt documents `notes`
   const description =
     (params.description as string | null) || (params.notes as string | null) || null;
+  // A link in the words becomes a link on the task; the title keeps the words.
+  const { rest, links } = linksIn(String(params.title ?? ''));
+  const attachments = [
+    ...(Array.isArray(params.attachments) ? taskAttachmentsOf(params.attachments) : []),
+    ...links,
+  ].slice(0, TASK_ATTACHMENTS_MAX);
+  const title = (rest || links[0]?.label || String(params.title ?? '')).slice(0, 200);
 
   const { data, error } = await supabase
     .from(DATABASE_TABLES.TASKS)
     .insert({
       created_by: userId,
-      title: params.title,
+      title,
       description,
+      attachments,
       priority,
       task_type: 'one_time',
       category: 'other',
@@ -56,7 +70,7 @@ export async function createTask(
   if (error) {
     return { success: false, error: error.message };
   }
-  const taskTitle = params.title as string;
+  const taskTitle = title;
   const dueNote = params.due_date ? ` — due ${params.due_date}` : '';
   return {
     success: true,
@@ -256,6 +270,8 @@ export interface OpenTask {
   isReminder: boolean;
   /** Who it was handed to, and how that stands. */
   delegate: TaskDelegate | null;
+  /** Photos, files and links it carries. */
+  attachments: TaskAttachment[];
 }
 
 /** A task handed to a bot: who has it, and what came back. */
@@ -267,7 +283,7 @@ export interface TaskDelegate {
 }
 
 const OPEN_TASK_COLUMNS =
-  'id, title, due_date, priority, is_reminder, delegate_assistant_id, delegate_state, delegate_note';
+  'id, title, due_date, priority, is_reminder, delegate_assistant_id, delegate_state, delegate_note, attachments';
 
 /** Pure. */
 export function delegateOf(t: Record<string, unknown>): TaskDelegate | null {
@@ -306,6 +322,7 @@ export async function readOpenTasks(
     priority: String(t.priority ?? 'normal'),
     isReminder: t.is_reminder === true,
     delegate: delegateOf(t),
+    attachments: taskAttachmentsOf(t.attachments),
   }));
 }
 
@@ -336,6 +353,7 @@ export interface ListTask {
   isReminder: boolean;
   priority: string;
   delegate: TaskDelegate | null;
+  attachments: TaskAttachment[];
 }
 
 export interface TaskListPage {
@@ -361,6 +379,7 @@ export function taskListPage(
       isReminder: t.isReminder,
       priority: t.priority,
       delegate: t.delegate,
+      attachments: t.attachments,
     })),
   };
 }
