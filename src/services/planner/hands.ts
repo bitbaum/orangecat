@@ -13,6 +13,7 @@ import { plannerZone } from './zone';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { getBotSettings } from '@/services/companions/rules';
 import { addCalendarEntry, agendaText, readAgenda, removeCalendarEntry } from './calendar';
+import { freeTimeText } from './free-time';
 import {
   completeTask,
   createTask,
@@ -62,7 +63,11 @@ export const PLANNER_HANDS: Readonly<Record<string, PlannerHand>> = {
       readAgenda(supabase, userId, params.days),
       plannerZone(supabase, userId, offered).catch(() => null),
     ]);
-    return said(agendaText(agenda, zone));
+    // With what is taken comes what is open, worked out in code: a model
+    // asked "when am I free tomorrow?" otherwise subtracts times in its head.
+    return said(
+      [agendaText(agenda, zone), freeTimeText(agenda, zone)].filter(Boolean).join('\n\n')
+    );
   },
   calendar_add: async (supabase, userId, params, madeBy) =>
     addCalendarEntry(supabase, userId, params, {
