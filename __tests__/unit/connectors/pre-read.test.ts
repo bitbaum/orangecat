@@ -182,3 +182,21 @@ describe('a sum in the message', () => {
     expect(read?.plain).toBe('17.5% of 2348.60 = 411.005.');
   });
 });
+
+describe('a read that hangs (live, 2026-11-15)', () => {
+  it('is stopped after 12 seconds and said so; the answer goes on without it', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      const hang = () => new Promise<never>(() => undefined);
+      const read = preReadForTurn({} as never, 'u1', 'what do I have next week', {
+        hands: { calendar_read: hang, tasks_read: hang, gmail_read: hang } as never,
+      });
+      await vi.advanceTimersByTimeAsync(12_000);
+      const got = await read;
+      expect(got?.block).toMatch(/took longer than 12 seconds/);
+      expect(got?.evidence).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

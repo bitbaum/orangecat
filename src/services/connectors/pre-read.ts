@@ -24,6 +24,7 @@ import { calculate } from './calc';
 import { dayLabel, formatTime } from '@bitbaum/whenkit';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { APP_LOCALE } from '@/utils/locale';
+import { logger } from '@/utils/logger';
 import { PLANNER_HANDS } from '@/services/planner/hands';
 import { CONNECTOR_HANDS, OUTSIDE_CONTENT_NOTE } from './hands';
 
@@ -95,6 +96,25 @@ export interface PreRead {
    * never in it (null when only mail was read).
    */
   plain: string | null;
+}
+
+/**
+ * How long one read may take before the answer goes on without it. The turn
+ * waits for every read before the model starts, so one slow account must not
+ * hold the person's answer: the browser gives up at 60 seconds.
+ */
+const READ_TIME_MS = 12_000;
+
+class ReadTooSlow extends Error {}
+
+function withinReadTime<T>(read: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    read,
+    new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new ReadTooSlow()), READ_TIME_MS);
+    }),
+  ]).finally(() => clearTimeout(timer));
 }
 
 /** Their own things, safe to show back without a model; mail is not. */
@@ -176,8 +196,27 @@ export async function preReadForTurn(
       return;
     }
     jobs.push(
-      hands[handId](supabase, userId, params)
-        .catch(() => ({ success: false, error: 'the read failed just now' }))
+      withinReadTime(hands[handId](supabase, userId, params))
+        .catch((err: unknown) => {
+          const timedOut = err instanceof ReadTooSlow;
+          logger.warn(
+            'Pre-read failed',
+            { handId, kind: timedOut ? 'timeout' : 'threw', err },
+            'connectors/pre-read'
+          );
+          return {
+            success: false,
+            error: timedOut
+              ? `it took longer than ${READ_TIME_MS / 1000} seconds, so it was stopped`
+              : 'the read failed just now',
+          };
+        })
+        .then(outcome => {
+          if (!outcome.success) {
+            logger.warn('Pre-read refused', { handId }, 'connectors/pre-read');
+          }
+          return outcome;
+        })
         .then(outcome => ({
           handId,
           title,
