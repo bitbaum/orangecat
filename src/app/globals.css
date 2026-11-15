@@ -685,9 +685,17 @@
       transform: rotate(360deg);
     }
   }
+  /* A bot's disc (CompanionFace) turns at the Cat's thinking speed while the
+     bot answers: in a group chat you see who is working without a word. */
+  .oc-disc-turn {
+    transform-box: view-box;
+    transform-origin: 50px 50px;
+    animation: oc-mark-spin 2.4s linear infinite;
+  }
   @media (prefers-reduced-motion: reduce) {
     .oc-mark-draw,
     .oc-mark-spin,
+    .oc-disc-turn,
     .oc-mark-turn [data-turn],
     .oc-mark-draw [data-paint] {
       animation: none;

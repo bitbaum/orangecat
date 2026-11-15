@@ -19,7 +19,7 @@ import {
 } from '@/lib/api/standardResponse';
 import { rateLimitWriteAsync, retryAfterSeconds } from '@/lib/rate-limit';
 import { getValidationError, validateUUID } from '@/lib/api/validation';
-import { avatarPath } from '@/config/companion-avatars';
+import { pictureUrlFor } from '@/lib/companions/picture';
 import { updateRoomSchema } from '@/lib/api/companion-rooms';
 import { deleteRoom, getRoom, renameRoom, setRoomFace } from '@/services/companions/rooms/store';
 import { logger } from '@/utils/logger';
@@ -65,7 +65,7 @@ export const PATCH = withAuth(async (request: AuthenticatedRequest, context: Rou
     return apiBadRequest(parsed.error.issues[0]?.message || 'Invalid request data');
   }
   const { title, face } = parsed.data;
-  const avatarUrl = face ? avatarPath(face.shape, face.hue) : null;
+  const avatarUrl = face ? pictureUrlFor(face) : null;
   if (title !== undefined && !(await renameRoom(request.supabase, roomId, title))) {
     return apiNotFound('Group chat not found');
   }

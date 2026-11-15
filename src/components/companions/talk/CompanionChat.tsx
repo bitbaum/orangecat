@@ -28,6 +28,7 @@ import { RulesRow } from './RulesRow';
 import { outgoing, shownUserTurn } from './attachments';
 import { ChatFrame } from './ChatFrame';
 import { Face } from './CompanionFace';
+import { BotPictureRow } from './BotPictureRow';
 import { DetailRow, TalkDetailsSheet } from './TalkDetailsSheet';
 import { whenLabel } from './format';
 
@@ -69,7 +70,7 @@ export function CompanionChat({
     <>
       <ChatFrame
         title={name}
-        face={<Face name={name} avatarUrl={row?.avatarUrl} size={32} />}
+        face={<Face name={name} avatarUrl={row?.avatarUrl} size={32} working={talk.sending} />}
         onBack={onBack}
         onDetails={() => setDetails(true)}
         onTalk={() => setTalking(true)}
@@ -167,6 +168,15 @@ export function CompanionChat({
             <DetailRow href={`${ENTITY_REGISTRY['ai_assistant'].createPath}?edit=${id}`}>
               {copy.companion.edit}
             </DetailRow>
+          )}
+          {row?.mine && (
+            <BotPictureRow
+              key={row.avatarUrl ?? 'own'}
+              id={id}
+              name={name}
+              avatarUrl={row.avatarUrl}
+              onSaved={onActivity}
+            />
           )}
           {row?.mine && <RoutineRow assistantId={id} />}
           {row?.mine && <AbilitiesRow assistantId={id} />}
