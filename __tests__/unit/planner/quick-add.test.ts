@@ -73,6 +73,15 @@ describe('one line into an entry', () => {
     expect(read('Put dentist on Monday at 9').title).toBe('dentist');
   });
 
+  it('drops the word that brings in a deadline (live, 2026-11-15)', () => {
+    expect(read('Pick up the parcel at the post office by Friday')).toMatchObject({
+      title: 'Pick up the parcel at the post office',
+      day: '2026-11-20',
+    });
+    expect(read('Steuererklärung bis Montag').title).toBe('Steuererklärung');
+    expect(read('Stand by').title).toBe('Stand by');
+  });
+
   it('leaves alone what it does not recognise', () => {
     expect(read('Read chapter 3')).toEqual({
       title: 'Read chapter 3',
