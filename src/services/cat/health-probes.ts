@@ -261,7 +261,10 @@ export function groqCanServeCatPrompt(): boolean {
  * happens to have results — conflating those would page an operator every time
  * an engine had an off day, and a sensor that cries wolf gets muted.
  */
-async function probeWeb(): Promise<WebProbeResult> {
+/** The backends that answer without a key: a last resort, not search. */
+const KEYLESS = new Set(['wikipedia', 'gdelt']);
+
+export async function probeWeb(): Promise<WebProbeResult> {
   const configured = Boolean(
     process.env.SEARXNG_URL || process.env.BRAVE_SEARCH_API_KEY || process.env.TAVILY_API_KEY
   );
@@ -284,6 +287,18 @@ async function probeWeb(): Promise<WebProbeResult> {
         configured: true,
         reachable: false,
         detail: `No search backend answered — ${describeAttempts(outcome.attempts)}.`,
+      };
+    }
+    // Only a keyless fallback answering is not search working: Wikipedia
+    // and GDELT have no prices, news pages or fee tables, and the Cat then
+    // says "I couldn't reach the search backends" (dogfooded 2026-11-15,
+    // while this probe said "Search is working (wikipedia)"). Say which
+    // configured backend failed, and why.
+    if (outcome.status === 'found' && KEYLESS.has(outcome.provider)) {
+      return {
+        configured: true,
+        reachable: false,
+        detail: `Only the keyless fallback (${outcome.provider}) answered; the configured search failed — ${describeAttempts(outcome.attempts)}.`,
       };
     }
     return {
