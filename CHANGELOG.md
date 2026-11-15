@@ -13,6 +13,7 @@ to the map, sub-bullets stay here for the human reader.
 
 - **Voice messages are where you expect them, and play on every phone.** With nothing typed, the button at the right of the message box records a voice message: a waveform, beside the microphone that still turns speech into words. Tap it, speak, tap send: one tap stops, uploads and sends it. A voice message now plays in the conversation with its length, a seek bar and 1×, 1.5× or 2× speed, and is recorded in a format iPhones and Android phones both play. Before, it was hidden under the paperclip, and a quick tap on send could drop the recording without a word. {#messenger-voice} The send and voice buttons in Messages are black and white like the rest of the app; they were orange, which on OrangeCat means Bitcoin.
 - **The Cat knows today's date.** Asked to write a refund request for this month's bill, it dated everything 2024; it is now told the day and year in your time zone. A tool call a model writes out as text ("<tool_call> …") no longer ends up in the answer.
+- **"Your day" every morning.** At 7:30 (Zurich) you get today's calendar (your entries, Google, linked calendars), what is due on your to-do list and what is overdue, one line each, with a button to open the calendar. On Telegram for the owner, in the app for everyone. Nothing on an empty day.
 
 ## 2026-11-14
 
