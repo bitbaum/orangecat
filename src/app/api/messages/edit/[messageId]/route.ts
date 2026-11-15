@@ -9,6 +9,8 @@
  * Last Modified Summary: Moved to /edit/[messageId] to avoid route conflict
  */
 
+import { createAdminClient } from '@/lib/supabase/admin';
+import { keepEdit } from '@/features/messaging/server/receipts';
 import { withAuth, type AuthenticatedRequest } from '@/lib/api/withAuth';
 import {
   apiSuccess,
@@ -63,7 +65,7 @@ export const PATCH = withAuth(
       // Verify user is the sender of this message
       const { data: message, error: messageError } = await supabase
         .from(DATABASE_TABLES.MESSAGES)
-        .select('id, sender_id, conversation_id, is_deleted')
+        .select('id, sender_id, conversation_id, is_deleted, content')
         .eq('id', messageId)
         .single();
 
@@ -77,6 +79,11 @@ export const PATCH = withAuth(
 
       if (message.sender_id !== user.id) {
         return apiForbidden('You can only edit your own messages');
+      }
+
+      // What it said until now, readable by the conversation (Message info).
+      if (message.content !== content) {
+        await keepEdit(createAdminClient(), messageId, message.content ?? '');
       }
 
       // Update message content and set edited_at

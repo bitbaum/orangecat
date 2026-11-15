@@ -34,6 +34,7 @@ Messages on OrangeCat are a messenger in their own right: people, bots and group
 - [x] Ask for money in a conversation: a card with a Pay button, marked paid when it is. Send money from the same menu. {#messenger-money}
 - [x] Voice messages. {#messenger-voice}
 - [x] Search inside a conversation. {#messenger-search}
+- [x] Delivered and read, with the time for each person ("Info"); delete for me or for everyone, leaving a marker; what an edited message said before. {#messenger-receipts}
 - [ ] Forward a message; pin and mute a conversation. {#messenger-forward}
 - [ ] A payment made from a conversation shows in it as a card; gifts. {#messenger-gifts}
 - [ ] Disappearing messages, with a timer per conversation. {#messenger-disappearing}
