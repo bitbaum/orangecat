@@ -2,15 +2,18 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { ArrowRight, ExternalLink } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import { TimelineDisplayEvent, getPostImage } from '@/types/timeline';
 import { renderMarkdownToReact } from '@/utils/markdown';
 import { TIMELINE_SURFACE } from '@/config/timeline';
 import { getExternalAttribution } from '@/config/external-publish';
-import { ROUTES } from '@/config/routes';
 import { scrollBehavior } from '@/lib/scroll-behavior';
 import { postAuthor, postAuthorSource } from '@/utils/byline';
 import { avatarUrlFor } from '@/config/cat-identity';
+import { LinkCard } from '@/components/timeline/LinkCard';
+import { PostLinkBody } from '@/components/timeline/PostLinkBody';
+import { findInternalLink } from '@/lib/unfurl/internal-link';
+import { articleCardFromPost } from '@/lib/unfurl/link-card';
 
 interface PostContentProps {
   event: TimelineDisplayEvent;
@@ -43,12 +46,13 @@ export function PostContent({ event }: PostContentProps) {
 
   const displayContent = getDisplayContent();
 
-  // Article posts carry their long-form body in metadata; the feed shows a
-  // compact card linking to the full reader instead of the raw excerpt.
-  const articleSlug =
-    event.metadata?.is_article && typeof event.metadata?.article?.slug === 'string'
-      ? (event.metadata.article.slug as string)
-      : null;
+  // Article posts carry their long-form body in metadata; the feed shows the
+  // article's card instead of the raw excerpt — the same card any post that
+  // links to the article shows (PostLinkBody), so one article has one look.
+  const articleCard = articleCardFromPost(event);
+
+  // A link to one of our pages unfurls from our own data, in place of the URL.
+  const internalLink = !articleCard && displayContent ? findInternalLink(displayContent) : null;
 
   // Read-only surfacing of an externally-published build event (e.g. Loki):
   // a status pill + a "via <source>" deep-link back to the originating surface.
@@ -119,29 +123,8 @@ export function PostContent({ event }: PostContentProps) {
         </div>
       )}
 
-      {/* Article card: title + excerpt + link to the full reader */}
-      {articleSlug && (
-        <Link
-          href={ROUTES.ARTICLE(articleSlug)}
-          className={`group/article block overflow-hidden ${TIMELINE_SURFACE.panel} p-3 transition-colors hover:border-default sm:p-4`}
-        >
-          <span className="text-xs font-medium uppercase tracking-caps text-fg-tertiary">
-            Article
-          </span>
-          {event.title && (
-            <h3 className="mt-1 text-lg font-semibold leading-snug text-fg-primary group-hover/article:underline">
-              {event.title}
-            </h3>
-          )}
-          {displayContent && (
-            <p className="mt-1 line-clamp-2 text-sm text-fg-secondary">{displayContent}</p>
-          )}
-          <span className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-fg-primary">
-            Read article
-            <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover/article:translate-x-0.5" />
-          </span>
-        </Link>
-      )}
+      {/* Article card: the same card a link to the article draws */}
+      {articleCard && <LinkCard card={articleCard} />}
 
       {/*
         A reposted post is shown as the post it is.
@@ -159,7 +142,7 @@ export function PostContent({ event }: PostContentProps) {
         kept for QUOTE reposts, where there genuinely are two posts and two
         authors to tell apart.
       */}
-      {!articleSlug &&
+      {!articleCard &&
         displayContent &&
         (attribution ? (
           <div className="space-y-1">
@@ -175,6 +158,12 @@ export function PostContent({ event }: PostContentProps) {
               </div>
             </details>
           </div>
+        ) : internalLink ? (
+          <PostLinkBody
+            text={displayContent}
+            url={internalLink.url}
+            authorName={isRepost ? originalAuthor.name : event.actor?.name}
+          />
         ) : (
           <div className="text-fg-primary text-post whitespace-pre-line break-words">
             {renderMarkdownToReact(displayContent)}

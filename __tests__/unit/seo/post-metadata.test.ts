@@ -94,3 +94,33 @@ describe('postUrl', () => {
     expect(postUrl(SITE, 'abc')).toBe(`${SITE}/post/abc`);
   });
 });
+
+describe('buildPostMetadata for the post an article was published as', () => {
+  const article = {
+    href: '/articles/scythia-o75e4v',
+    title: 'Scythia: notes toward a network state',
+    dek: 'An experiment I want to try one day.',
+  };
+
+  it('previews as the article: its title, dek, card and canonical URL', () => {
+    const meta = buildPostMetadata({ ...post('public'), article }, SITE);
+    expect(meta.title).toBe(article.title);
+    expect(meta.description).toBe(article.dek);
+    expect(meta.alternates?.canonical).toBe(`${SITE}/articles/scythia-o75e4v`);
+    expect(meta.openGraph).toMatchObject({
+      url: `${SITE}/articles/scythia-o75e4v`,
+      title: article.title,
+      images: [{ url: `${SITE}/api/og/article/scythia-o75e4v` }],
+    });
+    expect(meta.twitter).toMatchObject({
+      card: 'summary_large_image',
+      images: [{ url: `${SITE}/api/og/article/scythia-o75e4v` }],
+    });
+    expect(JSON.stringify(meta)).not.toContain('Ada Lovelace:');
+  });
+
+  it('says nothing when the article post is not public', () => {
+    const meta = buildPostMetadata({ ...post('followers'), article }, SITE);
+    expect(JSON.stringify(meta)).not.toContain('Scythia');
+  });
+});

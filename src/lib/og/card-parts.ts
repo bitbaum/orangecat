@@ -48,6 +48,25 @@ export function iconNodeOf(icon: LucideIcon | null | undefined): IconNode | null
 
 /** Formats satori can draw. WebP and AVIF are not among them. */
 const DRAWABLE = /^image\/(png|jpe?g|gif)\b/i;
+
+/**
+ * The format a file IS, from its first bytes. Our own storage serves uploaded
+ * avatars to a GET as `application/octet-stream` (a HEAD says image/jpeg), so
+ * trusting the header alone dropped every avatar from every share card: a
+ * post's card showed a speech-bubble icon instead of its author's face.
+ */
+export function sniffImageType(bytes: Uint8Array): string | null {
+  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
+    return 'image/png';
+  }
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return 'image/jpeg';
+  }
+  if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38) {
+    return 'image/gif';
+  }
+  return null;
+}
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const IMAGE_TIMEOUT_MS = 3000;
 
@@ -66,15 +85,18 @@ export async function loadCardImage(
   }
   try {
     const res = await fetchImpl(url, { signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS) });
-    const type = res.headers.get('content-type') ?? '';
-    if (!res.ok || !DRAWABLE.test(type)) {
+    const header = res.headers.get('content-type') ?? '';
+    // A declared image that is not drawable (WebP, AVIF, SVG) is skipped unread.
+    if (!res.ok || (/^image\//i.test(header) && !DRAWABLE.test(header))) {
       return null;
     }
     const bytes = Buffer.from(await res.arrayBuffer());
     if (bytes.length === 0 || bytes.length > MAX_IMAGE_BYTES) {
       return null;
     }
-    return `data:${type.split(';')[0]};base64,${bytes.toString('base64')}`;
+    // The bytes decide: a header can be generic (octet-stream) or wrong.
+    const type = sniffImageType(bytes);
+    return type ? `data:${type};base64,${bytes.toString('base64')}` : null;
   } catch {
     return null;
   }
