@@ -20,7 +20,8 @@ import { evaluateSocialWatches, isSocialWatchKind, type SocialWatchRow } from '.
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { displayBTC } from '@/services/currency/formatting';
 import { notifyOwnerViaLoki, type OwnerNotice } from '@/services/loki/notify-owner';
-import { dayDigestNotice, readDayDigest } from './day-digest';
+import { catWritesTo } from './cat-dm';
+import { dayDigestMessage, dayDigestNotice, readDayDigest } from './day-digest';
 
 const LOG_SOURCE = 'CatProactive';
 
@@ -260,6 +261,20 @@ export async function runDailyBrief(admin: SupabaseClient, limit: number): Promi
       const notice = day ? dayDigestNotice(day) : ownerBriefNotice(facts);
       if (!notice) {
         continue;
+      }
+      // "Your day" is a message from the Cat in Messages, where it can be
+      // answered ("move the dentist to 10"). The bell is only the fallback
+      // when that conversation cannot be written to.
+      if (day) {
+        const dm = await catWritesTo(admin, userId, dayDigestMessage(day), notice.key ?? day.day);
+        if (dm === 'already') {
+          continue;
+        }
+        if (dm === 'sent') {
+          result.briefsSent += 1;
+          await notifyOwnerViaLoki(userId, notice);
+          continue;
+        }
       }
       const sent = await notifications.createNotification({
         recipientUserId: userId,

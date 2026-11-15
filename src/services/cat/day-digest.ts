@@ -12,6 +12,7 @@
  */
 
 import { dayLabel, formatTime, todayIn } from '@bitbaum/whenkit';
+import { SITE_URL } from '@/config/brand';
 import { ROUTES } from '@/config/routes';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { type AgendaItem, daySpan, readAgendaBetween } from '@/services/planner/calendar';
@@ -102,6 +103,18 @@ export function dayDigestNotice(d: DayDigest): OwnerNotice {
     urgency: 'today',
     key: `cat-brief:day:${d.day}`,
   };
+}
+
+/** The digest as the Cat's message in Messages: the lines, and the calendar a tap away. Pure. */
+export function dayDigestMessage(d: DayDigest, siteUrl: string = SITE_URL): string {
+  return [
+    d.title,
+    '',
+    ...d.lines,
+    '',
+    `Your calendar: ${siteUrl.replace(/\/$/, '')}${ROUTES.DASHBOARD.CALENDAR}`,
+    'Reply here to change anything.',
+  ].join('\n');
 }
 
 /** Read one person's day and compose it. Never throws; null on an empty day or a failed read. */
