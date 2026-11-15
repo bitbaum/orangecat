@@ -189,6 +189,8 @@ export const API_ROUTES = {
     DELEGATE: (id: string) => `/api/planner/tasks/${id}/delegate`,
     /** One of your own task files, as a short-lived signed URL. */
     FILE: (path: string) => `/api/planner/tasks/files?path=${encodeURIComponent(path)}`,
+    /** GET: free times for it; POST { start, zone }: put it in the calendar. */
+    WHEN: (id: string) => `/api/planner/tasks/${id}/when`,
   },
   /** To-dos that prepare for a calendar entry, suggested, not saved. */
   PLANNER_PREPARE: '/api/planner/prepare',

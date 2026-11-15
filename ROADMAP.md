@@ -68,7 +68,7 @@ A calendar, a to-do list, tasks that take more than a day, and the bots that do 
 - [ ] The Cat offers those to-dos unasked for the big days ahead, in "Your day". {#planner-prepare-unasked}
 - [x] A photo, a text file or a link on a to-do, through the same paperclip and microphone as Messages. {#planner-attachments}
 - [ ] PDFs and other documents on a to-do, and files on calendar entries. {#planner-attachments-documents}
-- [ ] A to-do gets a time in one tap or one sentence: the next free slots before its deadline, from your calendar, and "hand to the Cat" beside them. {#planner-todo-to-time}
+- [x] A to-do gets a time in one tap or one sentence: the next free slots before its deadline, from your calendar, and "hand to the Cat" beside them. {#planner-todo-to-time}
 - [ ] A request that takes more than one answer becomes a task, owned by you or the bot, and "make this a task" on any message. {#planner-request-to-task}
 - [ ] One list for to-dos, team tasks and Loki missions; a task can be handed to a bot or an agent, and its runs show on it. {#planner-one-list}
 - [ ] Done means told: a finished task ticks itself off and whoever finished it writes to you in Messages. {#planner-done-told}
