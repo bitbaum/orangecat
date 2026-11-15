@@ -30,6 +30,8 @@ export const CALENDAR_COPY = {
   taskMove: 'Move to another day',
   taskMoved: (what: string, day: string) => `${what} moved to ${day}`,
   taskPlan: 'Give it a time',
+  taskHanded: (what: string, bot: string) =>
+    `${what} is with ${bot}. Its report shows on your to-do list.`,
   taskNotChanged: 'That could not be changed. Try again.',
   askCat: 'Ask your Cat about this',
   askCatAbout: (what: string, when: string) => `Help me prepare for "${what}" (${when}).`,

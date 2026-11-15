@@ -16,6 +16,7 @@ import type { CalendarPageRow } from '@/services/planner/calendar-page';
 import { APP_LOCALE } from '@/utils/locale';
 import { dayHeading } from '../days';
 import { PrepareFor } from '../PrepareFor';
+import { HandOver, type Bot } from '../HandOver';
 import { askCatHref } from '../task-actions';
 import { CALENDAR_COPY } from './copy';
 
@@ -31,6 +32,8 @@ export function EventSheet({
   onTaskMove,
   onTaskPlan,
   onTaskAdded,
+  bots,
+  onTaskHandOver,
 }: {
   open: boolean;
   row: CalendarPageRow | null;
@@ -45,6 +48,9 @@ export function EventSheet({
   onTaskPlan: (row: CalendarPageRow, day: ISODate) => void;
   /** A to-do that prepares for this entry was put on the list. */
   onTaskAdded?: () => void;
+  /** The person's own bots, to hand a task to. */
+  bots: Bot[] | null;
+  onTaskHandOver: (row: CalendarPageRow, bot: Bot) => void;
 }) {
   const [moving, setMoving] = useState(false);
   const time = row
@@ -139,6 +145,7 @@ export function EventSheet({
                   }}
                 />
               )}
+              <HandOver bots={bots} busy={busy} onPick={bot => onTaskHandOver(row, bot)} />
               <Link href={ROUTES.DASHBOARD.TASKS} className="text-sm text-fg-secondary underline">
                 {CALENDAR_COPY.openTasks}
               </Link>

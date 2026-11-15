@@ -100,6 +100,24 @@ export function fleetBotMarkUrl(liveUrl: string): string {
   return `${liveUrl.replace(/\/+$/, '')}${FLEET_BOT_MARK_PATH}`;
 }
 
+/**
+ * A link that takes a person from OrangeCat to the product itself, tagged so
+ * the product's own analytics can tell its visits from OrangeCat apart. The
+ * fleet bots are a front door: anyone can ask them here without an account,
+ * and the product is one tap away for the rest.
+ */
+export function fleetBotVisitUrl(liveUrl: string, slug: string): string {
+  try {
+    const url = new URL(liveUrl);
+    url.searchParams.set('utm_source', 'orangecat');
+    url.searchParams.set('utm_medium', 'bot');
+    url.searchParams.set('utm_campaign', slug);
+    return url.toString();
+  } catch {
+    return liveUrl;
+  }
+}
+
 export function isFleetBotSlug(slug: string): boolean {
   return Object.prototype.hasOwnProperty.call(FLEET_BOTS, slug);
 }

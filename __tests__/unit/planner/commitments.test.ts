@@ -150,3 +150,35 @@ describe('a to-do given a time (live, 2026-11-15)', () => {
     ]);
   });
 });
+
+describe('the calendar read flags what a model might miss (live, 2026-11-15)', () => {
+  it('marks a start in the small hours and an entry OrangeCat cannot change', () => {
+    const text = agendaText(
+      {
+        days: 7,
+        googleNote: null,
+        items: [
+          {
+            source: 'linked',
+            title: 'for Monday p.m. Visit Anja',
+            start: '2026-11-16T01:00:00.000Z',
+            end: '2026-11-16T02:00:00.000Z',
+            allDay: false,
+            calendarName: 'Family',
+          },
+          {
+            source: 'calendar',
+            id: 'e1',
+            title: 'Theater',
+            start: '2026-11-20T18:00:00.000Z',
+            allDay: false,
+          },
+        ],
+      },
+      'Europe/Zurich'
+    );
+    expect(text).toContain('02:00');
+    expect(text).toMatch(/Visit Anja.*starts in the small hours, check the time · read-only here/);
+    expect(text).toMatch(/19:00 · Theater \[entry_id: e1\]/);
+  });
+});

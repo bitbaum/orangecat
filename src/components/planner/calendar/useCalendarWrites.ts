@@ -15,6 +15,7 @@ import type { QuickAdd as Parsed } from '@/services/planner/quick-add';
 import { APP_LOCALE } from '@/utils/locale';
 import { browserTimeZone } from '@/utils/timezone';
 import { dayHeading } from '../days';
+import { handOver, type Bot } from '../HandOver';
 import { taskAdd, taskDone, taskMove } from '../task-actions';
 import { CALENDAR_COPY } from './copy';
 
@@ -135,5 +136,22 @@ export function useCalendarWrites({
     );
   }
 
-  return { add, remove, addTask, changeTask };
+  /** Give a task to one of the person's bots, from the day it is shown on. */
+  async function giveTask(row: CalendarPageRow, bot: Bot) {
+    if (!row.taskId) {
+      return;
+    }
+    setBusy(true);
+    const refused = await handOver(row.taskId, bot.id);
+    setBusy(false);
+    if (refused) {
+      toast.error(refused);
+      return;
+    }
+    onClosed();
+    onTaskChanged();
+    toast.success(CALENDAR_COPY.taskHanded(row.title, bot.title));
+  }
+
+  return { add, remove, addTask, changeTask, giveTask };
 }

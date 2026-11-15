@@ -437,7 +437,8 @@ export async function sendAiMessage(
     ...memoryKey,
     conversationId: convId,
     userMessage: content,
-    assistantMessage: lastResponse.content,
+    // A reply that carried a read is the read, not the person (in-code.ts).
+    assistantMessage: inCode ? '' : lastResponse.content,
     aiService: aiResult.chatService,
     model: aiResponse.model,
   });
