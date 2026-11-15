@@ -187,6 +187,8 @@ export const API_ROUTES = {
     DONE: (id: string) => `/api/planner/tasks/${id}/done`,
     /** Hand one of your own tasks to one of your own bots. */
     DELEGATE: (id: string) => `/api/planner/tasks/${id}/delegate`,
+    /** GET: free times for it; POST { start, zone }: put it in the calendar. */
+    WHEN: (id: string) => `/api/planner/tasks/${id}/when`,
   },
   /** To-dos that prepare for a calendar entry, suggested, not saved. */
   PLANNER_PREPARE: '/api/planner/prepare',
