@@ -147,6 +147,13 @@ export function parseActionsFromResponse(content: string): ParsedResponse {
  * text (does not start with `{`, `}`, `"` or whitespace).
  */
 export function stripLeakedToolCall(content: string): string {
+  // The XML form some models write instead of calling the tool, anywhere in
+  // the reply and often unclosed at the end (dogfooded 2026-11-15:
+  // "<tool_call> <function=web_search> <parameter=query> …").
+  content = content
+    .replace(/<tool_call>[\s\S]*?(<\/tool_call>|$)/gi, '')
+    .replace(/<function=[a-z_]+>[\s\S]*?(<\/function>|$)/gi, '')
+    .trim();
   const head = /^\s*\{\s*"type"\s*:\s*"[a-z_]+"/i;
   if (!head.test(content)) {
     return content;

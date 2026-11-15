@@ -20,7 +20,7 @@ import type { AuthenticatedRequest } from '@/lib/api/withAuth';
 import { applyRateLimitHeaders, type RateLimitResult } from '@/lib/rate-limit';
 import { prepareCatChat } from '@/services/cat/chat-prepare';
 import { enforceGrounding } from '@/services/cat/grounding';
-import { parseActionsFromResponse } from '@/services/cat/response-parser';
+import { parseActionsFromResponse, stripLeakedToolCall } from '@/services/cat/response-parser';
 import { saveMessages } from '@/services/cat/conversation-history';
 import { buildFailedTurnMessages } from '@/services/cat/failed-turn';
 import { alertCatChatFailure } from '@/services/cat/failure-alert';
@@ -380,6 +380,7 @@ async function prepareTurn(
     currentPath: body.currentPath,
     currentEntity: body.currentEntity,
     pageExcerpt: body.pageExcerpt,
+    timeZone: body.timeZone,
     actionsVia,
     tokenBudget: promptTokenBudget(resolved),
     wholePromptIfItCannotFit: hasLinkWithoutGroqCap(resolved),
@@ -664,12 +665,19 @@ async function emitDone(
     userId: user.id,
     conversationId: turn.conversationId,
   });
-  const correctedContent = groundingCheck.corrected;
+  let correctedContent = groundingCheck.corrected;
   if (correctedContent) {
     // Everything downstream — action parsing, persistence — must run on
     // the repaired text. Parsing actions from the ORIGINAL would let a
     // claim we just deleted still drive a side effect.
     state.fullContent = correctedContent;
+  }
+  // A tool call the model wrote out as text instead of making it streamed to
+  // the screen as it came; the finished answer replaces it without it.
+  const withoutLeak = stripLeakedToolCall(state.fullContent);
+  if (withoutLeak && withoutLeak !== state.fullContent.trim()) {
+    state.fullContent = withoutLeak;
+    correctedContent = withoutLeak;
   }
 
   const { actions, quickReplies } = parseActionsFromResponse(state.fullContent);
