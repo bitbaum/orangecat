@@ -20,6 +20,7 @@ import { evaluateSocialWatches, isSocialWatchKind, type SocialWatchRow } from '.
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { displayBTC } from '@/services/currency/formatting';
 import { notifyOwnerViaLoki, type OwnerNotice } from '@/services/loki/notify-owner';
+import { dayDigestNotice, readDayDigest } from './day-digest';
 
 const LOG_SOURCE = 'CatProactive';
 
@@ -214,8 +215,34 @@ async function supersedeOldBriefs(admin: SupabaseClient, userId: string): Promis
 }
 
 /** Run the daily brief over all active Cat users. Idempotent per day. */
+/**
+ * People with something in their own calendar in the next day: they get
+ * "Your day" even when they have not talked to the Cat this week.
+ */
+export async function findPlannerUsers(admin: SupabaseClient, limit: number): Promise<string[]> {
+  const { data, error } = await admin
+    .from(DATABASE_TABLES.CALENDAR_ENTRIES)
+    .select('user_id')
+    .gte('starts_at', hoursAgoIso(12))
+    .lte('starts_at', hoursAheadIso(36))
+    .limit(5000);
+  if (error) {
+    logger.warn('findPlannerUsers failed', { error }, LOG_SOURCE);
+    return [];
+  }
+  return [...new Set(((data ?? []) as Array<{ user_id: string }>).map(r => r.user_id))].slice(
+    0,
+    limit
+  );
+}
+
 export async function runDailyBrief(admin: SupabaseClient, limit: number): Promise<BriefRunResult> {
-  const users = await findActiveCatUsers(admin, limit);
+  const users = [
+    ...new Set([
+      ...(await findActiveCatUsers(admin, limit)),
+      ...(await findPlannerUsers(admin, limit)),
+    ]),
+  ].slice(0, limit);
   const notifications = new NotificationService(admin);
   const result: BriefRunResult = { usersConsidered: users.length, briefsSent: 0, errors: 0 };
 
@@ -226,16 +253,19 @@ export async function runDailyBrief(admin: SupabaseClient, limit: number): Promi
       }
       await supersedeOldBriefs(admin, userId);
       const facts = await collectBriefFacts(admin, userId);
+      // "Your day" when there is anything in the calendar or on the list;
+      // otherwise the one actionable fact (a booking, a sale), if any.
       // One composition for the app and the phone: the same thing, the same tap.
-      const notice = ownerBriefNotice(facts);
+      const day = await readDayDigest(admin, userId, facts.overdueTitles);
+      const notice = day ? dayDigestNotice(day) : ownerBriefNotice(facts);
       if (!notice) {
         continue;
       }
       const sent = await notifications.createNotification({
         recipientUserId: userId,
         type: 'system',
-        title: 'Your Cat daily brief',
-        message: notice.title,
+        title: day ? 'Your day' : 'Your Cat daily brief',
+        message: day ? [day.title, ...day.lines].join('\n') : notice.title,
         actionUrl: notice.action?.path ?? ROUTES.DASHBOARD.CAT,
         metadata: { kind: 'cat_brief' },
       });
