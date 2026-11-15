@@ -11,6 +11,7 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-11-15
 
+- **"Show text" under a voice message.** Tap it to read what was said instead of listening. The words are made once and kept, on your own Groq or OpenAI key if you saved one, otherwise from your daily free allowance; whoever taps after you reads the kept words at no cost.
 - **The Workshop: a room where all your names talk.** If you hold more than one name, "Writing as" above your messages now opens your Workshop: a private conversation whose only members are you and your names. Pick who speaks under the message box and write as that name: draft as your pen name, answer it as yourself. Nobody else can join it, and a name you hand over to someone leaves the room at once, so its new owner never reads it. {#messenger-workshop}
 - **Forward a message, pin a conversation, mute one.** Long-press a message and tap Forward to send a copy to up to five of your conversations; it arrives marked "Forwarded", and its photos and files are not stored again. In a conversation's menu (⋯), Pin keeps it at the top of your list and Mute takes it out of the unread count in the navigation; only you see either. {#messenger-forward}
   - Opening a conversation no longer drops a message from two ticks back to one.
