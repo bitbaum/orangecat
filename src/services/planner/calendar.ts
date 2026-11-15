@@ -16,6 +16,7 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { fromTable } from '@/lib/supabase/untyped';
 import { listCalendarEvents } from '@/services/connectors/google-read';
+import { readCommitments } from './commitments';
 import { readLinkedCalendars } from './feeds';
 import { getGoogleConnection } from '@/services/google/connection';
 import { hasUtcOffset, instantToWallTime, isValidTimeZone, wallTimeToUtc } from '@/utils/timezone';
@@ -28,8 +29,13 @@ const ENTRIES_MAX = 200;
 const DAY_MS = 86_400_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Own entries, what falls due, a connected Google account, and calendars linked by their iCal address. */
-export type AgendaSource = 'calendar' | 'task' | 'reminder' | 'google' | 'linked';
+/**
+ * Own entries, what falls due, a connected Google account, calendars linked
+ * by their iCal address, and what the person is committed to in OrangeCat:
+ * bookings (made or received) and events (hosted or signed up for).
+ */
+export type AgendaSource =
+  'calendar' | 'task' | 'reminder' | 'google' | 'linked' | 'booking' | 'event';
 
 export interface AgendaItem {
   source: AgendaSource;
@@ -45,6 +51,8 @@ export interface AgendaItem {
   madeBy?: string;
   /** The name a linked calendar was given ("Work", "Family"). */
   calendarName?: string;
+  /** The page that acts on it: a booking to answer, an event to open. */
+  href?: string;
 }
 
 /** How many days ahead, from what was asked: 1 to 62, a week when unsaid. Pure. */
@@ -228,6 +236,13 @@ async function dueTasks(
   }
 }
 
+/** The outside readers, replaceable in a test. */
+export interface AgendaDeps {
+  google?: typeof readGoogleEvents;
+  linked?: typeof readLinkedCalendars;
+  commitments?: typeof readCommitments;
+}
+
 /** An agenda item's place in time, for sorting: a bare date counts from its midnight. */
 const at = (item: AgendaItem) =>
   Date.parse(item.start.length === 10 ? `${item.start}T00:00:00Z` : item.start);
@@ -238,7 +253,7 @@ export async function readAgenda(
   userId: string,
   daysAsked: unknown,
   now: Date = new Date(),
-  deps: { google?: typeof readGoogleEvents; linked?: typeof readLinkedCalendars } = {}
+  deps: AgendaDeps = {}
 ): Promise<Agenda> {
   const days = agendaDays(daysAsked);
   const until = new Date(now.getTime() + days * DAY_MS);
@@ -279,14 +294,14 @@ export async function readAgendaBetween(
   userId: string,
   fromDate: Date,
   untilDate: Date,
-  deps: { google?: typeof readGoogleEvents; linked?: typeof readLinkedCalendars } = {}
+  deps: AgendaDeps = {}
 ): Promise<Agenda> {
   const span = Math.min(
     RANGE_DAYS_MAX,
     Math.max(1, Math.ceil((untilDate.getTime() - fromDate.getTime()) / DAY_MS))
   );
   const until = new Date(fromDate.getTime() + span * DAY_MS);
-  const [entries, tasks, google, linked] = await Promise.all([
+  const [entries, tasks, google, linked, commitments] = await Promise.all([
     ownEntries(supabase, userId, fromDate, until.toISOString()),
     dueTasks(supabase, userId, fromDate.toISOString(), until.toISOString()),
     (deps.google ?? readGoogleEvents)(userId, span, fromDate).catch(() => ({
@@ -297,6 +312,7 @@ export async function readAgendaBetween(
       items: [] as AgendaItem[],
       notes: [] as string[],
     })),
+    (deps.commitments ?? readCommitments)(userId, fromDate, until).catch(() => [] as AgendaItem[]),
   ]);
   const items: AgendaItem[] = [
     ...entries
@@ -320,6 +336,7 @@ export async function readAgendaBetween(
     })),
     ...google.items,
     ...linked.items,
+    ...commitments,
   ].sort((a, b) => at(a) - at(b));
   const notes = [google.note, ...linked.notes].filter(Boolean);
   return { days: span, items, googleNote: notes.length > 0 ? notes.join(' ') : null };
@@ -379,6 +396,8 @@ const SOURCE_WORD: Record<AgendaSource, string> = {
   reminder: ' · reminder',
   google: ' · Google calendar',
   linked: '',
+  booking: ' · booking',
+  event: ' · event',
 };
 
 /** The agenda as a model and a person both read it. Pure. */
@@ -391,8 +410,9 @@ export function agendaText(agenda: Agenda, zone: string | null): string {
         : '';
     const id =
       i.id && i.source === 'calendar' ? ` [entry_id: ${i.id}]` : i.id ? ` [task_id: ${i.id}]` : '';
+    const link = i.href ? ` (${i.href})` : '';
     const from = i.calendarName ? ` · ${i.calendarName} calendar` : SOURCE_WORD[i.source];
-    return `- ${whenText(i.start, i.allDay, zone)}${end} · ${i.title}${i.location ? ` · ${i.location}` : ''}${from}${id}`;
+    return `- ${whenText(i.start, i.allDay, zone)}${end} · ${i.title}${i.location ? ` · ${i.location}` : ''}${from}${id}${link}`;
   });
   return [
     lines.length > 0

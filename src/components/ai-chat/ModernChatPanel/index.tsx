@@ -297,7 +297,7 @@ export function ModernChatPanel({
         chipsFor={() => referencesRef.current.map(refChip)}
         railQuery={railQuery}
         placeholder={CAT_HUB_COPY.composerPlaceholder}
-        starters={catStarters(opener, chips)}
+        starters={catStarters(opener, chips, pageContext?.starters)}
         startersTitle={
           <EmptyState
             today={today}
