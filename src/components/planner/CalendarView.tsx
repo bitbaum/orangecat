@@ -11,7 +11,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
-import { Link2, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { type ISODate } from '@bitbaum/whenkit';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -19,9 +19,9 @@ import type { CalendarPageRow } from '@/services/planner/calendar-page';
 import { parseQuickAdd } from '@/services/planner/quick-add';
 import { AddSheet } from './calendar/AddSheet';
 import { ConnectSheet } from './calendar/ConnectSheet';
-import { CONNECT_COPY } from './calendar/connect-copy';
 import { CALENDAR_COPY } from './calendar/copy';
 import { DayList } from './calendar/DayList';
+import { CONNECT_PARAM, LinkedCalendars } from './calendar/LinkedCalendars';
 import { EventSheet } from './calendar/EventSheet';
 import {
   daysFrom,
@@ -40,8 +40,6 @@ import { VoiceButton } from './calendar/VoiceButton';
 import { WeekView } from './calendar/WeekView';
 import { browserToday } from './days';
 import { DAY_PARAM, PLAN_PARAM } from './task-actions';
-
-const CONNECT_OPEN = CONNECT_COPY.open;
 
 const MODES = (['month', 'week', 'list'] as const).map(value => ({
   value,
@@ -76,6 +74,14 @@ export function CalendarView() {
   const [opened, setOpened] = useState<{ row: CalendarPageRow; day: ISODate } | null>(null);
   const [busy, setBusy] = useState(false);
   const [connecting, setConnecting] = useState(false);
+  const [linkedVersion, setLinkedVersion] = useState(0);
+  // Arriving from "Manage" on the to-do list: the Connect sheet opens.
+  const connectAsked = params?.get(CONNECT_PARAM) === '1';
+  useEffect(() => {
+    if (connectAsked) {
+      setConnecting(true);
+    }
+  }, [connectAsked]);
 
   const range = rangeFor(mode, anchor, weekWidth);
   const data = useCalendarData(range.from, range.to);
@@ -132,15 +138,6 @@ export function CalendarView() {
           label={CALENDAR_COPY.modesLabel}
           className="flex-1 sm:max-w-sm"
         />
-        <button
-          type="button"
-          onClick={() => setConnecting(true)}
-          aria-label={CONNECT_OPEN}
-          title={CONNECT_OPEN}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-default text-fg-primary hover:bg-surface-raised"
-        >
-          <Link2 className="h-4 w-4" aria-hidden="true" />
-        </button>
         <VoiceButton onSpoken={spoken} />
         <button
           type="button"
@@ -152,6 +149,7 @@ export function CalendarView() {
         </button>
       </div>
 
+      <LinkedCalendars version={linkedVersion} onConnect={() => setConnecting(true)} />
       <TodoLine version={todoVersion} />
 
       {data.failed && (
@@ -234,7 +232,10 @@ export function CalendarView() {
       <ConnectSheet
         open={connecting}
         onClose={() => setConnecting(false)}
-        onChanged={() => void data.reload()}
+        onChanged={() => {
+          setLinkedVersion(v => v + 1);
+          void data.reload();
+        }}
       />
       <EventSheet
         open={opened !== null}
@@ -249,6 +250,10 @@ export function CalendarView() {
         onTaskPlan={(row, day) => {
           setOpened(null);
           setAdding({ day, time: null, line: row.title });
+        }}
+        onTaskAdded={() => {
+          setTodoVersion(v => v + 1);
+          void data.reload();
         }}
       />
     </div>

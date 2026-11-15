@@ -8,7 +8,7 @@ import {
   readCalendarFile,
 } from '@/services/planner/ics-read';
 import { escapeText, fold, writeCalendarFile } from '@/services/planner/ics-write';
-import { feedHint, feedProvider, normaliseFeedUrl } from '@/services/planner/feeds';
+import { calendarNameIn, feedHint, feedProvider, normaliseFeedUrl } from '@/services/planner/feeds';
 import { isShareToken, shareLinks } from '@/services/planner/share';
 
 const ics = (body: string) =>
@@ -298,5 +298,19 @@ describe('the private subscribe link', () => {
     expect(isShareToken('A'.repeat(43))).toBe(true);
     expect(isShareToken('short')).toBe(false);
     expect(isShareToken('../../etc/passwd'.padEnd(43, 'x'))).toBe(false);
+  });
+});
+
+describe('a linked calendar is called by its own name', () => {
+  it('reads X-WR-CALNAME, folded or escaped', () => {
+    expect(calendarNameIn('BEGIN:VCALENDAR\r\nX-WR-CALNAME:Work\r\nEND:VCALENDAR')).toBe('Work');
+    expect(calendarNameIn('BEGIN:VCALENDAR\nX-WR-CALNAME:Family\\, home\n tasks\nEND')).toBe(
+      'Family, hometasks'
+    );
+    expect(calendarNameIn('BEGIN:VCALENDAR\nX-WR-CALNAME;VALUE=TEXT:Club\nEND')).toBe('Club');
+  });
+  it('is null when the file names none', () => {
+    expect(calendarNameIn('BEGIN:VCALENDAR\nX-WR-CALNAME:  \nEND')).toBeNull();
+    expect(calendarNameIn('BEGIN:VCALENDAR\nEND:VCALENDAR')).toBeNull();
   });
 });

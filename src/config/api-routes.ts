@@ -190,6 +190,8 @@ export const API_ROUTES = {
     /** GET: free times for it; POST { start, zone }: put it in the calendar. */
     WHEN: (id: string) => `/api/planner/tasks/${id}/when`,
   },
+  /** To-dos that prepare for a calendar entry, suggested, not saved. */
+  PLANNER_PREPARE: '/api/planner/prepare',
   TASKS: {
     BASE: '/api/tasks',
     BY_ID: (id: string) => `/api/tasks/${id}`,

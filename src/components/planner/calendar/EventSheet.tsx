@@ -15,6 +15,7 @@ import { ROUTES } from '@/config/routes';
 import type { CalendarPageRow } from '@/services/planner/calendar-page';
 import { APP_LOCALE } from '@/utils/locale';
 import { dayHeading } from '../days';
+import { PrepareFor } from '../PrepareFor';
 import { askCatHref } from '../task-actions';
 import { CALENDAR_COPY } from './copy';
 
@@ -29,6 +30,7 @@ export function EventSheet({
   onTaskDone,
   onTaskMove,
   onTaskPlan,
+  onTaskAdded,
 }: {
   open: boolean;
   row: CalendarPageRow | null;
@@ -41,6 +43,8 @@ export function EventSheet({
   onTaskMove: (row: CalendarPageRow, day: ISODate) => void;
   /** Give the task an hour: opens the add sheet with its words, on its day. */
   onTaskPlan: (row: CalendarPageRow, day: ISODate) => void;
+  /** A to-do that prepares for this entry was put on the list. */
+  onTaskAdded?: () => void;
 }) {
   const [moving, setMoving] = useState(false);
   const time = row
@@ -79,6 +83,14 @@ export function EventSheet({
               </div>
             )}
           </dl>
+          {!row.taskId && day >= today && (
+            <PrepareFor
+              key={`${day}-${row.title}`}
+              entry={{ title: row.title, day, time: row.time, location: row.location }}
+              today={today}
+              onAdded={onTaskAdded}
+            />
+          )}
           {row.entryId ? (
             <Button
               type="button"
