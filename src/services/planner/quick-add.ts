@@ -220,5 +220,10 @@ export function parseQuickAdd(line: string, today: ISODate): QuickAdd {
     .replace(LEAD_IN, '')
     .replace(/\s+(on|at|um|am|in|for|f[uü]r)$/i, '')
     .replace(/^[,;:\s-]+|[,;:\s-]+$/g, '');
+  // "Pick up the parcel by Friday": the day is the deadline, and the word
+  // that introduced it goes with it ("Stand by" with no day keeps its "by").
+  if (out.day || out.time) {
+    out.title = out.title.replace(/\s+(?:by|until|till|before|due|bis|sp[aä]testens)$/i, '');
+  }
   return out;
 }
