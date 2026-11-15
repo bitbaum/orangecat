@@ -65,7 +65,7 @@ export const composeDeps: ComposeDeps = {
       ? {
           src: photo.fullUrl,
           alt: photo.title || slot.caption,
-          credit: photo.creator ?? undefined,
+          ...(photo.creator ? { credit: photo.creator } : {}),
           license: photo.license.toUpperCase(),
         }
       : null;
@@ -74,6 +74,29 @@ export const composeDeps: ComposeDeps = {
 
 export type ComposeOutcome =
   { ok: true; article: ComposedArticle } | { ok: false; problem: string; failed: FailedSource[] };
+
+/** Validated input, with absent optional fields left out rather than `undefined`. */
+export type PileInput =
+  | { kind: 'text'; text: string; spoken?: boolean | undefined }
+  | { kind: 'link'; url: string }
+  | { kind: 'document'; name: string; text: string }
+  | { kind: 'image'; src: string; description?: string | undefined };
+
+export function toPileItems(input: readonly PileInput[]): PileItem[] {
+  return input.map((item): PileItem => {
+    if (item.kind === 'text') {
+      return { kind: 'text', text: item.text, ...(item.spoken ? { spoken: true } : {}) };
+    }
+    if (item.kind === 'image') {
+      return {
+        kind: 'image',
+        src: item.src,
+        ...(item.description ? { description: item.description } : {}),
+      };
+    }
+    return item;
+  });
+}
 
 export async function composeFromPile(
   supabase: AnySupabaseClient,
@@ -84,7 +107,7 @@ export async function composeFromPile(
   const { recentBlob } = await buildVoiceContext(supabase, userId);
   const result = await composeArticle(items, deps, {
     language: 'English',
-    voice: recentBlob === '(none yet)' ? undefined : recentBlob,
+    ...(recentBlob === '(none yet)' ? {} : { voice: recentBlob }),
   });
   if (!result.ok) {
     return { ok: false, problem: result.problem, failed: result.failed };

@@ -22,5 +22,8 @@ export function apiInvalidInput(
   input: unknown,
   labels?: Readonly<Record<string, string>>
 ) {
-  return apiBadRequest(explainInputIssues(error, { input, labels }), error.issues);
+  return apiBadRequest(
+    explainInputIssues(error, { input, ...(labels ? { labels } : {}) }),
+    error.issues
+  );
 }

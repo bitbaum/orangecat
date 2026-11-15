@@ -13,7 +13,7 @@ import { webUrl } from '@/lib/validation/base';
 import { apiInvalidInput, promptText } from '@/lib/api/ai-input';
 import { createRateLimitResponse, rateLimitWriteAsync } from '@/lib/rate-limit';
 import { apiError, apiInternalError, apiSuccess } from '@/lib/api/standardResponse';
-import { composeFromPile } from '@/services/cat/writing-compose';
+import { composeFromPile, toPileItems } from '@/services/cat/writing-compose';
 import { logger } from '@/utils/logger';
 
 const itemSchema = z.discriminatedUnion('kind', [
@@ -54,7 +54,7 @@ export const POST = withAuth(async (request: AuthenticatedRequest) => {
       return apiInvalidInput(parsed.error, raw, { items: 'Your material' });
     }
 
-    const outcome = await composeFromPile(supabase, user.id, parsed.data.items);
+    const outcome = await composeFromPile(supabase, user.id, toPileItems(parsed.data.items));
     if (!outcome.ok) {
       return apiError(outcome.problem, 'COMPOSE_UNAVAILABLE', 503, {
         failed: outcome.failed,
