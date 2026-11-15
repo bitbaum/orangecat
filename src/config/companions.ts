@@ -12,6 +12,9 @@ import { ENTITY_REGISTRY } from '@/config/entity-registry';
 
 const BOT = ENTITY_REGISTRY.ai_assistant;
 
+/** Where a fleet chat is kept (useFleetTalk): this browser, nowhere else. */
+const COMPANION_FLEET_SAVED = 'saved on this device only';
+
 export const COMPANION_COPY = {
   /** The one honest line every room shows once: this is software. */
   disclosure: (name: string) => `${name} is an AI, not a person.`,
@@ -85,7 +88,10 @@ export const COMPANION_COPY = {
      * sheet printed both lines together. One true line, one line long from a
      * 360px phone up (measured in the page's own font).
      */
-    fleetLine: (host: string) => `From ${host} \u00b7 saved on this device only`,
+    fleetLine: (host: string) => `From ${host} \u00b7 ${COMPANION_FLEET_SAVED}`,
+    /** The footnote's two halves, so the product's name can be its link. */
+    fleetFrom: 'From',
+    fleetSaved: COMPANION_FLEET_SAVED,
     groupLine: (n: number) => `${n} in this chat`,
     back: 'Back',
     details: 'Details',
@@ -113,6 +119,9 @@ export const COMPANION_COPY = {
       failed: 'That did not go through. Try again.',
       /** On a shelf row the person already has: what a tap does. */
       openYours: 'Open',
+      /** The fleet's own specialists, offered before anyone builds a copy. */
+      fleet: 'Specialists, ready now',
+      fleetNote: 'No account needed. Each one is its own product, one tap away.',
     },
     /** The picture sheet: a disc, an upload, or one made from words. */
     picture: {

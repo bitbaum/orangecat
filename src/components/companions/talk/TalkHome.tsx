@@ -223,6 +223,7 @@ export function TalkHome() {
         open={sheet === 'companion'}
         onClose={() => setSheet(null)}
         companions={home?.companions}
+        fleet={home?.fleet.bots}
       />
       <NewRoomSheet open={sheet === 'room'} home={home} onClose={() => setSheet(null)} />
     </div>

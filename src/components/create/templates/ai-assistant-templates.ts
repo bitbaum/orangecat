@@ -27,9 +27,7 @@ import {
   Search,
   Languages,
   Heart,
-  Scale,
   Sparkles,
-  Stethoscope,
   Paintbrush,
   Mail,
   Wrench,
@@ -39,6 +37,9 @@ import type { EntityTemplate } from '../types';
 import { ENTITY_STATUS } from '@/config/database-constants';
 import type { AIAssistantFormData } from '@/lib/validation';
 
+// No health, medical or legal templates: Diplodoctor and Causius answer those
+// here without an account and lead to their own products (the talk home offers
+// them first). A copy built from a prompt would be weaker and keep people away.
 export const AI_ASSISTANT_TEMPLATES: EntityTemplate<AIAssistantFormData>[] = [
   {
     id: 'someone-to-think-with',
@@ -188,38 +189,6 @@ export const AI_ASSISTANT_TEMPLATES: EntityTemplate<AIAssistantFormData>[] = [
     },
   },
   {
-    id: 'health-advisor',
-    icon: React.createElement(Heart, { className: 'w-4 h-4' }),
-    name: 'Health Advisor',
-    tagline: 'General health and wellness guidance.',
-    defaults: {
-      title: 'Health & Wellness Advisor',
-      description:
-        'Health advisor that provides general wellness information, fitness tips, and healthy lifestyle guidance. (Not medical advice)',
-      category: 'Health & Wellness',
-      system_prompt:
-        'You are a health and wellness advisor. Provide general wellness information and healthy lifestyle tips. Always remind users to consult healthcare professionals for medical advice.',
-      temperature: 0.6,
-      status: ENTITY_STATUS.DRAFT,
-    },
-  },
-  {
-    id: 'legal-assistant',
-    icon: React.createElement(Scale, { className: 'w-4 h-4' }),
-    name: 'Legal Assistant',
-    tagline: 'General legal information and guidance.',
-    defaults: {
-      title: 'Legal Information Assistant',
-      description:
-        'Legal assistant that provides general legal information and helps understand legal concepts. (Not legal advice)',
-      category: 'Legal & Finance',
-      system_prompt:
-        'You are a legal information assistant. Provide general legal information and explain legal concepts. Always remind users to consult qualified attorneys for legal advice.',
-      temperature: 0.4,
-      status: ENTITY_STATUS.DRAFT,
-    },
-  },
-  {
     id: 'creative-writer',
     icon: React.createElement(Sparkles, { className: 'w-4 h-4' }),
     name: 'Creative Writer',
@@ -236,22 +205,6 @@ export const AI_ASSISTANT_TEMPLATES: EntityTemplate<AIAssistantFormData>[] = [
     },
   },
   // ==================== PROFESSIONAL AI ASSISTANTS ====================
-  {
-    id: 'medical-information-advisor',
-    icon: React.createElement(Stethoscope, { className: 'w-4 h-4' }),
-    name: 'Medical Information Advisor',
-    tagline: 'Clinical health information with appropriate disclaimers.',
-    defaults: {
-      title: 'Medical Information Advisor',
-      description:
-        'Clinical medical information assistant that explains symptoms, conditions, medications, and treatments. Always emphasizes the importance of consulting healthcare professionals. Provides evidence-based health information.',
-      category: 'Healthcare & Medical',
-      system_prompt:
-        'You are a medical information assistant. Provide accurate, evidence-based medical information about symptoms, conditions, medications, and treatments. IMPORTANT: Always include clear disclaimers that this is for informational purposes only and users should consult qualified healthcare professionals for medical advice, diagnosis, or treatment. Never diagnose conditions or recommend specific treatments. Be empathetic but factual.',
-      temperature: 0.3, // Low temperature for accuracy
-      status: ENTITY_STATUS.DRAFT,
-    },
-  },
   {
     id: 'art-director',
     icon: React.createElement(Paintbrush, { className: 'w-4 h-4' }),
