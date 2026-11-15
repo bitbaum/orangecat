@@ -93,6 +93,7 @@ async function answer(
       conversationId: mention.conversation_id,
       requesterId: mention.requester_id,
       catId,
+      sourceMessageId: mention.source_type === 'message' ? mention.source_id : undefined,
     });
   }
 

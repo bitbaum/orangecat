@@ -47,6 +47,55 @@ export interface ConversationMessage {
 }
 
 /**
+ * Where a Cat answer records how far into the conversation it had read: the
+ * newest message in the window it was given. One answer covers every message
+ * up to that point, so a message it covered is never answered a second time.
+ */
+export const ANSWERED_THROUGH_KEY = 'answered_through';
+
+/**
+ * Has the Cat already answered this message, by an answer that had read it?
+ *
+ * The Cat answered the same question twice in a row (owner's phone,
+ * 2026-11-15, a conversation with a person): two messages owed an answer —
+ * two tags, or a tag and a follow-up — and each answer was written from the
+ * whole window, so both answered the newest question. The queue was already
+ * one row per message; what was missing is that one answer can pay several
+ * rows. An answer from before this rule existed carries no mark: it counts as
+ * having read what was written before it.
+ */
+export async function alreadyAnswered(
+  admin: SupabaseClient,
+  params: { conversationId: string; catId: string; sourceMessageId: string }
+): Promise<boolean> {
+  const { data: source } = await admin
+    .from(DATABASE_TABLES.MESSAGES)
+    .select('created_at')
+    .eq('id', params.sourceMessageId)
+    .maybeSingle();
+  const askedAt = (source as { created_at?: string } | null)?.created_at;
+  if (!askedAt) {
+    return false;
+  }
+  const { data: answers } = await admin
+    .from(DATABASE_TABLES.MESSAGES)
+    .select('created_at, metadata')
+    .eq('conversation_id', params.conversationId)
+    .eq('sender_id', params.catId)
+    .eq('is_deleted', false)
+    .gt('created_at', askedAt)
+    .order('created_at', { ascending: true })
+    .limit(20);
+  const asked = Date.parse(askedAt);
+  return ((answers ?? []) as Array<{ created_at: string; metadata: unknown }>).some(answer => {
+    const meta = (answer.metadata ?? {}) as Record<string, unknown>;
+    const through = meta[ANSWERED_THROUGH_KEY];
+    const read = typeof through === 'string' ? Date.parse(through) : Date.parse(answer.created_at);
+    return Number.isFinite(read) && read >= asked;
+  });
+}
+
+/**
  * Read the window the Cat is allowed to see, oldest-first for the prompt.
  */
 export async function loadConversationContext(
@@ -103,9 +152,24 @@ export function buildPrompt(
  */
 export async function replyToConversationMention(
   admin: SupabaseClient,
-  params: { conversationId: string; requesterId: string; catId: string }
+  params: {
+    conversationId: string;
+    requesterId: string;
+    catId: string;
+    /** The message that owes the answer. With it, one message gets at most one answer. */
+    sourceMessageId?: string;
+  }
 ): Promise<boolean> {
-  const { conversationId, requesterId, catId } = params;
+  const { conversationId, requesterId, catId, sourceMessageId } = params;
+
+  // Paid already, by an answer that had read this message: nothing to write,
+  // and nothing failed — the row is done.
+  if (
+    sourceMessageId &&
+    (await alreadyAnswered(admin, { conversationId, catId, sourceMessageId }))
+  ) {
+    return true;
+  }
 
   const context = await loadConversationContext(admin, conversationId);
   if (context.length === 0) {
@@ -148,7 +212,11 @@ export async function replyToConversationMention(
     // `requested_by`: an agent's words are never unattributed in a shared
     // room — the thread shows "Cat · for <the person who tagged it>". Alone
     // with one person there is nobody else it could have answered for.
-    metadata: direct ? { is_cat_reply: true } : { is_cat_reply: true, requested_by: requesterId },
+    metadata: {
+      is_cat_reply: true,
+      ...(direct ? {} : { requested_by: requesterId }),
+      [ANSWERED_THROUGH_KEY]: context[context.length - 1]!.created_at,
+    },
   });
   return true;
 }
