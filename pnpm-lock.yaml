@@ -45,8 +45,8 @@ importers:
         specifier: ^0.10.0
         version: 0.10.0(katex@0.18.11)(mermaid@11.17.2)(react@19.3.1)(shiki@4.4.3)
       '@bitbaum/chatkit':
-        specifier: ^0.39.1
-        version: 0.39.1(react@19.3.1)
+        specifier: ^0.40.1
+        version: 0.40.1(react@19.3.1)
       '@bitbaum/collective-kinds':
         specifier: workspace:*
         version: link:packages/collective-kinds
@@ -79,7 +79,7 @@ importers:
         version: 0.3.3(react@19.3.1)
       '@bitbaum/writingkit':
         specifier: ^0.3.0
-        version: 0.3.0(@bitbaum/chatkit@0.39.1(react@19.3.1))(react@19.3.1)
+        version: 0.3.0(@bitbaum/chatkit@0.40.1(react@19.3.1))(react@19.3.1)
       '@hono/node-server':
         specifier: ^2.1.1
         version: 2.1.1(hono@4.13.13)
@@ -615,8 +615,8 @@ packages:
       shiki:
         optional: true
 
-  '@bitbaum/chatkit@0.39.1':
-    resolution: {integrity: sha512-eNyKA0X6B6YWPbdJA5vkga1cWewO8k664UmEjyQ0rlOVH9hh11R+P9mhtIPxm8Q6uBnoN58eYg31hefZ7CABEQ==}
+  '@bitbaum/chatkit@0.40.1':
+    resolution: {integrity: sha512-T3Jw+M/WF2lmzuadhuODPasVFG+Fb0ClzxbsyAr75ThDLUHUm8O4L5eE1F237y+f6mlarrKC0aV7eCwg5ZC4Ng==}
     engines: {node: '>=20'}
     hasBin: true
     peerDependencies:
@@ -7047,7 +7047,7 @@ snapshots:
       mermaid: 11.17.2
       shiki: 4.4.3
 
-  '@bitbaum/chatkit@0.39.1(react@19.3.1)':
+  '@bitbaum/chatkit@0.40.1(react@19.3.1)':
     dependencies:
       '@bitbaum/threadkit': 0.1.2
       pdfjs-dist: 6.4.299
@@ -7077,9 +7077,9 @@ snapshots:
     dependencies:
       react: 19.3.1
 
-  '@bitbaum/writingkit@0.3.0(@bitbaum/chatkit@0.39.1(react@19.3.1))(react@19.3.1)':
+  '@bitbaum/writingkit@0.3.0(@bitbaum/chatkit@0.40.1(react@19.3.1))(react@19.3.1)':
     optionalDependencies:
-      '@bitbaum/chatkit': 0.39.1(react@19.3.1)
+      '@bitbaum/chatkit': 0.40.1(react@19.3.1)
       react: 19.3.1
 
   '@braintree/sanitize-url@7.1.2': {}

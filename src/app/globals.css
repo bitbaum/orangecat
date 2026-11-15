@@ -1611,13 +1611,6 @@ body:has(.oc-messages) {
   --ck-accent: hsl(var(--text-primary));
   --ck-on-accent: hsl(var(--text-inverted));
 }
-/* The one-line field shows focus on its frame (chatkit); the app's own
-   input ring inside it drew a second box. */
-.oc-planner .ck-field-input:focus,
-.oc-planner .ck-field-input:focus-visible {
-  outline: none;
-  box-shadow: none;
-}
 /* Fifteen start times in one row that scrolls, not five rows that push the
    Add button off a phone. */
 .oc-planner-times .wk-chips {
