@@ -172,3 +172,13 @@ describe('asking about one’s day in plain words', () => {
     expect(connectorIntent('how does my week look')).toEqual({ calendar: { days: 7 } });
   });
 });
+
+describe('a sum in the message', () => {
+  it('is worked out before the model answers, with no hand needed', async () => {
+    const read = await preReadForTurn({} as never, 'u1', 'What is 17.5% of 2,348.60?', {
+      allowed: () => false,
+    });
+    expect(read?.block).toMatch(/17\.5% of 2348\.60 = 411\.005/);
+    expect(read?.plain).toBe('17.5% of 2348.60 = 411.005.');
+  });
+});
