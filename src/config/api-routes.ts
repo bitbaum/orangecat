@@ -185,6 +185,8 @@ export const API_ROUTES = {
     BASE: '/api/planner/tasks',
     BY_ID: (id: string) => `/api/planner/tasks/${id}`,
     DONE: (id: string) => `/api/planner/tasks/${id}/done`,
+    /** GET: free times for it; POST { start, zone }: put it in the calendar. */
+    WHEN: (id: string) => `/api/planner/tasks/${id}/when`,
   },
   TASKS: {
     BASE: '/api/tasks',

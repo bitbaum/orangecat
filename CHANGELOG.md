@@ -32,6 +32,7 @@ to the map, sub-bullets stay here for the human reader.
 - **"Your day" arrives in Messages, from the Cat.** It is a message in your conversation with the Cat, so you can answer it right there ("move the dentist to 10"). The bell is only used when that conversation cannot be written to.
 - **"What's my day?" answers in your clock.** A person who never set a time zone got their day in UTC (an hour early in Zurich); the time your browser sends is used instead. "My day" / "my week" / "mein Tag" now read the calendar before the Cat answers, like "what's on today" always did.
 - **Bots can email you.** Ask any bot (the Cat, your own, or a fleet bot like Diplodoctor) "email me this" or "email me a summary of …" and it lands in your inbox. To your own address for now; mailing someone else in your name comes with a confirm step.
+- **A to-do gets a time in one tap.** Tap a to-do's day and OrangeCat offers the next times that are free in your calendar before its deadline ("Tomorrow 8:00 AM"); one tap puts it in your calendar and moves it to that day in the list. Picking just a day still works. {#planner-todo-to-time}
 
 ## 2026-11-14
 

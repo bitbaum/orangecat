@@ -10,16 +10,15 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { CalendarDays, Circle, ListChecks } from 'lucide-react';
-import { DayStrip } from '@bitbaum/whenkit/react';
 import '@bitbaum/whenkit/styles.css';
 import { API_ROUTES } from '@/config/api-routes';
 import { ROUTES } from '@/config/routes';
 import EntityListShell from '@/components/entity/EntityListShell';
+import { PlanTaskPanel } from '@/components/planner/PlanTaskPanel';
 import { QuickAdd } from '@/components/planner/QuickAdd';
 import { browserToday, dayChip } from '@/components/planner/days';
 import type { QuickAdd as Parsed } from '@/services/planner/quick-add';
 import type { ListTask, TaskListPage } from '@/services/planner/tasks';
-import { APP_LOCALE } from '@/utils/locale';
 import { browserTimeZone } from '@/utils/timezone';
 import { logger } from '@/utils/logger';
 
@@ -39,7 +38,7 @@ const COPY = {
   },
   sections: { late: 'Late', today: 'Today', soon: 'Coming up', someday: 'No date' },
   done: (title: string) => `Tick off ${title}`,
-  move: (title: string) => `Change the day of ${title}`,
+  move: (title: string) => `Plan ${title}: a time in your calendar, or a day`,
   noDate: 'No date',
   reminder: 'Reminder',
   emptyTitle: 'Nothing to do',
@@ -226,15 +225,15 @@ export default function MyListView() {
                   </div>
                   {moving === task.id && (
                     <div className="px-4 pb-3">
-                      <DayStrip
-                        label={COPY.quick.when}
+                      <PlanTaskPanel
+                        taskId={task.id}
                         today={today}
-                        days={7}
-                        locale={APP_LOCALE}
-                        value={task.dueDay}
-                        allowClear
-                        otherDateLabel={COPY.quick.otherDate}
-                        onChange={next => void move(task, next.date)}
+                        dueDay={task.dueDay}
+                        onDay={day => void move(task, day)}
+                        onScheduled={() => {
+                          setMoving(null);
+                          void load();
+                        }}
                       />
                     </div>
                   )}
