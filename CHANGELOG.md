@@ -9,6 +9,10 @@ reads, and [orangecat.ch/changelog](https://orangecat.ch/changelog) renders
 it from there. One `## YYYY-MM-DD` heading per day; bullets under it travel
 to the map, sub-bullets stay here for the human reader.
 
+## 2026-11-15
+
+- **The Cat knows today's date.** Asked to write a refund request for this month's bill, it dated everything 2024; it is now told the day and year in your time zone. A tool call a model writes out as text ("<tool_call> …") no longer ends up in the answer.
+
 ## 2026-11-14
 
 - **A seller is never shown as a raw account handle** on a listing page or a person's card on Discover; the page shows their name, or asks you to "Ask the seller".
