@@ -11,6 +11,8 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-11-15
 
+- **Hand a task to a bot.** Open a task on your to-do list and pick one of your bots: it works on the task with what you allowed it to use, on your own AI key, and reports back on the task itself: what it did, and what is left for you. The full answer is in your chat with that bot, and you get a notification when it is done. The task stays yours and stays open until it is ticked off.
+- **The calendar and the to-do list work as one.** A task shown in your calendar can be ticked off there, moved to another day, or given a time (it becomes a calendar entry with the task's words already filled in). The calendar's Add sheet adds a to-do as well as an entry. A line on the calendar says what waits on the list ("To-do · 2 late · 1 due today") and opens it. The to-do list shows what today's calendar already holds, and every task opens three next steps: Give it a time, Ask your Cat, Send to Loki. Every calendar entry has "Ask your Cat about this".
 - **You can see when your message arrived and when it was read.** Two grey ticks now mean it reached the other person's phone, not only our server; they turn dark once read. Long-press one of your messages and tap Info to see, for each person, when it arrived and when they read it. {#messenger-receipts}
   - Delete for me removes a message from your view only. Delete for everyone leaves "This message was deleted" in its place, and its words are erased from our database, not just hidden.
   - An edited message keeps what it said before: tap "edited" to read the earlier version. Anyone in the conversation can.
@@ -32,7 +34,8 @@ to the map, sub-bullets stay here for the human reader.
 - **"Your day" arrives in Messages, from the Cat.** It is a message in your conversation with the Cat, so you can answer it right there ("move the dentist to 10"). The bell is only used when that conversation cannot be written to.
 - **"What's my day?" answers in your clock.** A person who never set a time zone got their day in UTC (an hour early in Zurich); the time your browser sends is used instead. "My day" / "my week" / "mein Tag" now read the calendar before the Cat answers, like "what's on today" always did.
 - **Bots can email you.** Ask any bot (the Cat, your own, or a fleet bot like Diplodoctor) "email me this" or "email me a summary of …" and it lands in your inbox. To your own address for now; mailing someone else in your name comes with a confirm step.
-- **A to-do gets a time in one tap.** Tap a to-do's day and OrangeCat offers the next times that are free in your calendar before its deadline ("Tomorrow 8:00 AM"); one tap puts it in your calendar and moves it to that day in the list. Picking just a day still works. {#planner-todo-to-time}
+- **Sums are worked out exactly.** "What is 17.5% of 2,348.60?" got 411.255 from the model; it is 411.005. The Cat and your bots now compute it in code and only say the result (percentages, + − × ÷, brackets, powers, Swiss and German number formats).
+- **A to-do gets a time in one tap.** Tap a to-do's day and OrangeCat offers the next times that are free in your calendar before its deadline ("Tomorrow 8:00 AM"); one tap puts it in your calendar and moves it to that day in the list. Picking just a day still works.
 
 ## 2026-11-14
 

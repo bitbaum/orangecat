@@ -208,10 +208,13 @@ export async function sendAiMessage(
   // bot answers, where that hand is one this bot is offered (the account is
   // connected and the owner did not switch it off).
   const offered = new Set(hands?.allowed.map(h => h.action.id) ?? []);
-  const readNowCalendar =
-    isOwner && offered.size > 0
-      ? (await preReadForTurn(supabase, userId, content, { allowed: id => offered.has(id) }))?.block
-      : undefined;
+  // A sum is worked out in code for anyone; the owner's calendar and mail
+  // only where this bot is offered that hand.
+  const readNowCalendar = (
+    await preReadForTurn(supabase, userId, content, {
+      allowed: id => isOwner && offered.has(id),
+    })
+  )?.block;
   // "Email me this" for any bot, done in code (services/mail/email-from-chat):
   // only ever to the person's own address, so it needs no owner check.
   const mail = await catEmailStep(userId, content, history);

@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * Give a to-do its time. Opened from a to-do's day: the next free times in
- * your calendar before its deadline (services/planner/when-to-do.ts), one
- * tap to put it there; or just a day, as before.
+ * The next free times in your calendar for a to-do, before its deadline
+ * (services/planner/when-to-do.ts): one tap puts it there. Sits in the task's
+ * panel above the day strip and the next steps (MyListView, TaskNextSteps).
  *
  * The owner, 2026-11-15: a to-do should not float; "it should be easy for me
  * to add the date and time so I can actually do it", and since OrangeCat sees
@@ -11,36 +11,26 @@
  */
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { ChipGroup, DayStrip } from '@bitbaum/whenkit/react';
+import { ChipGroup } from '@bitbaum/whenkit/react';
 import { API_ROUTES } from '@/config/api-routes';
 import { ROUTES } from '@/config/routes';
 import type { TimeSuggestion } from '@/services/planner/when-to-do';
-import { APP_LOCALE } from '@/utils/locale';
 import { browserTimeZone } from '@/utils/timezone';
 
-export const PLAN_COPY = {
+export const FREE_TIMES_COPY = {
   times: 'Free in your calendar',
   none: 'Nothing free before its deadline. Pick a day instead.',
   loading: 'Finding a free time…',
-  day: 'Or just a day',
-  otherDate: 'Another date…',
   scheduled: (label: string) => `In your calendar: ${label}`,
   open: 'Open calendar',
   failed: 'That could not be put in your calendar. Try again.',
 } as const;
 
-export function PlanTaskPanel({
+export function FreeTimes({
   taskId,
-  today,
-  dueDay,
-  onDay,
   onScheduled,
 }: {
   taskId: string;
-  today: string;
-  dueDay: string | null;
-  /** Just a day (or none), as the list always allowed. */
-  onDay: (day: string | null) => void;
   /** It is in the calendar now: the list reloads. */
   onScheduled: () => void;
 }) {
@@ -72,45 +62,35 @@ export function PlanTaskPanel({
     }).catch(() => null);
     setBusy(false);
     if (!res?.ok) {
-      toast.error(PLAN_COPY.failed);
+      toast.error(FREE_TIMES_COPY.failed);
       return;
     }
-    toast.success(PLAN_COPY.scheduled(picked?.label ?? start.replace('T', ' ')), {
+    toast.success(FREE_TIMES_COPY.scheduled(picked?.label ?? start.replace('T', ' ')), {
       action: {
-        label: PLAN_COPY.open,
+        label: FREE_TIMES_COPY.open,
         onClick: () => window.location.assign(ROUTES.DASHBOARD.CALENDAR),
       },
     });
     onScheduled();
   }
 
+  if (times === null) {
+    return (
+      <p className="mb-0 text-sm text-fg-tertiary" role="status">
+        {FREE_TIMES_COPY.loading}
+      </p>
+    );
+  }
+  if (times.length === 0) {
+    return <p className="mb-0 text-sm text-fg-tertiary">{FREE_TIMES_COPY.none}</p>;
+  }
   return (
-    <div className="flex flex-col gap-3">
-      {times === null ? (
-        <p className="mb-0 text-sm text-fg-tertiary" role="status">
-          {PLAN_COPY.loading}
-        </p>
-      ) : times.length > 0 ? (
-        <div aria-busy={busy}>
-          <ChipGroup
-            label={PLAN_COPY.times}
-            options={times.map(t => ({ value: t.start, label: t.label }))}
-            value={null}
-            onChange={start => void schedule(start)}
-          />
-        </div>
-      ) : (
-        <p className="mb-0 text-sm text-fg-tertiary">{PLAN_COPY.none}</p>
-      )}
-      <DayStrip
-        label={PLAN_COPY.day}
-        today={today}
-        days={7}
-        locale={APP_LOCALE}
-        value={dueDay}
-        allowClear
-        otherDateLabel={PLAN_COPY.otherDate}
-        onChange={next => onDay(next.date)}
+    <div aria-busy={busy}>
+      <ChipGroup
+        label={FREE_TIMES_COPY.times}
+        options={times.map(t => ({ value: t.start, label: t.label }))}
+        value={null}
+        onChange={start => void schedule(start)}
       />
     </div>
   );
