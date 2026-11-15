@@ -14,6 +14,7 @@ import {
 import { IMAGE_PROMPT_LIMITS } from '@/config/images';
 import { ROUTES } from '@/config/routes';
 import { MusicPlayer } from './MusicPlayer';
+import { SaveToThings } from './SaveToThings';
 import { STUDIO_INPUT_CLASS } from './StudioComposer';
 import type { CreativeStudioState } from './useCreativeStudio';
 
@@ -119,6 +120,7 @@ export function WorkView({ studio, work }: { studio: CreativeStudioState; work: 
           Download
         </Button>
       </div>
+      <SaveToThings work={work} onSaved={id => studio.markSaved(work.id, id)} />
       <div className="mt-6 border-t border-default pt-5">
         <label className="block font-medium">
           What would you change?

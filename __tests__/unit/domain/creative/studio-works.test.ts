@@ -3,12 +3,14 @@
  * form or a reload, and the poem was gone. Works are kept now, and leave as a
  * text file a person can open, not as JSON.
  */
+import { documentSchema } from '@/lib/validation';
 import {
   STUDIO_WORKS_LIMIT,
   addStudioWork,
   newStudioWork,
   readStoredStudioWorks,
   studioFileName,
+  studioWorkToDocument,
   studioWorkToMarkdown,
   studioWorkVersion,
   type StudioWork,
@@ -77,5 +79,20 @@ describe('a work as a file', () => {
     expect(md).toContain('Started from: Rain on hot asphalt');
     expect(md).toContain('Style: spare');
     expect(md).toContain('Revised with: shorter');
+  });
+});
+
+describe('a work saved to My things', () => {
+  it('is a document the documents API accepts, tagged as a Studio work', () => {
+    const doc = studioWorkToDocument(make('a'));
+    expect(documentSchema.safeParse(doc).success).toBe(true);
+    expect(doc.title).toBe('Rain');
+    expect(doc.tags).toEqual(['studio', 'poem']);
+    expect(doc.content).toContain('line one\nline two');
+  });
+
+  it('remembers the document it became, through a reload', () => {
+    const saved = make('a', { documentId: 'doc-1' });
+    expect(readStoredStudioWorks(JSON.stringify([saved]))[0].documentId).toBe('doc-1');
   });
 });

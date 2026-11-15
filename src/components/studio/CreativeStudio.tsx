@@ -56,7 +56,7 @@ export function CreativeStudio() {
                 {needsLogin && (
                   <Link
                     className="inline-flex min-h-11 items-center underline"
-                    href={ROUTES.AUTH_LOGIN}
+                    href={`${ROUTES.AUTH}?mode=login&from=${encodeURIComponent(ROUTES.STUDIO)}`}
                   >
                     Sign in to create
                   </Link>

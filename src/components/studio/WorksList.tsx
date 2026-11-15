@@ -1,15 +1,8 @@
 'use client';
 import { Trash2 } from 'lucide-react';
 import { CREATIVE_FORMS } from '@/domain/creative/brief';
+import { formatDateTime } from '@/utils/locale';
 import type { CreativeStudioState } from './useCreativeStudio';
-
-const when = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
 
 /** Every work made on this device. Opening one puts its brief back on the left. */
 export function WorksList({ studio }: { studio: CreativeStudioState }) {
@@ -35,7 +28,7 @@ export function WorksList({ studio }: { studio: CreativeStudioState }) {
               <span className="block truncate font-medium">{work.draft.title}</span>
               <span className="block text-xs text-fg-tertiary">
                 {CREATIVE_FORMS[work.form].label}
-                {work.parentId ? ' · revision' : ''} · {when(work.createdAt)}
+                {work.parentId ? ' · revision' : ''} · {formatDateTime(work.createdAt)}
               </span>
             </button>
             <button

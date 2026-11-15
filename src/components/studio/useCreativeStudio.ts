@@ -168,6 +168,9 @@ export function useCreativeStudio() {
     setCurrentId(SKETCH_ID);
   }
 
+  /** The work now lives in My things too. */
+  const markSaved = (id: string, documentId: string) => update(id, { documentId });
+
   function removeWork(id: string) {
     remove(id);
     if (id === current?.id) {
@@ -197,6 +200,7 @@ export function useCreativeStudio() {
     reinterpret,
     open,
     removeWork,
+    markSaved,
     generateImage,
     audition,
   };

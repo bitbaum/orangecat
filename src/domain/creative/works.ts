@@ -27,6 +27,8 @@ export const studioWorkSchema = z.object({
   note: z.string().max(1000).optional(),
   /** A generated image's public URL (Artwork only). */
   image: webUrl({ max: 2000 }).optional(),
+  /** The document it was saved to in My things, once saved. */
+  documentId: z.string().max(64).optional(),
 });
 export type StudioWork = z.infer<typeof studioWorkSchema>;
 
@@ -116,4 +118,15 @@ export function studioWorkToMarkdown(work: StudioWork): string {
   }
   lines.push(`Made in the OrangeCat Studio, ${work.createdAt.slice(0, 10)}`);
   return `${lines.join('\n')}\n`;
+}
+
+/** What a saved work becomes in My things: a document the Cat can read. */
+export function studioWorkToDocument(work: StudioWork) {
+  return {
+    title: work.draft.title.slice(0, 200),
+    content: studioWorkToMarkdown(work),
+    document_type: 'other' as const,
+    visibility: 'cat_visible' as const,
+    tags: ['studio', work.form],
+  };
 }

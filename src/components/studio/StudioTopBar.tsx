@@ -1,7 +1,9 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Download, Sparkles } from 'lucide-react';
+import { Download } from 'lucide-react';
+import { Mark } from '@/components/brand/Mark';
+import { STUDIO_MARK } from '@/config/studio-mark';
 import { ROUTES } from '@/config/routes';
 
 /** The browser's install offer, which only Chromium-family browsers send. */
@@ -38,7 +40,7 @@ export function StudioTopBar() {
           href={ROUTES.STUDIO}
           className="inline-flex min-h-11 items-center gap-2 font-heading text-lg font-semibold"
         >
-          <Sparkles className="h-5 w-5" aria-hidden="true" />
+          <Mark mark={STUDIO_MARK} size={24} />
           Studio
         </Link>
         <div className="flex items-center gap-1">
