@@ -62,6 +62,8 @@ export interface MessengerTransportOptions {
 }
 
 const PAGE = 50;
+/** Deliveries reported within this window go in one request. */
+const DELIVERED_BATCH_MS = 1_500;
 /** How long "is typing" lives without being renewed (the row's expires_at). */
 const TYPING_TTL_MS = 8_000;
 /** How a bot is named in the people list, so `open` can tell it from a person. */
@@ -229,6 +231,8 @@ export function createMessengerTransport(options: MessengerTransportOptions): Me
   const listeners = new Set<(event: MessengerEvent) => void>();
   const emit = (event: MessengerEvent) => listeners.forEach(on => on(event));
   const mentionsCat = mentionMatcher([CAT_MENTION]);
+  const deliveredQueue = new Set<string>();
+  let deliveredTimer: ReturnType<typeof setTimeout> | null = null;
 
   // The bots of each conversation (ADR-0015), so the thread can say a bot is
   // writing from the moment it is owed an answer: always when it is the only
@@ -431,6 +435,50 @@ export function createMessengerTransport(options: MessengerTransportOptions): Me
       });
     },
 
+    async hide(message) {
+      await api<{ hidden: boolean }>(API_ROUTES.MESSAGES.HIDE, {
+        method: 'POST',
+        body: JSON.stringify({ messageId: message.id }),
+      });
+    },
+
+    async receipts(message, { signal }) {
+      const data = await api<{
+        receipts: Array<{ actorId: string; deliveredAt: string | null; readAt: string | null }>;
+      }>(API_ROUTES.MESSAGES.RECEIPTS(message.id), { signal });
+      return data.receipts.map(r => ({
+        actorId: r.actorId,
+        deliveredAt: r.deliveredAt ? new Date(r.deliveredAt) : null,
+        readAt: r.readAt ? new Date(r.readAt) : null,
+      }));
+    },
+
+    async edits(message, { signal }) {
+      const data = await api<{ edits: Array<{ body: string; replacedAt: string }> }>(
+        API_ROUTES.MESSAGES.EDITS(message.id),
+        { signal }
+      );
+      return data.edits.map(e => ({ body: e.body, replacedAt: new Date(e.replacedAt) }));
+    },
+
+    markDelivered(conversationId) {
+      // Batched: loading the list reports every conversation with something
+      // new at once, and that is one request, not one per conversation.
+      deliveredQueue.add(conversationId);
+      if (!deliveredTimer) {
+        deliveredTimer = setTimeout(() => {
+          const ids = [...deliveredQueue];
+          deliveredQueue.clear();
+          deliveredTimer = null;
+          void api<{ marked: number }>(API_ROUTES.MESSAGES.DELIVERED, {
+            method: 'POST',
+            body: JSON.stringify({ conversationIds: ids.slice(0, 100) }),
+          }).catch(() => undefined);
+        }, DELIVERED_BATCH_MS);
+      }
+      return Promise.resolve();
+    },
+
     async markRead(conversationId) {
       await api<{ success: boolean }>(API_ROUTES.MESSAGES.CONVERSATION_READ(conversationId), {
         method: 'POST',
@@ -628,8 +676,27 @@ export function createMessengerTransport(options: MessengerTransportOptions): Me
               'postgres_changes',
               { event: 'UPDATE', schema: 'public', table: DATABASE_TABLES.MESSAGES, filter },
               payload => {
-                const row = payload.new as { id?: string; is_deleted?: boolean } | null;
-                if (row?.id && row.is_deleted) {
+                const row = payload.new as {
+                  id?: string;
+                  is_deleted?: boolean;
+                  sender_id?: string;
+                  created_at?: string;
+                  updated_at?: string;
+                } | null;
+                if (row?.id && row.is_deleted && row.sender_id && row.created_at) {
+                  // Deleted for everyone: its place stays, saying so.
+                  emit({
+                    type: 'message',
+                    message: {
+                      id: row.id,
+                      threadId: conversationId,
+                      authorId: row.sender_id,
+                      body: '',
+                      createdAt: new Date(row.created_at),
+                      deletedAt: new Date(row.updated_at ?? Date.now()),
+                    },
+                  });
+                } else if (row?.id && row.is_deleted) {
                   emit({ type: 'message-removed', conversationId, messageId: row.id });
                 } else {
                   void pushLatest(conversationId);
@@ -645,13 +712,25 @@ export function createMessengerTransport(options: MessengerTransportOptions): Me
                 filter,
               },
               payload => {
-                const row = payload.new as { user_id?: string; last_read_at?: string } | null;
+                const row = payload.new as {
+                  user_id?: string;
+                  last_read_at?: string;
+                  last_delivered_at?: string | null;
+                } | null;
                 if (row?.user_id && row.last_read_at) {
                   emit({
                     type: 'read',
                     conversationId,
                     actorId: row.user_id,
                     at: new Date(row.last_read_at),
+                  });
+                }
+                if (row?.user_id && row.last_delivered_at) {
+                  emit({
+                    type: 'delivered',
+                    conversationId,
+                    actorId: row.user_id,
+                    at: new Date(row.last_delivered_at),
                   });
                 }
               }
