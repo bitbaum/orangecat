@@ -64,7 +64,7 @@ A calendar, a to-do list, tasks that take more than a day, and the bots that do 
 - [x] "Your day" every morning, from the Cat in Messages and on Telegram. {#planner-your-day}
 - [x] Your OrangeCat calendar on your phone through a private subscribe link. {#planner-feed}
 - [ ] Calendars linked from Google, Apple and Outlook, back on once the server holds steady with them. {#planner-linked}
-- [ ] A to-do gets a time in one tap or one sentence: the next free slots before its deadline, from your calendar, and "hand to the Cat" beside them. {#planner-todo-to-time}
+- [x] A to-do gets a time in one tap or one sentence: the next free slots before its deadline, from your calendar, and "hand to the Cat" beside them. {#planner-todo-to-time}
 - [ ] A request that takes more than one answer becomes a task, owned by you or the bot, and "make this a task" on any message. {#planner-request-to-task}
 - [ ] One list for to-dos, team tasks and Loki missions; a task can be handed to a bot or an agent, and its runs show on it. {#planner-one-list}
 - [ ] Done means told: a finished task ticks itself off and whoever finished it writes to you in Messages. {#planner-done-told}

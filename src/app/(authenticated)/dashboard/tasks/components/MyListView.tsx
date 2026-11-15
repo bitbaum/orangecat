@@ -15,6 +15,7 @@ import '@bitbaum/whenkit/styles.css';
 import { API_ROUTES } from '@/config/api-routes';
 import { ROUTES } from '@/config/routes';
 import EntityListShell from '@/components/entity/EntityListShell';
+import { FreeTimes } from '@/components/planner/FreeTimes';
 import { QuickAdd } from '@/components/planner/QuickAdd';
 import { browserToday, dayChip } from '@/components/planner/days';
 import { taskAdd, taskDone, taskMove } from '@/components/planner/task-actions';
@@ -253,6 +254,13 @@ export default function MyListView() {
                   </div>
                   {moving === task.id && (
                     <div className="flex flex-col gap-3 px-4 pb-3">
+                      <FreeTimes
+                        taskId={task.id}
+                        onScheduled={() => {
+                          setMoving(null);
+                          void load();
+                        }}
+                      />
                       <DayStrip
                         label={COPY.quick.when}
                         today={today}
