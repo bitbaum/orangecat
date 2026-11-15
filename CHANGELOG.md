@@ -15,6 +15,7 @@ to the map, sub-bullets stay here for the human reader.
 - **Share images show who wrote it.** An article's share image carries its summary and the author's face, and every share card now shows the person's picture again.
 - **The Cat knows today's date.** Asked to write a refund request for this month's bill, it dated everything 2024; it is now told the day and year in your time zone. A tool call a model writes out as text ("<tool_call> …") no longer ends up in the answer.
 - **"Your day" every morning.** At 7:30 (Zurich) you get today's calendar (your entries, Google, linked calendars), what is due on your to-do list and what is overdue, one line each, with a button to open the calendar. On Telegram for the owner, in the app for everyone. Nothing on an empty day.
+- **"Your day" arrives in Messages, from the Cat.** It is a message in your conversation with the Cat, so you can answer it right there ("move the dentist to 10"). The bell is only used when that conversation cannot be written to.
 
 ## 2026-11-14
 
