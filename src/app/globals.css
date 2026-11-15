@@ -1514,6 +1514,17 @@ html[data-mobile-action-bar] .app-fab-anchor {
   }
 }
 
+/* A separate app (components/layout/own-app, config/own-apps.ts) has no tab
+   bar. What cleared the tab bar (sticky action bars, the messages list)
+   clears the home indicator instead, and a page that is not a full-height
+   frame ends clear of it. A full-height frame (messages) pads its own foot. */
+.oc-own-app {
+  --mobile-nav-clearance: env(safe-area-inset-bottom, 0px);
+}
+.oc-own-app:not(:has(.oc-messages)) {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
 /* Safe areas (viewportFit: 'cover'): each inset is applied once, by the
    surface at that edge. The header pads the status-bar inset itself
    (Header.tsx), so its height — and everything measured from it — includes

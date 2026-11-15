@@ -3,15 +3,22 @@
  * /blog on orangecat.ch (2026-11-15): fifty-nine topics in one sideways row,
  * so all but the first ten were off the edge of the screen, and nine time
  * pills (four of them restating the months beside them). The list is now a
- * listkit query: a search, one row of the most used topics, the full index on
- * request, and the URL in step.
+ * listkit query with the URL in step, and the topics are a vertical list: a
+ * sidebar on a desktop, a sheet on a phone. Nothing scrolls sideways.
  */
 import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { vi } from 'vitest';
 import BlogIndex from '@/components/blog/BlogIndex';
+import { BlogTopicSidebar } from '@/components/blog/BlogTopics';
 import { blogListSpec, readBlogQuery, topicsByUse } from '@/components/blog/blogList';
 import { useBlogList } from '@/components/blog/useBlogList';
 import type { BlogPost } from '@/lib/blog';
+
+// jsdom has no layout, so focus-trap finds nothing tabbable; the sheet's focus
+// behaviour is the BottomSheet's own, checked in a browser.
+vi.mock('focus-trap-react', () => ({
+  default: ({ children }: { children: React.ReactNode }) => children,
+}));
 
 const post = (slug: string, date: string, tags: string[], title = slug): BlogPost => ({
   slug,
@@ -73,27 +80,37 @@ describe('the blog list', () => {
     replace.mockRestore();
   });
 
-  it('shows a few topics in the row and every topic on request', () => {
+  it('lists topics vertically beside the posts, the long tail on request', () => {
+    const many = Array.from({ length: 20 }, (_, i) => ({ tag: `T${i}`, posts: 20 - i }));
+    const counts = Object.fromEntries(many.map(t => [t.tag, t.posts]));
+    const onSelect = vi.fn();
+    render(
+      <BlogTopicSidebar
+        topics={many}
+        counts={counts}
+        total={42}
+        selected={null}
+        onSelect={onSelect}
+      />
+    );
+    const list = screen.getByRole('list', { name: 'Topics' });
+    // "All posts" and the twelve most used, one per row: no sideways scroller.
+    expect(within(list).getAllByRole('button')).toHaveLength(13);
+    expect(within(list).getAllByRole('button')[0].textContent).toBe('All posts42');
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 20 topics' }));
+    expect(within(list).getAllByRole('button')).toHaveLength(21);
+    fireEvent.click(within(list).getByRole('button', { name: /^T19/ }));
+    expect(onSelect).toHaveBeenCalledWith('T19');
+  });
+
+  it('on a phone, one control says the topic and opens the same list in a sheet', () => {
     render(<BlogIndex posts={posts} />);
-    const row = screen.getByRole('group', { name: 'Topics' });
-    const chips = within(row).getAllByRole('button');
-    // "All posts", the "Topics" toggle where a phone sees it, six topics.
-    expect(chips).toHaveLength(8);
-    expect(chips[1].getAttribute('aria-expanded')).toBe('false');
-    expect(chips[2].textContent).toBe('Bitcoin2');
-
-    fireEvent.click(chips[1]);
-    const index = screen.getByRole('list', { name: 'All topics' });
-    expect(within(index).getAllByRole('button')).toHaveLength(topicsByUse(posts).length);
-
-    fireEvent.click(within(index).getByRole('button', { name: /Topic G/ }));
-    expect(screen.queryByRole('list', { name: 'All topics' })).toBeNull();
-    // The chosen topic joins the row, so the page says what it is showing.
-    expect(
-      within(row)
-        .getByRole('button', { name: /Topic G/ })
-        .getAttribute('aria-pressed')
-    ).toBe('true');
+    const picker = screen.getByRole('button', { name: /Topic:\s*All posts/ });
+    fireEvent.click(picker);
+    const sheet = screen.getByRole('dialog');
+    fireEvent.click(within(sheet).getByRole('button', { name: /^Topic G/ }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: /Topic:\s*Topic G/ })).toBeTruthy();
     expect(screen.getAllByRole('article')).toHaveLength(1);
   });
 
