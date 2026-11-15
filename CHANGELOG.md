@@ -11,6 +11,7 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-11-15
 
+- **The Cat answers about your calendar like an assistant, not a reader.** Your week now comes as a short list by day, then only what needs your attention: an entry at a strange hour, two things at once, or something far from where you live that is likely from a calendar you subscribed to. It ends on something useful it can do, not on what it can't. The Cat and your bots now learn memories only from what you say, never from your calendar or mail (a subscribed hiking group in California had become "you"). Asking to translate a sentence that mentions a meeting no longer opens your calendar.
 - **Forward a message, pin a conversation, mute one.** Long-press a message and tap Forward to send a copy to up to five of your conversations; it arrives marked "Forwarded", and its photos and files are not stored again. In a conversation's menu (⋯), Pin keeps it at the top of your list and Mute takes it out of the unread count in the navigation; only you see either. {#messenger-forward}
   - Opening a conversation no longer drops a message from two ticks back to one.
 - **A to-do with a time shows once in the calendar.** Picking one of a to-do's free times put it in the calendar twice: as the entry and again as "Task due" at the same minute. It shows once now. A to-do typed as "Pick up the parcel by Friday" no longer keeps the word "by" at the end of its title.
