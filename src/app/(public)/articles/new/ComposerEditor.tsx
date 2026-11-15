@@ -6,6 +6,7 @@ import Textarea from '@/components/ui/Textarea';
 import { ARTICLE_COPY, ARTICLE_LIMITS } from '@/config/articles';
 import MarkdownToolbar from '@/components/articles/MarkdownToolbar';
 import type { useMarkdownTextarea } from '@/components/articles/useMarkdownTextarea';
+import ArticlePile from '@/components/articles/ArticlePile';
 import ArticleWritingTools from '@/components/articles/ArticleWritingTools';
 import CoverImageUpload from '@/components/articles/CoverImageUpload';
 import ImageSuggestPicker from '@/components/images/ImageSuggestPicker';
@@ -56,8 +57,22 @@ export default function ComposerEditor({
   onPickImage: (img: StockImage) => void;
   onBodyKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
 }) {
+  const empty = !title.trim() && !body.trim();
   return (
     <div className="space-y-4">
+      {empty && !publishing && (
+        <ArticlePile
+          userId={userId}
+          onComposed={article => {
+            setTitle(article.title);
+            setBody(article.body);
+            if (article.excerpt) {
+              setExcerpt(article.excerpt);
+            }
+            onApplied();
+          }}
+        />
+      )}
       <Input
         value={title}
         onChange={e => setTitle(e.target.value)}

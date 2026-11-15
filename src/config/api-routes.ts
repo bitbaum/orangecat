@@ -221,6 +221,7 @@ export const API_ROUTES = {
       TOPICS: '/api/ai/writing/topics',
       DRAFT: '/api/ai/writing/draft',
       REVISE: '/api/ai/writing/revise',
+      COMPOSE: '/api/ai/writing/compose',
     },
   },
   AUTH: {
