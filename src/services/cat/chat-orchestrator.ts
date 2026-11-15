@@ -1007,7 +1007,10 @@ async function settleStreamedTurn(
         user.id,
         conversationId,
         turn.body.message,
-        fullContent,
+        // A reply that carried a read (calendar, mail, the price) is the
+        // read, not the person: live, 2026-11-15, a subscribed hiking group
+        // in California became "participates in SVE Hiking Monthly".
+        turn.inCode ? '' : fullContent,
         activeService,
         activeModel
       );

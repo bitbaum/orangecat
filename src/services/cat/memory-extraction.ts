@@ -11,6 +11,7 @@ Return ONLY a JSON array of short factual statements written in the third person
 ["Prefers Lightning over on-chain payments", "Building Loki, a life-OS for builders", "Based in Zürich"]
 
 Include ONLY stable facts: preferences, identity, goals, skills, relationships, or constraints that will still be true next week.
+Take facts ONLY from what the user said. The assistant's reply is context, never a source: it can list the user's calendar, mail or search results, which belong to other people or to subscriptions (an event in someone else's calendar is not something the user does).
 EXCLUDE: current writing tasks, first-party app usage or praise, one-off requests, questions, the assistant's suggestions, transient state, and anything trivial or already obvious.
 "I want to write an article" and "OrangeCat is supposed to be the best place to write" contain no durable personal fact. An explicit ongoing habit such as writing weekly articles is different.
 If there is nothing durable worth remembering, return exactly [].
