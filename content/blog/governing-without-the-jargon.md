@@ -357,7 +357,7 @@ Put the nine paths side by side and one picture falls out. Each rung replaces _t
 
 The design rule that ties it together: **the top of the ladder must never make the bottom harder.** Ana will never be asked to learn what a nullifier is. The one-tap vote stays the default, and every rung above it is something a group chooses, and says out loud that it chose.
 
-> > Easy by default. Verifiable when you want it. Honest about which one you got.
+> Easy by default. Verifiable when you want it. Honest about which one you got.
 
 ## Try it
 
