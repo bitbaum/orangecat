@@ -7,6 +7,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { parseMentionCandidates } from '@/domain/mentions/parse';
+import { displayUrl } from '@/lib/unfurl/internal-link';
 
 type TokenType = 'text' | 'bold' | 'italic' | 'code' | 'mention' | 'url' | 'mdlink';
 
@@ -144,18 +145,18 @@ function tokenToReact(token: Token, index: number): React.ReactNode {
         </a>
       );
     case 'url': {
-      const displayUrl =
-        token.url!.replace(/^https?:\/\//, '').slice(0, 40) + (token.url!.length > 50 ? '...' : '');
+      // Host and path, cut at a "/" or "-" — never mid-word at character 40.
       return (
         <a
           key={key}
           href={token.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-fg-primary hover:text-fg-primary hover:underline"
+          title={token.url}
+          className="text-fg-primary underline decoration-fg-tertiary/50 underline-offset-4 hover:decoration-current"
           onClick={e => e.stopPropagation()}
         >
-          {displayUrl}
+          {displayUrl(token.url!)}
         </a>
       );
     }

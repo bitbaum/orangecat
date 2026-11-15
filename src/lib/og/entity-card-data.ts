@@ -10,7 +10,7 @@
  * must never depend on who asked.)
  */
 
-import { ENTITY_REGISTRY, getTableName, type EntityType } from '@/config/entity-registry';
+import { ENTITY_REGISTRY, getTableName } from '@/config/entity-registry';
 import { EVENT_PUBLIC_STATUSES } from '@/config/events';
 import { INVESTMENT_PUBLIC_STATUSES } from '@/config/investments';
 import { PUBLIC_VISIBILITY } from '@/config/public-visibility';
@@ -21,31 +21,13 @@ import { entityCardFigure, entityCardImage } from '@/lib/og/entity-card-figure';
 import { shareLine } from '@/lib/og/share-line';
 import type { ShareCardProps } from '@/lib/og/share-card';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
+import {
+  ENTITY_CARD_TYPES,
+  isEntityCardType,
+  type EntityCardType,
+} from '@/lib/og/entity-card-types';
 
-/**
- * The kinds whose public page is the generic entity page (their metadata comes
- * from generateEntityMetadata). Project, group and profile have cards of their
- * own; wallets and documents have no public page to share.
- */
-export const ENTITY_CARD_TYPES = [
-  'product',
-  'service',
-  'cause',
-  'event',
-  'loan',
-  'investment',
-  'asset',
-  'research',
-  'circle',
-  'ai_assistant',
-  'wishlist',
-] as const satisfies readonly EntityType[];
-
-export type EntityCardType = (typeof ENTITY_CARD_TYPES)[number];
-
-export function isEntityCardType(value: string): value is EntityCardType {
-  return (ENTITY_CARD_TYPES as readonly string[]).includes(value);
-}
+export { ENTITY_CARD_TYPES, isEntityCardType, type EntityCardType };
 
 /**
  * Each kind's public rule — the same constants its detail page config uses
@@ -68,12 +50,22 @@ export function entityCardVisibility(type: EntityCardType): VisibilityFilter | u
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The card for a public entity, or null for the brand card. */
-export async function loadEntityCard(
+/** A public entity as a stranger can read it: its row, its owner, its cover URL. */
+export interface PublicEntityRead {
+  row: Record<string, unknown> & { title: string };
+  owner: { name?: string | null; username?: string | null } | null;
+  imageUrl: string | null;
+}
+
+/**
+ * Read one public entity, or null. Shared by its share card and the
+ * timeline's link card (src/services/unfurl), so both obey the same rule.
+ */
+export async function readPublicEntity(
   supabase: AnySupabaseClient,
   type: EntityCardType,
   id: string
-): Promise<ShareCardProps | null> {
+): Promise<PublicEntityRead | null> {
   if (!UUID.test(id)) {
     return null;
   }
@@ -83,12 +75,29 @@ export async function loadEntityCard(
   if (!row || typeof row.title !== 'string' || !row.title.trim()) {
     return null;
   }
+  const owner = await fetchEntityOwner(supabase, row).catch(() => null);
+  return {
+    row: row as PublicEntityRead['row'],
+    owner,
+    imageUrl: entityCardImage(type, row),
+  };
+}
 
+/** The card for a public entity, or null for the brand card. */
+export async function loadEntityCard(
+  supabase: AnySupabaseClient,
+  type: EntityCardType,
+  id: string
+): Promise<ShareCardProps | null> {
+  const read = await readPublicEntity(supabase, type, id);
+  if (!read) {
+    return null;
+  }
+  const { row, owner, imageUrl } = read;
   const meta = ENTITY_REGISTRY[type];
-  const [owner, figure, image] = await Promise.all([
-    fetchEntityOwner(supabase, row).catch(() => null),
+  const [figure, image] = await Promise.all([
     entityCardFigure(type, row).catch(() => null),
-    loadCardImage(entityCardImage(type, row)),
+    loadCardImage(imageUrl),
   ]);
 
   return {
