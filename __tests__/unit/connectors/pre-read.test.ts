@@ -147,3 +147,28 @@ describe('a bot’s prompt', () => {
     expect(prompt?.endsWith('### Their calendar\nDentist')).toBe(true);
   });
 });
+
+describe('the calendar read before the model answers', () => {
+  it('carries the zone the browser sent, for a person who never set one', async () => {
+    const seen: Array<Record<string, unknown>> = [];
+    const hands = {
+      calendar_read: async (_s: unknown, _u: string, params: Record<string, unknown>) => {
+        seen.push(params);
+        return { success: true, data: { text: 'Nothing in your calendar for the next 7 days.' } };
+      },
+    };
+    await preReadForTurn({} as never, 'u1', "what's my day?", {
+      hands: hands as never,
+      zone: 'Europe/Zurich',
+    });
+    expect(seen).toEqual([{ days: 1, zone: 'Europe/Zurich' }]);
+  });
+});
+
+describe('asking about one’s day in plain words', () => {
+  it('reads today for "my day" and a week for "my week"', () => {
+    expect(connectorIntent("what's my day?")).toEqual({ calendar: { days: 1 } });
+    expect(connectorIntent('Wie sieht mein Tag aus?')).toEqual({ calendar: { days: 1 } });
+    expect(connectorIntent('how does my week look')).toEqual({ calendar: { days: 7 } });
+  });
+});

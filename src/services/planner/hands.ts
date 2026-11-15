@@ -9,6 +9,7 @@
  * be trusted to add one without a tap where publishing something may not.
  */
 
+import { plannerZone } from './zone';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { getBotSettings } from '@/services/companions/rules';
 import { addCalendarEntry, agendaText, readAgenda, removeCalendarEntry } from './calendar';
@@ -53,9 +54,13 @@ export const PLANNER_HANDS: Readonly<Record<string, PlannerHand>> = {
 
   /** The coming days: own entries, what falls due, and a connected Google calendar. Read-only. */
   calendar_read: async (supabase, userId, params) => {
+    // Their own zone, else the one their browser sent with the message: a
+    // person who never set one read their day in UTC, an hour early in
+    // Zurich (dogfooded 2026-11-15).
+    const offered = typeof params.zone === 'string' ? params.zone : null;
     const [agenda, zone] = await Promise.all([
       readAgenda(supabase, userId, params.days),
-      zoneOf(supabase, userId),
+      plannerZone(supabase, userId, offered).catch(() => null),
     ]);
     return said(agendaText(agenda, zone));
   },
