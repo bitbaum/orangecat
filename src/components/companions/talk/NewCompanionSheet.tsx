@@ -1,7 +1,9 @@
 'use client';
 
 /**
- * A new bot: the shelf first (a job, a first line, one tap), then a blank
+ * A new bot: the fleet's specialists first (Diplodoctor, Causius: no account
+ * needed, and each a door to its own product, so nobody builds a weaker
+ * copy), then the shelf (a job, a first line, one tap), then a blank
  * one from a name and a picture (its disc, a variation, an upload or one
  * made from words), whose job is the first thing it asks. The full form (definition, price, visibility) stays on the edit page
  * for whoever wants it.
@@ -21,6 +23,7 @@ import { ROUTES } from '@/config/routes';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import type { CompanionRow } from '@/services/companions/talk-home';
+import type { FleetBot } from '@/services/companions/rooms/fleet';
 import { logger } from '@/utils/logger';
 import { Face } from './CompanionFace';
 import { PicturePicker } from './PicturePicker';
@@ -31,11 +34,14 @@ export function NewCompanionSheet({
   open,
   onClose,
   companions = [],
+  fleet = [],
 }: {
   open: boolean;
   onClose: () => void;
   /** The list's bots, so a shelf entry the person already has opens it. */
   companions?: readonly CompanionRow[];
+  /** The fleet's specialists, offered before anything is built. */
+  fleet?: readonly FleetBot[];
 }) {
   const router = useRouter();
   const copy = COMPANION_COPY.talk.create;
@@ -77,6 +83,32 @@ export function NewCompanionSheet({
 
   return (
     <Sheet open={open} onClose={onClose} title={copy.title} closeLabel={COMPANION_COPY.talk.close}>
+      {fleet.length > 0 && (
+        <div className="flex flex-col gap-1 px-4 pt-4">
+          <p className="mb-0 text-xs uppercase tracking-wide text-fg-tertiary">{copy.fleet}</p>
+          <ul>
+            {fleet.map(bot => (
+              <li key={bot.slug}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    router.push(ROUTES.AI_ASSISTANTS.TALK_FLEET(bot.slug));
+                  }}
+                  className="flex min-h-[56px] w-full items-center gap-3 rounded-2xl px-2 text-left hover:bg-surface-hover"
+                >
+                  <Face name={bot.name} avatarUrl={bot.mark} size={40} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-base text-fg-primary">{bot.name}</span>
+                    <span className="block truncate text-sm text-fg-secondary">{bot.job}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="mb-0 px-2 text-sm text-fg-secondary">{copy.fleetNote}</p>
+        </div>
+      )}
       <div className="flex flex-col gap-1 px-4 pt-4">
         <p className="mb-0 text-xs uppercase tracking-wide text-fg-tertiary">{copy.shelf}</p>
         <ul>

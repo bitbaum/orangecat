@@ -4,7 +4,6 @@ import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { ROUTES } from '@/config/routes';
 import { StudioComposer } from './StudioComposer';
-import { StudioTopBar } from './StudioTopBar';
 import { WorkView } from './WorkView';
 import { WorksList } from './WorksList';
 import { EXAMPLE } from './morningSketch';
@@ -31,7 +30,6 @@ export function CreativeStudio() {
 
   return (
     <>
-      <StudioTopBar />
       <section aria-label="Creative Studio" className="mx-auto max-w-6xl px-4 py-8 sm:py-12">
         <h1 className="max-w-2xl font-heading text-3xl font-semibold tracking-tight sm:text-5xl">
           Start with a feeling. Find its form.

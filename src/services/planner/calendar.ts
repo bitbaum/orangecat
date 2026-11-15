@@ -411,6 +411,9 @@ const SOURCE_WORD: Record<AgendaSource, string> = {
   event: ' · event',
 };
 
+/** Entries from another calendar: changed where they live. A booking or event links its own page. */
+const READ_ONLY_SOURCES = new Set<AgendaSource>(['google', 'linked']);
+
 /** The agenda as a model and a person both read it. Pure. */
 export function agendaText(agenda: Agenda, zone: string | null): string {
   const span = agenda.days === 1 ? 'the next day' : `the next ${agenda.days} days`;
@@ -423,7 +426,14 @@ export function agendaText(agenda: Agenda, zone: string | null): string {
       i.id && i.source === 'calendar' ? ` [entry_id: ${i.id}]` : i.id ? ` [task_id: ${i.id}]` : '';
     const link = i.href ? ` (${i.href})` : '';
     const from = i.calendarName ? ` · ${i.calendarName} calendar` : SOURCE_WORD[i.source];
-    return `- ${whenText(i.start, i.allDay, zone)}${end} · ${i.title}${i.location ? ` · ${i.location}` : ''}${from}${id}${link}`;
+    const when = whenText(i.start, i.allDay, zone);
+    // Worked out here, not left to a model to notice: a start in the small
+    // hours ("Visit Anja, Monday p.m." at 02:00, live 2026-11-15) and an
+    // entry that cannot be changed from OrangeCat.
+    const hour = !i.allDay && i.start.length > 10 ? Number(when.slice(11, 13)) : NaN;
+    const odd = hour >= 0 && hour < 6 ? ' · starts in the small hours, check the time' : '';
+    const readOnly = READ_ONLY_SOURCES.has(i.source) ? ' · read-only here' : '';
+    return `- ${when}${end} · ${i.title}${i.location ? ` · ${i.location}` : ''}${from}${odd}${readOnly}${id}${link}`;
   });
   return [
     lines.length > 0
