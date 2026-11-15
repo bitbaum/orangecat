@@ -56,11 +56,3 @@ export function getBlogPost(slug: string): BlogPostWithBody | null {
   const entry = readEntry(BLOG_POSTS_PATH, slug);
   return entry ? { ...toPost(entry), blocks: entry.blocks, toc: entry.toc } : null;
 }
-
-export function getFeaturedPost(): BlogPost | null {
-  return getPublishedPosts().find(post => post.featured) ?? null;
-}
-
-export function getAllTags(): string[] {
-  return Array.from(new Set(getPublishedPosts().flatMap(post => post.tags))).sort();
-}

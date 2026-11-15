@@ -1,35 +1,31 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Rss } from 'lucide-react';
-import { getPublishedPosts, getFeaturedPost, getAllTags } from '@/lib/blog';
-import BlogClientWrapper from '@/components/blog/BlogClientWrapper';
+import { getPublishedPosts } from '@/lib/blog';
+import BlogIndex from '@/components/blog/BlogIndex';
 import { PUBLIC_PAGE_WIDTH, PublicPageHeader } from '@/components/layout/PublicPageHeader';
 import { APP_NAME } from '@/config/brand';
 import { ROUTES } from '@/config/routes';
 import { pageMetadata } from '@/lib/seo/metadata';
 
-const BLOG_TITLE = `${APP_NAME} Blog`;
 const BLOG_DESCRIPTION =
-  'Insights, guides, and stories about economic freedom, Bitcoin, and building on OrangeCat.';
+  'What we are building, what works today and what does not yet, written as it ships.';
 
 export const metadata: Metadata = pageMetadata({
   title: 'Blog',
-  shareTitle: BLOG_TITLE,
+  shareTitle: `${APP_NAME} Blog`,
   description: BLOG_DESCRIPTION,
   path: ROUTES.BLOG,
 });
 
 export default function BlogPage() {
-  const allPosts = getPublishedPosts();
-  const featuredPost = getFeaturedPost();
-  const allTags = getAllTags();
-
   return (
     <div className="min-h-screen bg-surface-page">
       <div className={PUBLIC_PAGE_WIDTH.wide}>
         <PublicPageHeader
-          title="OrangeCat Blog"
-          lede="Insights, guides, and stories about economic freedom, Bitcoin, and building on OrangeCat"
+          align="start"
+          title="Blog"
+          lede={BLOG_DESCRIPTION}
           meta={
             <Link
               href={ROUTES.RSS}
@@ -40,8 +36,7 @@ export default function BlogPage() {
             </Link>
           }
         />
-
-        <BlogClientWrapper posts={allPosts} featuredPost={featuredPost} tags={allTags} />
+        <BlogIndex posts={getPublishedPosts()} />
       </div>
     </div>
   );

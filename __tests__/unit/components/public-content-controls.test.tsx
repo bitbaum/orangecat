@@ -20,8 +20,6 @@ import { vi } from 'vitest';
 
 vi.mock('@/lib/blog', () => ({
   getPublishedPosts: () => [],
-  getFeaturedPost: () => null,
-  getAllTags: () => [],
 }));
 vi.mock('@/lib/development/records', () => ({ loadOrangeCatProfile: async () => ({}) }));
 vi.mock('@bitbaum/bip-kit', () => ({
@@ -86,7 +84,7 @@ describe('/blog', () => {
     expect(link.className).toMatch(/\bafter:absolute\b/);
     expect(link.className).toMatch(/\bafter:inset-0\b/);
     // The ::after is positioned against the card, not the heading.
-    const card = link.closest('h2')!.parentElement!;
+    const card = link.closest('article')!;
     expect(card.className).toMatch(/\brelative\b/);
     expect(within(card).getByText('What it says')).toBeTruthy();
   });
