@@ -100,25 +100,51 @@ export function studioFileName(title: string): string {
 }
 
 /**
+ * The words in a work's file that say where it came from. The Studio writes
+ * them and reads them back (saved-works.ts), so they live here, once.
+ */
+export const STUDIO_FILE_LABELS = {
+  form: 'Form',
+  feeling: 'Started from',
+  style: 'Style',
+  note: 'Revised with',
+  image: 'Image',
+  score: 'Score',
+} as const;
+export const STUDIO_FILE_RULE = '---';
+const SIGNATURE = 'Made in the OrangeCat Studio';
+
+/** One line per field: a brief typed over several lines stays one line. */
+const oneLine = (value: string) => value.replace(/\s+/g, ' ').trim();
+
+/**
  * The work as a text file a person can open anywhere: the title, the work,
- * then where it came from. The brief travels with it, as it did in the JSON.
+ * then where it came from. The brief travels with it, and a music sketch's
+ * score too, so a saved work opens in the Studio on another device as it was.
  */
 export function studioWorkToMarkdown(work: StudioWork): string {
-  const lines = [`# ${work.draft.title}`, '', work.draft.text.trim(), '', '---', ''];
-  lines.push(`Form: ${CREATIVE_FORMS[work.form].label}`);
-  lines.push(`Started from: ${work.feeling.trim()}`);
+  const L = STUDIO_FILE_LABELS;
+  const lines = [`# ${work.draft.title}`, '', work.draft.text.trim(), '', STUDIO_FILE_RULE, ''];
+  lines.push(`${L.form}: ${CREATIVE_FORMS[work.form].label}`);
+  lines.push(`${L.feeling}: ${oneLine(work.feeling)}`);
   if (work.style.trim()) {
-    lines.push(`Style: ${work.style.trim()}`);
+    lines.push(`${L.style}: ${oneLine(work.style)}`);
   }
   if (work.note?.trim()) {
-    lines.push(`Revised with: ${work.note.trim()}`);
+    lines.push(`${L.note}: ${oneLine(work.note)}`);
   }
   if (work.image) {
-    lines.push(`Image: ${work.image}`);
+    lines.push(`${L.image}: ${work.image}`);
   }
-  lines.push(`Made in the OrangeCat Studio, ${work.createdAt.slice(0, 10)}`);
+  if (work.draft.score) {
+    lines.push(`${L.score}: ${JSON.stringify(work.draft.score)}`);
+  }
+  lines.push(`${SIGNATURE}, ${work.createdAt.slice(0, 10)}`);
   return `${lines.join('\n')}\n`;
 }
+
+/** The tag every saved Studio work carries in My things. */
+export const STUDIO_DOCUMENT_TAG = 'studio';
 
 /** What a saved work becomes in My things: a document the Cat can read. */
 export function studioWorkToDocument(work: StudioWork) {
@@ -127,6 +153,6 @@ export function studioWorkToDocument(work: StudioWork) {
     content: studioWorkToMarkdown(work),
     document_type: 'other' as const,
     visibility: 'cat_visible' as const,
-    tags: ['studio', work.form],
+    tags: [STUDIO_DOCUMENT_TAG, work.form],
   };
 }
