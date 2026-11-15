@@ -2,7 +2,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CalendarFileError, readCalendarFile } from '@/services/planner/ics-read';
+import {
+  CalendarFileError,
+  READS_WAITING_MAX,
+  readCalendarFile,
+} from '@/services/planner/ics-read';
 import { escapeText, fold, writeCalendarFile } from '@/services/planner/ics-write';
 import { feedHint, feedProvider, normaliseFeedUrl } from '@/services/planner/feeds';
 import { isShareToken, shareLinks } from '@/services/planner/share';
@@ -176,6 +180,38 @@ describe('a big calendar never holds the server', () => {
     clearInterval(timer);
     expect(Date.now() - started).toBeLessThan(2_000);
     expect(ticks).toBeGreaterThan(5);
+  });
+});
+
+describe('reads wait their turn, so memory stays flat', () => {
+  it('runs one reader at a time and turns away more than the waiting list holds', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'calendar-reader-'));
+    const log = path.join(dir, 'log');
+    const slow = path.join(dir, 'slow.cjs');
+    fs.writeFileSync(
+      slow,
+      `const fs = require('node:fs');
+       const { parentPort } = require('node:worker_threads');
+       fs.appendFileSync(${JSON.stringify(log)}, 'start ' + Date.now() + '\\n');
+       setTimeout(() => {
+         fs.appendFileSync(${JSON.stringify(log)}, 'end ' + Date.now() + '\\n');
+         parentPort.postMessage({ ok: true, read: { items: [], complete: true } });
+       }, 60);`
+    );
+    const reads = Array.from({ length: READS_WAITING_MAX + 1 }, () =>
+      readCalendarFile('x', from, until, 'x', { readerPath: slow }).then(
+        () => 'ok',
+        (e: Error) => e.message
+      )
+    );
+    const out = await Promise.all(reads);
+    expect(out.filter(o => o === 'ok')).toHaveLength(READS_WAITING_MAX);
+    expect(out.at(-1)).toMatch(/being read just now/);
+    const lines = fs.readFileSync(log, 'utf8').trim().split('\n');
+    // start, end, start, end…: never two readers at once.
+    expect(lines.map(l => l.split(' ')[0])).toEqual(
+      Array.from({ length: READS_WAITING_MAX }, () => ['start', 'end']).flat()
+    );
   });
 });
 

@@ -88,20 +88,77 @@ const cache = new Map<string, { at: number; text: string }>();
 /** What a file gave for one span, so a redraw does not walk its repeating events again. */
 const readCache = new Map<string, { at: number; read: CalendarRead }>();
 
+/**
+ * A file that could not be read is not tried again on every view: before
+ * this, a file that timed out was fetched and parsed afresh by each page
+ * view, and the workers piled up. Its reason is kept for this long.
+ */
+const FAILED_MS = 30 * 60 * 1000;
+const failed = new Map<string, { at: number; reason: string }>();
+/** One read per file and span at a time; a second view waits for the first. */
+const inFlight = new Map<string, Promise<CalendarRead>>();
+
 /** A file read for a span, from the cache when the same file was read for it lately. */
 async function readFeed(url: string, from: Date, until: Date, name: string): Promise<CalendarRead> {
   const now = Date.now();
+  const lastFailure = failed.get(url);
+  if (lastFailure && now - lastFailure.at < FAILED_MS) {
+    throw new CalendarFileError(lastFailure.reason);
+  }
   const key = `${url}\n${from.toISOString()}\n${until.toISOString()}`;
   const hit = readCache.get(key);
   if (hit && now - hit.at < CACHE_MS) {
     return hit.read;
   }
-  const read = await readCalendarFile(await fetchFile(url, now), from, until, name);
-  if (readCache.size >= CACHE_ENTRIES) {
-    readCache.clear();
+  const pending = inFlight.get(key);
+  if (pending) {
+    return pending;
   }
-  readCache.set(key, { at: now, read });
-  return read;
+  const reading = (async () => {
+    try {
+      const read = await readCalendarFile(await fetchFile(url, now), from, until, name);
+      failed.delete(url);
+      if (readCache.size >= CACHE_ENTRIES) {
+        readCache.clear();
+      }
+      readCache.set(key, { at: now, read });
+      return read;
+    } catch (error) {
+      const reason =
+        error instanceof CalendarFileError ? error.message : 'It could not be read just now.';
+      if (failed.size >= CACHE_ENTRIES) {
+        failed.clear();
+      }
+      failed.set(url, { at: now, reason });
+      throw error instanceof CalendarFileError ? error : new CalendarFileError(reason);
+    } finally {
+      inFlight.delete(key);
+    }
+  })();
+  inFlight.set(key, reading);
+  return reading;
+}
+
+/** Bytes of calendar text kept in memory at most, across all files. */
+const CACHED_BYTES_MAX = 24 * 1024 * 1024;
+
+/** Drop expired files, then the oldest, until the cache fits. */
+function trimFileCache(now: number, incoming: number): void {
+  let bytes = incoming;
+  for (const [url, entry] of cache) {
+    if (now - entry.at >= CACHE_MS) {
+      cache.delete(url);
+    } else {
+      bytes += entry.text.length;
+    }
+  }
+  for (const [url, entry] of cache) {
+    if (bytes <= CACHED_BYTES_MAX && cache.size < CACHE_ENTRIES) {
+      break;
+    }
+    bytes -= entry.text.length;
+    cache.delete(url);
+  }
 }
 
 /** The file behind an address, from the cache when fresh. Throws a sentence for the person. */
@@ -137,9 +194,7 @@ async function fetchFile(url: string, now: number = Date.now()): Promise<string>
       'That address is a web page, not a calendar file. Use the iCal (.ics) link the calendar gives you.'
     );
   }
-  if (cache.size >= CACHE_ENTRIES) {
-    cache.clear();
-  }
+  trimFileCache(now, answer.text.length);
   cache.set(url, { at: now, text: answer.text });
   return answer.text;
 }

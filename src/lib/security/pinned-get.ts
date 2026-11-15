@@ -149,6 +149,9 @@ function getOnce(
         method: 'GET',
         headers: { accept: opts.accept ?? '*/*', 'user-agent': 'OrangeCat calendar' },
         lookup: publicOnlyLookup as never,
+        // One socket per request, closed when it is done: nothing is pooled
+        // or left half-closed (CLOSE-WAIT) by a server that hung up.
+        agent: false,
         timeout: opts.timeoutMs,
       },
       res => {
