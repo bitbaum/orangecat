@@ -202,10 +202,13 @@ export async function sendAiMessage(
   // bot answers, where that hand is one this bot is offered (the account is
   // connected and the owner did not switch it off).
   const offered = new Set(hands?.allowed.map(h => h.action.id) ?? []);
-  const readNow =
-    isOwner && offered.size > 0
-      ? (await preReadForTurn(supabase, userId, content, { allowed: id => offered.has(id) }))?.block
-      : undefined;
+  // The bitcoin price is read for anyone; the owner's calendar and mail
+  // only where this bot is offered that hand.
+  const readNow = (
+    await preReadForTurn(supabase, userId, content, {
+      allowed: id => isOwner && offered.has(id),
+    })
+  )?.block;
   timer.mark('context');
   const systemPrompt = buildCompanionSystemPrompt({
     definition: assistant.system_prompt,

@@ -19,6 +19,7 @@
  * Nothing here calls a model.
  */
 
+import { asksBtcPrice, readBtcPrice } from './btc-price';
 import { dayLabel, formatTime } from '@bitbaum/whenkit';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { APP_LOCALE } from '@/utils/locale';
@@ -96,7 +97,7 @@ export interface PreRead {
 }
 
 /** Their own things, safe to show back without a model; mail is not. */
-const OWN = new Set(['calendar_read', 'tasks_read']);
+const OWN = new Set(['calendar_read', 'tasks_read', 'btc_price']);
 
 /**
  * A read as the person should see it: ids gone, "2026-11-20 17:00" as
@@ -157,7 +158,9 @@ export async function preReadForTurn(
   } = {}
 ): Promise<PreRead | null> {
   const intent = connectorIntent(message);
-  if (!intent) {
+  // The bitcoin price comes from OrangeCat's rate source, not memory.
+  const price = asksBtcPrice(message);
+  if (!intent && !price) {
     return null;
   }
   const hands = opts.hands ?? READS;
@@ -181,16 +184,27 @@ export async function preReadForTurn(
         }))
     );
   };
-  if (intent.calendar) {
+  if (price) {
+    jobs.push(
+      readBtcPrice().then(text => ({
+        handId: 'btc_price',
+        title: 'The bitcoin price, read just now',
+        text,
+        ok: !text.startsWith('The live bitcoin rate could not be read'),
+        outside: false,
+      }))
+    );
+  }
+  if (intent?.calendar) {
     run('calendar_read', 'Their calendar', {
       days: intent.calendar.days,
       ...(opts.zone ? { zone: opts.zone } : {}),
     });
   }
-  if (intent.tasks) {
+  if (intent?.tasks) {
     run('tasks_read', 'Their to-do list', {});
   }
-  if (intent.mail) {
+  if (intent?.mail) {
     run('gmail_read', 'Their mail', { query: intent.mail.query });
   }
   const parts = await Promise.all(jobs);
@@ -209,7 +223,7 @@ export async function preReadForTurn(
     plain:
       parts
         .filter(p => p.ok && OWN.has(p.handId))
-        .map(p => readForPerson(p.text))
+        .map(p => readForPerson(p.text.replace(/ Use exactly these numbers.*$/, '')))
         .join('\n\n') || null,
   };
 }
