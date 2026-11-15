@@ -39,16 +39,30 @@ describe('iconNodeOf', () => {
 });
 
 describe('loadCardImage', () => {
-  const respond = (type: string, status = 200) =>
+  const JPEG = [0xff, 0xd8, 0xff, 0xe0];
+  const PNG = [0x89, 0x50, 0x4e, 0x47];
+  const respond = (type: string, status = 200, bytes: number[] = JPEG) =>
     vi.fn(
-      async () =>
-        new Response(new Uint8Array([1, 2, 3]), { status, headers: { 'content-type': type } })
+      async () => new Response(new Uint8Array(bytes), { status, headers: { 'content-type': type } })
     );
 
   it('turns a drawable image into a data URI', async () => {
     expect(await loadCardImage('https://x.test/a.jpg', respond('image/jpeg'))).toBe(
-      'data:image/jpeg;base64,AQID'
+      'data:image/jpeg;base64,/9j/4A=='
     );
+  });
+
+  it('reads the format from the bytes when the header is generic (our storage’s GET)', async () => {
+    expect(
+      await loadCardImage('https://x.test/avatar.jpg', respond('application/octet-stream'))
+    ).toBe('data:image/jpeg;base64,/9j/4A==');
+    expect(await loadCardImage('https://x.test/a', respond('', 200, PNG))).toBe(
+      'data:image/png;base64,iVBORw=='
+    );
+    // Bytes that are no image we can draw stay out, whatever the header says.
+    expect(
+      await loadCardImage('https://x.test/a.png', respond('image/png', 200, [1, 2, 3]))
+    ).toBeNull();
   });
 
   it('refuses what the renderer cannot draw or cannot reach', async () => {

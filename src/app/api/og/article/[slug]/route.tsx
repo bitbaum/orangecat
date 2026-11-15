@@ -8,6 +8,7 @@
  */
 
 import { getArticleBySlug } from '@/services/articles/get-article';
+import { loadCardImage, makerName } from '@/lib/og/card-parts';
 import { contentCardResponse } from '@/lib/og/content-card';
 import { APP_LOCALE } from '@/utils/locale';
 
@@ -31,9 +32,19 @@ export async function GET(_req: Request, { params }: RouteContext) {
     day: 'numeric',
   });
 
+  // A picture that will not load (WebP, a slow host) is null, never a broken card.
+  const [cover, face] = await Promise.all([
+    loadCardImage(article.coverImage),
+    loadCardImage(article.author.avatarUrl),
+  ]);
+
   return contentCardResponse({
     kicker: 'Article',
     title: article.title,
-    meta: [date, `${article.readingTime} min read`, article.author.name],
+    dek: article.excerpt,
+    meta: [`${article.readingTime} min read`, date],
+    bylineName: makerName({ name: article.author.name, username: article.author.username }),
+    bylineFace: face,
+    cover,
   });
 }
