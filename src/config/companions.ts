@@ -89,6 +89,17 @@ export const COMPANION_COPY = {
     groupLine: (n: number) => `${n} in this chat`,
     back: 'Back',
     details: 'Details',
+    /** The one lane: the open bot's chats under its row, and its faces-only state. */
+    lane: {
+      chats: 'Chats',
+      newChat: 'New chat',
+      untitled: 'Untitled chat',
+      working: 'Working\u2026',
+      showAll: (n: number) => `Show all ${n} chats`,
+      showFewer: 'Show fewer',
+      collapse: 'Show faces only',
+      expand: 'Show names and chats',
+    },
     /** The header button that opens a spoken conversation with the bot. */
     talk: 'Talk',
     close: 'Close',
