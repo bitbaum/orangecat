@@ -27,6 +27,13 @@ import { alertCatChatFailure } from '@/services/cat/failure-alert';
 import { resolveProvider, type FallbackProvider } from '@/services/cat/provider-resolver';
 import { preReadForTurn } from '@/services/connectors/pre-read';
 import { writeCalendarFromChat } from '@/services/planner/chat-write';
+import {
+  catEmailStep,
+  emailReply,
+  emailSubject,
+  emailToSelf,
+  type EmailIntent,
+} from '@/services/mail/email-from-chat';
 import { actionsViaForModel, observedToolVerdict } from '@/services/cat/tool-capability';
 import { meterCreditUsage } from '@/services/cat/credit-metering';
 import { getAdminClient } from '@/lib/supabase/admin';
@@ -244,6 +251,8 @@ interface CatTurn {
    * must not be told only that the Cat could not reach a model.
    */
   doneInCode: string | null;
+  /** "Email me a summary of X": the finished answer goes to their inbox. */
+  mailAfter: EmailIntent | null;
 }
 
 /**
@@ -411,10 +420,18 @@ async function prepareTurn(
   // in code too (planner/chat-write.ts), so it does not depend on the model
   // choosing a tool. It is a write, so the calendar is not also read for it.
   const written = await writeCalendarFromChat(supabase, user.id, message, body.timeZone);
-  const preRead = written
-    ? null
-    : await preReadForTurn(supabase, user.id, message, { zone: body.timeZone });
-  const before = written ?? preRead;
+  // "Email me this" is done in code too (services/mail/email-from-chat.ts).
+  const mail = written ? null : await catEmailStep(user.id, message, prepared.messages);
+  const mailDone = mail?.kind === 'done' ? mail : null;
+  const preRead =
+    written || mail
+      ? null
+      : await preReadForTurn(supabase, user.id, message, { zone: body.timeZone });
+  const before =
+    written ??
+    mailDone ??
+    (mail?.kind === 'write' ? { block: mail.block, evidence: [] as string[] } : null) ??
+    preRead;
   if (before) {
     prepared.grounding.evidence.push(...before.evidence);
   }
@@ -453,7 +470,8 @@ async function prepareTurn(
     conversationId: prepared.conversationId,
     baseMessages,
     withDraftPhoto,
-    doneInCode: written?.reply ?? preRead?.plain ?? null,
+    doneInCode: written?.reply ?? mailDone?.reply ?? preRead?.plain ?? null,
+    mailAfter: mail?.kind === 'write' ? mail.intent : null,
   };
 }
 
@@ -680,6 +698,17 @@ async function emitDone(
   if (withoutLeak && withoutLeak !== state.fullContent.trim()) {
     state.fullContent = withoutLeak;
     correctedContent = withoutLeak;
+  }
+  // "Email me a summary of X": the answer just written goes to their inbox,
+  // and the answer on screen says whether it did.
+  if (turn.mailAfter && state.fullContent.trim()) {
+    const outcome = await emailToSelf(user.id, turn.mailAfter, {
+      subject: emailSubject(turn.storedMessage, 'the Cat'),
+      body: state.fullContent.trim(),
+      botName: 'the Cat',
+    });
+    state.fullContent = `${state.fullContent.trim()}\n\n${emailReply(outcome)}`;
+    correctedContent = state.fullContent;
   }
 
   const { actions, quickReplies } = parseActionsFromResponse(state.fullContent);
