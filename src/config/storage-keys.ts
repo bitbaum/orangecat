@@ -46,4 +46,9 @@ export const STORAGE_KEYS = {
    */
   CHAT_HISTORY: 'chat_history',
   CHAT_DRAFT: 'chat_draft',
+
+  /**
+   * The Studio: every work made on this device, newest first
+   */
+  STUDIO_WORKS: 'studio_works',
 } as const;
