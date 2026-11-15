@@ -39,6 +39,7 @@ import { useCalendarWrites } from './calendar/useCalendarWrites';
 import { VoiceButton } from './calendar/VoiceButton';
 import { WeekView } from './calendar/WeekView';
 import { browserToday } from './days';
+import { useMyBots } from './HandOver';
 import { DAY_PARAM, PLAN_PARAM } from './task-actions';
 
 const MODES = (['month', 'week', 'list'] as const).map(value => ({
@@ -92,7 +93,8 @@ export function CalendarView() {
       ? monthTitle(anchor)
       : spanTitle(range.from, mode === 'list' ? range.to : range.to);
 
-  const { add, remove, addTask, changeTask } = useCalendarWrites({
+  const bots = useMyBots();
+  const { add, remove, addTask, changeTask, giveTask } = useCalendarWrites({
     anchor,
     today,
     openedTitle: opened?.row.title,
@@ -247,6 +249,8 @@ export function CalendarView() {
         onRemove={id => void remove(id)}
         onTaskDone={row => void changeTask(row, null)}
         onTaskMove={(row, day) => void changeTask(row, day)}
+        bots={bots}
+        onTaskHandOver={(row, bot) => void giveTask(row, bot)}
         onTaskPlan={(row, day) => {
           setOpened(null);
           setAdding({ day, time: null, line: row.title });
