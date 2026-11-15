@@ -19,7 +19,12 @@
 const MIB = 1024 * 1024;
 
 export const RSS_LIMIT_MIB = 704;
-export const CHECK_EVERY_MS = 30_000;
+/**
+ * 11:06 on 15 Nov memory went from ~390 to 774 MiB inside one 30 s gap —
+ * already past memory.high when the check saw it. RSS alone is cheap to read,
+ * so check it often.
+ */
+export const CHECK_EVERY_MS = 5_000;
 export const SAMPLE_EVERY_MS = 15 * 60_000;
 /** If the server has not exited this long after SIGTERM, exit hard. */
 export const EXIT_GRACE_MS = 10_000;
@@ -38,6 +43,7 @@ export function describeMemory(m: MemoryReading): string {
 }
 
 export interface WatchdogDeps {
+  rss: () => number;
   read: () => MemoryReading;
   log: (line: string) => void;
   stop: () => void;
@@ -57,17 +63,16 @@ export function makeCheck(deps: WatchdogDeps): () => boolean {
     if (stopping) {
       return false;
     }
-    const m = deps.read();
-    if (m.rss >= limit) {
+    if (deps.rss() >= limit) {
       stopping = true;
-      deps.log(`memory-watchdog: restarting ${describeMemory(m)}`);
+      deps.log(`memory-watchdog: restarting ${describeMemory(deps.read())}`);
       deps.stop();
       deps.setTimeout(deps.exit, EXIT_GRACE_MS).unref?.();
       return true;
     }
     if (deps.now() - lastSample >= SAMPLE_EVERY_MS) {
       lastSample = deps.now();
-      deps.log(`memory-sample: ${describeMemory(m)}`);
+      deps.log(`memory-sample: ${describeMemory(deps.read())}`);
     }
     return false;
   };
@@ -81,6 +86,7 @@ export function startMemoryWatchdog(overrides: Partial<WatchdogDeps> = {}): void
   }
   started = true;
   const deps: WatchdogDeps = {
+    rss: () => process.memoryUsage.rss(),
     read: () => process.memoryUsage(),
     log: line => console.warn(line),
     stop: () => process.kill(process.pid, 'SIGTERM'),

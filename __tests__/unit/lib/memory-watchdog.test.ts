@@ -21,8 +21,10 @@ function harness(rss: number[]) {
   let i = 0;
   let clock = 0;
   const timeouts: Array<{ fn: () => void; ms: number }> = [];
+  let current = rss[0];
   const deps: WatchdogDeps = {
-    read: () => reading(rss[Math.min(i++, rss.length - 1)]),
+    rss: () => (current = rss[Math.min(i++, rss.length - 1)]) * MIB,
+    read: () => reading(current),
     log: vi.fn(),
     stop: vi.fn(),
     exit: vi.fn(),
