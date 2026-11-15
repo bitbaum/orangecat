@@ -8,6 +8,7 @@
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 
 import { DATABASE_TABLES } from '@/config/database-tables';
+import { isServiceSlotTaken } from '@/services/scheduling/service-slots';
 import { STATUS } from '@/config/database-constants';
 import { logger } from '@/utils/logger';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
@@ -182,6 +183,11 @@ class BookingService {
     });
     if (conflict === true) {
       return { success: false, error: 'Time slot is already booked' };
+    }
+
+    // Nor on top of anything else in the provider's calendar (service-slots.ts).
+    if (await isServiceSlotTaken(input, providerActorId)) {
+      return { success: false, error: 'That time is no longer free. Pick another.' };
     }
 
     // Written by the server: the provider and the price were derived above,
