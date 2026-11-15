@@ -32,6 +32,7 @@ to the map, sub-bullets stay here for the human reader.
 - **"Your day" arrives in Messages, from the Cat.** It is a message in your conversation with the Cat, so you can answer it right there ("move the dentist to 10"). The bell is only used when that conversation cannot be written to.
 - **"What's my day?" answers in your clock.** A person who never set a time zone got their day in UTC (an hour early in Zurich); the time your browser sends is used instead. "My day" / "my week" / "mein Tag" now read the calendar before the Cat answers, like "what's on today" always did.
 - **Bots can email you.** Ask any bot (the Cat, your own, or a fleet bot like Diplodoctor) "email me this" or "email me a summary of …" and it lands in your inbox. To your own address for now; mailing someone else in your name comes with a confirm step.
+- **Sums are worked out exactly.** "What is 17.5% of 2,348.60?" got 411.255 from the model; it is 411.005. The Cat and your bots now compute it in code and only say the result (percentages, + − × ÷, brackets, powers, Swiss and German number formats).
 
 ## 2026-11-14
 
