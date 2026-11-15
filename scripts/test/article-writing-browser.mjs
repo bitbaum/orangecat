@@ -155,7 +155,12 @@ try {
       throw error;
     });
     await page.evaluate(() => document.fonts.ready);
-    assert.ok((await body.boundingBox()).y < 650, 'editor visible near the top');
+    // AI-first (owner, 15 Nov 2026): an empty article leads with "Write with
+    // Cat" — throw everything in, Cat writes it. The editor stays on the page
+    // for anyone who would rather type it themselves.
+    const pile = page.getByRole('textbox', { name: 'Your material', exact: true });
+    assert.ok((await pile.boundingBox()).y < 650, 'Write with Cat visible near the top');
+    assert.ok(await body.isVisible(), 'the editor is still on the page');
     const assertFits = async () => {
       const overflow = await page.evaluate(() =>
         [...document.querySelectorAll('#app *, [role=dialog], [role=dialog] *')]

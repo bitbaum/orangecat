@@ -13,8 +13,9 @@ import ImageSuggestPicker from '@/components/images/ImageSuggestPicker';
 import type { StockImage } from '@/services/images/types';
 
 /**
- * The writing surface leads with title and body. Optional metadata and AI
- * tools stay available without pushing the first paragraph off the phone.
+ * AI-first: an empty article leads with "Write with Cat" (throw everything in,
+ * Cat writes it); title and body follow for typing it yourself. Optional
+ * metadata and AI tools stay available below.
  */
 export default function ComposerEditor({
   title,
