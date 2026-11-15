@@ -60,6 +60,17 @@ export function useMyBots(): Bot[] | null {
   return bots;
 }
 
+/** While a bot is on a task, look again every few seconds for its report. */
+export function useReportWatch(working: boolean, reload: () => unknown): void {
+  useEffect(() => {
+    if (!working) {
+      return;
+    }
+    const timer = setInterval(() => void reload(), 8000);
+    return () => clearInterval(timer);
+  }, [working, reload]);
+}
+
 /** Hand a task over; the message to show when it could not start, else null. */
 export async function handOver(taskId: string, assistantId: string): Promise<string | null> {
   const res = await fetch(API_ROUTES.PLANNER_TASKS.DELEGATE(taskId), {
