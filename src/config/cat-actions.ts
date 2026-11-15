@@ -178,7 +178,9 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
   create_project: {
     id: 'create_project',
     name: 'Create Project',
-    description: 'Create a community-funded project with a funding goal',
+    description:
+      'Create a community-funded project with a funding goal. Not for repeats: routine_add.',
+    summary: 'Create a project with a funding goal.',
     category: 'entities',
     icon: Rocket,
     riskLevel: 'medium',
@@ -1067,6 +1069,57 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     requiresConfirmation: false,
     parameters: [],
     examples: ['What is on my to-do list?', 'What is overdue?'],
+    enabled: true,
+  },
+
+  routine_add: {
+    id: 'routine_add',
+    name: 'Add Routine',
+    description: 'Repeat on a schedule ("every morning at 8…", "each Monday"). NOT create_project.',
+    summary: 'Do something for you on its own at a time of day, and send it to you in Messages.',
+    category: 'context',
+    icon: Calendar,
+    riskLevel: 'low',
+    requiresConfirmation: true,
+    parameters: [
+      { name: 'instruction', type: 'string', required: true, description: 'What to do each time' },
+      { name: 'time', type: 'string', required: true, description: 'HH:MM, their time' },
+      { name: 'days', type: 'string', required: false, description: 'daily|weekdays|mon,thu' },
+    ],
+    examples: [
+      'Every morning at 8, send me the weather in Zurich',
+      'Each Monday at 9, list my week',
+    ],
+    enabled: true,
+  },
+
+  routine_list: {
+    id: 'routine_list',
+    name: 'Read Routines',
+    description: "The user's routines, with routine_id. Read-only.",
+    summary: 'Read the routines your Cat keeps for you. Read-only.',
+    category: 'context',
+    icon: Calendar,
+    riskLevel: 'low',
+    requiresConfirmation: false,
+    parameters: [],
+    examples: ['What routines do you run for me?'],
+    enabled: true,
+  },
+
+  routine_remove: {
+    id: 'routine_remove',
+    name: 'Remove Routine',
+    description: 'Stop a routine by routine_id.',
+    summary: 'Stop one of the routines your Cat keeps for you.',
+    category: 'context',
+    icon: Calendar,
+    riskLevel: 'low',
+    requiresConfirmation: true,
+    parameters: [
+      { name: 'routine_id', type: 'string', required: true, description: 'From routine_list' },
+    ],
+    examples: ['Stop the morning weather'],
     enabled: true,
   },
 

@@ -9,7 +9,7 @@
  * cannot get them wrong and a strong one cannot skip them. Each bot path
  * differs only in what it may reach (`allowed`, `write`), never in the steps.
  *
- * Order: a calendar write, else an email ask, else the reads. A write is not
+ * Order: a routine ask, else a calendar write, else an email ask, else the reads. A write is not
  * also read for, and an email ask is about the answer, not the calendar.
  */
 
@@ -23,6 +23,7 @@ import {
   type EmailIntent,
 } from '@/services/mail/email-from-chat';
 import { writeCalendarFromChat } from '@/services/planner/chat-write';
+import { routineAsk, routineAskNote } from '@/services/cat/routine-schedule';
 
 export interface TurnInput {
   userId: string;
@@ -65,6 +66,19 @@ export async function beforeModel(
   input: TurnInput
 ): Promise<BeforeModel | null> {
   const may = input.allowed ?? (() => true);
+  // "Every morning at 8, send me the weather" sets up a routine. It is not a
+  // calendar entry, not "email me", not a question to answer now, and not a
+  // project (live, 2026-11-15, the Cat proposed a project "Daily Zu…").
+  const routine = may('routine_add') ? routineAsk(input.message) : null;
+  if (routine) {
+    return {
+      block: routineAskNote(routine),
+      evidence: [],
+      fallback: null,
+      done: false,
+      mailAfter: null,
+    };
+  }
   const writeCalendar = input.writeCalendar ?? may('calendar_add');
   const written = writeCalendar
     ? await writeCalendarFromChat(supabase, input.userId, input.message, input.zone)
