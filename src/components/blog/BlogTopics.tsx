@@ -1,113 +1,100 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import BottomSheet from '@/components/ui/BottomSheet';
+import { BlogTopicList } from './BlogTopicList';
 import type { TopicUse } from './blogList';
 
-/** Topics shown in the row; the rest wait behind "All topics". */
-const ROW_TOPICS = 6;
+/** Topics the sidebar shows before "Show all"; the rest are mostly used once. */
+const SIDEBAR_TOPICS = 12;
 
 interface BlogTopicsProps {
   topics: TopicUse[];
   /** Posts each topic would leave under the current search. */
   counts: Record<string, number>;
+  total: number;
   selected: string | null;
   onSelect: (tag: string | null) => void;
 }
 
 /**
- * The topic filter. The blog has dozens of topics, most used once; one
- * sideways row of all of them hid nearly every topic off the edge of the
- * screen. The row holds the most used few (and the chosen one, wherever it
- * ranks); the full index opens below it on request, from a toggle second in
- * the row so a phone shows it without scrolling. The chips are Discover's,
- * so a filter looks the same wherever a reader meets one.
+ * A topic with nothing under the current search is a dead end: leave it out,
+ * unless it is the one chosen.
  */
-export function BlogTopics({ topics, counts, selected, onSelect }: BlogTopicsProps) {
-  const [open, setOpen] = useState(false);
-  const panelId = useId();
+function liveTopics({ topics, counts, selected }: BlogTopicsProps): TopicUse[] {
+  return topics.filter(t => t.tag === selected || (counts[t.tag] ?? 0) > 0);
+}
 
-  // A topic with nothing under the current search is a dead end; leave it out
-  // unless it is the one chosen.
-  const live = topics.filter(t => t.tag === selected || (counts[t.tag] ?? 0) > 0);
-  const row = live.slice(0, ROW_TOPICS);
-  const chosen = live.find(t => t.tag === selected);
-  if (chosen && !row.includes(chosen)) {
-    row.push(chosen);
+/**
+ * Desktop: the topics as a vertical sidebar beside the posts. A sideways row
+ * of fifty-nine chips hid most of them off the edge; a column shows every one
+ * it lists. The most used come first; the long tail opens in place.
+ */
+export function BlogTopicSidebar(props: BlogTopicsProps) {
+  const [expanded, setExpanded] = useState(false);
+  const live = liveTopics(props);
+  const shown = expanded ? live : live.slice(0, SIDEBAR_TOPICS);
+  const chosen = live.find(t => t.tag === props.selected);
+  if (chosen && !shown.includes(chosen)) {
+    shown.push(chosen);
   }
 
-  const pick = (tag: string | null) => {
-    onSelect(tag);
-    setOpen(false);
-  };
-
   return (
-    <div>
-      <div role="group" aria-label="Topics" className="oc-discover-chips mt-0">
+    <nav aria-label="Filter by topic">
+      <h2 className="mb-2 px-3 text-xs font-medium uppercase tracking-caps text-fg-tertiary">
+        Topics
+      </h2>
+      <BlogTopicList {...props} topics={shown} />
+      {live.length > SIDEBAR_TOPICS && (
         <button
           type="button"
-          aria-pressed={selected === null}
-          onClick={() => pick(null)}
-          className={cn('oc-discover-chip', selected === null && 'oc-discover-chip-active')}
+          aria-expanded={expanded}
+          onClick={() => setExpanded(e => !e)}
+          className="mt-1 flex min-h-11 w-full items-center gap-1.5 rounded-md px-3 text-sm font-medium text-fg-primary hover:bg-surface-raised"
         >
-          All posts
+          {expanded ? 'Show fewer' : `Show all ${live.length} topics`}
         </button>
-        {live.length > row.length && (
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={panelId}
-            onClick={() => setOpen(o => !o)}
-            className="oc-discover-chip"
-          >
-            Topics
-            <ChevronDown
-              className={cn('h-4 w-4 transition-transform', open && 'rotate-180')}
-              aria-hidden
-            />
-          </button>
-        )}
-        {row.map(({ tag }) => (
-          <button
-            key={tag}
-            type="button"
-            aria-pressed={selected === tag}
-            onClick={() => pick(selected === tag ? null : tag)}
-            className={cn('oc-discover-chip', selected === tag && 'oc-discover-chip-active')}
-          >
-            {tag}
-            <span className="oc-discover-chip-count">{counts[tag] ?? 0}</span>
-          </button>
-        ))}
-      </div>
-
-      {open && (
-        <ul
-          id={panelId}
-          aria-label="All topics"
-          className="mt-3 grid grid-cols-1 gap-x-6 rounded-lg border border-subtle bg-surface-base p-2 sm:grid-cols-2 lg:grid-cols-4"
-        >
-          {live.map(({ tag }) => (
-            <li key={tag}>
-              <button
-                type="button"
-                aria-pressed={selected === tag}
-                onClick={() => pick(selected === tag ? null : tag)}
-                className={cn(
-                  'flex min-h-11 w-full items-center justify-between gap-3 rounded-md px-3 text-left text-sm transition-colors',
-                  selected === tag
-                    ? 'bg-fg-primary font-medium text-fg-inverted'
-                    : 'text-fg-secondary hover:bg-surface-raised hover:text-fg-primary'
-                )}
-              >
-                <span className="truncate">{tag}</span>
-                <span className="font-mono text-xs tabular-nums">{counts[tag] ?? 0}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
       )}
-    </div>
+    </nav>
+  );
+}
+
+/**
+ * Phone: one full-width control under the search says which topic is shown
+ * and opens the same vertical list in a sheet, so nothing scrolls sideways.
+ */
+export function BlogTopicPicker(props: BlogTopicsProps) {
+  const [open, setOpen] = useState(false);
+  const live = liveTopics(props);
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+        className="flex min-h-12 w-full items-center justify-between gap-3 rounded-md border border-default bg-surface-base px-4 text-left text-base"
+      >
+        <span className="min-w-0 truncate">
+          <span className="text-fg-tertiary">Topic: </span>
+          <span className="font-medium text-fg-primary">{props.selected ?? 'All posts'}</span>
+        </span>
+        <ChevronDown className="h-5 w-5 flex-shrink-0 text-fg-tertiary" aria-hidden />
+      </button>
+      <BottomSheet isOpen={open} onClose={() => setOpen(false)} title="Topics">
+        <div className="px-3 pb-6">
+          <BlogTopicList
+            {...props}
+            topics={live}
+            onSelect={tag => {
+              props.onSelect(tag);
+              setOpen(false);
+            }}
+          />
+        </div>
+      </BottomSheet>
+    </>
   );
 }
