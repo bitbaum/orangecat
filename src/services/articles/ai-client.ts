@@ -6,6 +6,7 @@
 import { API_ROUTES } from '@/config/api-routes';
 import type {
   ArticleDraft,
+  ArticleMediaPlan,
   PostDraft,
   ProposedTopic,
   ReplyIntent,
@@ -131,4 +132,30 @@ export function generateArticleExcerpt(
     },
     signal
   ).then(d => d.result);
+}
+
+/** Title options and a one-line summary together, from the body. */
+export function suggestArticleHeadline(
+  body: string,
+  title?: string,
+  signal?: AbortSignal
+): Promise<{ suggestions: string[]; excerpt: string }> {
+  return postJson<{ suggestions: string[]; excerpt: string }>(
+    API_ROUTES.AI.WRITING.REVISE,
+    { action: 'headline', text: body, title },
+    signal
+  );
+}
+
+/** Where a chart (the writer's own numbers) or an illustration would help, and what to search or generate. */
+export function planArticleMedia(
+  body: string,
+  title?: string,
+  signal?: AbortSignal
+): Promise<ArticleMediaPlan> {
+  return postJson<{ plan: ArticleMediaPlan }>(
+    API_ROUTES.AI.WRITING.REVISE,
+    { action: 'media', text: body, title },
+    signal
+  ).then(d => d.plan);
 }

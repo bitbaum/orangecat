@@ -12,13 +12,13 @@ is the PROCEDURE and the per-site facts.
 
 ## 1. Where it goes
 
-| Kind of piece | Site | Path | Author line |
-| --- | --- | --- | --- |
-| Studio / ecosystem essay, economics, strategy, cross-product | OrangeCat blog | `orangecat/content/blog/<slug>.md` | `Cato` |
-| Loki-specific: agents, execution, the feedback loop, terminal | Loki Thoughts | `loki/content/thoughts/<slug>.md` | `Loki` |
-| Product-specific for another fleet site | that site's blog (evig `content/`, petvity admin blog, substrata `notes`) | per repo | the product's voice |
-| A change that shipped | that repo's `CHANGELOG.md` (root) — always, in the same PR | — | — |
-| A plan | that repo's `ROADMAP.md` (root) | — | — |
+| Kind of piece                                                 | Site                                                                      | Path                               | Author line         |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------- | ------------------- |
+| Studio / ecosystem essay, economics, strategy, cross-product  | OrangeCat blog                                                            | `orangecat/content/blog/<slug>.md` | `Cato`              |
+| Loki-specific: agents, execution, the feedback loop, terminal | Loki Thoughts                                                             | `loki/content/thoughts/<slug>.md`  | `Loki`              |
+| Product-specific for another fleet site                       | that site's blog (evig `content/`, petvity admin blog, substrata `notes`) | per repo                           | the product's voice |
+| A change that shipped                                         | that repo's `CHANGELOG.md` (root) — always, in the same PR                | —                                  | —                   |
+| A plan                                                        | that repo's `ROADMAP.md` (root)                                           | —                                  | —                   |
 
 Company voice is never user content: OrangeCat `/articles` is UGC and is not
 where the studio publishes.
@@ -33,8 +33,8 @@ OrangeCat blog (`src/lib/blog.ts` parses it; a post without `title` and
 title: 'Title Case, Evocative, Not Clickbait'
 excerpt: 'One or two sentences: what it says and why it matters. Used in the feed, previews and SEO.'
 date: 'YYYY-MM-DD'
-tags: ['Primary Topic', 'Content Type', 'Secondary Topic']   # reuse existing tags; check other posts
-featured: false        # at most ONE featured post at a time — unfeature the previous one
+tags: ['Primary Topic', 'Content Type', 'Secondary Topic'] # reuse existing tags; check other posts
+featured: false # at most ONE featured post at a time — unfeature the previous one
 author: 'Cato'
 published: true
 ---
@@ -78,8 +78,11 @@ or a diagram stays in the open prose, a seam table goes inside.
 ## 4. Media rule
 
 A piece that compares systems, lists seams or describes a pipeline carries at
-least one non-prose block: a GFM table, a ` ```mermaid ` diagram, or a
-committed SVG. Text-only is a failure mode. Both sites render through
+least one non-prose block: a GFM table, a ` ```mermaid ` diagram, a
+` ```chart ` block, or a committed SVG. Text-only is a failure mode. A piece
+with numbers draws them in a ` ```chart ` block (writingkit's spec: JSON, or
+`title:` / `kind:` lines over a CSV table); OrangeCat draws it with
+`@bitbaum/chartkit` (`src/lib/longform/DeepBlock.tsx`, `LongformChart`). Both sites render through
 `bip-kit` (`ArticleBody` + `MermaidBlock`); a lone YouTube/Vimeo URL on its
 own line embeds; nothing else is an iframe.
 

@@ -14,7 +14,6 @@ import type { TimelineVisibility } from '@/types/timeline';
 import { type LocalArticleDraft } from '@/services/articles/local-drafts';
 import { handleArticleKeyDown } from '@/components/articles/article-keyboard-shortcuts';
 import { useMarkdownTextarea } from '@/components/articles/useMarkdownTextarea';
-import type { StockImage } from '@/services/images/types';
 import { useLocalArticleDrafts } from './useLocalArticleDrafts';
 import DraftsPanel from './DraftsPanel';
 import ArticlePreview from './ArticlePreview';
@@ -24,6 +23,7 @@ import { useBylinePrompt } from './BylineField';
 import ImportNotice, { type ArticlePrefill } from './ImportNotice';
 import { formatNumber } from '@/utils/locale';
 import { useProjectWalls } from './useProjectWalls';
+import { useArticleImages } from './useArticleImages';
 
 /** Existing article passed when the composer is opened in edit mode. */
 export interface ArticleInitial {
@@ -61,8 +61,6 @@ export default function ArticleComposer({
   const [publishing, setPublishing] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Which target the AI image picker is open for (null = closed).
-  const [imagePicker, setImagePicker] = useState<null | 'cover' | 'inline'>(null);
 
   const drafts = useLocalArticleDrafts(
     user.id,
@@ -75,6 +73,14 @@ export default function ArticleComposer({
   const [prefillDraftId] = useState(drafts.draftId);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const md = useMarkdownTextarea(bodyRef, body, setBody);
+  const images = useArticleImages({
+    body,
+    setBody,
+    setCoverImage,
+    bodyRef,
+    onWrite: () => setTab('write'),
+  });
+  const { imagePicker, setImagePicker } = images;
 
   // Coalesce auto-growth into one frame. A synchronous reset/scrollHeight
   // read on every keystroke froze long articles. The document should scroll,
@@ -97,16 +103,6 @@ export default function ArticleComposer({
   const wordCount = body.trim() ? body.trim().split(/\s+/).length : 0;
   const readingTime = wordCount ? estimateReadingTime(body) : 0;
   const canPublish = title.trim().length > 0 && body.trim().length > 0 && !publishing && !aiBusy;
-
-  function handlePickImage(img: StockImage) {
-    if (imagePicker === 'cover') {
-      setCoverImage(img.fullUrl);
-    } else if (imagePicker === 'inline') {
-      md.insertAtCursor(`\n\n![${img.title}](${img.fullUrl})\n\n`);
-      setTab('write');
-    }
-    setImagePicker(null);
-  }
 
   function loadDraft(draft: LocalArticleDraft) {
     if (drafts.loadDraft(draft)) {
@@ -252,7 +248,10 @@ export default function ArticleComposer({
             bodyRef={bodyRef}
             imagePicker={imagePicker}
             setImagePicker={setImagePicker}
-            onPickImage={handlePickImage}
+            onPickImage={images.pickImage}
+            pictureIdeas={images.pictureIdea?.plan}
+            onFindPicture={images.findPicture}
+            onInsertChart={images.insertChart}
             onBodyKeyDown={event => handleArticleKeyDown(event, md, drafts.flushDraftNow)}
           />
         </div>

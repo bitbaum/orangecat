@@ -3,7 +3,29 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ArticleBody } from '@bitbaum/bip-kit/react';
 import { MermaidBlock } from '@bitbaum/bip-kit/react/mermaid';
+import type { ContentBlock } from '@bitbaum/bip-kit';
 import { parseLongform } from './parse';
+import { chartSource, LongformChart } from './DeepBlock';
+
+/** Prose runs and chart blocks in order: charts draw, a broken one says why. */
+function previewParts(blocks: ContentBlock[]) {
+  const parts: ({ kind: 'blocks'; blocks: ContentBlock[] } | { kind: 'chart'; source: string })[] =
+    [];
+  for (const block of blocks) {
+    const chart = chartSource(block);
+    if (chart !== null) {
+      parts.push({ kind: 'chart', source: chart });
+      continue;
+    }
+    const last = parts[parts.length - 1];
+    if (last?.kind === 'blocks') {
+      last.blocks.push(block);
+    } else {
+      parts.push({ kind: 'blocks', blocks: [block] });
+    }
+  }
+  return parts;
+}
 
 /**
  * Client-side live preview for the composer: the SAME parse + reference
@@ -23,11 +45,23 @@ export default function LongformPreviewBody({ body }: { body: string }) {
   useEffect(() => {
     let live = true;
     const { blocks } = parseLongform(body);
-    void Promise.resolve(
-      ArticleBody({ blocks, components: { mermaid: MermaidBlock }, lightbox: false })
-    ).then(node => {
+    void Promise.all(
+      previewParts(blocks).map((part, i) =>
+        part.kind === 'chart' ? (
+          <LongformChart key={i} source={part.source} showProblem />
+        ) : (
+          Promise.resolve(
+            ArticleBody({
+              blocks: part.blocks,
+              components: { mermaid: MermaidBlock },
+              lightbox: false,
+            })
+          ).then(node => <div key={i}>{node}</div>)
+        )
+      )
+    ).then(nodes => {
       if (live) {
-        setTree(node);
+        setTree(nodes);
       }
     });
     return () => {
