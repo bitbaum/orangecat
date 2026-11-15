@@ -21,7 +21,7 @@
  * On success we toast + close; the user is browsing, not managing.
  */
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { API_ROUTES } from '@/config/api-routes';
 import { toast } from 'sonner';
 import { Calendar, Loader2 } from 'lucide-react';
@@ -35,15 +35,14 @@ import {
 } from '@/components/ui/dialog';
 import Button from '@/components/ui/Button';
 import { Textarea } from '@/components/ui/Textarea';
-import { BookingRequestPicker, ChipGroup } from '@bitbaum/whenkit/react';
-import { formatTime, resolveRequest, todayIn, type BookingChoice } from '@bitbaum/whenkit';
+import { BookingRequestPicker } from '@bitbaum/whenkit/react';
+import { resolveRequest, todayIn, type BookingChoice } from '@bitbaum/whenkit';
 import '@bitbaum/whenkit/styles.css';
 import { useDisplayCurrency } from '@/hooks/useDisplayCurrency';
 import { browserTimeZone } from '@/utils/timezone';
 import { APP_LOCALE } from '@/utils/locale';
 import type { BookingShape } from '@/domain/bookings/shape';
-import { SLOT_STEP_MINUTES } from '@/domain/scheduling/free';
-import type { ServiceFreeTimes } from '@/services/scheduling/service-slots';
+import { ServiceSlotPicker } from './ServiceSlotPicker';
 
 /** Leads the note of a flexible request, so the provider reads the window as a wish. */
 export const FLEXIBLE_NOTE = 'Flexible — please suggest a time.';
@@ -83,33 +82,6 @@ export function BookEntityDialog({
   const zone = shape.zone ?? browserTimeZone();
   const request = resolveRequest(choice, { zone, today: todayIn(zone) });
   const fixedLength = shape.lengths?.length === 1 ? shape.lengths[0] : null;
-
-  // The times that are really free on the chosen day, from the provider's
-  // own calendar. The picker offers every time inside opening hours; this
-  // says which of them still fit, before a request is sent and refused.
-  const slotDay = bookableType === 'service' && choice?.kind === 'slot' ? choice.date : null;
-  const slotLength = choice?.kind === 'slot' ? (choice.lengthMinutes ?? fixedLength) : null;
-  const [free, setFree] = useState<ServiceFreeTimes | null>(null);
-  useEffect(() => {
-    if (!isOpen || !slotDay) {
-      setFree(null);
-      return;
-    }
-    const controller = new AbortController();
-    const q = new URLSearchParams({ bookable_id: bookableId, day: slotDay, zone });
-    if (slotLength) {
-      q.set('minutes', String(slotLength));
-    }
-    fetch(`${API_ROUTES.BOOKINGS.SLOTS}?${q.toString()}`, { signal: controller.signal })
-      .then(res => (res.ok ? res.json() : null))
-      .then((body: { data?: ServiceFreeTimes } | null) => setFree(body?.data ?? null))
-      // Unknown is not "taken": the request can still be sent and is checked again there.
-      .catch(() => setFree(null));
-    return () => controller.abort();
-  }, [isOpen, bookableId, slotDay, slotLength, zone]);
-  const freeTimes = free && free.day === slotDay ? free.times : null;
-  const chosenTime = choice?.kind === 'slot' ? choice.time : null;
-  const takenTime = !!freeTimes && !!chosenTime && !freeTimes.includes(chosenTime);
 
   const reset = () => {
     setChoice(null);
@@ -188,37 +160,25 @@ export function BookEntityDialog({
         </DialogHeader>
 
         <div className="space-y-4">
-          <BookingRequestPicker
-            unit={shape.unit}
-            zone={zone}
-            locale={APP_LOCALE}
-            hours={shape.hours}
-            openWeekdays={shape.openWeekdays}
-            lengths={shape.lengths}
-            stepMinutes={bookableType === 'service' ? SLOT_STEP_MINUTES : undefined}
-            value={choice}
-            onChange={setChoice}
-          />
-
-          {freeTimes && freeTimes.length === 0 && (
-            <p role="status" className="mb-0 text-sm text-fg-secondary">
-              Nothing is free that day. Try another day, or choose “I’m flexible” and the provider
-              suggests a time.
-            </p>
-          )}
-          {takenTime && freeTimes && freeTimes.length > 0 && choice?.kind === 'slot' && (
-            <div role="status" className="flex flex-col gap-2">
-              <p className="mb-0 text-sm text-fg-primary">
-                {formatTime(chosenTime as string, APP_LOCALE)} is already taken. Free that day:
-              </p>
-              <ChipGroup
-                label="Free times that day"
-                hideLabel
-                options={freeTimes.map(t => ({ value: t, label: formatTime(t, APP_LOCALE) }))}
-                value={null}
-                onChange={time => setChoice({ ...choice, time })}
-              />
-            </div>
+          {bookableType === 'service' && shape.unit === 'hour' ? (
+            <ServiceSlotPicker
+              serviceId={bookableId}
+              shape={shape}
+              zone={zone}
+              value={choice}
+              onChange={setChoice}
+            />
+          ) : (
+            <BookingRequestPicker
+              unit={shape.unit}
+              zone={zone}
+              locale={APP_LOCALE}
+              hours={shape.hours}
+              openWeekdays={shape.openWeekdays}
+              lengths={shape.lengths}
+              value={choice}
+              onChange={setChoice}
+            />
           )}
 
           <Textarea
@@ -241,7 +201,7 @@ export function BookEntityDialog({
           <Button variant="outline" onClick={handleClose} disabled={submitting}>
             Cancel
           </Button>
-          <Button onClick={handleSubmit} disabled={submitting || !request || takenTime}>
+          <Button onClick={handleSubmit} disabled={submitting || !request}>
             {submitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Send booking request
           </Button>

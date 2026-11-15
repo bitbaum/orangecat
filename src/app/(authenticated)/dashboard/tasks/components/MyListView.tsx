@@ -26,7 +26,7 @@ import type { ListTask, TaskListPage } from '@/services/planner/tasks';
 import { APP_LOCALE } from '@/utils/locale';
 import { browserTimeZone } from '@/utils/timezone';
 import { logger } from '@/utils/logger';
-import { DelegateLine, HandOver, handOver, useMyBots, type Bot } from './HandOver';
+import * as Hand from '@/components/planner/HandOver';
 import { TaskNextSteps } from './TaskNextSteps';
 import { TodayInCalendar } from './TodayInCalendar';
 
@@ -77,7 +77,7 @@ export default function MyListView() {
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [moving, setMoving] = useState<string | null>(null);
-  const bots = useMyBots();
+  const bots = Hand.useMyBots();
   const [handing, setHanding] = useState(false);
 
   const load = useCallback(async () => {
@@ -134,9 +134,9 @@ export default function MyListView() {
   }
 
   /** Give the task to a bot: shown as with it at once; the list is read again for what it reports. */
-  async function give(task: ListTask, bot: Bot) {
+  async function give(task: ListTask, bot: Hand.Bot) {
     setHanding(true);
-    const refused = await handOver(task.id, bot.id);
+    const refused = await Hand.handOver(task.id, bot.id);
     setHanding(false);
     if (refused) {
       toast.error(refused);
@@ -158,15 +158,10 @@ export default function MyListView() {
     toast.success(COPY.handed(task.title, bot.title));
   }
 
-  // While a bot is on a task, look again every few seconds for its report.
-  const working = (page?.tasks ?? []).some(t => t.delegate?.state === 'working');
-  useEffect(() => {
-    if (!working) {
-      return;
-    }
-    const timer = setInterval(() => void load(), 8000);
-    return () => clearInterval(timer);
-  }, [working, load]);
+  Hand.useReportWatch(
+    (page?.tasks ?? []).some(t => t.delegate?.state === 'working'),
+    load
+  );
 
   async function move(task: ListTask, day: string | null) {
     setMoving(null);
@@ -242,7 +237,7 @@ export default function MyListView() {
                       {task.isReminder && (
                         <span className="block text-sm text-fg-secondary">{COPY.reminder}</span>
                       )}
-                      {task.delegate && <DelegateLine delegate={task.delegate} bots={bots} />}
+                      {task.delegate && <Hand.DelegateLine delegate={task.delegate} bots={bots} />}
                       <TaskAttachments title={task.title} attachments={task.attachments ?? []} />
                     </span>
                     <button
@@ -276,7 +271,11 @@ export default function MyListView() {
                         otherDateLabel={COPY.quick.otherDate}
                         onChange={next => void move(task, next.date)}
                       />
-                      <HandOver bots={bots} busy={handing} onPick={bot => void give(task, bot)} />
+                      <Hand.HandOver
+                        bots={bots}
+                        busy={handing}
+                        onPick={bot => void give(task, bot)}
+                      />
                       <TaskNextSteps title={task.title} day={task.dueDay} />
                     </div>
                   )}

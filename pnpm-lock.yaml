@@ -45,8 +45,8 @@ importers:
         specifier: ^0.10.0
         version: 0.10.0(katex@0.18.11)(mermaid@11.17.2)(react@19.3.1)(shiki@4.4.3)
       '@bitbaum/chatkit':
-        specifier: ^0.43.0
-        version: 0.43.0(react@19.3.1)
+        specifier: ^0.45.0
+        version: 0.45.0(react@19.3.1)
       '@bitbaum/collective-kinds':
         specifier: workspace:*
         version: link:packages/collective-kinds
@@ -78,8 +78,8 @@ importers:
         specifier: ^0.3.3
         version: 0.3.3(react@19.3.1)
       '@bitbaum/writingkit':
-        specifier: ^0.3.0
-        version: 0.3.0(@bitbaum/chatkit@0.43.0(react@19.3.1))(react@19.3.1)
+        specifier: ^0.4.0
+        version: 0.4.0(@bitbaum/chatkit@0.45.0(react@19.3.1))(react@19.3.1)
       '@hono/node-server':
         specifier: ^2.1.1
         version: 2.1.1(hono@4.13.13)
@@ -615,8 +615,8 @@ packages:
       shiki:
         optional: true
 
-  '@bitbaum/chatkit@0.43.0':
-    resolution: {integrity: sha512-XWnRochErxeb3ekMbxAUi1ttDOzr07kDj7gIxXzztKNjx2W0A/WBfQxV2s2bSyGZnKUY+RK+5+J8aca+p6KzpA==}
+  '@bitbaum/chatkit@0.45.0':
+    resolution: {integrity: sha512-OZc3XcFDT+0S2x2kQ53ruauNaOCBQ2jJ03BkYIPyk8jSO0cV8OihSc1d1M3cqjjL0WHdG2pIqUZcV6tsACkyEQ==}
     engines: {node: '>=20'}
     hasBin: true
     peerDependencies:
@@ -678,8 +678,8 @@ packages:
     peerDependencies:
       react: '>=18'
 
-  '@bitbaum/writingkit@0.3.0':
-    resolution: {integrity: sha512-Jo8Jz/QyvP4DY9CdKs6hcKz1AsfhHJuH53TLraTWdNF9fPxwBE+U6mEEu9kqF5hyKtHJZ4okjyyb2skPFLJT0A==}
+  '@bitbaum/writingkit@0.4.0':
+    resolution: {integrity: sha512-ROQa+BVDj9cvVq00wUa/DeMmMIcC8R/qun9igT+1n6XFWKLllTI4b/bNijnGZ76rwHPSYhNw5g14uQI9czwhzA==}
     engines: {node: '>=20'}
     peerDependencies:
       '@bitbaum/chartkit': ^0.8.0
@@ -7047,7 +7047,7 @@ snapshots:
       mermaid: 11.17.2
       shiki: 4.4.3
 
-  '@bitbaum/chatkit@0.43.0(react@19.3.1)':
+  '@bitbaum/chatkit@0.45.0(react@19.3.1)':
     dependencies:
       '@bitbaum/threadkit': 0.1.2
       pdfjs-dist: 6.4.299
@@ -7077,9 +7077,9 @@ snapshots:
     dependencies:
       react: 19.3.1
 
-  '@bitbaum/writingkit@0.3.0(@bitbaum/chatkit@0.43.0(react@19.3.1))(react@19.3.1)':
+  '@bitbaum/writingkit@0.4.0(@bitbaum/chatkit@0.45.0(react@19.3.1))(react@19.3.1)':
     optionalDependencies:
-      '@bitbaum/chatkit': 0.43.0(react@19.3.1)
+      '@bitbaum/chatkit': 0.45.0(react@19.3.1)
       react: 19.3.1
 
   '@braintree/sanitize-url@7.1.2': {}
