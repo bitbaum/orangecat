@@ -11,6 +11,9 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-11-15
 
+- **You can see when your message arrived and when it was read.** Two grey ticks now mean it reached the other person's phone, not only our server; they turn dark once read. Long-press one of your messages and tap Info to see, for each person, when it arrived and when they read it. {#messenger-receipts}
+  - Delete for me removes a message from your view only. Delete for everyone leaves "This message was deleted" in its place, and its words are erased from our database, not just hidden.
+  - An edited message keeps what it said before: tap "edited" to read the earlier version. Anyone in the conversation can.
 - **Linking a Google, Apple or Outlook calendar works again.** It had been switched off since 14 November while the cause of the site freezing was found and fixed; pasting a calendar's iCal link under Calendar → Connect now shows its events, repeating ones included.
 - **Your bookings and events are in your calendar.** A booking you made or received, and an event you host or signed up for, now show in the month, week and list beside your own entries, each with a button to open it. A booking nobody has agreed to yet says "(to confirm)" or "(requested)". The Cat counts them when you ask about your day, and they follow to your phone if it subscribes to your OrangeCat calendar.
 - **The Cat asks different questions on different pages.** Open it from the calendar and it offers "What is on this week?" and "When am I free tomorrow?"; from your bookings, "Which bookings are waiting for my answer?"; from a project, "Summarise this project". Your own suggestions follow underneath.

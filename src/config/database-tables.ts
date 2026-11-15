@@ -203,6 +203,9 @@ export const DATABASE_TABLES = {
   MESSAGE_DETAILS: 'message_details',
   /** Files sent with direct messages (service role only; see features/messaging/server/attachments.ts). */
   MESSAGE_ATTACHMENTS: 'message_attachments',
+  MESSAGE_RECEIPT_MARKS: 'message_receipt_marks',
+  MESSAGE_HIDDEN: 'message_hidden',
+  MESSAGE_EDITS: 'message_edits',
   /** One emoji per person per message (service role only; see features/messaging/server/extras.ts). */
   MESSAGE_REACTIONS: 'message_reactions',
   /** Which account speaks for which companion in Messages (service role only; ADR-0015). */

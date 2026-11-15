@@ -93,6 +93,17 @@ export function toPaymentRequestCard(
 
 /** `viewerId` decides what a card offers; without it a card only informs. */
 export function toMessengerMessage(message: Message, viewerId?: string): MessengerMessageJson {
+  if (message.is_deleted) {
+    // Deleted for everyone: its place, and nothing of what it said.
+    return {
+      id: message.id,
+      threadId: message.conversation_id,
+      authorId: message.sender_id,
+      body: '',
+      createdAt: message.created_at,
+      deletedAt: message.updated_at || message.created_at,
+    };
+  }
   const meta = message.metadata ?? {};
   const clientId = meta[CLIENT_ID_KEY];
   const requestedBy = meta.requested_by;
@@ -154,6 +165,7 @@ function toMessengerParticipant(p: Participant): MessengerConversationJson['part
     // does not say WHEN they left, so no `leftAt` is invented.
     canWrite: p.is_active,
     lastReadAt: p.last_read_at || null,
+    lastDeliveredAt: p.last_delivered_at || null,
   };
 }
 
