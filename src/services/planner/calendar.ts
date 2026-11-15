@@ -314,6 +314,7 @@ export async function readAgendaBetween(
     })),
     (deps.commitments ?? readCommitments)(userId, fromDate, until).catch(() => [] as AgendaItem[]),
   ]);
+  const scheduled = new Set(entries.map(e => sameSlot(e.title, e.starts_at)));
   const items: AgendaItem[] = [
     ...entries
       .filter(e => Date.parse(e.ends_at ?? e.starts_at) >= fromDate.getTime() || e.all_day)
@@ -327,19 +328,29 @@ export async function readAgendaBetween(
         location: e.location,
         madeBy: e.made_by,
       })),
-    ...tasks.map(t => ({
-      source: t.is_reminder ? ('reminder' as const) : ('task' as const),
-      id: t.id,
-      title: t.title,
-      start: t.due_date,
-      allDay: false,
-    })),
+    // A to-do given a time from its free times is an entry at that minute
+    // too (when-to-do.ts); show it once, as the entry, not twice.
+    ...tasks
+      .filter(t => !scheduled.has(sameSlot(t.title, t.due_date)))
+      .map(t => ({
+        source: t.is_reminder ? ('reminder' as const) : ('task' as const),
+        id: t.id,
+        title: t.title,
+        start: t.due_date,
+        allDay: false,
+      })),
     ...google.items,
     ...linked.items,
     ...commitments,
   ].sort((a, b) => at(a) - at(b));
   const notes = [google.note, ...linked.notes].filter(Boolean);
   return { days: span, items, googleNote: notes.length > 0 ? notes.join(' ') : null };
+}
+
+/** One key for "this title at this minute", to show a scheduled to-do once. Pure. */
+export function sameSlot(title: string, start: string | null | undefined): string {
+  const t = Date.parse(start ?? '');
+  return `${title.trim().toLowerCase()}@${Number.isFinite(t) ? Math.floor(t / 60_000) : start}`;
 }
 
 /** The connected Google calendar as agenda items; nothing, silently, when none is connected. */
