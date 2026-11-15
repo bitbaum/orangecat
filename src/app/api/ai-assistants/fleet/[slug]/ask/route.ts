@@ -13,7 +13,8 @@ import { apiBadRequest, apiNotFound, apiRateLimited, apiSuccess } from '@/lib/ap
 import { applyRateLimitHeaders, rateLimitWriteAsync, retryAfterSeconds } from '@/lib/rate-limit';
 import { fleetAskSchema, roomErrorResponse } from '@/lib/api/companion-rooms';
 import { askFleetBot, fleetBot } from '@/services/companions/rooms/fleet';
-import { answerWithEmail } from '@/services/mail/email-from-chat';
+import { createServerClient } from '@/lib/supabase/server';
+import { afterModel, beforeModel } from '@/services/turn/in-code';
 
 interface RouteContext {
   params: Promise<{ slug: string }>;
@@ -33,23 +34,41 @@ export const POST = withAuth(async (request: AuthenticatedRequest, context: Rout
   if (!bot) {
     return apiNotFound('Fleet bot not found');
   }
-  // "Email me this" is done here, in code, for every fleet bot: none of
-  // them can send mail, and the person asked OrangeCat's chat to.
-  const mailed = await answerWithEmail(
-    request.user.id,
-    bot.name,
-    parsed.data.messages,
-    async turns => {
-      const got = await askFleetBot(bot, turns, { signal: request.signal });
-      return 'error' in got ? null : got.text;
-    }
-  );
-  if (mailed) {
-    return applyRateLimitHeaders(apiSuccess({ text: mailed.text, replies: [] }), rl);
+  // What the turn does in code, the same steps as every bot's
+  // (services/turn/in-code.ts). A fleet bot lives in another product, so it
+  // never reaches the person's calendar, list or mail: it gets a sum, the
+  // bitcoin price and "email me this" (to the person's own address).
+  const turns = parsed.data.messages;
+  const last = turns.at(-1);
+  const inCode =
+    last?.role === 'user'
+      ? await beforeModel(await createServerClient(), {
+          userId: request.user.id,
+          message: last.content,
+          history: turns,
+          allowed: () => false,
+          writeCalendar: false,
+          botName: bot.name,
+        })
+      : null;
+  if (inCode?.done && inCode.fallback) {
+    return applyRateLimitHeaders(apiSuccess({ text: inCode.fallback, replies: [] }), rl);
   }
-  const answer = await askFleetBot(bot, parsed.data.messages, { signal: request.signal });
+  // A fleet bot is reached as turns, so the note rides on the last one.
+  const asked = inCode
+    ? [
+        ...turns.slice(0, -1),
+        { role: 'user' as const, content: `${last!.content}\n\n${inCode.block}` },
+      ]
+    : turns;
+  const answer = await askFleetBot(bot, asked, { signal: request.signal });
   if ('error' in answer) {
     return roomErrorResponse(answer.error);
   }
-  return applyRateLimitHeaders(apiSuccess(answer), rl);
+  const text = await afterModel(request.user.id, inCode, {
+    answer: answer.text,
+    question: last?.content ?? '',
+    botName: bot.name,
+  });
+  return applyRateLimitHeaders(apiSuccess({ ...answer, text }), rl);
 });

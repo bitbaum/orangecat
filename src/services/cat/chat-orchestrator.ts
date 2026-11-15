@@ -25,15 +25,7 @@ import { saveMessages } from '@/services/cat/conversation-history';
 import { buildFailedTurnMessages } from '@/services/cat/failed-turn';
 import { alertCatChatFailure } from '@/services/cat/failure-alert';
 import { resolveProvider, type FallbackProvider } from '@/services/cat/provider-resolver';
-import { preReadForTurn } from '@/services/connectors/pre-read';
-import { writeCalendarFromChat } from '@/services/planner/chat-write';
-import {
-  catEmailStep,
-  emailReply,
-  emailSubject,
-  emailToSelf,
-  type EmailIntent,
-} from '@/services/mail/email-from-chat';
+import { afterModel, beforeModel, type BeforeModel } from '@/services/turn/in-code';
 import { actionsViaForModel, observedToolVerdict } from '@/services/cat/tool-capability';
 import { meterCreditUsage } from '@/services/cat/credit-metering';
 import { getAdminClient } from '@/lib/supabase/admin';
@@ -251,8 +243,8 @@ interface CatTurn {
    * must not be told only that the Cat could not reach a model.
    */
   doneInCode: string | null;
-  /** "Email me a summary of X": the finished answer goes to their inbox. */
-  mailAfter: EmailIntent | null;
+  /** What was done in code before the model (services/turn/in-code.ts). */
+  inCode: BeforeModel | null;
 }
 
 /**
@@ -413,25 +405,15 @@ async function prepareTurn(
     );
   }
 
-  // A plain ask about the calendar or the mail is read in code, now, and put
-  // in front of whichever model answers (connectors/pre-read.ts): the read
-  // must not depend on how well that model chooses tools.
-  // And a plain instruction to put something in the calendar is carried out
-  // in code too (planner/chat-write.ts), so it does not depend on the model
-  // choosing a tool. It is a write, so the calendar is not also read for it.
-  const written = await writeCalendarFromChat(supabase, user.id, message, body.timeZone);
-  // "Email me this" is done in code too (services/mail/email-from-chat.ts).
-  const mail = written ? null : await catEmailStep(user.id, message, prepared.messages);
-  const mailDone = mail?.kind === 'done' ? mail : null;
-  const preRead =
-    written || mail
-      ? null
-      : await preReadForTurn(supabase, user.id, message, { zone: body.timeZone });
-  const before =
-    written ??
-    mailDone ??
-    (mail?.kind === 'write' ? { block: mail.block, evidence: [] as string[] } : null) ??
-    preRead;
+  // What the turn does in code before any model, the same for every bot
+  // (services/turn/in-code.ts): a calendar write, "email me this", a sum, the
+  // bitcoin price, a plain read of the calendar, list or mail.
+  const before = await beforeModel(supabase, {
+    userId: user.id,
+    message,
+    history: prepared.messages,
+    zone: body.timeZone,
+  });
   if (before) {
     prepared.grounding.evidence.push(...before.evidence);
   }
@@ -470,8 +452,8 @@ async function prepareTurn(
     conversationId: prepared.conversationId,
     baseMessages,
     withDraftPhoto,
-    doneInCode: written?.reply ?? mailDone?.reply ?? preRead?.plain ?? null,
-    mailAfter: mail?.kind === 'write' ? mail.intent : null,
+    doneInCode: before?.fallback ?? null,
+    inCode: before,
   };
 }
 
@@ -701,14 +683,14 @@ async function emitDone(
   }
   // "Email me a summary of X": the answer just written goes to their inbox,
   // and the answer on screen says whether it did.
-  if (turn.mailAfter && state.fullContent.trim()) {
-    const outcome = await emailToSelf(user.id, turn.mailAfter, {
-      subject: emailSubject(turn.storedMessage, 'the Cat'),
-      body: state.fullContent.trim(),
-      botName: 'the Cat',
-    });
-    state.fullContent = `${state.fullContent.trim()}\n\n${emailReply(outcome)}`;
-    correctedContent = state.fullContent;
+  const mailed = await afterModel(user.id, turn.inCode, {
+    answer: state.fullContent,
+    question: turn.storedMessage,
+    botName: 'the Cat',
+  });
+  if (mailed !== state.fullContent) {
+    state.fullContent = mailed;
+    correctedContent = mailed;
   }
 
   const { actions, quickReplies } = parseActionsFromResponse(state.fullContent);
