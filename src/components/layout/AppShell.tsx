@@ -20,6 +20,8 @@ import { sidebarSections, bottomNavItems } from '@/config/navigation';
 import { MessageSyncManagerInitializer } from '@/components/MessageSyncManagerInitializer';
 import { useUnreadMessagesSync } from '@/hooks/useUnreadMessagesSync';
 import { ViewportHeightSync } from './ViewportHeightSync';
+import { OwnAppShell } from './own-app/OwnAppShell';
+import { OWN_APPS } from '@/config/own-apps';
 
 interface AppShellProps {
   children: ReactNode;
@@ -151,10 +153,23 @@ function AppShellChrome({ children }: AppShellProps) {
   // Get filtered sections based on auth state
   const filteredSections = getFilteredSections();
 
+  // A separate app (config/own-apps.ts): its own bar, none of the site's chrome.
+  if (routeChrome.ownApp) {
+    return (
+      <OwnAppShell
+        app={OWN_APPS[routeChrome.ownApp]}
+        showCat={isAuthReady && !!user && !routeChrome.hideGlobalCat}
+      >
+        <main id="main-content" data-fc-place="tab" className="min-w-0">
+          {children}
+        </main>
+      </OwnAppShell>
+    );
+  }
+
   // Auth surface: no global chrome at all. The /auth page is its own
-  // self-contained universe with its own minimal back-link. A separate app
-  // (routeChrome.ownApp, the Studio) is the same: it brings its own bar.
-  if (isAuthSurface || routeChrome.ownApp) {
+  // self-contained universe with its own minimal back-link.
+  if (isAuthSurface) {
     // No header or tab bar here to clear the status bar and home indicator,
     // so the screen does (globals.css, "Safe areas").
     return (
