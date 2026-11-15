@@ -20,6 +20,8 @@ export interface CalendarPageRow {
   madeBy?: string;
   /** The name of the linked calendar it came from. */
   calendarName?: string;
+  /** The page that acts on it: a booking to answer, an event to open. */
+  href?: string;
   /** Minutes after midnight in the person's clock, for placing it on a time grid; null = all day. */
   startMinute: number | null;
   /** Where it ends on that grid; never past midnight, at least a quarter hour after it starts. */
@@ -71,6 +73,7 @@ function rowOf(item: AgendaItem, zone: string | null): { day: string; row: Calen
       location: item.location ?? null,
       ...(item.madeBy ? { madeBy: item.madeBy } : {}),
       ...(item.calendarName ? { calendarName: item.calendarName } : {}),
+      ...(item.href ? { href: item.href } : {}),
       startMinute,
       endMinute: endMinute === null ? null : Math.min(endMinute, 24 * 60),
     },

@@ -25,11 +25,15 @@ export const CALENDAR_COPY = {
   removed: (what: string) => `Removed: ${what}`,
   close: 'Close',
   openTasks: 'Open your to-do list',
+  openBooking: 'Open the booking',
+  openEvent: 'Open the event',
   source: {
     calendar: null,
     task: 'Task due',
     reminder: 'Reminder',
     google: 'From your Google calendar',
+    booking: 'Booking',
+    event: 'Event',
   } as Record<string, string | null>,
   madeBy: (who: string) =>
     who === 'me'

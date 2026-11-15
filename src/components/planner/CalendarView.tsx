@@ -138,12 +138,13 @@ export function CalendarView() {
   const open = (row: CalendarPageRow, day: ISODate) => setOpened({ row, day });
 
   return (
-    <div className="oc-planner mx-auto flex w-full max-w-6xl flex-col gap-4 pb-28">
+    <div className="oc-planner mx-auto flex w-full max-w-6xl flex-col gap-4 pb-8">
       <div className="flex items-center gap-2">
         <h1 className="mb-0 mr-auto min-w-0 truncate text-xl font-semibold tracking-display text-fg-primary sm:text-2xl">
           {title}
         </h1>
         <PeriodNav
+          away={mode === 'month' ? anchor.slice(0, 7) !== today.slice(0, 7) : anchor !== today}
           onPrevious={() => setAnchor(a => step(mode, a, -1, weekWidth))}
           onToday={() => setAnchor(today)}
           onNext={() => setAnchor(a => step(mode, a, 1, weekWidth))}
@@ -166,6 +167,7 @@ export function CalendarView() {
         >
           <Link2 className="h-4 w-4" aria-hidden="true" />
         </button>
+        <VoiceButton onSpoken={spoken} />
         <button
           type="button"
           onClick={() => setAdding({ day: anchor, time: null })}
@@ -242,7 +244,6 @@ export function CalendarView() {
         <p className="mb-0 text-xs text-fg-tertiary">Times in {data.page.zone}.</p>
       )}
 
-      <VoiceButton onSpoken={spoken} />
       <AddSheet
         open={adding !== null}
         today={today}

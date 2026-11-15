@@ -81,6 +81,10 @@ export function EventSheet({
             <Button href={ROUTES.DASHBOARD.TASKS} variant="outline">
               {CALENDAR_COPY.openTasks}
             </Button>
+          ) : row.href ? (
+            <Button href={row.href} variant="primary">
+              {row.source === 'booking' ? CALENDAR_COPY.openBooking : CALENDAR_COPY.openEvent}
+            </Button>
           ) : null}
           {row.source === 'google' && (
             <Link

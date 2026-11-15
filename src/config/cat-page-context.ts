@@ -23,7 +23,18 @@ export interface CatPageDescriptor {
   label?: string;
   /** Recognised entity when the path is an entity view. */
   entity?: CatPageEntity;
+  /**
+   * What a person on this page is most likely to ask, in their own voice.
+   * The launcher's panel offers these first, so the Cat opens differently
+   * on the calendar than on the wallet. Each must be something the Cat can
+   * answer or do from this page; `__tests__/unit/config/cat-page-starters`
+   * holds them to that shape.
+   */
+  starters?: readonly string[];
 }
+
+/** Page starters shown at most; the person's own suggestions follow them. */
+export const PAGE_STARTERS_MAX = 3;
 
 /** Sub-route segments that are actions, not entity refs. */
 const RESERVED_REFS = new Set(['new', 'create', 'edit', 'settings']);
@@ -32,33 +43,199 @@ interface Pattern {
   re: RegExp;
   type: string;
   label: string;
+  starters: readonly string[];
 }
 
 // Ordered most-specific first. `([^/]+)` captures the id/slug.
 const ENTITY_PATTERNS: Pattern[] = [
-  { re: /^\/projects\/([^/]+)/, type: 'project', label: 'a project' },
-  { re: /^\/profiles\/([^/]+)/, type: 'profile', label: "a member's profile" },
-  { re: /^\/(?:articles|blog)\/([^/]+)/, type: 'article', label: 'an article' },
-  { re: /^\/groups\/([^/]+)/, type: 'group', label: 'a group' },
-  { re: /^\/events\/([^/]+)/, type: 'event', label: 'an event' },
-  { re: /^\/causes\/([^/]+)/, type: 'cause', label: 'a cause' },
-  { re: /^\/assets\/([^/]+)/, type: 'asset', label: 'an asset' },
+  {
+    re: /^\/projects\/([^/]+)/,
+    type: 'project',
+    label: 'a project',
+    starters: [
+      'Summarise this project',
+      'What has it raised, and from whom?',
+      'How can I back it?',
+    ],
+  },
+  {
+    re: /^\/profiles\/([^/]+)/,
+    type: 'profile',
+    label: "a member's profile",
+    starters: ['Who is this?', 'What do they offer?', 'Write them a first message'],
+  },
+  {
+    re: /^\/(?:articles|blog)\/([^/]+)/,
+    type: 'article',
+    label: 'an article',
+    starters: ['Summarise this article', 'What is its main claim?', 'What should I read next?'],
+  },
+  {
+    re: /^\/groups\/([^/]+)/,
+    type: 'group',
+    label: 'a group',
+    starters: ['What is this group for?', 'What is it deciding right now?', 'How do I join?'],
+  },
+  {
+    re: /^\/events\/([^/]+)/,
+    type: 'event',
+    label: 'an event',
+    starters: ['When and where is this?', 'Put this in my calendar', 'What does a ticket cost?'],
+  },
+  {
+    re: /^\/causes\/([^/]+)/,
+    type: 'cause',
+    label: 'a cause',
+    starters: ['What is this cause about?', 'Where does the money go?', 'How can I back it?'],
+  },
+  {
+    re: /^\/assets\/([^/]+)/,
+    type: 'asset',
+    label: 'an asset',
+    starters: [
+      'What is this, and what does it cost?',
+      'When is it free?',
+      'Ask the owner a question',
+    ],
+  },
 ];
 
 // Non-entity areas worth naming so Cat knows the surface the user is on.
-const AREA_LABELS: Array<{ re: RegExp; label: string }> = [
+const AREA_LABELS: Array<{ re: RegExp; label: string; starters?: readonly string[] }> = [
   {
     re: /^\/dashboard\/info\/edit/,
     label: 'your profile editor',
+    starters: [
+      'What is missing from my profile?',
+      'Write me a short bio',
+      'How does my profile look to a stranger?',
+    ],
   },
-  { re: /^\/dashboard\/store/, label: 'your store' },
-  { re: /^\/dashboard\/wallet/, label: 'your wallet' },
-  { re: /^\/dashboard(\/|$)/, label: 'your dashboard' },
-  { re: /^\/discover/, label: 'the discover feed' },
-  { re: /^\/timeline/, label: 'the timeline' },
-  { re: /^\/search/, label: 'search' },
-  { re: /^\/settings/, label: 'your settings' },
-  { re: /^\/pricing/, label: 'the pricing page' },
+  {
+    re: /^\/dashboard\/calendar/,
+    label: 'your calendar',
+    starters: [
+      'What is on this week?',
+      'When am I free tomorrow?',
+      'Put lunch with Anna on Friday at 12 in my calendar',
+    ],
+  },
+  {
+    re: /^\/dashboard\/bookings/,
+    label: 'your bookings',
+    starters: [
+      'Which bookings are waiting for my answer?',
+      'What is booked this week?',
+      'When is my next booking?',
+    ],
+  },
+  {
+    re: /^\/dashboard\/tasks/,
+    label: 'your to-do list',
+    starters: [
+      'What is due today?',
+      'What have I been putting off?',
+      'Remind me tomorrow at 9 to call the bank',
+    ],
+  },
+  {
+    re: /^\/dashboard\/store/,
+    label: 'your store',
+    starters: [
+      'Which of my products are live?',
+      'Write a better description for one of my products',
+      'What should I add next?',
+    ],
+  },
+  {
+    re: /^\/dashboard\/services/,
+    label: 'your services',
+    starters: [
+      'Which of my services are live?',
+      'Help me set my opening hours',
+      'Write a clearer description for a service',
+    ],
+  },
+  {
+    re: /^\/dashboard\/events/,
+    label: 'your events',
+    starters: [
+      'What is coming up?',
+      'Help me plan a new event',
+      'Write an invitation for my next event',
+    ],
+  },
+  {
+    re: /^\/dashboard\/(orders|deals)/,
+    label: 'your orders',
+    starters: [
+      'Which orders still need something from me?',
+      'What came in this week?',
+      'Who should I thank?',
+    ],
+  },
+  {
+    re: /^\/dashboard\/finances/,
+    label: 'your finances',
+    starters: [
+      'What came in this month?',
+      'What do I owe, and to whom?',
+      'Explain the tax estimate',
+    ],
+  },
+  {
+    re: /^\/dashboard\/wallet/,
+    label: 'your wallet',
+    starters: [
+      'What came in this week?',
+      'How do I get paid in Bitcoin?',
+      'Help me connect a wallet',
+    ],
+  },
+  {
+    re: /^\/(receive|send|requests)(\/|$)/,
+    label: 'your money',
+    starters: [
+      'Who still owes me?',
+      'How do I ask someone to pay me?',
+      'What did I receive this week?',
+    ],
+  },
+  {
+    re: /^\/dashboard(\/|$)/,
+    label: 'your dashboard',
+  },
+  {
+    re: /^\/discover/,
+    label: 'the discover feed',
+    starters: [
+      'What here is close to what I do?',
+      'Find projects I could back',
+      'Who should I meet?',
+    ],
+  },
+  {
+    re: /^\/timeline/,
+    label: 'the timeline',
+    starters: ['What did I miss?', 'Help me write a post', 'Who is talking about my work?'],
+  },
+  {
+    re: /^\/search/,
+    label: 'search',
+  },
+  {
+    re: /^\/settings/,
+    label: 'your settings',
+    starters: [
+      'What does this page change?',
+      'Is my account secure?',
+      'How do I change what I am notified about?',
+    ],
+  },
+  {
+    re: /^\/pricing/,
+    label: 'the pricing page',
+  },
 ];
 
 /**
@@ -119,13 +296,14 @@ export function describePageForCat(pathname: string | null | undefined): CatPage
         path,
         label: isEntity ? p.label : `creating ${p.label}`,
         entity: isEntity ? { type: p.type, ref } : undefined,
+        ...(isEntity ? { starters: p.starters } : {}),
       };
     }
   }
 
   for (const a of AREA_LABELS) {
     if (a.re.test(path)) {
-      return { path, label: a.label };
+      return { path, label: a.label, ...(a.starters ? { starters: a.starters } : {}) };
     }
   }
 

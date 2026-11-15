@@ -25,6 +25,7 @@ import { X } from 'lucide-react';
 import { CAT_AGENT, CAT_HUB_COPY } from '@/config/cat-hub';
 import { ROUTES } from '@/config/routes';
 import { getCreateSuggestionHref } from '@/config/cat-create-suggestions';
+import { PAGE_STARTERS_MAX } from '@/config/cat-page-context';
 import { useAuth } from '@/hooks/useAuth';
 import { useDisplayDate } from '@/hooks/useDisplayDate';
 import { dayPartFor, type CatOpener, type CatToday } from '@/config/cat-prompts';
@@ -46,10 +47,30 @@ export function dateLine(date: Date, locale: string): string {
   return `${day} · ${time}`;
 }
 
-/** The suggestions that SAY something, for chatkit's starter buttons. */
-export function catStarters(opener: CatOpener | null, chips: readonly string[]): string[] {
-  const all = [...(opener?.replies ?? []), ...chips];
-  return [...new Set(all)].filter(s => !getCreateSuggestionHref(s));
+/**
+ * The suggestions that SAY something, for chatkit's starter buttons. What
+ * the page suggests leads (the panel was opened ON that page), then the
+ * opener's replies, then the person's own.
+ */
+export function catStarters(
+  opener: CatOpener | null,
+  chips: readonly string[],
+  pageStarters: readonly string[] = []
+): string[] {
+  const page = pageStarters.slice(0, PAGE_STARTERS_MAX);
+  // Under a page's own three, two of the person's are enough: five buttons
+  // fit above the composer on a phone, eight do not.
+  const own = page.length > 0 ? chips.slice(0, 2) : chips;
+  const all = [...page, ...(opener?.replies ?? []), ...own];
+  const seen = new Set<string>();
+  return all.filter(s => {
+    const key = s.toLowerCase();
+    if (seen.has(key) || getCreateSuggestionHref(s)) {
+      return false;
+    }
+    seen.add(key);
+    return true;
+  });
 }
 
 interface EmptyStateProps {

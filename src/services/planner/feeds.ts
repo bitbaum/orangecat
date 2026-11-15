@@ -241,15 +241,19 @@ export async function listLinkedCalendars(
  * link is refused with the reason instead of being kept and failing quietly.
  */
 /**
- * Reading linked calendars is paused again (2026-11-14, 23:25 UTC). With
- * reads in a time-limited worker (#1770) the app still stalled within 25
- * minutes: Cat diagnostics showed its main thread in state D, throttled by
- * the box's memory ceiling (__mem_cgroup_handle_over_high), at 869 MiB and
- * climbing, with 35 outbound HTTPS sockets left in CLOSE-WAIT. While reads
- * were paused (21:42 to 22:50) every stop was clean. Until a read is shown
- * to hold its memory flat under load, nothing is fetched or parsed.
+ * Reading linked calendars is on. It was paused on 14 Nov 2026 after the app
+ * stalled at the box's memory ceiling. Two causes were found and fixed:
+ * reads now run one at a time with failures remembered (#1773), and the
+ * app's V8 heap is capped below its cgroup limit (#1784), which was what
+ * froze it even while reads were paused. Measured on 15 Nov with a 2.5 MB
+ * file of 4,000 weekly series, eight concurrent reads for twelve rounds
+ * under --max-old-space-size=512: every read complete, memory level at
+ * 140 MB from round six on.
+ *
+ * CALENDAR_LINKED_READS=off in the app's environment pauses them again
+ * without a deploy.
  */
-export const LINKED_READS_PAUSED = true;
+export const LINKED_READS_PAUSED = process.env.CALENDAR_LINKED_READS === 'off';
 const PAUSED_NOTE =
   'Calendars linked from Google, Apple or Outlook are paused for a short while as we fix a problem. Your own entries are all here.';
 
