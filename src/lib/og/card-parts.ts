@@ -71,6 +71,39 @@ const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const IMAGE_TIMEOUT_MS = 3000;
 
 /**
+ * The body, or null once it passes `max` bytes. Read in chunks and dropped at
+ * the cap: `res.arrayBuffer()` holds the whole body first, so one link to a
+ * huge file put that many megabytes in the app's memory before the size check
+ * ran — and the app freezes when its memory passes the box's limit.
+ */
+export async function readCapped(res: Response, max: number): Promise<Buffer | null> {
+  const declared = Number(res.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > max) {
+    await res.body?.cancel().catch(() => undefined);
+    return null;
+  }
+  if (!res.body) {
+    return Buffer.alloc(0);
+  }
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    total += value.byteLength;
+    if (total > max) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks, total);
+}
+
+/**
  * An image a card can draw, as a data URI — or null. Fetched here rather than
  * handed to satori as a URL: a missing file, a slow host or a WebP would make
  * the renderer fail mid-stream and the previewer would get a broken image
@@ -90,8 +123,8 @@ export async function loadCardImage(
     if (!res.ok || (/^image\//i.test(header) && !DRAWABLE.test(header))) {
       return null;
     }
-    const bytes = Buffer.from(await res.arrayBuffer());
-    if (bytes.length === 0 || bytes.length > MAX_IMAGE_BYTES) {
+    const bytes = await readCapped(res, MAX_IMAGE_BYTES);
+    if (!bytes || bytes.length === 0) {
       return null;
     }
     // The bytes decide: a header can be generic (octet-stream) or wrong.
