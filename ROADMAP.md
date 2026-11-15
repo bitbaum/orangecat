@@ -54,6 +54,22 @@ Messages on OrangeCat are a messenger in their own right: people, bots and group
 - [ ] The server knows as little as it can: not who is in which group, not what a group is called. {#messenger-metadata}
 - [ ] A messenger of its own, beside the one inside OrangeCat. {#messenger-standalone}
 
+### The day, the list and the bot {#planner}
+
+A calendar, a to-do list, tasks that take more than a day, and the bots that do the work, as one thing: whatever you say becomes an entry, a to-do or a task with an owner, and whoever finishes it tells you. The thinking, with what works and what does not: [the article](https://orangecat.ch/blog/the-day-the-list-and-the-bot).
+
+- [x] A calendar of your own: month, week and list, in your time zone, added to by one typed or spoken line. {#planner-calendar}
+- [x] A to-do list of your own; to-dos with a due day appear in the calendar. {#planner-todo}
+- [x] The Cat and your bots read the calendar and the list, and write to them in code, whatever model answers. {#planner-bots}
+- [x] "Your day" every morning, from the Cat in Messages and on Telegram. {#planner-your-day}
+- [x] Your OrangeCat calendar on your phone through a private subscribe link. {#planner-feed}
+- [ ] Calendars linked from Google, Apple and Outlook, back on once the server holds steady with them. {#planner-linked}
+- [x] A to-do gets a time in one tap or one sentence: the next free slots before its deadline, from your calendar, and "hand to the Cat" beside them. {#planner-todo-to-time}
+- [ ] A request that takes more than one answer becomes a task, owned by you or the bot, and "make this a task" on any message. {#planner-request-to-task}
+- [ ] One list for to-dos, team tasks and Loki missions; a task can be handed to a bot or an agent, and its runs show on it. {#planner-one-list}
+- [ ] Done means told: a finished task ticks itself off and whoever finished it writes to you in Messages. {#planner-done-told}
+- [ ] Repeating jobs from a sentence ("every weekday at eight, my day and the weather"). {#planner-routines-from-chat}
+
 ### Events, end to end {#events}
 
 Run a real night on OrangeCat — "electronic music night at Espresso Bar in Landquart on Friday" — from the first sentence to the last guest through the door, and pay the people who made it happen. The plan and how it was tested: `docs/features/events-end-to-end.md`.

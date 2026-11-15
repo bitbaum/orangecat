@@ -4,7 +4,7 @@ vi.unmock('lucide-react');
 import { Package } from 'lucide-react';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
 import { ENTITY_CARD_TYPES } from '@/lib/og/entity-card-data';
-import { firstImage, iconNodeOf, loadCardImage, makerName } from '@/lib/og/card-parts';
+import { firstImage, iconNodeOf, loadCardImage, makerName, readCapped } from '@/lib/og/card-parts';
 import { firstWords } from '@/lib/og/post-card-data';
 
 describe('makerName', () => {
@@ -92,5 +92,48 @@ describe('firstWords', () => {
     const cut = firstWords('word '.repeat(60));
     expect(cut.length).toBeLessThanOrEqual(110);
     expect(cut.endsWith('word…')).toBe(true);
+  });
+});
+
+describe('readCapped', () => {
+  const streamOf = (sizes: number[]) => {
+    let pulled = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        const size = sizes[pulled++];
+        if (size === undefined) {
+          controller.close();
+        } else {
+          controller.enqueue(new Uint8Array(size));
+        }
+      },
+    });
+    return { body, pulled: () => pulled };
+  };
+
+  it('returns the whole body under the cap', async () => {
+    const { body } = streamOf([3, 4]);
+    expect((await readCapped(new Response(body), 10))?.length).toBe(7);
+  });
+
+  it('stops reading once the body passes the cap', async () => {
+    const { body, pulled } = streamOf([6, 6, 6, 6, 6, 6]);
+    expect(await readCapped(new Response(body), 10)).toBeNull();
+    expect(pulled()).toBeLessThan(6);
+  });
+
+  it('skips a body whose declared length is over the cap, unread', async () => {
+    const { body, pulled } = streamOf([1]);
+    const res = new Response(body, { headers: { 'content-length': '999999999' } });
+    expect(await readCapped(res, 10)).toBeNull();
+    expect(pulled()).toBeLessThanOrEqual(1);
+  });
+
+  it('keeps a card image off when the file is too large', async () => {
+    const big = vi.fn(
+      async () =>
+        new Response(new Uint8Array(5 * 1024 * 1024), { headers: { 'content-type': 'image/jpeg' } })
+    );
+    expect(await loadCardImage('https://x.test/huge.jpg', big)).toBeNull();
   });
 });

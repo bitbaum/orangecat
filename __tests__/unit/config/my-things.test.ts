@@ -62,8 +62,10 @@ describe('the sidebar after the fold', () => {
   // the shelf where makers are found was two clicks away and never lit up.
   // Eight since Calendar moved up (walked live 2026-11-14): folded inside
   // "Money and work", a new person could not find their calendar.
+  // Nine since the Studio got its own row (2026-11-15): reachable only from a
+  // tile inside Create, the owner could not find it again after using it.
   it('keeps the primary section short enough to read at a glance', () => {
-    expect(hrefs.length).toBeLessThanOrEqual(8);
+    expect(hrefs.length).toBeLessThanOrEqual(9);
   });
 
   it('no longer lists entity types one by one', () => {
