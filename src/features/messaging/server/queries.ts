@@ -5,6 +5,7 @@ import { DATABASE_TABLES } from '@/config/database-tables';
 import { STATUS } from '@/config/database-constants';
 import { isCatUsername } from '@/config/cat-identity';
 import { attachmentsOfMessages } from './attachments';
+import { hiddenAmong } from './receipts';
 import { seatPricesFor, seatsOfAccounts } from './bot-seats';
 import { paymentRequestIdOf, paymentRequestsById, reactionsOfMessages, replyOf } from './extras';
 import {
@@ -98,7 +99,9 @@ export async function fetchUserConversations(
     // Fetch participants separately - simplified query without profile join for now
     const { data: allParticipants, error: participantsError } = await admin
       .from(DATABASE_TABLES.CONVERSATION_PARTICIPANTS)
-      .select('conversation_id, user_id, role, joined_at, last_read_at, is_active')
+      .select(
+        'conversation_id, user_id, role, joined_at, last_read_at, last_delivered_at, is_active'
+      )
       .in('conversation_id', conversationIds);
 
     if (participantsError) {
@@ -143,6 +146,7 @@ export async function fetchUserConversations(
         role: p.role,
         joined_at: p.joined_at,
         last_read_at: p.last_read_at || '',
+        last_delivered_at: p.last_delivered_at || null,
         is_active: p.is_active,
         is_agent: isCatUsername(profile?.username) || seats.has(p.user_id),
         ...(prices.has(p.user_id) ? { agent_price_btc: prices.get(p.user_id) } : {}),
@@ -199,6 +203,7 @@ export async function fetchConversationSummary(conversationId: string): Promise<
       role,
       joined_at,
       last_read_at,
+      last_delivered_at,
       is_active,
       profiles:user_id (
         id,
@@ -223,6 +228,7 @@ export async function fetchConversationSummary(conversationId: string): Promise<
     role: p.role,
     joined_at: p.joined_at,
     last_read_at: p.last_read_at,
+    last_delivered_at: p.last_delivered_at ?? null,
     is_active: p.is_active,
     is_agent: isCatUsername(p.profiles?.username) || seats.has(p.user_id),
     ...(prices.has(p.user_id) ? { agent_price_btc: prices.get(p.user_id) } : {}),
@@ -269,7 +275,8 @@ export async function fetchMessages(
       { count: 'exact' }
     )
     .eq('conversation_id', conversationId)
-    .eq('is_deleted', false)
+    // Deleted for everyone stays, as a marker with no words (the delete
+    // erased them); deleted for the viewer only is left out below.
     .order('created_at', { ascending: false })
     .limit(limit + 1);
 
@@ -383,8 +390,16 @@ export async function fetchMessages(
 
   const hasMore = messages.length > limit;
   const slice = hasMore ? messages.slice(0, limit) : messages;
-  const sorted = slice.reverse() as Message[];
-  const nextCursor = hasMore && sorted.length > 0 ? sorted[0].created_at : null;
+  const page = slice.reverse() as Message[];
+  // The cursor is the oldest row read, hidden or not, so a page of messages
+  // the viewer deleted for themselves never ends the history early.
+  const nextCursor = hasMore && page.length > 0 ? page[0].created_at : null;
+  const hidden = await hiddenAmong(
+    admin,
+    user.id,
+    page.map(m => m.id)
+  );
+  const sorted = page.filter(m => !hidden.has(m.id));
   return { messages: sorted, pagination: { hasMore, nextCursor, count: count || sorted.length } };
 }
 

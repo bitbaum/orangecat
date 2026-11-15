@@ -208,7 +208,7 @@ export async function sendAiMessage(
   // bot answers, where that hand is one this bot is offered (the account is
   // connected and the owner did not switch it off).
   const offered = new Set(hands?.allowed.map(h => h.action.id) ?? []);
-  // The bitcoin price is read for anyone; the owner's calendar and mail
+  // A sum and the bitcoin price are worked out for anyone; the owner's calendar and mail
   // only where this bot is offered that hand.
   const readNowCalendar = (
     await preReadForTurn(supabase, userId, content, {
