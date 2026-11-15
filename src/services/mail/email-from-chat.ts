@@ -120,71 +120,22 @@ type Turn = { role: 'user' | 'assistant'; content: string };
 export const WRITE_FOR_EMAIL_NOTE =
   '(OrangeCat will email your answer to this person itself. Write only the content to send; do not say you cannot send email.)';
 
-/**
- * One bot turn with "email me this" handled in code, for any bot that is
- * reached as a list of turns. `ask` gets the turns (the last one annotated
- * when the bot is to write the content) and returns its answer text.
- * Returns null when the message is not such an ask: the caller goes on as
- * usual.
- */
-export async function answerWithEmail(
-  userId: string,
-  botName: string,
-  turns: readonly Turn[],
-  ask: (turns: Turn[]) => Promise<string | null>
-): Promise<{ text: string } | null> {
-  const last = turns.at(-1);
-  if (!last || last.role !== 'user') {
-    return null;
-  }
-  const intent = emailIntent(last.content);
-  if (!intent) {
-    return null;
-  }
-  const before = turns.slice(0, -1);
-  const lastAnswerAt = before.map(t => t.role).lastIndexOf('assistant');
-  if (intent.about === 'previous' && lastAnswerAt >= 0) {
-    const question = before
-      .slice(0, lastAnswerAt)
-      .reverse()
-      .find(t => t.role === 'user');
-    const outcome = await emailToSelf(userId, intent, {
-      subject: emailSubject(question?.content, botName),
-      body: before[lastAnswerAt].content,
-      botName,
-    });
-    return { text: emailReply(outcome) };
-  }
-  const written = await ask([
-    ...before,
-    { role: 'user', content: `${last.content}\n\n${WRITE_FOR_EMAIL_NOTE}` },
-  ]);
-  if (!written) {
-    return null;
-  }
-  const outcome = await emailToSelf(userId, intent, {
-    subject: emailSubject(last.content, botName),
-    body: written,
-    botName,
-  });
-  return { text: `${written}\n\n${emailReply(outcome)}` };
-}
-
-export type CatEmailStep =
+export type EmailStep =
   | { kind: 'done'; block: string; evidence: string[]; reply: string }
   | { kind: 'write'; block: string; intent: EmailIntent };
 
 /**
- * The Cat's version, before its model is asked: "email me that" is sent now
+ * Before any bot's model is asked (services/turn/in-code.ts): "email me that" is sent now
  * and the model is told it was (so it cannot say it is unable to); "email me
  * a summary of X" leaves the writing to the model and the mailing to the end
  * of the turn (`kind: 'write'`). Null when the message is not such an ask.
  */
-export async function catEmailStep(
+export async function emailStep(
   userId: string,
   message: string,
-  history: ReadonlyArray<{ role: string; content: unknown }>
-): Promise<CatEmailStep | null> {
+  history: ReadonlyArray<{ role: string; content: unknown }>,
+  botName = 'the Cat'
+): Promise<EmailStep | null> {
   const intent = emailIntent(message);
   if (!intent) {
     return null;
@@ -199,9 +150,9 @@ export async function catEmailStep(
       .reverse()
       .find(t => t.role === 'user');
     const outcome = await emailToSelf(userId, intent, {
-      subject: emailSubject(question?.content, 'the Cat'),
+      subject: emailSubject(question?.content, botName),
       body: turns[lastAnswerAt].content,
-      botName: 'the Cat',
+      botName,
     });
     const reply = emailReply(outcome);
     return {
