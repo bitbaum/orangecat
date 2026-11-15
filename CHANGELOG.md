@@ -49,6 +49,8 @@ to the map, sub-bullets stay here for the human reader.
 - **A to-do gets a time in one tap.** Tap a to-do's day and OrangeCat offers the next times that are free in your calendar before its deadline ("Tomorrow 8:00 AM"); one tap puts it in your calendar and moves it to that day in the list. Picking just a day still works. {#planner-todo-to-time}
 - **The bitcoin price is the real one.** Asked what bitcoin is worth, the Cat and your bots now give OrangeCat's live rate (CHF, EUR, USD), with its source and age, instead of a number from memory.
 - **Booking a service shows only the times that are free.** Pick a day and you see the start times the provider really has open, in their time zone; a full day says so. Before, every time inside opening hours was shown and a taken one was corrected after you tapped it.
+- **Sign-in keeps what you type, however early you start.** On a slow connection the email and password typed before the page had finished loading were wiped, and the form answered "Enter your email address." They are now kept.
+- **Hand a task to a bot from the calendar too.** A task shown on a day in your calendar offers your bots, the same as on the to-do list; what the bot reports shows on the list.
 
 ## 2026-11-14
 
