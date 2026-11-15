@@ -65,6 +65,7 @@ jobs:
             | awk '
               { ts = substr($1, 1, 19) }
               /Reached heap limit|JavaScript heap out of memory/ { print ts, "v8-heap-limit-abort"; next }
+              /memory-(watchdog: restarting|sample:) rss=/ && match($0, /rss=[0-9]+MiB heapUsed=[0-9]+MiB heapTotal=[0-9]+MiB external=[0-9]+MiB arrayBuffers=[0-9]+MiB/) { print ts, (/watchdog/ ? "memory-watchdog-restart" : "memory-sample"), substr($0, RSTART, RLENGTH); next }
               /Mark-Compact/ && match($0, /[0-9.]+ \([0-9.]+\) -> [0-9.]+ \([0-9.]+\) MB/) { print ts, "gc-full", substr($0, RSTART, RLENGTH); next }
               /Main process exited, code=[a-z]+, status=[0-9A-Za-z\/]+/ && match($0, /code=[a-z]+, status=[0-9A-Za-z\/]+/) { print ts, "exited", substr($0, RSTART, RLENGTH); next }
               /Scheduled restart job, restart counter is at [0-9]+/ && match($0, /counter is at [0-9]+/) { print ts, "auto-restart", substr($0, RSTART, RLENGTH); next }
@@ -108,4 +109,3 @@ jobs:
           ss -Htanp | grep "pid=\$pid," | awk '{n=split(\$5,a,":"); print \$1, a[n]}' | sort | uniq -c \
             | awk '{print "sockets " \$2 " remote-port=" \$3 " count=" \$1}'
           REMOTE
-
