@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { applyQuery, emptyQuery, isNarrowed, writeQuery, type ListQuery } from 'listkit';
+import { applyQuery, emptyQuery, isNarrowed, matches, writeQuery, type ListQuery } from 'listkit';
 import type { BlogPost } from '@/lib/blog';
 import {
   BLOG_TAG_PARAM,
@@ -39,6 +39,11 @@ export function useBlogList(posts: BlogPost[]) {
   );
 
   const result = useMemo(() => applyQuery(posts, spec, query), [posts, spec, query]);
+  // The "All posts" count: what the search leaves before a topic narrows it.
+  const searchTotal = useMemo(
+    () => matches(posts, spec, withTopic(query, null)).length,
+    [posts, spec, query]
+  );
 
   return {
     query,
@@ -47,6 +52,7 @@ export function useBlogList(posts: BlogPost[]) {
     topics,
     /** Posts each topic would leave, given the current search. */
     topicCounts: result.counts[BLOG_TAG_PARAM] ?? {},
+    searchTotal,
     topic: selectedTopic(query),
     setTopic: (tag: string | null) => update(withTopic(query, tag)),
     setText: (q: string) => update({ ...query, q }),
