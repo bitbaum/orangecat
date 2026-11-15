@@ -7,7 +7,7 @@
  * the same way for most of an hour, and the refusal had already named the time.
  */
 import { recordGroqRefusal, resetGroqDailyPool } from '@/services/ai/groq-capacity';
-import { allProvidersDownMessage } from '@/services/cat/chat-orchestrator';
+import { allProvidersDownMessage, ownKeyFailure } from '@/services/cat/chat-orchestrator';
 
 const TPD_REFUSAL =
   'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_01jy` ' +
@@ -36,5 +36,20 @@ describe('allProvidersDownMessage', () => {
     recordGroqRefusal('openai/gpt-oss-20b', TPD_REFUSAL, 3 * 3600, NOW);
     expect(allProvidersDownMessage(NOW)).toContain('about 3 hours');
     expect(allProvidersDownMessage(NOW + 4 * 3600_000)).toContain('usually momentary');
+  });
+});
+
+describe('ownKeyFailure (live, 2026-11-15: "check your keys" for every failure)', () => {
+  it('says what the provider did, by status class, without the error text', () => {
+    const secret = 'sk-private-key-in-a-message';
+    expect(ownKeyFailure({ statusCode: 401, message: secret }, 'xai')).toBe(
+      'xAI (Grok) refused your key. Open Settings → AI and check the xAI (Grok) key, then try again.'
+    );
+    expect(ownKeyFailure({ statusCode: 503, message: secret }, 'xai')).toMatch(/having trouble/);
+    expect(ownKeyFailure({ statusCode: 413 }, 'xai')).toMatch(/too long/);
+    expect(ownKeyFailure({ name: 'AbortError' }, 'xai')).toMatch(/did not answer in time/);
+    expect(ownKeyFailure({ statusCode: 400, message: secret }, 'xai')).toMatch(/answered 400/);
+    expect(ownKeyFailure({ statusCode: 401, message: secret }, 'xai')).not.toContain(secret);
+    expect(ownKeyFailure(new Error('something else'), 'xai')).toBeNull();
   });
 });
