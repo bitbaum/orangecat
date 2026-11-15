@@ -16,6 +16,7 @@ import { DATABASE_TABLES } from '@/config/database-tables';
 import { logger } from '@/utils/logger';
 import { postAuthor } from '@/utils/byline';
 import type { PostPreviewSource } from '@/lib/seo/post-metadata';
+import { articleCardFromPost } from '@/lib/unfurl/link-card';
 
 export interface PostPageRead {
   post: PostPreviewSource | null;
@@ -41,7 +42,7 @@ export const getPostForPage = cache(async (id: string): Promise<PostPageRead> =>
 
     const { data: row, error } = await supabase
       .from(DATABASE_TABLES.TIMELINE_EVENTS)
-      .select('id, visibility, title, description, actor_id, event_timestamp')
+      .select('id, visibility, title, description, actor_id, event_timestamp, metadata')
       .eq('id', id)
       .eq('is_deleted', false)
       .maybeSingle();
@@ -57,6 +58,12 @@ export const getPostForPage = cache(async (id: string): Promise<PostPageRead> =>
       .maybeSingle();
 
     const signed = postAuthor(author);
+    // The post an article was published as: its page and card are the article's.
+    const article = articleCardFromPost({
+      title: row.title,
+      description: row.description,
+      metadata: row.metadata as { is_article?: unknown; article?: unknown } | null,
+    });
 
     return {
       viewerSignedIn,
@@ -68,6 +75,9 @@ export const getPostForPage = cache(async (id: string): Promise<PostPageRead> =>
         authorName: signed.name,
         authorUsername: signed.handle,
         publishedAt: row.event_timestamp,
+        ...(article
+          ? { article: { href: article.href, title: article.title, dek: article.line } }
+          : {}),
       },
     };
   } catch (err) {

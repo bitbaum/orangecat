@@ -13,6 +13,8 @@
  * SSOT for the path and the text it composes. Pure; tested.
  */
 
+import { parseInternalLink } from '@/lib/unfurl/internal-link';
+
 export const SHARE_INTENT_PATH = '/share';
 
 /** What a share can carry. Everything optional but the URL. */
@@ -66,8 +68,13 @@ export function parseShareIntent(params: { get(name: string): string | null }): 
  * The post as it first appears in the composer: the reader's own line (or
  * the title) and the link on its own line, where the card unfurls. Plain
  * text — the composer sanitizes and the reader edits before posting.
+ *
+ * A link to one of our own pages unfurls into that page's card on the
+ * timeline (title, dek, cover), so its title is not typed out above it: the
+ * post would say the headline twice. The reader's own words still lead.
  */
 export function composeShareText(intent: ShareIntent): string {
-  const lead = intent.text ?? intent.title ?? '';
+  const ours = parseInternalLink(intent.url) !== null;
+  const lead = intent.text ?? (ours ? '' : intent.title) ?? '';
   return lead ? `${lead}\n\n${intent.url}` : intent.url;
 }

@@ -26,6 +26,11 @@ export interface PostPreviewSource {
   authorName: string;
   authorUsername?: string | null;
   publishedAt?: string | null;
+  /**
+   * Set when the post is the one an article was published as: the article's
+   * path, title and dek. Its link then previews as the article.
+   */
+  article?: { href: string; title: string; dek: string | null } | null;
 }
 
 /** Only `public` posts may be linked to, previewed or indexed. */
@@ -79,6 +84,51 @@ export function postPreview(post: PostPreviewSource): { title: string; descripti
   return { title, description: description || `A post on ${APP_NAME}.` };
 }
 
+/** The article's share card (src/app/api/og/article/[slug]). */
+export function articleCardUrl(siteUrl: string, articleHref: string): string {
+  const slug = articleHref.replace(/^\/articles\//, '');
+  return `${siteUrl.replace(/\/+$/, '')}/api/og/article/${encodeURIComponent(slug)}`;
+}
+
+/**
+ * A public post that IS an article previews as the article — its title, dek,
+ * card and canonical URL — so a link to the post shows the same card on X or
+ * WhatsApp as a link to /articles/<slug>. It used to preview as
+ * `Cato: “An experiment I want to try one day…”` on a generic post card.
+ */
+function buildArticlePostMetadata(
+  post: PostPreviewSource,
+  article: NonNullable<PostPreviewSource['article']>,
+  siteUrl: string
+): Metadata {
+  const url = `${siteUrl.replace(/\/+$/, '')}${article.href}`;
+  const title = article.title;
+  const description = clip((article.dek ?? '').replace(/\s+/g, ' ').trim(), DESCRIPTION_MAX);
+  const author = post.authorName.trim() || post.authorUsername || undefined;
+  const images = [{ url: articleCardUrl(siteUrl, article.href), ...OG_SIZE, alt: title }];
+  return {
+    title,
+    ...(description ? { description } : {}),
+    alternates: { canonical: url },
+    openGraph: {
+      type: 'article',
+      url,
+      siteName: APP_NAME,
+      title,
+      ...(description ? { description } : {}),
+      images,
+      ...(post.publishedAt ? { publishedTime: post.publishedAt } : {}),
+      ...(author ? { authors: [author] } : {}),
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      ...(description ? { description } : {}),
+      images,
+    },
+  };
+}
+
 /** The title every post that is not public gets — it names nothing. */
 export const NON_PUBLIC_POST_TITLE = `Post on ${APP_NAME}`;
 
@@ -98,6 +148,10 @@ export function buildPostMetadata(post: PostPreviewSource | null, siteUrl: strin
       title: NON_PUBLIC_POST_TITLE,
       robots: { index: false, follow: false },
     };
+  }
+
+  if (post.article) {
+    return buildArticlePostMetadata(post, post.article, siteUrl);
   }
 
   const url = postUrl(siteUrl, post.id);

@@ -189,6 +189,7 @@ export function PostActions({
         isOpen={shareOpen}
         onClose={() => setShareOpen(false)}
         signedIn={!!user}
+        viewerId={user?.id}
         onRepost={onRepostClick}
       />
     </>

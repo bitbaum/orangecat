@@ -11,6 +11,7 @@
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { iconNodeOf, loadCardImage, makerName } from '@/lib/og/card-parts';
 import type { ShareCardProps } from '@/lib/og/share-card';
+import { shareLine } from '@/lib/og/share-line';
 import { firstLine, isPublicPost } from '@/lib/seo/post-metadata';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { MessageSquareText } from 'lucide-react';
@@ -40,7 +41,7 @@ export async function loadPostCard(
   }
   const { data } = await supabase
     .from(DATABASE_TABLES.TIMELINE_EVENTS)
-    .select('id, visibility, title, description, actor_id')
+    .select('id, visibility, title, description, actor_id, metadata')
     .eq('id', id)
     .eq('is_deleted', false)
     .maybeSingle();
@@ -49,11 +50,17 @@ export async function loadPostCard(
     title: string | null;
     description: string | null;
     actor_id: string | null;
+    metadata: { is_article?: unknown } | null;
   } | null;
   if (!row || !isPublicPost(row.visibility)) {
     return null;
   }
-  const words = firstWords(row.description || row.title || '');
+  // The post an article was published as: its metadata points previewers at
+  // the article's own card; a cached link to this one still names the article.
+  const isArticle = Boolean(row.metadata?.is_article && row.title?.trim());
+  const words = isArticle
+    ? (row.title ?? '').trim()
+    : firstWords(row.description || row.title || '');
   if (!words) {
     return null;
   }
@@ -72,8 +79,9 @@ export async function loadPostCard(
   } | null;
 
   return {
-    kicker: 'Post',
-    title: `“${words}”`,
+    kicker: isArticle ? 'Article' : 'Post',
+    title: isArticle ? words : `“${words}”`,
+    ...(isArticle ? { line: shareLine(row.description) } : {}),
     maker: makerName(profile),
     image: await loadCardImage(profile?.avatar_url),
     icon: iconNodeOf(MessageSquareText),

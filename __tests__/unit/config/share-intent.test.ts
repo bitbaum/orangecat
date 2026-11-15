@@ -39,6 +39,14 @@ describe('share intent', () => {
     expect(composeShareText({ url: 'https://x.y/z' })).toBe('https://x.y/z');
   });
 
+  it('does not type out the title of one of our pages: its card shows it', () => {
+    const url = 'https://orangecat.ch/articles/scythia-o75e4v';
+    expect(composeShareText({ url, title: 'Scythia' })).toBe(url);
+    expect(composeShareText({ url, title: 'Scythia', text: 'Read this' })).toBe(
+      `Read this\n\n${url}`
+    );
+  });
+
   it('trims and bounds what it carries', () => {
     const long = 'a'.repeat(400);
     const intent = parseShareIntent(params({ url: 'https://x.y/', title: `  ${long}  ` }));

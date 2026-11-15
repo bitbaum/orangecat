@@ -4,38 +4,56 @@ import BottomSheet from '@/components/ui/BottomSheet';
 import { ShareRow, type CrossPost } from '@/components/sharing/ShareRow';
 import { APP_NAME, SITE_URL } from '@/config/brand';
 import { ROUTES } from '@/config/routes';
-import { postAuthor } from '@/utils/byline';
-import { isPublicPost, postPreview, postUrl } from '@/lib/seo/post-metadata';
+import { useLinkCard } from '@/hooks/useLinkCard';
+import { postShareTarget } from '@/lib/seo/post-share';
+import { findInternalLink } from '@/lib/unfurl/internal-link';
+import { postAuthor, postAuthorSource } from '@/utils/byline';
 import type { TimelineDisplayEvent } from '@/types/timeline';
 
 /**
  * "Share" on a wall post: repost it here, or take its link anywhere else.
  * Signed out, "Repost on OrangeCat" is the way in — it opens sign-up and
- * comes back to this post.
+ * comes back to this post. What goes out (the article's URL for an article,
+ * your own words without your name in front of them) is postShareTarget's.
  */
 export function PostShareSheet({
   event,
   isOpen,
   onClose,
   signedIn,
+  viewerId,
   onRepost,
 }: {
   event: TimelineDisplayEvent;
   isOpen: boolean;
   onClose: () => void;
   signedIn: boolean;
+  /** The signed-in person's profile id, to tell their own posts apart. */
+  viewerId?: string | null;
   onRepost?: () => void;
 }) {
-  const isPublic = isPublicPost(event.visibility);
-  const url = postUrl(SITE_URL, event.id);
-  const signed = postAuthor(event.actor);
-  const { title, description } = postPreview({
-    id: event.id,
-    visibility: event.visibility,
-    text: event.description || event.title || '',
-    authorName: signed.name,
-    authorUsername: signed.handle,
-  });
+  const isSimpleRepost = Boolean(event.metadata?.is_repost && !event.metadata?.is_quote_repost);
+  const source = postAuthorSource(event.actor, event.metadata, isSimpleRepost);
+  const text =
+    (isSimpleRepost ? event.metadata?.original_description : event.description) ||
+    event.title ||
+    '';
+  const found = findInternalLink(text);
+  // Shared with the post's own card (useLinkCard caches per URL).
+  const { card } = useLinkCard(isOpen && found ? found.url : null);
+  const target = postShareTarget(
+    {
+      id: event.id,
+      visibility: event.visibility,
+      title: event.title,
+      text,
+      metadata: event.metadata,
+      authorName: postAuthor(source).name,
+      viewerIsAuthor: Boolean(viewerId && source.id === viewerId),
+      linked: found ? { url: found.url, card } : null,
+    },
+    SITE_URL
+  );
 
   const repostLabel = `Repost on ${APP_NAME}`;
   const crossPost: CrossPost | undefined = signedIn
@@ -59,11 +77,12 @@ export function PostShareSheet({
     <BottomSheet isOpen={isOpen} onClose={onClose} title="Share post">
       <div className="p-4">
         <ShareRow
-          url={url}
-          // Only a public post's words travel with its link.
-          title={isPublic ? title : ''}
-          summary={isPublic ? description : undefined}
-          audience={isPublic ? 'public' : 'restricted'}
+          url={target.url}
+          // Only a public post's words travel with its link (postShareTarget).
+          title={target.title}
+          text={target.text}
+          summary={target.summary}
+          audience={target.audience}
           crossPost={crossPost}
         />
       </div>
