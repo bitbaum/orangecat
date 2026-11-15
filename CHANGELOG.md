@@ -11,6 +11,8 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-11-15
 
+- **Articles get pictures and charts.** "Add a cover picture" sits right under the title: search free photos, generate one or upload your own. The cover is the article's hero, its card on the timeline and in the list, and its share image on X. A picture button puts photos in the text, credited, and an article with figures can carry a chart, drawn from a small table you write.
+- **The Cat helps you write, and you decide.** Ask it to suggest a title and summary, outline an idea, tighten, fix or make a passage clearer, or suggest a picture or a chart. Every answer is a suggestion with the changes marked; "Use this" or "Keep mine". A chart it proposes uses only the numbers you wrote.
 - **An article looks the same wherever it is shared.** On the timeline, a post that links to an article, a person, a pay link or any listing on OrangeCat shows its card — kind, title, a line and the picture — instead of a raw web address. Sharing such a post to X, Bluesky, WhatsApp or Telegram sends the article itself, with its title and summary, and your own post goes out as your words, without your name in front.
 - **Share images show who wrote it.** An article's share image carries its summary and the author's face, and every share card now shows the person's picture again.
 - **The Cat knows today's date.** Asked to write a refund request for this month's bill, it dated everything 2024; it is now told the day and year in your time zone. A tool call a model writes out as text ("<tool_call> …") no longer ends up in the answer.
