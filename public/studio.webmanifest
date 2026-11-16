@@ -3,13 +3,17 @@
   "name": "OrangeCat Studio",
   "short_name": "Studio",
   "description": "Turn a memory, feeling or scene into music, writing or artistic direction. Create and revise together.",
-  "start_url": "/studio",
+  "start_url": "/studio?app=studio",
   "scope": "/studio",
   "display": "standalone",
   "background_color": "#0a0a0a",
   "theme_color": "#0a0a0a",
   "lang": "en",
-  "categories": ["music", "entertainment", "productivity"],
+  "categories": [
+    "music",
+    "entertainment",
+    "productivity"
+  ],
   "icons": [
     {
       "src": "/icons/studio-192.png",
