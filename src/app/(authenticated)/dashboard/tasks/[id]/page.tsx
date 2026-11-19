@@ -275,7 +275,7 @@ export default function TaskDetailPage() {
           actionLoading={actionLoading}
           onClose={() => setActiveModal(null)}
           onRequest={handleRequest}
-          ownTaskId={task.created_by === user?.id ? task.id : null}
+          ownTask={task.created_by === user?.id ? task : null}
         />
       )}
 
