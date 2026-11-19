@@ -9,6 +9,10 @@ reads, and [orangecat.ch/changelog](https://orangecat.ch/changelog) renders
 it from there. One `## YYYY-MM-DD` heading per day; bullets under it travel
 to the map, sub-bullets stay here for the human reader.
 
+## 2026-11-19
+
+- **Claude can connect to Loki on its own.** Adding Loki (`https://loki.orangecat.ch/api/mcp`) as a custom connector in claude.ai with automatic registration used to stop with "registration with Loki's sign-in service failed", because OrangeCat refused the way claude.ai asks to sign in. It now accepts it and registers the app the same way as before: you always see the consent screen, the app is marked as not verified, and it gets no password of its own. Apps that sign in with their id in the request header are accepted too.
+
 ## 2026-11-15
 
 - **When your own AI key fails, the Cat says why.** It used to say "check your keys" for every failure, even when the key was fine. It now names the provider and what happened: your key refused, the account out of credit, the request too long, the provider having trouble, or no answer in time.
