@@ -3,7 +3,8 @@
  * on it with the hands its owner allowed, and reports back on the task.
  *
  * It runs as a routine runs (services/companions/routines.ts): as the owner,
- * on the owner's own AI key, never the platform's, in the bot's own thread,
+ * on the owner's own AI key when they have one, else on the free daily
+ * allowance any chat with the bot uses, in the bot's own thread,
  * where the whole answer and every step it took can be read. The task keeps
  * who has it, how that stands, and the first lines of what came back.
  *
@@ -18,27 +19,25 @@ import { ROUTES } from '@/config/routes';
 import { NotificationService } from '@/lib/services/notifications';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { fromTable } from '@/lib/supabase/untyped';
-import { createApiKeyService } from '@/services/ai/api-key-service';
-import { readOwnKey } from '@/services/ai/own-key';
 import { sendAiMessage } from '@/services/ai/sendMessage';
 import { ensureThread } from '@/services/companions/routines';
-import { sharedLokiOwnKeys } from '@/services/loki/shared-keys';
 import { logger } from '@/utils/logger';
 
 const LOG = 'PlannerDelegate';
 export const DELEGATE_NOTE_MAX = 600;
 
-export type DelegateRefusal =
-  'task_not_found' | 'bot_not_found' | 'needs_own_key' | 'already_working';
+export type DelegateRefusal = 'task_not_found' | 'bot_not_found' | 'already_working';
 
 /** What the person is told when a handover cannot start. */
 export const DELEGATE_REFUSALS: Record<DelegateRefusal, string> = {
   task_not_found: 'That task is not on your list any more.',
   bot_not_found: 'That bot is not one of yours.',
-  needs_own_key:
-    'A bot works on your own AI key. Add one under Settings → AI, then hand the task over again.',
   already_working: 'That bot is already working on this task.',
 };
+
+/** The task's note when the free daily allowance ran out before the bot's turn. */
+export const DELEGATE_ALLOWANCE_USED =
+  'Today’s free AI allowance is used up, so it could not work on it yet. Send it again tomorrow, or add your own AI key under Settings → AI.';
 
 interface TaskRow {
   id: string;
@@ -107,12 +106,10 @@ export async function startDelegation(
   if (!bot) {
     return { ok: false, refusal: 'bot_not_found' };
   }
-  const own = await readOwnKey(createApiKeyService(admin), userId, () =>
-    sharedLokiOwnKeys(admin, userId)
-  );
-  if (!own.hasByok) {
-    return { ok: false, refusal: 'needs_own_key' };
-  }
+  // No own AI key is not a refusal any more (owner, 2026-11-19: sending a
+  // task to his own bot must reach it). The turn runs like any chat with the
+  // bot: on the person's own key when they have one, otherwise on the free
+  // daily allowance, whose cap sendAiMessage enforces (RATE_LIMITED).
   const conversationId = await ensureThread(admin, {
     conversation_id: null,
     assistant_id: assistantId,
@@ -160,6 +157,9 @@ export async function runDelegation(
     );
     if ('code' in sent) {
       logger.warn('delegated task turn failed', { taskId: started.task.id, code: sent.code }, LOG);
+      if (sent.code === 'RATE_LIMITED') {
+        note = DELEGATE_ALLOWANCE_USED;
+      }
     } else {
       state = 'reported';
       note =
