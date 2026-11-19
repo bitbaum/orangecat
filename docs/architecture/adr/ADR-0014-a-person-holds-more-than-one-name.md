@@ -129,6 +129,19 @@ returns the holder and every identity it holds, for any handle in the circle.
 Service role only, so it adds no way for one user to learn another's
 identities. It reads; it does not act.
 
+**D11. The Workshop: one room where all of a person's names speak (2026-11-15).**
+A conversation whose members are the holder and every identity it holds, and
+nobody else (`identity_workshops`, service role only; `src/domain/identities/workshop.ts`).
+Whoever of them is signed in may write in it as any of the names: the circle's
+own authority (D3), used without a session switch and only inside this room
+(`maySpeakAs`, checked by the send route). It is made only when the person
+opens it from "Writing as" in Messages. An identity leaves the room the moment
+it stops being the holder's alone, by trigger: when its link is deleted (it was
+handed over, D9) or when it gets a way in of its own (D6a), so a new owner never
+reads what the names said to each other. A room that holds two names is a
+record that they share a keeper; it is visible only to its members and to an
+operator, as D10a already allows.
+
 ## After review (2026-11-12)
 
 An adversarial review (six independent lenses, every finding put to three
