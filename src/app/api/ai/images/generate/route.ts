@@ -16,15 +16,17 @@ import type { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { withAuth, type AuthenticatedRequest } from '@/lib/api/withAuth';
 import { createRateLimitResponse, rateLimitWriteAsync } from '@/lib/rate-limit';
-import { apiBadRequest, apiError, apiInternalError, apiSuccess } from '@/lib/api/standardResponse';
+import { apiError, apiInternalError, apiSuccess } from '@/lib/api/standardResponse';
 import { createApiKeyService } from '@/services/ai/api-key-service';
 import { IMAGE_PROVIDER_RUNTIME } from '@/config/ai-provider-runtime';
 import { generateAndStoreImage } from '@/services/images/generate-and-store';
 import { IMAGE_PROMPT_LIMITS } from '@/config/images';
+import { apiInvalidInput, promptText } from '@/lib/api/ai-input';
 import { logger } from '@/utils/logger';
 
 const bodySchema = z.object({
-  prompt: z.string().trim().min(IMAGE_PROMPT_LIMITS.min).max(IMAGE_PROMPT_LIMITS.max),
+  // Too short is a real problem (say so); too long is fitted, never refused.
+  prompt: z.string().trim().min(IMAGE_PROMPT_LIMITS.min).pipe(promptText(IMAGE_PROMPT_LIMITS.max)),
 });
 
 export const GET = withAuth(async (request: AuthenticatedRequest) => {
@@ -50,9 +52,10 @@ export const POST = withAuth(async (request: AuthenticatedRequest) => {
       return createRateLimitResponse(rl) as NextResponse;
     }
 
-    const parsed = bodySchema.safeParse(await (request as NextRequest).json().catch(() => ({})));
+    const raw: unknown = await (request as NextRequest).json().catch(() => ({}));
+    const parsed = bodySchema.safeParse(raw);
     if (!parsed.success) {
-      return apiBadRequest('Invalid request', parsed.error.flatten());
+      return apiInvalidInput(parsed.error, raw, { prompt: 'The image description' });
     }
     const { prompt } = parsed.data;
 
