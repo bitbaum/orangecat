@@ -287,7 +287,13 @@ describe('selection is worth doing', () => {
     // (services/planner). ~320 characters: one clause each and six short
     // parameter names. How a time is read in the person's zone, what an
     // agenda lists and who wrote an entry are code, not prose here.
-    expect(remaining).toBeLessThanOrEqual(8_110);
+    //
+    // Raised 8,110 -> 8,230 for `calendar_move` (owner, 2026-11-16: "reschedule
+    // to 7pm" was answered "Done" and nothing moved; there was no hand that
+    // moves an entry). ~120 characters: one clause and three short parameter
+    // names. Keeping the length and reading the time in the person's zone are
+    // code (services/planner/calendar-move.ts), not prose here.
+    expect(remaining).toBeLessThanOrEqual(8_230);
   });
 
   it('selects by default now, and still sends everything when told to', async () => {
