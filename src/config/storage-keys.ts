@@ -40,6 +40,8 @@ export const STORAGE_KEYS = {
   /** The talk home's lane drawn as faces only (wide screens). */
   TALK_LANE_COLLAPSED: 'talk_lane_collapsed',
   LAST_VISITED_PATH: 'last_visited_path',
+  /** The separate app a window was launched as (useLaunchedOwnApp). */
+  LAUNCHED_OWN_APP: 'launched_own_app',
   ONBOARDING_COMPLETED: 'onboarding_completed',
   ONBOARDING_STEP: 'onboarding_step',
 

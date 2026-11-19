@@ -15,6 +15,7 @@
 import { CAT_CONTEXT_MESSAGE_WINDOW, CAT_DISPLAY_NAME, CAT_MENTION } from '@/config/cat-identity';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { isAloneWithCat } from '@/services/mentions/cat-direct';
+import { catActs, guardUnbackedClaim } from '@/services/mentions/cat-acts';
 import { catThinks } from '@/services/mentions/cat-think';
 import {
   mediaForAgent,
@@ -42,6 +43,7 @@ export function systemPrompt(direct: boolean): string {
     'Be brief and concrete — this is a chat, not an essay. Two or three sentences unless asked for more.',
     'Never repeat the conversation back to them. Never mention that you are an AI model.',
     'If the question needs information you do not have, say so plainly and say what would answer it.',
+    'Never say you did, changed or scheduled something unless a tool result in this turn says it was done.',
     'A voice message reads as its transcript in brackets; a photo you are shown is attached to the newest message.',
     'Plain text only. Do not write your name or a label in front of your answer.',
   ].join('\n');
@@ -163,21 +165,45 @@ export async function replyToConversationMention(
   if (unheard) {
     reply = unheardWords(unheard.reason);
   } else {
-    const thought = await catThinks(admin, {
-      requesterId,
-      catId,
-      systemPrompt: systemPrompt(direct),
-      prompt,
-      images: media?.images,
-    }).catch(error => {
-      logger.error(
-        'Cat reply generation failed',
-        { conversationId, error: error instanceof Error ? error.message : String(error) },
-        'CatReply'
-      );
-      return null;
-    });
+    // Alone with the Cat, the person's own Cat acts for them: "reschedule to
+    // 7pm" moves the entry (cat-acts.ts). null = this turn has no tools; it
+    // is answered as before, and told it cannot claim a change.
+    const acted = direct
+      ? await catActs(admin, {
+          requesterId,
+          systemPrompt: systemPrompt(direct),
+          prompt,
+          message: asked?.content ?? '',
+        }).catch(error => {
+          logger.error(
+            'Cat could not act from Messages',
+            { conversationId, error: error instanceof Error ? error.message : String(error) },
+            'CatReply'
+          );
+          return null;
+        })
+      : null;
+    const thought = acted
+      ? { reply: acted.reply }
+      : await catThinks(admin, {
+          requesterId,
+          catId,
+          systemPrompt: systemPrompt(direct),
+          prompt,
+          images: media?.images,
+        }).catch(error => {
+          logger.error(
+            'Cat reply generation failed',
+            { conversationId, error: error instanceof Error ? error.message : String(error) },
+            'CatReply'
+          );
+          return null;
+        });
     reply = thought ? ('reply' in thought ? thought.reply : thought.refusal) : '';
+    // Without hands nothing changed this turn, whatever the model says.
+    if (!acted) {
+      reply = guardUnbackedClaim(reply, []);
+    }
   }
 
   if (!reply) {
