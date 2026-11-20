@@ -13,6 +13,7 @@ import { plannerZone } from './zone';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { getBotSettings } from '@/services/companions/rules';
 import { addCalendarEntry, agendaText, readAgenda, removeCalendarEntry } from './calendar';
+import { moveCalendarEntry } from './calendar-move';
 import { freeTimeText } from './free-time';
 import {
   completeTask,
@@ -74,6 +75,8 @@ export const PLANNER_HANDS: Readonly<Record<string, PlannerHand>> = {
       madeBy: madeBy ?? 'cat',
       zone: await zoneOf(supabase, userId),
     }),
+  calendar_move: async (supabase, userId, params) =>
+    moveCalendarEntry(supabase, userId, params, { zone: await zoneOf(supabase, userId) }),
   calendar_remove: (supabase, userId, params) => removeCalendarEntry(supabase, userId, params),
 };
 

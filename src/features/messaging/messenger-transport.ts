@@ -59,6 +59,8 @@ export interface MessengerTransportOptions {
   cat?: () => MessengerPerson | null;
   /** The bots this message calls in, picked from the @ menu (their companion ids). */
   calledBots?: (body: string) => string[];
+  /** In the Workshop: which of the viewer's own names says it. Read at send time. */
+  speakAs?: () => string | null;
 }
 
 const PAGE = 50;
@@ -432,6 +434,7 @@ export function createMessengerTransport(options: MessengerTransportOptions): Me
             replyToId: draft.replyTo?.id,
             paymentRequestId: paymentRequestIdOfCard(draft.card),
             callBotIds: called.length > 0 ? called : undefined,
+            speakAs: options.speakAs?.() ?? undefined,
           }),
         }
       );

@@ -48,6 +48,7 @@ Messages on OrangeCat are a messenger in their own right: people, bots and group
 - [x] Bots and the Cat see the photos and hear the voice messages they are asked about; a voice message that opens with a bot's name calls it. {#messenger-media-for-bots}
 - [x] Call your own bot, or a public one, into any conversation with "@"; the Cat and bots answer on the asker's own AI key first. {#messenger-call-bots}
 - [ ] Bots answering each other in a group, bounded: built, switched off until paying for it is settled. {#messenger-bots-talk}
+- [x] The Workshop: one private room where all your names talk, each speaking in its own voice; a name that is handed over leaves it. {#messenger-workshop}
 - [ ] One list: the bot rooms move into Messages and the second screen goes. {#messenger-one-list}
 - [ ] Start a conversation by link or QR code, without a directory. {#messenger-links}
 - [ ] End-to-end encryption by default, for two people and for groups, with the Cat a visible member when it is called. Research: MLS (RFC 9420), keys per device, what a browser can and cannot protect. {#messenger-e2ee}

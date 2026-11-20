@@ -82,9 +82,27 @@ describe('validateRegistration', () => {
     expect(validateRegistration({ redirect_uris: six }).ok).toBe(false);
   });
 
+  it.each(['none', 'client_secret_post', 'client_secret_basic', undefined])(
+    'accepts token_endpoint_auth_method %s (registered as public either way)',
+    method => {
+      const r = validateRegistration({ ...good, token_endpoint_auth_method: method });
+      expect(r.ok).toBe(true);
+    }
+  );
+
+  it.each(['private_key_jwt', 'client_secret_jwt', 'tls_client_auth', '', 42, null, ['none']])(
+    'refuses token_endpoint_auth_method %j',
+    method => {
+      expect(validateRegistration({ ...good, token_endpoint_auth_method: method })).toMatchObject({
+        ok: false,
+        error: 'invalid_client_metadata',
+      });
+    }
+  );
+
   it('only registers public clients using the code flow', () => {
     for (const bad of [
-      { token_endpoint_auth_method: 'client_secret_basic' },
+      { token_endpoint_auth_method: 'private_key_jwt' },
       { grant_types: ['client_credentials'] },
       { grant_types: 'authorization_code' },
       { response_types: ['token'] },
@@ -177,6 +195,37 @@ describe('POST /oauth/register', () => {
       tos_uri: null,
     });
     expect(row).not.toHaveProperty('logo_uri');
+  });
+
+  it.each(['client_secret_post', 'client_secret_basic'])(
+    'registers a client asking for %s as public, per RFC 7591 §3.2.1 (claude.ai asks for post)',
+    async method => {
+      const res = await register({
+        client_name: 'Claude',
+        redirect_uris: ['https://claude.ai/api/mcp/auth_callback'],
+        token_endpoint_auth_method: method,
+      });
+      expect(res.status).toBe(201);
+      const body = await res.json();
+      expect(body.token_endpoint_auth_method).toBe('none');
+      expect(body).not.toHaveProperty('client_secret');
+      expect(insert.mock.calls[0][0]).toMatchObject({
+        client_secret_hash: null,
+        is_confidential: false,
+        is_trusted: false,
+        registered_via: 'dcr',
+      });
+    }
+  );
+
+  it('refuses an auth method it cannot honour even nominally, and stores nothing', async () => {
+    const res = await register({
+      redirect_uris: ['https://claude.ai/api/mcp/auth_callback'],
+      token_endpoint_auth_method: 'private_key_jwt',
+    });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('invalid_client_metadata');
+    expect(insert).not.toHaveBeenCalled();
   });
 
   it('answers a bad redirect with 400 invalid_redirect_uri and stores nothing', async () => {
