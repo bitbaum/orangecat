@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { catConversationStore } from '@/lib/chat/cat-conversation-store';
-import { catAnswer, catMessageFromRow } from '@/lib/chat/cat-messages';
+import {
+  catAnswer,
+  catMessageFromRow,
+  catStreamingText,
+  withoutCardFences,
+} from '@/lib/chat/cat-messages';
 
 /**
  * The Cat's chats behind chatkit's ChatApp: its six-method store over the
@@ -132,5 +137,46 @@ describe('catAnswer', () => {
     expect(message).toMatchObject({ failed: true, failure, content: 'Please try later' });
     expect(message.provider).toBeUndefined();
     expect(message.replies).toBeUndefined();
+  });
+});
+
+// Dogfooded 2026-11-20: a turn that set up a page for a friend showed its
+// create_entity block as raw JSON on a phone while it streamed, then failed
+// mid-stream and was stored ending inside the fence.
+describe('card fences never show as text', () => {
+  const action =
+    '```action\n{"type": "create_entity", "entityType": "project", "prefill": {"title": "X"}}\n```';
+
+  it('drops a finished card fence', () => {
+    expect(withoutCardFences(`Here it is.\n\n${action}\n\nAnything else?`)).toBe(
+      'Here it is.\n\n\n\nAnything else?'
+    );
+  });
+
+  it('drops a card fence that is still streaming in', () => {
+    expect(withoutCardFences('Here it is.\n\n```action\n{"type": "create_')).toBe('Here it is.\n');
+  });
+
+  it('drops a fence while its name is still being typed, but keeps other code', () => {
+    expect(withoutCardFences('Here it is.\n```ac')).toBe('Here it is.');
+    expect(withoutCardFences('Here it is.\n```exec_')).toBe('Here it is.');
+    expect(withoutCardFences('Run:\n```bash\nls\n```')).toBe('Run:\n```bash\nls\n```');
+  });
+
+  it('hides both the card and an unfinished replies block while streaming', () => {
+    const text = `Done.\n\n${action}\n\n\`\`\`quick_replies\n["Create it", "Use the`;
+    expect(catStreamingText(text).trim()).toBe('Done.');
+  });
+
+  it('reopens a failure that stopped inside a card fence as words only', () => {
+    const message = catMessageFromRow({
+      id: 'f',
+      role: 'assistant',
+      content: 'We can set this up.\n\n```action\n{"type": "create_entity", "pre',
+      created_at: '2026-11-20T07:01:35Z',
+      failure: { kind: 'STREAM_ERROR', message: 'Cat couldn’t generate a response.' },
+    });
+    expect(message.content).toBe('We can set this up.');
+    expect(message.failed).toBe(true);
   });
 });

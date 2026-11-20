@@ -37,6 +37,7 @@ import {
 } from '@bitbaum/chatkit/react';
 import '@bitbaum/chatkit/styles.css';
 import { CAT_SEND_EVENT, type CatSendDetail } from '@/lib/chat/cat-send-event';
+import { usePendingCatAsk } from './hooks/usePendingCatAsk';
 import { postChatFeedback } from '@/lib/chat/feedback';
 import { catConversationStore } from '@/lib/chat/cat-conversation-store';
 import { refChip, type CatMessage } from '@/lib/chat/cat-messages';
@@ -234,6 +235,7 @@ export function ModernChatPanel({
     window.addEventListener(CAT_SEND_EVENT, onSend);
     return () => window.removeEventListener(CAT_SEND_EVENT, onSend);
   }, []);
+  usePendingCatAsk(() => (chatRef.current ? t => void chatRef.current?.send(t, []) : null));
 
   const attachExtras = useMemo(() => yourThingsRows({ openThings: () => setThingsOpen(true) }), []);
 

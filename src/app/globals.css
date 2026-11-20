@@ -1642,6 +1642,11 @@ body:has(.oc-messages) {
 .oc-planner-times .wk-chip {
   flex: none;
 }
+.oc-article-pile {
+  /* In-app, so "Write the article" is ink, not the accent (AGENTS.md, "One orange"). */
+  --ck-accent: hsl(var(--text-primary));
+  --ck-on-accent: hsl(var(--text-inverted));
+}
 .oc-messages {
   /* Inside the app the one action is monochrome (AGENTS.md, "One orange"):
      Send is ink, not the accent. */
