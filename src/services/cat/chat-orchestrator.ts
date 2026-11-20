@@ -21,7 +21,11 @@ import type { AuthenticatedRequest } from '@/lib/api/withAuth';
 import { applyRateLimitHeaders, type RateLimitResult } from '@/lib/rate-limit';
 import { prepareCatChat } from '@/services/cat/chat-prepare';
 import { enforceGrounding } from '@/services/cat/grounding';
-import { parseActionsFromResponse, stripLeakedToolCall } from '@/services/cat/response-parser';
+import {
+  parseActionsFromResponse,
+  stripLeakedToolCall,
+  withoutCardsToolsDid,
+} from '@/services/cat/response-parser';
 import { saveMessages } from '@/services/cat/conversation-history';
 import { buildFailedTurnMessages } from '@/services/cat/failed-turn';
 import { alertCatChatFailure } from '@/services/cat/failure-alert';
@@ -491,6 +495,8 @@ interface StreamState {
   streamStarted: boolean;
   /** The answer done in code was given; a model still working is ignored. */
   cutOff?: boolean;
+  /** This turn's tool calls, so a card never offers what a tool already did. */
+  toolCalls: readonly ToolCallEvent[];
 }
 
 /**
@@ -550,6 +556,7 @@ function streamCatChat(turn: CatTurn, rl: RateLimitResult): Response {
 /** The whole streamed turn: the stream is always closed, success or failure. */
 async function runStreamingTurn(turn: CatTurn, out: SseOut): Promise<void> {
   const { provider, modelToUse, aiService, hasByok } = turn.resolved;
+  const streamedToolCalls: ToolCallEvent[] = [];
   const state: StreamState = {
     attemptedFallback: false,
     activeProvider: provider,
@@ -559,8 +566,8 @@ async function runStreamingTurn(turn: CatTurn, out: SseOut): Promise<void> {
     fullContent: '',
     usage: undefined,
     streamStarted: false,
+    toolCalls: streamedToolCalls,
   };
-  const streamedToolCalls: ToolCallEvent[] = [];
   // While a slow model thinks, the browser hears nothing and gives up after a
   // minute of silence (useCatTransport). A small frame every 15s says the
   // turn is alive; the browser ignores it beyond resetting its clock.
@@ -756,7 +763,9 @@ async function emitDone(
     correctedContent = mailed;
   }
 
-  const { actions, quickReplies } = parseActionsFromResponse(state.fullContent);
+  const parsed = parseActionsFromResponse(state.fullContent);
+  const actions = withoutCardsToolsDid(parsed.actions, state.toolCalls);
+  const { quickReplies } = parsed;
   const execResults = await runExecActions(supabase, user.id, turn.actorId, actions);
   sendData(out, {
     done: true,
@@ -1383,7 +1392,9 @@ async function answerCatChat(turn: CatTurn, rl: RateLimitResult): Promise<Respon
   // Same completion guarantee as the streaming path: never hand the client an
   // empty reply (it renders as a hang, not as an answer).
   const rawContent = result.content?.trim() ? result.content : EMPTY_REPLY_FALLBACK;
-  const { message: cleanedMessage, actions, quickReplies } = parseActionsFromResponse(rawContent);
+  const parsed = parseActionsFromResponse(rawContent);
+  const { message: cleanedMessage, quickReplies } = parsed;
+  const actions = withoutCardsToolsDid(parsed.actions, collectedToolCalls);
   const execResults = await runExecActions(supabase, user.id, turn.actorId, actions);
 
   if (conversationId) {
