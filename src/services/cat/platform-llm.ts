@@ -303,3 +303,45 @@ export function parseJsonLoose<T = unknown>(raw: string | null): T | null {
     return null;
   }
 }
+
+/**
+ * Say in one sentence what a picture shows, through the same serving chain.
+ * ai-kit routes a message carrying an image to links that can see it (and
+ * throws `NoVisionLinkError` before any request when none can), so this needs
+ * no vision list of its own. Null when no model could look.
+ */
+export async function describePlatformImage(
+  src: string,
+  opts: { timeoutMs?: number } = {}
+): Promise<string | null> {
+  const { chain, env } = resolveChain();
+  if (chain.length === 0) {
+    return null;
+  }
+  try {
+    const result = await complete({
+      chain,
+      env,
+      temperature: 0.2,
+      maxTokens: 120,
+      ...(opts.timeoutMs ? { timeoutMs: opts.timeoutMs } : {}),
+      messages: [
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'text',
+              text: 'In one plain sentence, say what this picture shows, for a caption. No preamble.',
+            },
+            { type: 'image_url', image_url: { url: src, detail: 'low' } },
+          ],
+        },
+      ],
+    });
+    const text = served(result)?.trim();
+    return text ? text.slice(0, 300) : null;
+  } catch (err) {
+    logger.warn('platform-llm: could not describe image', { error: String(err) }, 'PlatformLLM');
+    return null;
+  }
+}

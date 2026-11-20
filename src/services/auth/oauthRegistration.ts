@@ -7,6 +7,20 @@
  *
  *  - Public clients only: no secret is issued, PKCE S256 is what binds a code
  *    to the app that asked for it (the authorize page already requires it).
+ *    A request for `client_secret_post` or `client_secret_basic` is still
+ *    accepted: RFC 7591 §3.2.1 lets the server replace requested metadata, so
+ *    the client is registered as public and the response says
+ *    `token_endpoint_auth_method: "none"`. claude.ai custom connectors ask for
+ *    `client_secret_post`, and refusing it made "register automatically" fail.
+ *    Any other method (`private_key_jwt`, …) is still refused.
+ *  - Chosen over issuing real secrets to clients that ask: a secret handed out
+ *    by an unauthenticated endpoint to whoever calls it proves nothing about
+ *    who the app is, so it would add a credential to store, leak and rotate
+ *    without adding trust; PKCE already binds each code to its requester. If a
+ *    client sends a secret to /oauth/token anyway (form or Basic header,
+ *    because it assumed its requested method was kept), the token endpoint
+ *    ignores it for public clients rather than refusing — see
+ *    src/services/auth/tokenClientAuth.ts.
  *  - Redirects are https, or http on the loopback interface (native apps such
  *    as Claude Code listen on localhost). Nothing else — no custom schemes, no
  *    fragments, no credentials in the URL.
@@ -33,6 +47,12 @@ export const DCR_LIMITS = {
 } as const;
 
 const GRANT_TYPES = ['authorization_code', 'refresh_token'] as const;
+/**
+ * Methods a client may ASK for. All of them are registered as `none` (public);
+ * the secret-based ones are accepted only so that clients which default to them
+ * can still register.
+ */
+export const ACCEPTED_AUTH_METHODS = ['none', 'client_secret_post', 'client_secret_basic'] as const;
 const RESPONSE_TYPES = ['code'] as const;
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
@@ -148,12 +168,15 @@ export function validateRegistration(body: unknown): RegistrationValidation {
     }
   }
 
-  if (b.token_endpoint_auth_method !== undefined && b.token_endpoint_auth_method !== 'none') {
+  const authMethod = b.token_endpoint_auth_method;
+  if (
+    authMethod !== undefined &&
+    !(ACCEPTED_AUTH_METHODS as readonly unknown[]).includes(authMethod)
+  ) {
     return {
       ok: false,
       error: 'invalid_client_metadata',
-      description:
-        'only public clients are registered here: token_endpoint_auth_method must be "none"',
+      description: `token_endpoint_auth_method may be ${ACCEPTED_AUTH_METHODS.join(', ')}; every client is registered as public ("none")`,
     };
   }
   if (b.grant_types !== undefined && !isSubsetOf(b.grant_types, GRANT_TYPES)) {

@@ -1041,6 +1041,34 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     enabled: true,
   },
 
+  calendar_move: {
+    id: 'calendar_move',
+    name: 'Move in Calendar',
+    description: 'Move an own calendar entry to a new time, by entry_id. Keeps its length.',
+    summary: 'Move an entry in your own calendar to another time.',
+    category: 'context',
+    icon: Calendar,
+    riskLevel: 'low',
+    requiresConfirmation: false,
+    parameters: [
+      { name: 'entry_id', type: 'string', required: true, description: 'From calendar_read' },
+      {
+        name: 'start',
+        type: 'string',
+        required: true,
+        description: 'New time, as for calendar_add',
+      },
+      {
+        name: 'minutes',
+        type: 'number',
+        required: false,
+        description: 'New length',
+      },
+    ],
+    examples: ['Move the dentist to 10', 'Reschedule Visit Anja to 7pm'],
+    enabled: true,
+  },
+
   calendar_remove: {
     id: 'calendar_remove',
     name: 'Remove from Calendar',

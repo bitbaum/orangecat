@@ -54,6 +54,7 @@ export const CAT_ACTION_SUMMARIES: Record<string, string> = {
   gmail_read: 'Search and read your connected Gmail. Nothing is sent.',
   calendar_read: 'Read your coming days: your calendar, what falls due, and Google if connected.',
   calendar_add: 'Put an entry in your own calendar.',
+  calendar_move: 'Move an entry in your own calendar to another time.',
   calendar_remove: 'Take an entry out of your own calendar.',
   tasks_read: 'Read what is open on your to-do list.',
   routine_add: 'Do something for you on its own at a time of day, in Messages.',
