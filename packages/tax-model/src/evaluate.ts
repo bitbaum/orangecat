@@ -9,6 +9,7 @@ import {
   tariffSchemaVersion,
   type Fact,
   type FactRef,
+  type RebateRef,
   type Tariff,
   type TaxModel,
 } from './model';
@@ -50,22 +51,32 @@ export interface Estimate {
 
 /** The tariff amount for a base, rounded as the tariff says, capped, and 0 below its minimum. */
 export function applyTariff(base: number, tariff: Tariff): number {
-  return levied(amountAt(roundDown(base, tariff.rounding?.base), tariff), tariff);
+  return componentAmount(base, tariff, null, 1);
 }
 
 /**
- * The tariff amount for a base divided by `divisor`, multiplied back. Where
- * the tariff rounds the divided amount, the rate at the rounded amount applies
- * to the whole (rounded) base.
+ * The tariff amount for a base divided by `divisor` (when there is one),
+ * multiplied back; the tariff read at an amount divided by `index`, its amount
+ * multiplied by `index` again. Where the tariff rounds the divided amount, the
+ * rate at the rounded amount applies to the whole (rounded) base.
  */
-function dividedAmount(base: number, divisor: number, tariff: Tariff): number {
+function componentAmount(
+  base: number,
+  tariff: Tariff,
+  divisor: number | null,
+  index: number
+): number {
+  const at = (amount: number) => index * amountAt(amount / index, tariff);
   const rounded = roundDown(base, tariff.rounding?.base);
+  if (divisor === null) {
+    return levied(at(rounded), tariff);
+  }
   const exact = rounded / divisor;
   const divided = roundDown(exact, tariff.rounding?.divided);
   if (divided === exact) {
-    return levied(divisor * amountAt(exact, tariff), tariff);
+    return levied(divisor * at(exact), tariff);
   }
-  return levied(divided > 0 ? (rounded * amountAt(divided, tariff)) / divided : 0, tariff);
+  return levied(divided > 0 ? (rounded * at(divided)) / divided : 0, tariff);
 }
 
 const levied = (amount: number, tariff: Tariff): number =>
@@ -141,6 +152,25 @@ export function evaluate(model: TaxModel, facts: readonly Fact[], input: Evaluat
   const lookup = factLookup(facts, input.variant);
   const isTrue = (condition: string | undefined) =>
     condition === undefined || input.values[condition] === true;
+  /** A number a component reads; undefined when missing, and noted as missing when required. */
+  const numberAt = (
+    r: FactRef & { optional?: boolean },
+    missing: FactRef[],
+    valid: (value: number) => boolean,
+    expected: string
+  ): number | undefined => {
+    const value = lookup(r);
+    if (value === undefined) {
+      if (!r.optional) {
+        missing.push(ref(r));
+      }
+      return undefined;
+    }
+    if (typeof value !== 'number' || !Number.isFinite(value) || !valid(value)) {
+      throw new Error(`${describe(r)}: ${expected}`);
+    }
+    return value;
+  };
 
   let currency: string | null = null;
   const components: ComponentResult[] = model.components.map(component => {
@@ -173,6 +203,10 @@ export function evaluate(model: TaxModel, facts: readonly Fact[], input: Evaluat
         divisor = value;
       }
     }
+    const index =
+      component.index === undefined
+        ? 1
+        : (numberAt(component.index, missing, v => v >= 1, 'an index must be at least 1') ?? 1);
     const tariff = lookup(component.tariff);
     let tariffAmount: number | null = null;
     if (tariff === undefined) {
@@ -193,8 +227,7 @@ export function evaluate(model: TaxModel, facts: readonly Fact[], input: Evaluat
         throw new Error(`tariffs in ${currency} and ${tariff.currency} cannot be combined`);
       }
       currency = tariff.currency;
-      tariffAmount =
-        divisor === null ? applyTariff(base, tariff) : dividedAmount(base, divisor, tariff);
+      tariffAmount = componentAmount(base, tariff, divisor, index);
     }
 
     let multiplier: number | null = null;
@@ -231,12 +264,27 @@ export function evaluate(model: TaxModel, facts: readonly Fact[], input: Evaluat
       }
     }
 
-    const amount =
+    const { rebate } = component;
+    const share = rebate && numberAt(rebate.share, missing, isShare, 'a rebate share is in [0, 1]');
+    const amountOf = (r: RebateRef | undefined) =>
+      r && numberAt(r, missing, v => v >= 0, 'a rebate amount is not negative');
+    const least = amountOf(rebate?.minimum) ?? 0;
+    const most = amountOf(rebate?.maximum) ?? Infinity;
+    const floor =
+      component.floor && numberAt(component.floor, missing, v => v >= 0, 'a floor is not negative');
+
+    let amount =
       missing.length > 0 || tariffAmount === null
         ? null
         : multiplier === null
           ? tariffAmount
           : tariffAmount * multiplier;
+    if (amount !== null && share !== undefined) {
+      amount = Math.max(amount - Math.min(Math.max(share * amount, least), most), 0);
+    }
+    if (amount !== null && floor !== undefined) {
+      amount = Math.max(amount, floor);
+    }
     return {
       key: component.key,
       applies: true,
@@ -328,6 +376,8 @@ function factLookup(facts: readonly Fact[], variant: string) {
 function keyOf(r: FactRef): string {
   return `${r.level}\u0000${r.metric}`;
 }
+
+const isShare = (value: number): boolean => value >= 0 && value <= 1;
 
 function ref(r: FactRef): FactRef {
   return { level: r.level, metric: r.metric };
