@@ -3,6 +3,14 @@
 Started 2026-11-04 after G (as test user Anya) hit several dead ends. **Keep this
 file current**: when you fix or find something, update its row and the date.
 
+> **2026-11-19:** what is in flight, what QA found today and what to do next is
+> in `docs/HANDOFF-2026-11-19.md` (the single handoff from now on). Rows below
+> marked fixed were fixed in code; QA's 2026-11-19 baseline re-checked them
+> live: tip invoice, Cat service create → Draft, to-do quick-add/notes/undated
+> PASS; public profile email, To-do findability, task Send to bots, /calendar
+> 404, signup mode and the Collaborate title FAIL (PRs #1843–#1847, not yet
+> deployed: GitHub Actions has not run since 2026-11-15).
+
 ## How this was tested
 
 - Live site `https://orangecat.ch`, real Chromium (Playwright), signed in as

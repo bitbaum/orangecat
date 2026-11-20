@@ -61,6 +61,34 @@ export type CatMessage = ChatMessageData & CatTurnExtras;
 
 /** Action and exec_action blocks are cards under the answer, never raw text. */
 const CARD_FENCES = /```(?:action|exec_action)[\s\S]*?```/g;
+/** A card fence that has opened and not closed yet: everything from it on. */
+const OPEN_CARD_FENCE = /\n?```(?:action|exec_action)\b[\s\S]*$/;
+/** The fence still being typed (```, ```ac, ```exec_): it may become a card. */
+const OPENING_CARD_FENCE = /\n?```([a-z_]*)$/;
+const CARD_FENCE_NAMES = ['action', 'exec_action'];
+
+/**
+ * The answer's words with every card fence removed — the finished ones AND one
+ * still streaming in. Without the second half, a turn that is mid-stream (or
+ * that failed mid-stream and was kept) showed the action's raw JSON: dogfooded
+ * 2026-11-20, a `create_entity` block on a phone for as long as the turn ran.
+ */
+export function withoutCardFences(text: string): string {
+  let rest = text.replace(CARD_FENCES, '').replace(OPEN_CARD_FENCE, '');
+  const opening = OPENING_CARD_FENCE.exec(rest);
+  // Only a fence that OPENS (an odd count of ``` so far) can be a card being
+  // typed; an even count means this one closes an ordinary code block.
+  const opens = (rest.match(/```/g)?.length ?? 0) % 2 === 1;
+  if (opening && opens && CARD_FENCE_NAMES.some(name => name.startsWith(opening[1]))) {
+    rest = rest.slice(0, opening.index);
+  }
+  return rest;
+}
+
+/** What the thread shows while the answer is still arriving. */
+export function catStreamingText(text: string): string {
+  return extractReplies(withoutCardFences(text), { streaming: true }).text;
+}
 
 function citationsFor(toolCalls: readonly ToolCallEvent[] | undefined): AnswerCitations {
   const map: AnswerCitations = {};
@@ -86,7 +114,7 @@ export function catAnswer(
   raw: { content: string; quickReplies?: readonly string[] } & CatTurnExtras
 ): Omit<CatMessage, 'id' | 'role'> {
   const { content, quickReplies, ...extras } = raw;
-  const parsed = extractReplies(content.replace(CARD_FENCES, ''));
+  const parsed = extractReplies(withoutCardFences(content));
   const offered = quickReplies && quickReplies.length > 0 ? quickReplies : parsed.replies;
   const destinations = offered.filter(r => getCreateSuggestionHref(r));
   const citations = citationsFor(extras.toolCalls);
@@ -152,7 +180,9 @@ export function catMessageFromRow(row: StoredCatRow): CatMessage {
     return {
       id: row.id,
       role: 'assistant',
-      content: row.content,
+      // A failure is stored with whatever had streamed before it, which can end
+      // inside a card fence; reopened, it must read as words, not JSON.
+      content: extractReplies(withoutCardFences(row.content)).text.trim(),
       failed: true,
       failure: row.failure,
       toolCalls: row.tool_calls ?? undefined,
