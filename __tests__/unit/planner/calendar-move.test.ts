@@ -61,12 +61,14 @@ const outside = (items: AgendaItem[]): AgendaDeps => ({
 const now = new Date('2026-11-15T12:00:00Z');
 
 describe('calendar_move', () => {
-  it('is a registered action that asks first, like calendar_remove', () => {
+  // It does not ask first, unlike calendar_remove: "reschedule to 7pm" in
+  // Messages is done, not proposed (#1842). Nothing is lost by a move.
+  it('is a registered action at the same risk as calendar_remove', () => {
     const move = CAT_ACTIONS.calendar_move;
     const remove = CAT_ACTIONS.calendar_remove;
     expect(move.enabled).toBe(true);
     expect(move.riskLevel).toBe(remove.riskLevel);
-    expect(move.requiresConfirmation).toBe(remove.requiresConfirmation);
+    expect(move.requiresConfirmation).toBe(false);
     expect(move.category).toBe(remove.category);
   });
 

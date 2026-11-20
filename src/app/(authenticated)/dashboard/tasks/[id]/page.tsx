@@ -237,7 +237,7 @@ export default function TaskDetailPage() {
               className="flex items-center gap-2"
             >
               <Send className="h-4 w-4" />
-              Request
+              Send to…
             </Button>
             <Button
               onClick={() => setActiveModal('attention')}
@@ -275,6 +275,7 @@ export default function TaskDetailPage() {
           actionLoading={actionLoading}
           onClose={() => setActiveModal(null)}
           onRequest={handleRequest}
+          ownTask={task.created_by === user?.id ? task : null}
         />
       )}
 

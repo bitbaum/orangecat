@@ -25,6 +25,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { ROUTES } from '@/config/routes';
+import { useRouter } from 'next/navigation';
+import { openWorkshopRoom } from './WorkshopVoice';
 import {
   IDENTITIES_CHANGED_EVENT,
   fetchIdentityCircle,
@@ -73,6 +75,7 @@ export function WritingAs() {
   const [circle, setCircle] = useState<IdentityCircle | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [switching, setSwitching] = useState<string | null>(null);
+  const router = useRouter();
 
   useEffect(() => {
     let live = true;
@@ -94,6 +97,16 @@ export function WritingAs() {
   if (!choice) {
     return null;
   }
+
+  const toWorkshop = async () => {
+    setProblem(null);
+    try {
+      const room = await openWorkshopRoom();
+      router.push(ROUTES.MESSAGES_WITH_CONVERSATION(room.conversationId));
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : 'Could not open the Workshop.');
+    }
+  };
 
   const become = async (member: IdentityMember) => {
     setProblem(null);
@@ -145,6 +158,16 @@ export function WritingAs() {
               )}
             </DropdownMenuItem>
           ))}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            onClick={() => void toWorkshop()}
+            className="flex min-h-11 cursor-pointer flex-col items-start gap-0"
+          >
+            <span className="font-medium text-fg-primary">Workshop</span>
+            <span className="text-xs text-fg-secondary">
+              A private room where all your names talk. Only you see it.
+            </span>
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       {problem && (
