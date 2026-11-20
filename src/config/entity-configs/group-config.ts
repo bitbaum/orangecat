@@ -67,7 +67,9 @@ const fieldGroups: FieldGroup[] = [
   {
     id: 'place',
     title: 'Where it belongs',
-    description: `Optional for most kinds. ${PLACE_BOUND_LABELS.map(id => GROUP_LABELS[id].name).join(' and ')} cannot exist without a place.`,
+    // A place is all three levels or none (placeProblem in @bitbaum/collective-kinds):
+    // say so here, before the form refuses a country and region with no locality.
+    description: `Optional for most kinds, but a place is all three: country, region and locality. ${new Intl.ListFormat('en', { type: 'conjunction' }).format(PLACE_BOUND_LABELS.map(id => GROUP_LABELS[id].name))} cannot exist without one.`,
     fields: [
       {
         name: 'country_code',
