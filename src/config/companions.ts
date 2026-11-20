@@ -12,6 +12,9 @@ import { ENTITY_REGISTRY } from '@/config/entity-registry';
 
 const BOT = ENTITY_REGISTRY.ai_assistant;
 
+/** Where a fleet chat is kept (useFleetTalk): this browser, nowhere else. */
+const COMPANION_FLEET_SAVED = 'saved on this device only';
+
 export const COMPANION_COPY = {
   /** The one honest line every room shows once: this is software. */
   disclosure: (name: string) => `${name} is an AI, not a person.`,
@@ -85,10 +88,24 @@ export const COMPANION_COPY = {
      * sheet printed both lines together. One true line, one line long from a
      * 360px phone up (measured in the page's own font).
      */
-    fleetLine: (host: string) => `From ${host} \u00b7 saved on this device only`,
+    fleetLine: (host: string) => `From ${host} \u00b7 ${COMPANION_FLEET_SAVED}`,
+    /** The footnote's two halves, so the product's name can be its link. */
+    fleetFrom: 'From',
+    fleetSaved: COMPANION_FLEET_SAVED,
     groupLine: (n: number) => `${n} in this chat`,
     back: 'Back',
     details: 'Details',
+    /** The one lane: the open bot's chats under its row, and its faces-only state. */
+    lane: {
+      chats: 'Chats',
+      newChat: 'New chat',
+      untitled: 'Untitled chat',
+      working: 'Working\u2026',
+      showAll: (n: number) => `Show all ${n} chats`,
+      showFewer: 'Show fewer',
+      collapse: 'Show faces only',
+      expand: 'Show names and chats',
+    },
     /** The header button that opens a spoken conversation with the bot. */
     talk: 'Talk',
     close: 'Close',
@@ -97,13 +114,35 @@ export const COMPANION_COPY = {
       shelf: 'Ready to go',
       blank: 'Or start from a blank name',
       name: `Give your ${BOT.name.toLowerCase()} a name`,
-      shape: 'Shape',
-      colour: 'Colour',
       submit: 'Create',
       creating: 'Creating…',
       failed: 'That did not go through. Try again.',
       /** On a shelf row the person already has: what a tap does. */
       openYours: 'Open',
+      /** The fleet's own specialists, offered before anyone builds a copy. */
+      fleet: 'Specialists, ready now',
+      fleetNote: 'No account needed. Each one is its own product, one tap away.',
+    },
+    /** The picture sheet: a disc, an upload, or one made from words. */
+    picture: {
+      tabs: { generated: 'Generated', upload: 'Upload', describe: 'Describe' },
+      own: 'From its name',
+      shuffle: 'Shuffle',
+      variation: (n: number) => `Variation ${n}`,
+      choose: 'Choose a picture',
+      uploading: 'Uploading\u2026',
+      uploadHint: (formats: string) => `${formats}. Shown in a rounded square, like every bot.`,
+      describePlaceholder: 'A calm coach in a navy blazer, flat illustration, no text',
+      describe: 'Make it',
+      making: 'Making\u2026',
+      describeHint: 'Made with your own AI key, like pictures in the Studio.',
+      describeNoKey:
+        'Pictures from words use your own AI key. Add one in Settings, or upload a picture.',
+      failed: 'That did not work. Try again.',
+      row: 'Change the picture',
+      save: 'Use this picture',
+      saving: 'Saving\u2026',
+      saveFailed: 'That did not save. Try again.',
     },
     room: {
       title: 'New group chat',
@@ -249,6 +288,7 @@ export const COMPANION_COPY = {
         gmail_read: 'Search and read your mail',
         calendar_read: 'Read your calendar',
         calendar_add: 'Put an entry in your calendar',
+        calendar_move: 'Move an entry in your calendar',
         calendar_remove: 'Take an entry out of your calendar',
         tasks_read: 'Read your to-do list',
         create_task: 'Add a task to your to-do list',

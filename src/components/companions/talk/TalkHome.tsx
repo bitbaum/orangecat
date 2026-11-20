@@ -6,12 +6,15 @@
  * refreshed after every turn, so the last line and the order stay true.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import type { ChatAppHandle, ChatListState } from '@bitbaum/chatkit/react';
 import { API_ROUTES } from '@/config/api-routes';
 import { COMPANION_COPY } from '@/config/companions';
 import { APP_CONTENT_HEIGHT_CLASS, IMMERSIVE_CHAT_ATTR } from '@/config/layout-chrome';
 import { ROUTES } from '@/config/routes';
+import { STORAGE_KEYS } from '@/config/storage-keys';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import type { CompanionRow } from '@/services/companions/talk-home';
 import { logger } from '@/utils/logger';
 import { CatChat } from './CatChat';
@@ -27,6 +30,33 @@ interface Envelope<T> {
   data?: T;
 }
 
+/** Where the lane sits beside the chat (Tailwind `lg`), and where chatkit's
+ *  own rail would have stood: below it the Cat keeps chatkit's drawer. */
+const LANE_QUERY = '(min-width: 64rem)';
+
+/** The lane folded to faces, remembered on this device. */
+function useLaneCollapsed(): [boolean, () => void] {
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => {
+    try {
+      setCollapsed(localStorage.getItem(STORAGE_KEYS.TALK_LANE_COLLAPSED) === '1');
+    } catch {
+      // Storage unavailable: the lane starts open.
+    }
+  }, []);
+  const toggle = useCallback(() => {
+    setCollapsed(v => {
+      try {
+        localStorage.setItem(STORAGE_KEYS.TALK_LANE_COLLAPSED, v ? '0' : '1');
+      } catch {
+        // Not remembered; it still folds now.
+      }
+      return !v;
+    });
+  }, []);
+  return [collapsed, toggle];
+}
+
 export function TalkHome() {
   const router = useRouter();
   const params = useSearchParams();
@@ -34,6 +64,12 @@ export function TalkHome() {
   const [home, setHome] = useState<TalkHomeData | null>(null);
   const [fleetPreviews, setFleetPreviews] = useState<Record<string, string | null>>({});
   const [sheet, setSheet] = useState<'companion' | 'room' | null>(null);
+  const wide = useMediaQuery(LANE_QUERY);
+  const [collapsedPref, toggleCollapsed] = useLaneCollapsed();
+  const collapsed = wide && collapsedPref;
+  // The Cat's chats, drawn in the lane under its row; its handle opens them.
+  const [catChats, setCatChats] = useState<ChatListState | null>(null);
+  const catHandle = useRef<ChatAppHandle | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -110,7 +146,9 @@ export function TalkHome() {
 
   let conversation: React.ReactNode = null;
   if (target?.kind === 'cat') {
-    conversation = <CatChat onBack={back} />;
+    conversation = (
+      <CatChat onBack={back} hostList={wide} onListChange={setCatChats} handleRef={catHandle} />
+    );
   } else if (target?.kind === 'companion') {
     conversation = (
       <CompanionChat
@@ -150,7 +188,9 @@ export function TalkHome() {
   return (
     <div className={`flex min-h-0 ${APP_CONTENT_HEIGHT_CLASS}`}>
       <aside
-        className={`${target ? 'hidden lg:flex' : 'flex'} min-h-0 w-full flex-col border-subtle lg:w-80 lg:shrink-0 lg:border-r`}
+        className={`${target ? 'hidden lg:flex' : 'flex'} min-h-0 w-full flex-col border-subtle lg:shrink-0 lg:border-r ${
+          collapsed ? 'lg:w-[72px]' : 'lg:w-80'
+        }`}
       >
         <TalkList
           home={home}
@@ -158,6 +198,11 @@ export function TalkHome() {
           fleetPreviews={fleetPreviews}
           onNewCompanion={() => setSheet('companion')}
           onNewRoom={() => setSheet('room')}
+          catChats={wide && target?.kind === 'cat' ? catChats : null}
+          onOpenCatChat={id => catHandle.current?.openConversation(id)}
+          onNewCatChat={() => catHandle.current?.newChat()}
+          collapsed={collapsed}
+          onToggleCollapsed={wide ? toggleCollapsed : undefined}
         />
       </aside>
       {/* An open chat is the whole phone screen, as the Cat's is: its own
@@ -178,6 +223,7 @@ export function TalkHome() {
         open={sheet === 'companion'}
         onClose={() => setSheet(null)}
         companions={home?.companions}
+        fleet={home?.fleet.bots}
       />
       <NewRoomSheet open={sheet === 'room'} home={home} onClose={() => setSheet(null)} />
     </div>

@@ -87,3 +87,98 @@ describe('bookings and events in the calendar', () => {
     expect(agenda.items).toEqual([]);
   });
 });
+
+describe('a to-do given a time (live, 2026-11-15)', () => {
+  it('shows once, as its calendar entry, not again as "Task due"', async () => {
+    const rows: Record<string, unknown[]> = {
+      calendar: [
+        {
+          id: 'e1',
+          title: 'Pick up the parcel',
+          starts_at: '2026-11-17T15:30:00+00:00',
+          ends_at: '2026-11-17T16:30:00+00:00',
+          all_day: false,
+          location: null,
+          made_by: 'me',
+        },
+      ],
+      tasks: [
+        {
+          id: 't1',
+          title: 'Pick up the parcel',
+          due_date: '2026-11-17T15:30:00.000Z',
+          is_reminder: false,
+        },
+        {
+          id: 't2',
+          title: 'Call the bank',
+          due_date: '2026-11-17T15:30:00.000Z',
+          is_reminder: false,
+        },
+      ],
+    };
+    const client = {
+      from: (table: string) => {
+        const chain: Record<string, unknown> = {};
+        for (const m of [
+          'select',
+          'eq',
+          'gte',
+          'lte',
+          'lt',
+          'in',
+          'or',
+          'order',
+          'is',
+          'neq',
+          'not',
+        ]) {
+          chain[m] = () => chain;
+        }
+        const key = /task/i.test(table) ? 'tasks' : /calendar|entr/i.test(table) ? 'calendar' : '';
+        chain.limit = async () => ({ data: rows[key] ?? [], error: null });
+        return chain;
+      },
+    } as never;
+    const agenda = await readAgendaBetween(client, 'u1', from, until, {
+      ...none,
+      commitments: async () => [],
+    });
+    expect(agenda.items.map(i => `${i.source}:${i.title}`)).toEqual([
+      'calendar:Pick up the parcel',
+      'task:Call the bank',
+    ]);
+  });
+});
+
+describe('the calendar read flags what a model might miss (live, 2026-11-15)', () => {
+  it('marks a start in the small hours and an entry OrangeCat cannot change', () => {
+    const text = agendaText(
+      {
+        days: 7,
+        googleNote: null,
+        items: [
+          {
+            source: 'linked',
+            title: 'for Monday p.m. Visit Anja',
+            start: '2026-11-16T01:00:00.000Z',
+            end: '2026-11-16T02:00:00.000Z',
+            allDay: false,
+            calendarName: 'Family',
+          },
+          {
+            source: 'calendar',
+            id: 'e1',
+            title: 'Theater',
+            start: '2026-11-20T18:00:00.000Z',
+            allDay: false,
+          },
+        ],
+      },
+      'Europe/Zurich'
+    );
+    expect(text).toContain('02:00');
+    expect(text).toMatch(/Visit Anja.*starts in the small hours, check the time · read-only here/);
+    expect(text).toMatch(/19:00 · Theater \[entry_id: e1\]/);
+  });
+});

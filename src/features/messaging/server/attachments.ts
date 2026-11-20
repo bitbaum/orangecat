@@ -399,6 +399,36 @@ export async function markAttachmentsRemoved(
   }
 }
 
+/** Which of these objects a row other than the swept ones still points at. */
+export async function pathsStillUsed(
+  admin: SupabaseClient,
+  paths: readonly string[],
+  sweptIds: readonly string[]
+): Promise<Set<string>> {
+  const used = new Set<string>();
+  if (paths.length === 0) {
+    return used;
+  }
+  const swept = new Set(sweptIds);
+  for (const column of ['storage_path', 'poster_path'] as const) {
+    const { data, error } = await fromTable(admin, TABLE)
+      .select(`id, ${column}`)
+      .in(column, [...paths])
+      .is('removed_at', null);
+    if (error) {
+      // Not knowing is not permission: keep every object for the next run.
+      throw new Error(`Could not check shared attachments: ${error.message}`);
+    }
+    for (const row of (data ?? []) as Array<Record<string, string | null>>) {
+      const path = row[column];
+      if (path && !swept.has(row.id as string)) {
+        used.add(path);
+      }
+    }
+  }
+  return used;
+}
+
 /** How many rows one sweep takes. The job runs daily and catches up. */
 const SWEEP_BATCH = 500;
 
@@ -428,13 +458,24 @@ export async function sweepAttachments(
   if (rows.length === 0) {
     return 0;
   }
-  const paths = rows.flatMap(row => [
-    row.storage_path,
-    ...(row.poster_path ? [row.poster_path] : []),
-  ]);
-  const { error: removeError } = await admin.storage.from(BUCKET).remove(paths);
-  if (removeError) {
-    throw new Error(`Could not remove swept objects: ${removeError.message}`);
+  const paths = [
+    ...new Set(
+      rows.flatMap(row => [row.storage_path, ...(row.poster_path ? [row.poster_path] : [])])
+    ),
+  ];
+  // A forwarded copy points at the same object as the message it came from
+  // (./forward.ts): an object goes only when no live row points at it.
+  const still = await pathsStillUsed(
+    admin,
+    paths,
+    rows.map(row => row.id)
+  );
+  const unused = paths.filter(path => !still.has(path));
+  if (unused.length > 0) {
+    const { error: removeError } = await admin.storage.from(BUCKET).remove(unused);
+    if (removeError) {
+      throw new Error(`Could not remove swept objects: ${removeError.message}`);
+    }
   }
   const { error: deleteError } = await fromTable(admin, TABLE)
     .delete()

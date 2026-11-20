@@ -29,9 +29,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ChatApp, type ChatAppHandle, type RenderLink } from '@bitbaum/chatkit/react';
+import {
+  ChatApp,
+  type ChatAppHandle,
+  type ChatListState,
+  type RenderLink,
+} from '@bitbaum/chatkit/react';
 import '@bitbaum/chatkit/styles.css';
 import { CAT_SEND_EVENT, type CatSendDetail } from '@/lib/chat/cat-send-event';
+import { usePendingCatAsk } from './hooks/usePendingCatAsk';
 import { postChatFeedback } from '@/lib/chat/feedback';
 import { catConversationStore } from '@/lib/chat/cat-conversation-store';
 import { refChip, type CatMessage } from '@/lib/chat/cat-messages';
@@ -91,6 +97,12 @@ interface ModernChatPanelProps {
   footnote?: ReactNode;
   /** After every turn, answered or not (the page's quota meter). */
   onTurnSettled?: () => void;
+  /** The page draws the chat list in its own sidebar (the talk home's one
+   *  lane): no rail and no drawer here. Read it from `onListChange`. */
+  hostList?: boolean;
+  onListChange?: (list: ChatListState) => void;
+  /** The chat's handle, for a page that opens and starts chats itself. */
+  handleRef?: { current: ChatAppHandle | null };
   className?: string;
 }
 
@@ -106,6 +118,9 @@ export function ModernChatPanel({
   headerEnd,
   footnote,
   onTurnSettled,
+  hostList,
+  onListChange,
+  handleRef,
   className,
 }: ModernChatPanelProps) {
   const router = useRouter();
@@ -190,6 +205,15 @@ export function ModernChatPanel({
   // (lib/chat/cat-send-event) — go through ChatApp's own send, so they take
   // exactly the path typing does (new chat, queue, Stop).
   const chatRef = useRef<ChatAppHandle>(null);
+  const setChatRef = useCallback(
+    (h: ChatAppHandle | null) => {
+      chatRef.current = h;
+      if (handleRef) {
+        handleRef.current = h;
+      }
+    },
+    [handleRef]
+  );
   useEffect(() => {
     const onSend = (e: Event) => {
       const detail = (e as CustomEvent<CatSendDetail>).detail;
@@ -208,6 +232,7 @@ export function ModernChatPanel({
     window.addEventListener(CAT_SEND_EVENT, onSend);
     return () => window.removeEventListener(CAT_SEND_EVENT, onSend);
   }, []);
+  usePendingCatAsk(() => (chatRef.current ? t => void chatRef.current?.send(t, []) : null));
 
   const attachExtras = useMemo(() => yourThingsRows({ openThings: () => setThingsOpen(true) }), []);
 
@@ -281,7 +306,7 @@ export function ModernChatPanel({
   return (
     <div className={cn('oc-chat-app', className)} data-fc-place="hidden">
       <ChatApp
-        ref={chatRef}
+        ref={setChatRef}
         name={CAT_AGENT.name}
         transport={transport}
         store={store}
@@ -296,6 +321,8 @@ export function ModernChatPanel({
         deepLinkAutoSend={!!deepLinkParam}
         chipsFor={() => referencesRef.current.map(refChip)}
         railQuery={railQuery}
+        hostList={hostList}
+        onListChange={onListChange}
         placeholder={CAT_HUB_COPY.composerPlaceholder}
         starters={catStarters(opener, chips, pageContext?.starters)}
         startersTitle={

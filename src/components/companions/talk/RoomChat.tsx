@@ -57,12 +57,17 @@ export function RoomChat({
     failure: l.failure ? { message: l.failure } : undefined,
   }));
 
+  const writer = talk.writing ? room?.members.find(m => m.name === talk.writing) : undefined;
+
   return (
     <>
       <ChatFrame
         title={name}
         face={
-          room ? (
+          room && writer ? (
+            // The one answering wears the header while it writes, its disc turning.
+            <Face name={writer.name} avatarUrl={writer.avatarUrl} size={32} working />
+          ) : room ? (
             <GroupFaces members={room.members} avatarUrl={room.avatarUrl} size={32} />
           ) : (
             <Face name="?" size={32} />

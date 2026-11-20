@@ -12,6 +12,27 @@ import { OAUTH_TO_SUPABASE, type OAuthProvider } from './oauth-provider-map';
 import { callbackUrl, readHandoff, safeReturnPath } from '@/lib/oauth/handoff';
 import { landingAfterSignIn } from '@/lib/auth/landing';
 
+/**
+ * The side of the form a ?mode= opens. 'forgot' is a linkable entry (reset
+ * emails, support replies). 'signup' is how people and other sites write
+ * "create account" (QA 2026-11-19: /auth?mode=signup opened Sign in), and
+ * 'signin' its pair. Anything else is no instruction. Pure.
+ */
+export function authModeFromParam(param: string | null | undefined): AuthMode | null {
+  switch (param) {
+    case 'login':
+    case 'signin':
+      return 'login';
+    case 'register':
+    case 'signup':
+      return 'register';
+    case 'forgot':
+      return 'forgot';
+    default:
+      return null;
+  }
+}
+
 export type { OAuthProvider };
 
 export type AuthMode = 'login' | 'register' | 'forgot';
@@ -22,25 +43,37 @@ export interface AuthFormData {
   confirmPassword: string;
 }
 
+/** The sign-in fields as they stand on the page right now; nothing on the server. */
+export function readTypedBeforeLoad(
+  doc: Pick<Document, 'getElementById'> | undefined = typeof document === 'undefined'
+    ? undefined
+    : document
+): Partial<AuthFormData> {
+  const value = (id: string) => {
+    const el = doc?.getElementById(id);
+    return el && 'value' in el && typeof el.value === 'string' ? el.value : '';
+  };
+  return {
+    email: value('email'),
+    password: value('password'),
+    confirmPassword: value('confirmPassword'),
+  };
+}
+
 export function useAuthForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { signIn, signUp, isLoading: authLoading, hydrated, session, profile, clear } = useAuth();
   const { isLoading: redirectLoading } = useRedirectIfAuthenticated();
 
-  const [mode, setMode] = useState<AuthMode>(() => {
-    const modeParam = searchParams?.get('mode');
-    // 'forgot' included: /auth?mode=forgot is a linkable entry (reset emails,
-    // support replies) — dropping it silently showed the login form instead.
-    return modeParam === 'login' || modeParam === 'register' || modeParam === 'forgot'
-      ? modeParam
-      : 'login';
-  });
+  const [mode, setMode] = useState<AuthMode>(
+    () => authModeFromParam(searchParams?.get('mode')) ?? 'login'
+  );
 
   useEffect(() => {
-    const modeParam = searchParams?.get('mode');
-    if (modeParam === 'login' || modeParam === 'register' || modeParam === 'forgot') {
-      setMode(modeParam);
+    const fromParam = authModeFromParam(searchParams?.get('mode'));
+    if (fromParam) {
+      setMode(fromParam);
     }
   }, [searchParams]);
 
@@ -89,6 +122,26 @@ export function useAuthForm() {
     password: '',
     confirmPassword: '',
   });
+  // What was typed before the page's scripts took the form over. The form is
+  // drawn by the server first, and a person on a slow connection starts
+  // typing at once; when React took over, those fields were set back to
+  // empty and the form was sent with no address ("Enter your email
+  // address."). Read off the page during the first render, before anything
+  // is reset, and put back once mounted.
+  const typedEarly = useRef<Partial<AuthFormData> | null>(null);
+  if (typedEarly.current === null) {
+    typedEarly.current = readTypedBeforeLoad();
+  }
+  useEffect(() => {
+    const early = typedEarly.current;
+    if (early && Object.values(early).some(Boolean)) {
+      setFormData(now => ({
+        email: now.email || early.email || '',
+        password: now.password || early.password || '',
+        confirmPassword: now.confirmPassword || early.confirmPassword || '',
+      }));
+    }
+  }, []);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);

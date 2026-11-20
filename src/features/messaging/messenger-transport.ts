@@ -59,6 +59,8 @@ export interface MessengerTransportOptions {
   cat?: () => MessengerPerson | null;
   /** The bots this message calls in, picked from the @ menu (their companion ids). */
   calledBots?: (body: string) => string[];
+  /** In the Workshop: which of the viewer's own names says it. Read at send time. */
+  speakAs?: () => string | null;
 }
 
 const PAGE = 50;
@@ -226,6 +228,67 @@ async function followedPeople(userId: string): Promise<PickerPerson[]> {
   return rows.flatMap(row => (row.profile?.id ? [row.profile] : []));
 }
 
+/**
+ * What a message and a conversation can have done to them besides being
+ * read and written: pin, mute, forward, delete for me, receipts, edits.
+ * Plain requests with no state of their own, kept out of the transport's
+ * body (which holds the live connection) so that stays readable.
+ */
+function messageAndConversationExtras(
+  onUnreadMayHaveChanged: () => void
+): Pick<MessengerTransport, 'pin' | 'mute' | 'forward' | 'hide' | 'receipts' | 'edits'> {
+  return {
+    async pin(conversationId, pinned) {
+      await api<{ pinned?: boolean }>(API_ROUTES.MESSAGES.SETTINGS(conversationId), {
+        method: 'PATCH',
+        body: JSON.stringify({ pinned }),
+      });
+    },
+
+    async mute(conversationId, muted) {
+      await api<{ muted?: boolean }>(API_ROUTES.MESSAGES.SETTINGS(conversationId), {
+        method: 'PATCH',
+        body: JSON.stringify({ muted }),
+      });
+      // The navigation's badge leaves muted conversations out.
+      onUnreadMayHaveChanged();
+    },
+
+    async forward(message, conversationIds) {
+      await api<{ ids: string[] }>(API_ROUTES.MESSAGES.FORWARD, {
+        method: 'POST',
+        body: JSON.stringify({ messageId: message.id, conversationIds }),
+      });
+    },
+
+    async hide(message) {
+      await api<{ hidden: boolean }>(API_ROUTES.MESSAGES.HIDE, {
+        method: 'POST',
+        body: JSON.stringify({ messageId: message.id }),
+      });
+    },
+
+    async receipts(message, { signal }) {
+      const data = await api<{
+        receipts: Array<{ actorId: string; deliveredAt: string | null; readAt: string | null }>;
+      }>(API_ROUTES.MESSAGES.RECEIPTS(message.id), { signal });
+      return data.receipts.map(r => ({
+        actorId: r.actorId,
+        deliveredAt: r.deliveredAt ? new Date(r.deliveredAt) : null,
+        readAt: r.readAt ? new Date(r.readAt) : null,
+      }));
+    },
+
+    async edits(message, { signal }) {
+      const data = await api<{ edits: Array<{ body: string; replacedAt: string }> }>(
+        API_ROUTES.MESSAGES.EDITS(message.id),
+        { signal }
+      );
+      return data.edits.map(e => ({ body: e.body, replacedAt: new Date(e.replacedAt) }));
+    },
+  };
+}
+
 export function createMessengerTransport(options: MessengerTransportOptions): MessengerTransport {
   const { userId } = options;
   const listeners = new Set<(event: MessengerEvent) => void>();
@@ -371,6 +434,7 @@ export function createMessengerTransport(options: MessengerTransportOptions): Me
             replyToId: draft.replyTo?.id,
             paymentRequestId: paymentRequestIdOfCard(draft.card),
             callBotIds: called.length > 0 ? called : undefined,
+            speakAs: options.speakAs?.() ?? undefined,
           }),
         }
       );
@@ -435,31 +499,7 @@ export function createMessengerTransport(options: MessengerTransportOptions): Me
       });
     },
 
-    async hide(message) {
-      await api<{ hidden: boolean }>(API_ROUTES.MESSAGES.HIDE, {
-        method: 'POST',
-        body: JSON.stringify({ messageId: message.id }),
-      });
-    },
-
-    async receipts(message, { signal }) {
-      const data = await api<{
-        receipts: Array<{ actorId: string; deliveredAt: string | null; readAt: string | null }>;
-      }>(API_ROUTES.MESSAGES.RECEIPTS(message.id), { signal });
-      return data.receipts.map(r => ({
-        actorId: r.actorId,
-        deliveredAt: r.deliveredAt ? new Date(r.deliveredAt) : null,
-        readAt: r.readAt ? new Date(r.readAt) : null,
-      }));
-    },
-
-    async edits(message, { signal }) {
-      const data = await api<{ edits: Array<{ body: string; replacedAt: string }> }>(
-        API_ROUTES.MESSAGES.EDITS(message.id),
-        { signal }
-      );
-      return data.edits.map(e => ({ body: e.body, replacedAt: new Date(e.replacedAt) }));
-    },
+    ...messageAndConversationExtras(() => options.onUnreadMayHaveChanged?.()),
 
     markDelivered(conversationId) {
       // Batched: loading the list reports every conversation with something
