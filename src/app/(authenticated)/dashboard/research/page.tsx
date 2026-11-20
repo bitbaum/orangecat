@@ -90,12 +90,12 @@ export default function ResearchDashboard() {
 
   return (
     <EntityListShell
-      title="DeSci Research"
+      title={ENTITY_REGISTRY.research.namePlural}
       description="Independent research with decentralized funding"
       headerActions={
         <Button onClick={() => router.push(`${ROUTES.DASHBOARD.RESEARCH}/create`)}>
           <Plus className="w-4 h-4 mr-2" />
-          Create Research
+          Create {ENTITY_REGISTRY.research.name}
         </Button>
       }
     >
@@ -140,13 +140,13 @@ export default function ResearchDashboard() {
 
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-4">
-        <div className="flex-1 relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-fg-secondary w-4 h-4" />
+        <div className="flex-1">
           <Input
+            icon={Search}
+            aria-label="Search research projects"
             placeholder="Search research projects..."
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
-            className="pl-10"
           />
         </div>
         <Select value={fieldFilter} onValueChange={setFieldFilter}>
@@ -197,7 +197,7 @@ export default function ResearchDashboard() {
           </p>
           <Button onClick={() => router.push(`${ROUTES.DASHBOARD.RESEARCH}/create`)}>
             <Plus className="w-4 h-4 mr-2" />
-            Create Research
+            Create {ENTITY_REGISTRY.research.name}
           </Button>
         </div>
       ) : (
@@ -250,6 +250,7 @@ export default function ResearchDashboard() {
                         ? ((entity.funding_raised_btc || 0) / entity.funding_goal) * 100
                         : 0
                     }
+                    aria-label="Funding progress"
                     className="h-2"
                   />
                 </div>

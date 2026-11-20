@@ -11,11 +11,14 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { STATUS } from '@/config/database-constants';
+import { ROUTES } from '@/config/routes';
 import { NotificationService } from '@/lib/services/notifications';
 import { logger } from '@/utils/logger';
 import { countUnreadNotifications } from '@/services/notifications/unread-count';
 import { displayBTC } from '@/services/currency/formatting';
 import { notifyOwnerViaLoki, type OwnerNotice } from '@/services/loki/notify-owner';
+import { catWritesTo } from './cat-dm';
+import { dayDigestMessage, dayDigestNotice, readDayDigest } from './day-digest';
 
 const LOG_SOURCE = 'CatProactive';
 
@@ -125,29 +128,16 @@ export async function collectBriefFacts(
   };
 }
 
-/** The in-app brief line, or null when there is nothing to say. */
+/**
+ * The in-app brief line, or null when there is nothing to say: the same ONE
+ * actionable thing the owner's phone gets (ownerBriefNotice), and the
+ * notification opens it. It used to be a row of counts ending in "4 unread
+ * notifications. Ask your Cat for details" — the line the owner rejected on
+ * 2026-11-02 ("read it and tap once"), still arriving in the app every day
+ * after the phone stopped getting it.
+ */
 export function briefText(f: BriefFacts): string | null {
-  const parts: string[] = [];
-  if (f.salesCount > 0) {
-    parts.push(
-      `${f.salesCount} sale${f.salesCount === 1 ? '' : 's'} (${displayBTC(f.salesBtc)}) in the last 24h`
-    );
-  }
-  if (f.bookingsCount > 0) {
-    parts.push(`${f.bookingsCount} booking${f.bookingsCount === 1 ? '' : 's'} in the next 48h`);
-  }
-  if (f.overdueTitles.length > 0) {
-    parts.push(
-      `${f.overdueTitles.length} task${f.overdueTitles.length === 1 ? '' : 's'} overdue (first: "${f.overdueTitles[0]}")`
-    );
-  }
-  if (f.unread > 0) {
-    parts.push(`${f.unread} unread notification${f.unread === 1 ? '' : 's'}`);
-  }
-  if (parts.length === 0) {
-    return null;
-  }
-  return `☀️ Daily brief: ${parts.join(' · ')}. Ask your Cat for details or next steps.`;
+  return ownerBriefNotice(f)?.title ?? null;
 }
 
 /**
@@ -246,6 +236,27 @@ async function supersedeOldBriefs(admin: SupabaseClient, userId: string): Promis
   }
 }
 
+/**
+ * People with something in their own calendar in the next day: they get
+ * "Your day" even when they have not talked to the Cat this week.
+ */
+export async function findPlannerUsers(admin: SupabaseClient, limit: number): Promise<string[]> {
+  const { data, error } = await admin
+    .from(DATABASE_TABLES.CALENDAR_ENTRIES)
+    .select('user_id')
+    .gte('starts_at', hoursAgoIso(12))
+    .lte('starts_at', hoursAheadIso(36))
+    .limit(5000);
+  if (error) {
+    logger.warn('findPlannerUsers failed', { error }, LOG_SOURCE);
+    return [];
+  }
+  return [...new Set(((data ?? []) as Array<{ user_id: string }>).map(r => r.user_id))].slice(
+    0,
+    limit
+  );
+}
+
 /** One user's brief. Never throws: a failure is counted, not propagated. */
 async function briefOneUser(
   admin: SupabaseClient,
@@ -258,25 +269,39 @@ async function briefOneUser(
     }
     await supersedeOldBriefs(admin, userId);
     const facts = await collectBriefFacts(admin, userId);
-    const brief = briefText(facts);
-    if (!brief) {
+    // "Your day" when there is anything in the calendar or on the list;
+    // otherwise the one actionable fact (a booking, a sale), if any.
+    // One composition for the app and the phone: the same thing, the same tap.
+    const day = await readDayDigest(admin, userId, facts.overdueTitles);
+    const notice = day ? dayDigestNotice(day) : ownerBriefNotice(facts);
+    if (!notice) {
       return 'skipped';
+    }
+    // "Your day" is a message from the Cat in Messages, where it can be
+    // answered ("move the dentist to 10"). The bell is only the fallback
+    // when that conversation cannot be written to.
+    if (day) {
+      const dm = await catWritesTo(admin, userId, dayDigestMessage(day), notice.key ?? day.day);
+      if (dm === 'already') {
+        return 'skipped';
+      }
+      if (dm === 'sent') {
+        await notifyOwnerViaLoki(userId, notice);
+        return 'sent';
+      }
     }
     const sent = await notifications.createNotification({
       recipientUserId: userId,
       type: 'system',
-      title: 'Your Cat daily brief',
-      message: brief,
-      actionUrl: '/dashboard/cat',
+      title: day ? 'Your day' : 'Your Cat daily brief',
+      message: day ? [day.title, ...day.lines].join('\n') : notice.title,
+      actionUrl: notice.action?.path ?? ROUTES.DASHBOARD.CAT,
       metadata: { kind: 'cat_brief' },
     });
     if (!sent.success) {
       return 'failed';
     }
-    const notice = ownerBriefNotice(facts);
-    if (notice) {
-      await notifyOwnerViaLoki(userId, notice);
-    }
+    await notifyOwnerViaLoki(userId, notice);
     return 'sent';
   } catch (error) {
     logger.error('daily brief failed for user', { userId, error }, LOG_SOURCE);
@@ -306,9 +331,14 @@ export async function runDailyBrief(
     outOfTime: false,
   };
 
-  const users = await withinBudget(findActiveCatUsers(admin, limit), budgetMs);
+  const users = await withinBudget(
+    Promise.all([findActiveCatUsers(admin, limit), findPlannerUsers(admin, limit)]).then(
+      ([active, planner]) => [...new Set([...active, ...planner])].slice(0, limit)
+    ),
+    budgetMs
+  );
   if (users === OUT_OF_TIME) {
-    logger.error('daily brief could not list active users in time', { budgetMs }, LOG_SOURCE);
+    logger.error('daily brief could not list its users in time', { budgetMs }, LOG_SOURCE);
     result.outOfTime = true;
     return result;
   }

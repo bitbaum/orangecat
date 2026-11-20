@@ -12,7 +12,7 @@ import { shareLine } from '@/lib/og/share-line';
 
 const CACHE = { 'cache-control': 'public, max-age=3600, s-maxage=3600' };
 
-/** The plain brand card — for drafts and missing projects. */
+/** The plain brand card — for drafts, and for a project, profile or group that does not exist. */
 export function brandOnlyCard() {
   return new ImageResponse(
     <div
@@ -35,25 +35,43 @@ export interface ProjectCardProps {
   title: string;
   description: string | null;
   coverImageUrl: string | null;
+  /** The project's own logo, when its owner uploaded one: shown whole, never cropped. */
+  logoUrl?: string | null;
   creatorName: string | null;
   /** The project's studio mark, when the fleet map knows it. */
   mark: MarkDefinition | null;
   /** True for one of the studio's own products. */
   isStudio: boolean;
+  /**
+   * Whether a backer can pay this project now (the page's own test: a wallet
+   * resolves). Only then does the card say "Back it in Bitcoin".
+   */
+  canReceive: boolean;
 }
 
 export function projectCardResponse({
   title,
   description,
   coverImageUrl,
+  logoUrl = null,
   creatorName,
   mark,
   isStudio,
+  canReceive,
 }: ProjectCardProps) {
   const line = shareLine(description);
   const titleSize = title.length > 48 ? 56 : title.length > 28 ? 68 : 84;
   const face = mark ? (
     <MarkSvg mark={mark} size={150} />
+  ) : logoUrl ? (
+    // eslint-disable-next-line @next/next/no-img-element -- Satori/ImageResponse renders plain elements only
+    <img
+      src={logoUrl}
+      alt=""
+      width={200}
+      height={200}
+      style={{ width: 200, height: 200, objectFit: 'contain' }}
+    />
   ) : coverImageUrl ? (
     // eslint-disable-next-line @next/next/no-img-element -- Satori/ImageResponse renders plain elements only
     <img
@@ -137,12 +155,14 @@ export function projectCardResponse({
         style={{
           display: 'flex',
           alignItems: 'flex-end',
-          justifyContent: 'space-between',
+          justifyContent: canReceive ? 'space-between' : 'flex-end',
         }}
       >
-        <span style={{ display: 'flex', fontSize: 26, color: OG_COLOR.textMuted }}>
-          Back it in Bitcoin — it goes straight to the project.
-        </span>
+        {canReceive && (
+          <span style={{ display: 'flex', fontSize: 26, color: OG_COLOR.textMuted }}>
+            Back it in Bitcoin — it goes straight to the project.
+          </span>
+        )}
         <BrandFooter wordmark={APP_NAME} tagline={APP_KICKER} />
       </div>
     </div>,

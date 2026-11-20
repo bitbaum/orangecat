@@ -37,7 +37,11 @@ export const STORAGE_KEYS = {
    * UI state persistence
    */
   SIDEBAR_COLLAPSED: 'sidebar_collapsed',
+  /** The talk home's lane drawn as faces only (wide screens). */
+  TALK_LANE_COLLAPSED: 'talk_lane_collapsed',
   LAST_VISITED_PATH: 'last_visited_path',
+  /** The separate app a window was launched as (useLaunchedOwnApp). */
+  LAUNCHED_OWN_APP: 'launched_own_app',
   ONBOARDING_COMPLETED: 'onboarding_completed',
   ONBOARDING_STEP: 'onboarding_step',
 
@@ -46,4 +50,11 @@ export const STORAGE_KEYS = {
    */
   CHAT_HISTORY: 'chat_history',
   CHAT_DRAFT: 'chat_draft',
+
+  /**
+   * The Studio: every work made on this device, newest first
+   */
+  STUDIO_WORKS: 'studio_works',
+  /** Saved works removed from the Studio list on this device (they stay in My things) */
+  STUDIO_HIDDEN_DOCUMENTS: 'studio_hidden_documents',
 } as const;

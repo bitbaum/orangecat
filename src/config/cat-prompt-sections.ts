@@ -119,7 +119,7 @@ export const SITUATIONAL_SECTIONS: ReadonlyArray<{ heading: string; when: RegExp
     heading: 'Setting Up for Someone Else',
     // Cyrillic on purpose: the two conversations that motivated this section
     // were in Russian ("не для меня", "для другого пользователя", "не зарегистрирован").
-    when: /my friend|my mother|my father|my sister|my brother|someone i know|on behalf|for a friend|helping someone|for another|another user|not for me|isn't registered|not registered|for her|for him|друг|подруг|для (него|неё|нее|другого|другой)|не для меня|не зарегистрирован/,
+    when: /my friend|set (this|it) up for (?!me\b|myself\b)|(from|on|under) my (own )?(account|name)|for my (wife|husband|partner|mum|mom|dad|son|daughter|colleague|client|neighbou?r)|my mother|my father|my sister|my brother|someone i know|on behalf|for a friend|helping someone|for another|another user|not for me|isn't registered|not registered|for her|for him|друг|подруг|для (него|неё|нее|другого|другой)|не для меня|не зарегистрирован/,
   },
   {
     // Situational rather than core, on purpose. A regex miss costs ONE turn of
@@ -129,6 +129,13 @@ export const SITUATIONAL_SECTIONS: ReadonlyArray<{ heading: string; when: RegExp
     // about their own things.
     heading: 'Proactive Suggestions (only when it earns the interruption)',
     when: /first-message|no-specific-request|what should i|anything new|what else|next step|my (product|service|project|cause|draft|entities)|draft|publish|catch me up|how am i doing|what can i/,
+  },
+  {
+    // A person asking for their day ("let's start my day", "wrap up my day",
+    // "plan my tomorrow", "what needs me today"). Loaded only on those turns:
+    // it shapes one kind of answer, and every other turn would pay for it.
+    heading: 'Starting, Steering and Closing Their Day',
+    when: /my day|my (morning|afternoon|evening|week)|my tomorrow|\btoday\b|\btomorrow\b|focus on|wrap up|on my plate|agenda|priorit|needs? (me|my attention)|need from me/,
   },
   {
     // The turn where the ask is judgement, not an object. Without this the

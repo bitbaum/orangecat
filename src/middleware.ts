@@ -1,12 +1,17 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
-import { requiresSignIn, ROUTES } from '@/config/routes';
+import { requiresSignIn, ROUTES, signInModeFor } from '@/config/routes';
 
 // Edge middleware route classification reads from the SAME SSOT used by
 // AppShell / MobileBottomNav / Footer / Header (src/config/routes.ts).
 // Never keep a parallel list here — they will drift. Which in-app routes need
 // a signed-in user is `requiresSignIn` / SIGN_IN_REQUIRED_PREFIXES there.
+
+/** Whether this browser has ever held a Supabase session (an `sb-*` cookie). */
+function hasHeldSession(request: NextRequest): boolean {
+  return request.cookies.getAll().some(cookie => cookie.name.startsWith('sb-'));
+}
 
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
@@ -55,8 +60,16 @@ export async function middleware(request: NextRequest) {
     searchParams.has('error_code') ||
     (hash && hash.includes('error='));
 
+  // Only a password-recovery link belongs on the reset page — with its tokens,
+  // or with the error GoTrue attaches when it has expired. Sending EVERY
+  // ?error= there put a cancelled Google sign-in (/auth/callback?error=
+  // access_denied), a failed email confirmation and /auth's own ?error= on the
+  // "Enter Your Reset Code" form, and the error itself was never shown
+  // (production, 2026-11-12). Recovery emails already return to the reset
+  // page itself; everything else reaches the page it was sent to.
   if (
-    ((hasResetTokens && isRecoveryType) || hasAuthErrors) &&
+    (hasResetTokens || hasAuthErrors) &&
+    isRecoveryType &&
     pathname !== ROUTES.AUTH_RESET_PASSWORD
   ) {
     const resetUrl = new URL(ROUTES.AUTH_RESET_PASSWORD, request.url);
@@ -90,7 +103,7 @@ export async function middleware(request: NextRequest) {
     if (!supabaseUrl || !supabaseAnonKey) {
       // Misconfigured deployment — bounce to auth rather than crash.
       const redirectUrl = new URL('/auth', request.url);
-      redirectUrl.searchParams.set('mode', 'login');
+      redirectUrl.searchParams.set('mode', signInModeFor(pathname, hasHeldSession(request)));
       redirectUrl.searchParams.set('from', returnPath);
       return NextResponse.redirect(redirectUrl);
     }
@@ -118,7 +131,7 @@ export async function middleware(request: NextRequest) {
 
     if (!user) {
       const redirectUrl = new URL('/auth', request.url);
-      redirectUrl.searchParams.set('mode', 'login');
+      redirectUrl.searchParams.set('mode', signInModeFor(pathname, hasHeldSession(request)));
       redirectUrl.searchParams.set('from', returnPath);
       return NextResponse.redirect(redirectUrl);
     }

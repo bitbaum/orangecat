@@ -15,6 +15,8 @@
  * different dimension, a new migration must recreate the column + index.
  */
 
+import { recordModelCall, vendorOfEndpoint } from '@/services/ai/usage-events';
+import { reservePlatformCall, VendorCapReached } from '@/services/ai/vendor-spend-cap';
 import { logger } from '@/utils/logger';
 
 const EMBEDDINGS_DIM = 1536;
@@ -26,6 +28,15 @@ function apiKey(): string | undefined {
 
 function baseUrl(): string {
   return (process.env.EMBEDDINGS_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, '');
+}
+
+function isLoopback(url: string): boolean {
+  try {
+    const host = new URL(url).hostname;
+    return host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]';
+  } catch {
+    return false;
+  }
 }
 
 function model(): string {
@@ -53,12 +64,36 @@ export async function embedTexts(inputs: string[]): Promise<(number[] | null)[]>
   // OpenAI rejects empty strings; send a single space placeholder, map back to null.
   const payloadInput = cleaned.map(t => (t.length > 0 ? t : ' '));
 
+  // A server on this machine is not a vendor and is not in the usage log.
+  const remote = !isLoopback(baseUrl());
+  const call = { provider: vendorOfEndpoint(baseUrl()), model: model(), byok: false };
+  const started = Date.now();
   try {
+    // A paid host is counted against its daily cap first; a self-hosted
+    // server on this machine costs nothing and is not (vendor-spend-cap).
+    if (remote) {
+      try {
+        await reservePlatformCall(key);
+      } catch (error) {
+        if (error instanceof VendorCapReached) {
+          recordModelCall({ ...call, outcome: 'refused', reason: 'vendor-cap' });
+        }
+        throw error;
+      }
+    }
     const res = await fetch(`${baseUrl()}/embeddings`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ model: model(), input: payloadInput }),
+    }).catch((error: unknown) => {
+      if (remote) {
+        recordModelCall({ ...call, outcome: 'failed' });
+      }
+      throw error;
     });
+    if (remote && !res.ok) {
+      recordModelCall({ ...call, outcome: 'failed', status: res.status });
+    }
     if (!res.ok) {
       const body = await res.text().catch(() => '');
       logger.warn(
@@ -70,7 +105,18 @@ export async function embedTexts(inputs: string[]): Promise<(number[] | null)[]>
     }
     const data = (await res.json()) as {
       data?: Array<{ index: number; embedding: number[] }>;
+      usage?: { prompt_tokens?: number };
     };
+    if (remote) {
+      // The tokens are what the vendor bills; the AI card turns them into money.
+      const tokens = data.usage?.prompt_tokens;
+      recordModelCall({
+        ...call,
+        outcome: 'served',
+        ms: Date.now() - started,
+        ...(typeof tokens === 'number' ? { inputTokens: tokens } : {}),
+      });
+    }
     const out: (number[] | null)[] = inputs.map(() => null);
     for (const row of data.data ?? []) {
       // null out the placeholder rows whose source was empty

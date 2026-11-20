@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import type { AuthFormData, AuthMode } from './useAuthForm';
 import { resetPassword, getMFAAssuranceLevel } from '@/services/supabase/auth';
 import { registrationEvents, trackEvent } from '@/lib/analytics';
@@ -6,6 +6,15 @@ import { apiErrorMessage } from '@/lib/api/errorMessage';
 import { API_ROUTES } from '@/config/api-routes';
 import { returnCookie } from '@/lib/oauth/handoff';
 import type { Session, User } from '@supabase/supabase-js';
+import {
+  describeAuthFailure,
+  validateAuthFields,
+  type AuthFailure,
+  type AuthFieldErrors,
+} from './authErrors';
+
+/** A failure the person cannot fix by retrying the same attempt. */
+class FinalAuthError extends Error {}
 
 /** What the auth store's signIn/signUp resolve to. */
 interface AuthAttempt {
@@ -43,41 +52,42 @@ export function useAuthSubmission({
 }: UseAuthSubmissionOptions) {
   const [localLoading, setLocalLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Whether "Try again" could change the outcome (authErrors.ts).
+  const [retryable, setRetryable] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<AuthFieldErrors>({});
   const [success, setSuccess] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
 
-  useEffect(() => {
-    if (localLoading) {
-      const timeout = Math.min(15000 + retryCount * 5000, 45000);
-      const timer = setTimeout(() => {
-        setLocalLoading(false);
-        setError(
-          'Authentication request timed out. This usually means environment variables are not configured properly.'
-        );
-      }, timeout);
-      return () => clearTimeout(timer);
-    }
-    return () => {};
-  }, [localLoading, retryCount]);
+  // No timer of our own: a slow sign-in is timed out by the auth service
+  // (src/services/supabase/auth/operations.ts), which also releases the
+  // store's loading flag. A second, shorter clock here showed an error while
+  // every button was still disabled, then replaced it when the real one fired.
+
+  const fail = (failure: AuthFailure) => {
+    setError(failure.message);
+    setRetryable(failure.retryable);
+  };
+
+  /** Field problems go under their fields; true when there were none. */
+  const fieldsAreValid = () => {
+    const problems = validateAuthFields(mode, formData);
+    setFieldErrors(problems);
+    return Object.keys(problems).length === 0;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLocalLoading(true);
     setError(null);
     setSuccess(null);
+    if (!fieldsAreValid()) {
+      return;
+    }
+    setLocalLoading(true);
 
     try {
-      if (!formData.email || !formData.password) {
-        throw new Error('Please fill in all required fields');
-      }
-
-      if (mode === 'register' && formData.password !== formData.confirmPassword) {
-        throw new Error('Passwords do not match');
-      }
-
       if (mode === 'register') {
         if (captchaEnabled && !captchaToken) {
-          throw new Error('Please complete the CAPTCHA verification');
+          throw new FinalAuthError('Please complete the check that you are human.');
         }
 
         if (captchaEnabled && captchaToken) {
@@ -89,7 +99,10 @@ export function useAuthSubmission({
           const captchaResult = await captchaResponse.json();
           if (!captchaResponse.ok || !captchaResult.success) {
             setCaptchaToken(null);
-            throw new Error(captchaResult?.error?.message || 'CAPTCHA verification failed');
+            throw new FinalAuthError(
+              captchaResult?.error?.message ||
+                'The check that you are human did not go through. Complete it again.'
+            );
           }
         }
       }
@@ -100,21 +113,9 @@ export function useAuthSubmission({
           : await signUp(formData.email, formData.password);
 
       if (result.error) {
-        let errorMessage = apiErrorMessage(
-          result.error,
-          'Could not sign you in. Please try again.'
-        );
-        if (errorMessage.includes('Invalid login credentials')) {
-          errorMessage = 'Invalid email or password. Please check your credentials and try again.';
-        } else if (errorMessage.includes('Email not confirmed')) {
-          errorMessage =
-            'Please check your email and click the confirmation link before signing in.';
-        } else if (errorMessage.includes('Too many requests')) {
-          errorMessage = 'Too many login attempts. Please wait a few minutes before trying again.';
-        } else if (errorMessage.includes('timeout') || errorMessage.includes('network')) {
-          errorMessage = 'Connection timeout. Please check your internet connection and try again.';
-        }
-        throw new Error(errorMessage);
+        fail(describeAuthFailure(apiErrorMessage(result.error, '')));
+        setRetryCount(prev => prev + 1);
+        return;
       }
 
       if (mode === 'register' && result.data && !result.data.session) {
@@ -142,8 +143,10 @@ export function useAuthSubmission({
         setSuccess('Login successful! Redirecting...');
       }
     } catch (err) {
-      const errorMessage = apiErrorMessage(err, 'An unexpected error occurred');
-      setError(errorMessage);
+      const message = apiErrorMessage(err, 'An unexpected error occurred');
+      fail(
+        err instanceof FinalAuthError ? { message, retryable: false } : describeAuthFailure(message)
+      );
       setRetryCount(prev => prev + 1);
     } finally {
       setLocalLoading(false);
@@ -152,14 +155,14 @@ export function useAuthSubmission({
 
   const handleForgotPassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLocalLoading(true);
     setError(null);
     setSuccess(null);
+    if (!fieldsAreValid()) {
+      return;
+    }
+    setLocalLoading(true);
 
     try {
-      if (!formData.email) {
-        throw new Error('Please enter your email address');
-      }
       const cookie = returnCookie(returnTo);
       if (cookie) {
         document.cookie = cookie;
@@ -170,8 +173,7 @@ export function useAuthSubmission({
       }
       setSuccess('Password reset email sent! Check your inbox and follow the instructions.');
     } catch (err) {
-      const errorMessage = apiErrorMessage(err, 'Failed to send password reset email');
-      setError(errorMessage);
+      fail(describeAuthFailure(apiErrorMessage(err, 'Failed to send password reset email')));
     } finally {
       setLocalLoading(false);
     }
@@ -191,6 +193,7 @@ export function useAuthSubmission({
 
   const handleClearError = () => {
     setError(null);
+    setFieldErrors({});
     setSuccess(null);
     setRetryCount(0);
   };
@@ -198,6 +201,9 @@ export function useAuthSubmission({
   return {
     localLoading,
     error,
+    retryable,
+    fieldErrors,
+    setFieldErrors,
     success,
     retryCount,
     handleSubmit,

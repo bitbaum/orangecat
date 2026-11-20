@@ -41,6 +41,7 @@ import { useDisplayCurrency } from '@/hooks/useDisplayCurrency';
 import { browserTimeZone } from '@/utils/timezone';
 import { APP_LOCALE } from '@/utils/locale';
 import type { BookingShape } from '@/domain/bookings/shape';
+import { ServiceSlotPicker } from './ServiceSlotPicker';
 
 /** Leads the note of a flexible request, so the provider reads the window as a wish. */
 export const FLEXIBLE_NOTE = 'Flexible — please suggest a time.';
@@ -158,16 +159,26 @@ export function BookEntityDialog({
         </DialogHeader>
 
         <div className="space-y-4">
-          <BookingRequestPicker
-            unit={shape.unit}
-            zone={zone}
-            locale={APP_LOCALE}
-            hours={shape.hours}
-            openWeekdays={shape.openWeekdays}
-            lengths={shape.lengths}
-            value={choice}
-            onChange={setChoice}
-          />
+          {bookableType === 'service' && shape.unit === 'hour' ? (
+            <ServiceSlotPicker
+              serviceId={bookableId}
+              shape={shape}
+              zone={zone}
+              value={choice}
+              onChange={setChoice}
+            />
+          ) : (
+            <BookingRequestPicker
+              unit={shape.unit}
+              zone={zone}
+              locale={APP_LOCALE}
+              hours={shape.hours}
+              openWeekdays={shape.openWeekdays}
+              lengths={shape.lengths}
+              value={choice}
+              onChange={setChoice}
+            />
+          )}
 
           <div>
             <label

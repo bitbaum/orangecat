@@ -17,10 +17,12 @@ import { NotificationService } from '@/lib/services/notifications';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { fromTable } from '@/lib/supabase/untyped';
 import { createApiKeyService } from '@/services/ai/api-key-service';
+import { readOwnKey } from '@/services/ai/own-key';
+import { sharedLokiOwnKeys } from '@/services/loki/shared-keys';
 import { sendAiMessage } from '@/services/ai/sendMessage';
 import { notifyOwnerViaLoki } from '@/services/loki/notify-owner';
 import { logger } from '@/utils/logger';
-import { nextRunAt, routineNotice, skipReason, type RoutineRow } from './routines-store';
+import { nextRoutineRun, routineNotice, skipReason, type RoutineRow } from './routines-store';
 
 const LOG = 'CompanionRoutines';
 /** Shown in the list and the notification: the first breath of the reply. */
@@ -56,8 +58,15 @@ export async function runDueRoutines(
   const notifications = new NotificationService(admin);
   for (const row of rows) {
     try {
-      const next = nextRunAt(now, row.time_local, row.zone);
-      const hasOwnKey = Boolean(await keys.getDecryptedKey(row.user_id, 'openrouter'));
+      const next = nextRoutineRun(now, {
+        timeLocal: row.time_local,
+        zone: row.zone,
+        everyHours: row.every_hours,
+        dueAt: row.next_run_at,
+      });
+      const hasOwnKey = (
+        await readOwnKey(keys, row.user_id, () => sharedLokiOwnKeys(admin, row.user_id))
+      ).hasByok;
       const reason = skipReason(hasOwnKey);
       if (reason) {
         await fromTable(admin, DATABASE_TABLES.COMPANION_ROUTINES)
@@ -113,7 +122,9 @@ export async function runDueRoutines(
           assistantId: row.assistant_id,
           botTitle,
           reply,
-          day: now.toISOString().slice(0, 10),
+          // One message per run: per day for a daily routine, per hour for
+          // one that repeats through the day.
+          day: now.toISOString().slice(0, row.every_hours ? 13 : 10),
         })
       );
       result.ran += 1;
@@ -125,8 +136,11 @@ export async function runDueRoutines(
   return result;
 }
 
-/** The routine's thread: the one it used before, else the bot's newest active one, else a new one. */
-async function ensureThread(admin: AnySupabaseClient, row: RoutineRow): Promise<string> {
+/** A bot's thread with its owner: the one used before, else the bot's newest active one, else a new one. */
+export async function ensureThread(
+  admin: AnySupabaseClient,
+  row: Pick<RoutineRow, 'conversation_id' | 'assistant_id' | 'user_id'>
+): Promise<string> {
   if (row.conversation_id) {
     return row.conversation_id;
   }

@@ -17,19 +17,22 @@ import { generateEntityJsonLd, JsonLdScript } from '@/lib/seo/structured-data';
 import EntityShare from '@/components/sharing/EntityShare';
 import PublicEntityOwnerCard from '@/components/public/PublicEntityOwnerCard';
 import PublicEntityHero from '@/components/public/PublicEntityHero';
+import { entityCoverImages } from '@/lib/entities/cover';
 import { PublicEntityPaymentSection } from '@/components/payment';
 import { resolveSellerReceiveInfo, type SellerReceiveInfo } from '@/domain/payments';
-import { getSharedWalletUsage, type SharedWalletUsage } from '@/domain/wallets/walletUsage';
-import { convertToBtcOrNull } from '@/services/currency/rates.server';
-import { type CurrencyCode } from '@/config/currencies';
+import { resolveContributionBoundsBtc } from '@/domain/payments/contributionTerms';
+import type { ContributionBoundsBtc } from '@/config/contribution-terms';
 import { fetchEntityOwner } from '@/lib/entities/fetchEntityOwner';
+import { inquiryHref } from '@/features/messaging/lib/draft';
 import { fetchProfileListingCounts } from '@/services/profile/listingCounts';
 import { type WalletVisibility } from '@/config/wallet-visibility';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { ROUTES } from '@/config/routes';
+import { grantsToAnAccount } from '@/config/account-bound-products';
 import { SITE_URL } from '@/config/brand';
-import { Breadcrumb } from '@/components/ui/Breadcrumb';
+import { Breadcrumb, PUBLIC_BREADCRUMB_ROOT } from '@/components/ui/Breadcrumb';
 import { PublicEntityOwnerBar } from './PublicEntityOwnerBar';
+import MadeWithChip from './MadeWithChip';
 import {
   THEME_CLASSES,
   PAGE_SURFACE_CLASSES,
@@ -145,8 +148,7 @@ export default async function PublicEntityDetailPage({
   const price = config.getPrice?.(entity) ?? null;
   const priceAmount = price && price.amount > 0 ? price.amount : undefined;
   let sellerReceive: SellerReceiveInfo | null = null;
-  let sharedWalletUsage: SharedWalletUsage | null = null;
-  let priceAmountBtc: number | undefined;
+  let contributionBounds: ContributionBoundsBtc | null = null;
   const hasPaymentSurface =
     (config.showPaymentSection !== false || meta.canReceiveSupport) &&
     config.paymentSectionFor?.(entity) !== false;
@@ -155,18 +157,14 @@ export default async function PublicEntityDetailPage({
     : (entity.status as string | null);
   if (hasPaymentSurface) {
     sellerReceive = await resolveSellerReceiveInfo(config.entityType, id);
-    // Address-reuse disclosure — only worth resolving when an address will
-    // actually be shown (NWC reveals no static address to link).
-    if (sellerReceive?.address) {
-      sharedWalletUsage = await getSharedWalletUsage(supabase, config.entityType, id);
-    }
-    if (priceAmount !== undefined && price) {
-      priceAmountBtc =
-        (price.currency || 'BTC') === 'BTC'
-          ? priceAmount
-          : ((await convertToBtcOrNull(priceAmount, price.currency as CurrencyCode)) ?? undefined);
-    }
+    // An investment's stated minimum and maximum bound what its card takes.
+    // No rate → no bounds here; the server still refuses rather than guess.
+    contributionBounds = await resolveContributionBoundsBtc(config.entityType, entity).catch(
+      () => null
+    );
   }
+  const showPayment =
+    hasPaymentSurface && (isOwner || !!sellerReceive || !config.paymentNeedsWallet);
 
   const jsonLd = generateEntityJsonLd({
     type: config.entityType,
@@ -177,6 +175,12 @@ export default async function PublicEntityDetailPage({
   });
 
   const viewRoute = config.getViewRoute ? config.getViewRoute(id) : `${meta.publicBasePath}/${id}`;
+  // A visitor's message to the owner about this listing — what a loan's
+  // "Contact lister" opens. None for the owner, or an owner with no account.
+  const contactHref =
+    !isOwner && owner?.user_id
+      ? inquiryHref(owner.user_id, { title: entity.title, path: viewRoute })
+      : null;
 
   return (
     <>
@@ -197,6 +201,7 @@ export default async function PublicEntityDetailPage({
         <div className="bg-surface-base border-b border-default">
           <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
             <Breadcrumb
+              root={PUBLIC_BREADCRUMB_ROOT}
               items={[{ label: meta.namePlural, href: meta.publicBasePath || ROUTES.DISCOVER }]}
               className="mb-4"
             />
@@ -226,6 +231,7 @@ export default async function PublicEntityDetailPage({
                       </Badge>
                     )}
                     {config.renderHeaderExtra?.(entity)}
+                    <MadeWithChip entityType={config.entityType} entityId={id} />
                   </div>
                 </div>
               </div>
@@ -234,7 +240,8 @@ export default async function PublicEntityDetailPage({
         </div>
 
         {(() => {
-          const coverImages = config.getCoverImages?.(entity) ?? [];
+          const coverImages =
+            config.getCoverImages?.(entity) ?? entityCoverImages(config.entityType, entity);
           return coverImages.length > 0 ? (
             <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
               <PublicEntityHero images={coverImages} title={entity.title} />
@@ -250,7 +257,7 @@ export default async function PublicEntityDetailPage({
                 <Card>
                   <CardHeader>
                     <CardTitle className="text-lg">
-                      {config.descriptionTitle || 'Description'}
+                      {config.descriptionTitle || `About this ${meta.name.toLowerCase()}`}
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
@@ -299,22 +306,26 @@ export default async function PublicEntityDetailPage({
                 />
               )}
 
-              {config.renderSidebarExtra?.(entity)}
+              {config.renderSidebarExtra?.(entity, isOwner, !!user, contactHref)}
 
-              {hasPaymentSurface && (
+              {showPayment && (
                 <div id="pay">
                   <PublicEntityPaymentSection
                     entityType={config.entityType}
                     entityId={id}
                     entityTitle={entity.title}
+                    recipientName={owner?.name ?? owner?.username ?? null}
                     priceAmount={priceAmount}
                     priceCurrency={price?.currency}
                     sellerProfileId={owner?.id ?? null}
                     sellerUserId={owner?.user_id ?? null}
                     sellerReceive={sellerReceive}
-                    sharedWalletUsage={sharedWalletUsage}
-                    priceAmountBtc={priceAmountBtc}
+                    contributionBounds={contributionBounds}
                     signInRedirect={viewRoute}
+                    purchaseNeedsAccount={
+                      config.entityType === 'product' && grantsToAnAccount(entity.tags)
+                    }
+                    supportTitle={config.supportTitle?.(entity)}
                   />
                 </div>
               )}
@@ -325,7 +336,15 @@ export default async function PublicEntityDetailPage({
         {/* Mobile sticky bottom CTA — keeps the primary action one tap
             away from any scroll position. Hidden on >=md where the
             sidebar payment section is naturally visible. */}
-        {!isOwner && <MobileStickyCTA config={config} entity={entity} payable={!!sellerReceive} />}
+        {!isOwner && (
+          <MobileStickyCTA
+            config={config}
+            entity={entity}
+            payable={!!sellerReceive}
+            isSignedIn={!!user}
+            contactHref={contactHref}
+          />
+        )}
       </div>
     </>
   );

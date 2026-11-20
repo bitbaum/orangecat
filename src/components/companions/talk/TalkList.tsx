@@ -4,16 +4,23 @@
  * The list: every chat the person can open, one anatomy per row — a face,
  * the name with its job, the last line, when — newest first, with a search
  * box and one "+" that offers New companion · New group chat.
+ *
+ * One lane: the open Cat's own chats sit under its row (CatChatList), not in
+ * a second list beside this one. On a wide screen the lane folds to faces
+ * only, so the conversation gets the room; the face is enough to find a bot.
  */
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { Plus, Search } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
+import type { ChatListState } from '@bitbaum/chatkit/react';
 import { CAT_AGENT } from '@/config/cat-hub';
 import { COMPANION_COPY } from '@/config/companions';
 import { ROUTES } from '@/config/routes';
+import { CatChatList } from './CatChatList';
 import { Face, GroupFaces } from './CompanionFace';
 import { matchesQuery, nameWithJob, whenLabel } from './format';
+import { NewMenu } from './NewMenu';
 import type { TalkHomeData, TalkTarget } from './types';
 import { sameTarget } from './types';
 
@@ -25,7 +32,7 @@ interface Row {
   job: string | null;
   preview: string | null;
   at: string | null;
-  face: React.ReactNode;
+  face: (size: number) => React.ReactNode;
   /** Stays at the top whatever was said last: the one bot that can act here. */
   pinned?: boolean;
 }
@@ -43,7 +50,7 @@ export function rowsFor(home: TalkHomeData, fleetPreviews: Record<string, string
       job: COMPANION_COPY.talk.cat.job,
       preview: COMPANION_COPY.talk.cat.preview,
       at: null,
-      face: <Face name={CAT_AGENT.name} avatarUrl={CAT_MARK} />,
+      face: size => <Face name={CAT_AGENT.name} avatarUrl={CAT_MARK} size={size} />,
       pinned: true,
     },
   ];
@@ -56,7 +63,7 @@ export function rowsFor(home: TalkHomeData, fleetPreviews: Record<string, string
       job: c.description,
       preview: c.preview,
       at: c.lastAt,
-      face: <Face name={c.title} avatarUrl={c.avatarUrl} />,
+      face: size => <Face name={c.title} avatarUrl={c.avatarUrl} size={size} />,
     });
   }
   for (const r of home.rooms) {
@@ -68,7 +75,7 @@ export function rowsFor(home: TalkHomeData, fleetPreviews: Record<string, string
       job: null,
       preview: r.preview ?? COMPANION_COPY.talk.groupLine(r.members.length),
       at: r.lastMessageAt ?? r.createdAt,
-      face: <GroupFaces members={r.members} />,
+      face: size => <GroupFaces members={r.members} avatarUrl={r.avatarUrl} size={size} />,
     });
   }
   for (const b of home.fleet.bots) {
@@ -80,7 +87,7 @@ export function rowsFor(home: TalkHomeData, fleetPreviews: Record<string, string
       job: b.job,
       preview: fleetPreviews[b.slug] ?? null,
       at: null,
-      face: <Face name={b.name} avatarUrl={b.mark} />,
+      face: size => <Face name={b.name} avatarUrl={b.mark} size={size} />,
     });
   }
   return rows.sort((a, b) => {
@@ -94,69 +101,124 @@ export function rowsFor(home: TalkHomeData, fleetPreviews: Record<string, string
   });
 }
 
-export function TalkList({
-  home,
-  open,
-  fleetPreviews,
-  onNewCompanion,
-  onNewRoom,
-}: {
+interface TalkListProps {
   home: TalkHomeData | null;
   open: TalkTarget;
   fleetPreviews: Record<string, string | null>;
   onNewCompanion: () => void;
   onNewRoom: () => void;
-}) {
-  const [query, setQuery] = useState('');
-  const [menu, setMenu] = useState(false);
-  const copy = COMPANION_COPY.talk;
+  /** The open Cat's chats, when the lane draws them (wide screens). */
+  catChats?: ChatListState | null;
+  onOpenCatChat?: (id: string) => void;
+  onNewCatChat?: () => void;
+  /** Faces only. */
+  collapsed?: boolean;
+  /** Offered on wide screens only; absent = no fold button. */
+  onToggleCollapsed?: () => void;
+}
+
+export function TalkList(props: TalkListProps) {
+  const { home, fleetPreviews } = props;
   const rows = useMemo(() => (home ? rowsFor(home, fleetPreviews) : []), [home, fleetPreviews]);
-  const shown = rows.filter(r => matchesQuery(`${r.title} ${r.job ?? ''}`, query));
+  return props.collapsed ? (
+    <FaceRail {...props} rows={rows} />
+  ) : (
+    <FullList {...props} rows={rows} />
+  );
+}
+
+const FOLD =
+  'flex h-11 w-11 items-center justify-center rounded-full text-fg-secondary hover:bg-surface-hover hover:text-fg-primary';
+
+/** Faces only: one column of faces, the open one ringed, the name on hover. */
+function FaceRail({
+  open,
+  rows,
+  onNewCompanion,
+  onNewRoom,
+  onToggleCollapsed,
+}: TalkListProps & { rows: Row[] }) {
+  const copy = COMPANION_COPY.talk;
+  return (
+    <nav aria-label={copy.title} className="flex h-full min-h-0 flex-col items-center">
+      <div className="flex flex-col items-center gap-1 pb-2 pt-3">
+        {onToggleCollapsed && (
+          <button
+            type="button"
+            onClick={onToggleCollapsed}
+            aria-label={copy.lane.expand}
+            title={copy.lane.expand}
+            className={FOLD}
+          >
+            <PanelLeftOpen className="h-5 w-5" aria-hidden="true" />
+          </button>
+        )}
+        <NewMenu onNewCompanion={onNewCompanion} onNewRoom={onNewRoom} />
+      </div>
+      <ul className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto py-1">
+        {rows.map(row => {
+          const active = sameTarget(open, row.target);
+          return (
+            <li key={row.key}>
+              <Link
+                href={row.href}
+                aria-label={row.title}
+                title={row.title}
+                aria-current={active ? 'page' : undefined}
+                className={`flex h-12 w-12 items-center justify-center rounded-2xl ${
+                  active ? 'bg-surface-raised ring-2 ring-fg-primary' : 'hover:bg-surface-hover'
+                }`}
+              >
+                {row.face(40)}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+function FullList({
+  home,
+  open,
+  rows,
+  onNewCompanion,
+  onNewRoom,
+  catChats,
+  onOpenCatChat,
+  onNewCatChat,
+  onToggleCollapsed,
+}: TalkListProps & { rows: Row[] }) {
+  const [query, setQuery] = useState('');
+  const copy = COMPANION_COPY.talk;
+  const catOpen = open?.kind === 'cat';
+  const showCatChats = catOpen && !!catChats && !!onOpenCatChat && !!onNewCatChat;
+  // The Cat stays when its chats match, though its name does not.
+  const shown = rows.filter(
+    r =>
+      matchesQuery(`${r.title} ${r.job ?? ''}`, query) ||
+      (r.key === 'cat' &&
+        showCatChats &&
+        catChats.conversations.some(c => matchesQuery(c.title, query)))
+  );
 
   return (
     <nav aria-label={copy.title} className="flex h-full min-h-0 flex-col">
-      <div className="flex items-center justify-between px-4 pb-2 pt-3">
-        <h1 className="text-xl font-semibold text-fg-primary">{copy.title}</h1>
-        <div className="relative">
+      <div className="flex items-center gap-1 px-4 pb-2 pt-3">
+        <h1 className="mb-0 min-w-0 flex-1 text-xl font-semibold text-fg-primary">{copy.title}</h1>
+        {onToggleCollapsed && (
           <button
             type="button"
-            aria-label={copy.newCompanion}
-            aria-expanded={menu}
-            onClick={() => setMenu(v => !v)}
-            className="flex h-11 w-11 items-center justify-center rounded-full bg-surface-raised text-fg-primary hover:bg-surface-hover"
+            onClick={onToggleCollapsed}
+            aria-label={copy.lane.collapse}
+            title={copy.lane.collapse}
+            className={FOLD}
           >
-            <Plus className="h-5 w-5" />
+            <PanelLeftClose className="h-5 w-5" aria-hidden="true" />
           </button>
-          {menu && (
-            <div
-              role="menu"
-              className="absolute right-0 top-12 z-20 w-56 overflow-hidden rounded-2xl border border-subtle bg-surface-base shadow-lg"
-            >
-              <button
-                type="button"
-                role="menuitem"
-                className="block w-full px-4 py-3 text-left text-base text-fg-primary hover:bg-surface-hover"
-                onClick={() => {
-                  setMenu(false);
-                  onNewCompanion();
-                }}
-              >
-                {copy.newCompanion}
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                className="block w-full px-4 py-3 text-left text-base text-fg-primary hover:bg-surface-hover"
-                onClick={() => {
-                  setMenu(false);
-                  onNewRoom();
-                }}
-              >
-                {copy.newGroup}
-              </button>
-            </div>
-          )}
-        </div>
+        )}
+        <NewMenu onNewCompanion={onNewCompanion} onNewRoom={onNewRoom} />
       </div>
 
       <ul className="min-h-0 flex-1 overflow-y-auto px-2">
@@ -177,7 +239,7 @@ export function TalkList({
                   active ? 'bg-surface-raised' : 'hover:bg-surface-hover'
                 }`}
               >
-                {row.face}
+                {row.face(48)}
                 <span className="min-w-0 flex-1">
                   <span className="flex items-baseline gap-2">
                     <span className="min-w-0 flex-1 truncate text-base font-medium text-fg-primary">
@@ -190,6 +252,14 @@ export function TalkList({
                   </span>
                 </span>
               </Link>
+              {row.key === 'cat' && showCatChats && (
+                <CatChatList
+                  list={catChats}
+                  query={query}
+                  onOpen={onOpenCatChat}
+                  onNew={onNewCatChat}
+                />
+              )}
             </li>
           );
         })}

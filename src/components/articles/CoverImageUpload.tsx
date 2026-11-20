@@ -131,7 +131,7 @@ export default function CoverImageUpload({
         className={cn(
           'flex w-full flex-col items-center justify-center gap-2 rounded-md border border-dashed px-4 py-8 text-center transition-colors',
           dragging
-            ? 'border-accent-warm bg-accent-warm/5'
+            ? 'border-fg-primary bg-surface-raised'
             : 'border-default hover:bg-surface-raised/40',
           (disabled || uploading) && 'cursor-not-allowed opacity-60'
         )}
@@ -161,7 +161,7 @@ export default function CoverImageUpload({
             type="button"
             onClick={onSuggest}
             disabled={disabled}
-            className="inline-flex items-center gap-1 text-xs font-medium text-accent-warm hover:text-accent-warm-hover disabled:opacity-50"
+            className="inline-flex items-center gap-1 text-xs font-medium text-fg-primary underline underline-offset-4 hover:text-fg-secondary disabled:opacity-50"
           >
             <Sparkles className="h-3.5 w-3.5" /> Generate or find with AI
           </button>

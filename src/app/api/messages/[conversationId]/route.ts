@@ -8,9 +8,12 @@
  * @/features/messaging/api-helpers.server.
  */
 
+import { after } from 'next/server';
 import { withAuth, type AuthenticatedRequest } from '@/lib/api/withAuth';
-import { z } from 'zod';
-import { PAGINATION, VALIDATION, MESSAGE_TYPES } from '@/features/messaging/lib';
+import { workshopSpeaker } from '@/domain/identities/workshop-speaker';
+import { answerAfterSend } from '@/features/messaging/server/bot-answer';
+import { PAGINATION } from '@/features/messaging/lib';
+import { sendMessageSchema } from '@/features/messaging/lib/send-message-schema';
 import { rateLimitAction, rateLimitHeaders, retryAfterSeconds } from '@/lib/rate-limit';
 import {
   loadConversationMessages,
@@ -22,23 +25,18 @@ import {
   apiNotFound,
   apiForbidden,
   apiValidationError,
+  handleValidationError,
   apiRateLimited,
   handleApiError,
 } from '@/lib/api/standardResponse';
 import { logger } from '@/utils/logger';
 import { validateUUID, getValidationError } from '@/lib/api/validation';
 
-const sendMessageSchema = z.object({
-  content: z.string().min(VALIDATION.MESSAGE_MIN_LENGTH).max(VALIDATION.MESSAGE_MAX_LENGTH),
-  messageType: z
-    .enum([MESSAGE_TYPES.TEXT, MESSAGE_TYPES.IMAGE, MESSAGE_TYPES.FILE, MESSAGE_TYPES.SYSTEM])
-    .default(MESSAGE_TYPES.TEXT),
-  metadata: z.record(z.string(), z.unknown()).optional(),
-  /** Echoed back on the stored row so the client retires its optimistic bubble
-   *  rather than rendering a duplicate — see features/messaging/lib/threadkit-adapter. */
-  clientId: z.string().min(1).max(128).optional(),
-  senderActorId: z.string().guid().optional(),
-});
+const SEND_REFUSALS = {
+  attachments_not_uploaded: 'A file has not finished uploading. Try again in a moment.',
+  attachments_invalid: 'These files cannot be sent with this message.',
+  payment_request_invalid: 'That payment request cannot be sent in this conversation.',
+} as const;
 
 /** GET - Fetch messages for a conversation with cursor-based pagination */
 export const GET = withAuth(
@@ -110,36 +108,42 @@ export const POST = withAuth(
         );
         return response;
       }
-
-      const body = await req.json();
-      const validation = sendMessageSchema.safeParse(body);
+      const validation = sendMessageSchema.safeParse(await req.json());
       if (!validation.success) {
-        return apiValidationError('Invalid request data', {
-          fields: validation.error.issues.map(i => ({
-            field: i.path.join('.'),
-            message: i.message,
-          })),
-        });
+        return handleValidationError(validation.error);
       }
 
-      const { content, messageType, metadata, clientId, senderActorId } = validation.data;
+      const { content, speakAs, ...rest } = validation.data;
+      const speaker = await workshopSpeaker(req, conversationId, speakAs);
+      if (speaker === false) {
+        return apiForbidden('You can speak as that name only in your Workshop');
+      }
       const result = await postConversationMessage(conversationId, user.id, {
-        content,
-        messageType,
-        // Server-owned key, applied last so a caller cannot displace it.
-        metadata: clientId ? { ...(metadata ?? {}), client_id: clientId } : metadata,
-        senderActorId,
+        content: content.trim(),
+        ...rest,
+        speakerId: speaker,
       });
       if (!result.ok) {
-        return apiForbidden('Not a participant in this conversation');
+        return result.code === 'forbidden'
+          ? apiForbidden('Not a participant in this conversation')
+          : apiValidationError(SEND_REFUSALS[result.code]);
       }
-      return apiCreated({ id: result.id }, { headers: rateLimitHeaders(rateLimitResult) });
-    } catch (error) {
-      logger.error(
-        'Messages POST error',
-        { error, conversationId, userId: req.user.id },
-        'Messages'
+      // A message to a bot, or naming one in a group, is owed an answer (ADR-0015 D3).
+      after(() =>
+        answerAfterSend(
+          conversationId,
+          speaker ?? user.id,
+          content.trim(),
+          result.id,
+          result.called
+        )
       );
+      return apiCreated(
+        { id: result.id, attachments: result.attachments },
+        { headers: rateLimitHeaders(rateLimitResult) }
+      );
+    } catch (error) {
+      logger.error('Messages POST error', { error, conversationId }, 'Messages');
       return handleApiError(error);
     }
   }

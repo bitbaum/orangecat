@@ -71,7 +71,7 @@ export default function MissingWalletBanner({
           <div className="flex flex-wrap items-center gap-3">
             <Button
               href={ROUTES.PROJECTS.EDIT(projectId)}
-              className="bg-bitcoinOrange hover:bg-bitcoinOrange/90 text-white"
+              className="bg-bitcoinOrange hover:bg-bitcoinOrange/90 text-on-accent"
             >
               <Wallet className="w-4 h-4 mr-2" />
               Add Wallet Address
@@ -81,7 +81,7 @@ export default function MissingWalletBanner({
               href={ROUTES.WALLETS.LIST}
               target="_blank"
               variant="outline"
-              className="border-bitcoinOrange/40 text-bitcoinOrange hover:bg-bitcoinOrange/5"
+              className="border-bitcoinOrange/40 text-bitcoin-text hover:bg-bitcoinOrange/5"
             >
               <ExternalLink className="w-4 h-4 mr-2" />
               Get a Wallet First

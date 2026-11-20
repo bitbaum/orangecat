@@ -3,6 +3,11 @@ import { logger } from '@/utils/logger';
 import type { Conversation, Message, Pagination, Participant } from '../types';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { STATUS } from '@/config/database-constants';
+import { isCatUsername } from '@/config/cat-identity';
+import { attachmentsOfMessages } from './attachments';
+import { hiddenAmong } from './receipts';
+import { seatPricesFor, seatsOfAccounts } from './bot-seats';
+import { paymentRequestIdOf, paymentRequestsById, reactionsOfMessages, replyOf } from './extras';
 import {
   assertMember,
   getServerUser,
@@ -94,7 +99,9 @@ export async function fetchUserConversations(
     // Fetch participants separately - simplified query without profile join for now
     const { data: allParticipants, error: participantsError } = await admin
       .from(DATABASE_TABLES.CONVERSATION_PARTICIPANTS)
-      .select('conversation_id, user_id, role, joined_at, last_read_at, is_active')
+      .select(
+        'conversation_id, user_id, role, joined_at, last_read_at, last_delivered_at, is_active, pinned_at, muted'
+      )
       .in('conversation_id', conversationIds);
 
     if (participantsError) {
@@ -119,6 +126,9 @@ export async function fetchUserConversations(
         .in('id', userIds);
       profilesMap = new Map((profiles || []).map(p => [p.id, p]));
     }
+    // A bot's seat is an account like any other; this is what says it is one.
+    const seats = await seatsOfAccounts(admin, userIds);
+    const prices = await seatPricesFor(admin, user.id, seats);
 
     // Group participants by conversation
     const participantsByConv = new Map<string, Participant[]>();
@@ -136,16 +146,41 @@ export async function fetchUserConversations(
         role: p.role,
         joined_at: p.joined_at,
         last_read_at: p.last_read_at || '',
+        last_delivered_at: p.last_delivered_at || null,
         is_active: p.is_active,
+        is_agent: isCatUsername(profile?.username) || seats.has(p.user_id),
+        ...(prices.has(p.user_id) ? { agent_price_btc: prices.get(p.user_id) } : {}),
       });
       participantsByConv.set(p.conversation_id, list);
+    }
+
+    const unreadByConv = await countUnread(
+      admin,
+      user.id,
+      conversations as ConversationsRow[],
+      (allParticipants || []) as ConversationParticipantsRow[]
+    );
+
+    // The viewer's own pin and mute: theirs alone, never shown to the others.
+    const mine = new Map<string, { pinned: boolean; muted: boolean }>();
+    for (const p of (allParticipants || []) as Array<{
+      conversation_id: string;
+      user_id: string;
+      pinned_at: string | null;
+      muted: boolean | null;
+    }>) {
+      if (p.user_id === user.id) {
+        mine.set(p.conversation_id, { pinned: Boolean(p.pinned_at), muted: Boolean(p.muted) });
+      }
     }
 
     // Build full conversation objects with all required fields
     return (conversations as ConversationsRow[]).map(c => ({
       ...c,
+      pinned: mine.get(c.id)?.pinned ?? false,
+      muted: mine.get(c.id)?.muted ?? false,
       participants: participantsByConv.get(c.id) || [],
-      unread_count: 0, // Could calculate but keeping simple for now
+      unread_count: unreadByConv.get(c.id) ?? 0,
       last_message_preview: c.last_message_preview || null,
       last_message_sender_id: c.last_message_sender_id || null,
       last_message_at: c.last_message_at || null,
@@ -183,6 +218,7 @@ export async function fetchConversationSummary(conversationId: string): Promise<
       role,
       joined_at,
       last_read_at,
+      last_delivered_at,
       is_active,
       profiles:user_id (
         id,
@@ -194,6 +230,11 @@ export async function fetchConversationSummary(conversationId: string): Promise<
     )
     .eq('conversation_id', conversationId);
 
+  const seats = await seatsOfAccounts(
+    admin,
+    (participants || []).map(p => p.user_id)
+  );
+  const prices = await seatPricesFor(admin, user.id, seats);
   const formattedParticipants = (participants || []).map(p => ({
     user_id: p.user_id,
     username: p.profiles?.username || '',
@@ -202,7 +243,10 @@ export async function fetchConversationSummary(conversationId: string): Promise<
     role: p.role,
     joined_at: p.joined_at,
     last_read_at: p.last_read_at,
+    last_delivered_at: p.last_delivered_at ?? null,
     is_active: p.is_active,
+    is_agent: isCatUsername(p.profiles?.username) || seats.has(p.user_id),
+    ...(prices.has(p.user_id) ? { agent_price_btc: prices.get(p.user_id) } : {}),
   }));
 
   return {
@@ -246,7 +290,8 @@ export async function fetchMessages(
       { count: 'exact' }
     )
     .eq('conversation_id', conversationId)
-    .eq('is_deleted', false)
+    // Deleted for everyone stays, as a marker with no words (the delete
+    // erased them); deleted for the viewer only is left out below.
     .order('created_at', { ascending: false })
     .limit(limit + 1);
 
@@ -273,6 +318,21 @@ export async function fetchMessages(
   });
 
   const userLastReadAt = participantReadTimes.get(user.id) || null;
+  const messageIds = (data || []).map(m => m.id);
+  const metadataOf = (m: { metadata: unknown }) =>
+    (m.metadata ?? null) as Record<string, unknown> | null;
+  const [seats, attachments, reactions, paymentRequests] = await Promise.all([
+    seatsOfAccounts(
+      admin,
+      (data || []).map(m => m.sender_id)
+    ),
+    attachmentsOfMessages(admin, messageIds),
+    reactionsOfMessages(admin, messageIds),
+    paymentRequestsById(
+      admin,
+      (data || []).map(m => paymentRequestIdOf(metadataOf(m))).filter((id): id is string => !!id)
+    ),
+  ]);
 
   // Transform to expected format
   const messages = (data || []).map(m => {
@@ -329,7 +389,14 @@ export async function fetchMessages(
         username: m.profiles?.username || '',
         name: m.profiles?.name || '',
         avatar_url: m.profiles?.avatar_url || null,
+        // An agent's message is never drawn as a person's: the Cat by its
+        // reserved handle (config/usernames.ts), a bot by its seat.
+        is_agent: isCatUsername(m.profiles?.username) || seats.has(m.sender_id),
       },
+      attachments: attachments.get(m.id) ?? [],
+      reply_to: replyOf(metadataOf(m)),
+      reactions: reactions.get(m.id) ?? [],
+      payment_request: paymentRequests.get(paymentRequestIdOf(metadataOf(m)) ?? '') ?? null,
       is_read: isRead,
       is_delivered: isDelivered,
       status: status,
@@ -338,7 +405,81 @@ export async function fetchMessages(
 
   const hasMore = messages.length > limit;
   const slice = hasMore ? messages.slice(0, limit) : messages;
-  const sorted = slice.reverse() as Message[];
-  const nextCursor = hasMore && sorted.length > 0 ? sorted[0].created_at : null;
+  const page = slice.reverse() as Message[];
+  // The cursor is the oldest row read, hidden or not, so a page of messages
+  // the viewer deleted for themselves never ends the history early.
+  const nextCursor = hasMore && page.length > 0 ? page[0].created_at : null;
+  const hidden = await hiddenAmong(
+    admin,
+    user.id,
+    page.map(m => m.id)
+  );
+  const sorted = page.filter(m => !hidden.has(m.id));
   return { messages: sorted, pagination: { hasMore, nextCursor, count: count || sorted.length } };
+}
+
+/**
+ * Unread messages per conversation, for the list: what somebody else wrote
+ * after the viewer's read mark.
+ *
+ * One query for all of them, and only for conversations whose newest message
+ * is newer than the mark — a list of thirty conversations that are all read
+ * costs nothing. The count is capped by the rows fetched, which is enough for
+ * a badge ("99+").
+ */
+const UNREAD_SCAN_LIMIT = 1000;
+
+async function countUnread(
+  admin: ReturnType<typeof createAdminClient>,
+  userId: string,
+  conversations: ConversationsRow[],
+  participants: ConversationParticipantsRow[]
+): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+  const marks = new Map<string, string>();
+  for (const p of participants) {
+    if (p.user_id === userId && p.conversation_id) {
+      marks.set(p.conversation_id, p.last_read_at || '');
+    }
+  }
+  const behind = conversations.filter(c => {
+    const mark = marks.get(c.id);
+    return (
+      c.last_message_at &&
+      c.last_message_sender_id !== userId &&
+      (!mark || new Date(c.last_message_at) > new Date(mark))
+    );
+  });
+  if (behind.length === 0) {
+    return counts;
+  }
+  const oldestMark = behind
+    .map(c => marks.get(c.id) || '')
+    .reduce((oldest, mark) => (mark < oldest ? mark : oldest));
+  let query = admin
+    .from(DATABASE_TABLES.MESSAGES)
+    .select('conversation_id, created_at')
+    .in(
+      'conversation_id',
+      behind.map(c => c.id)
+    )
+    .neq('sender_id', userId)
+    .eq('is_deleted', false)
+    .order('created_at', { ascending: false })
+    .limit(UNREAD_SCAN_LIMIT);
+  if (oldestMark) {
+    query = query.gt('created_at', oldestMark);
+  }
+  const { data, error } = await query;
+  if (error) {
+    logger.warn('Could not count unread messages', { error: error.message });
+    return counts;
+  }
+  for (const row of data ?? []) {
+    const mark = marks.get(row.conversation_id);
+    if (!mark || new Date(row.created_at) > new Date(mark)) {
+      counts.set(row.conversation_id, (counts.get(row.conversation_id) ?? 0) + 1);
+    }
+  }
+  return counts;
 }

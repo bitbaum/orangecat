@@ -8,6 +8,7 @@
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 
 import { DATABASE_TABLES } from '@/config/database-tables';
+import { isServiceSlotTaken } from '@/services/scheduling/service-slots';
 import { STATUS } from '@/config/database-constants';
 import { logger } from '@/utils/logger';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
@@ -17,6 +18,8 @@ import { convertToBtcOrNull } from '@/services/currency/rates.server';
 import type { CurrencyCode } from '@/config/currencies';
 import { APP_LOCALE } from '@/utils/locale';
 import { getActorStewardUserId } from '@/domain/profileClaims/stewardship';
+import { getUserActorIds } from '@/domain/actors';
+import { getAdminClient } from '@/lib/supabase/admin';
 import { fetchStewardedProviderBookings } from './stewardBookings';
 
 // Types
@@ -159,17 +162,15 @@ class BookingService {
     const durationMinutes =
       input.bookable_type === 'service' ? ((row.duration_minutes as number | null) ?? null) : null;
 
-    // Resolve customer actor (first one — most users have exactly one)
-    const { data: actors } = await this.supabase
-      .from(DATABASE_TABLES.ACTORS)
-      .select('id')
-      .eq('user_id', customerUserId)
-      .limit(1);
-    const customerActorId = actors?.[0]?.id;
+    // The customer books as their primary actor (oldest wins, the one rule).
+    // "Your own listing" is checked against EVERY actor the person holds: an
+    // unordered limit(1) could pick a duplicate and let them book themselves.
+    const customerActorIds = await getUserActorIds(this.supabase, customerUserId);
+    const customerActorId = customerActorIds[0];
     if (!customerActorId) {
       return { success: false, error: 'No actor found for customer' };
     }
-    if (customerActorId === providerActorId) {
+    if (customerActorIds.includes(providerActorId)) {
       return { success: false, error: 'Cannot book your own listing' };
     }
 
@@ -184,7 +185,14 @@ class BookingService {
       return { success: false, error: 'Time slot is already booked' };
     }
 
-    const { data: booking, error: insertErr } = await this.supabase
+    // Nor on top of anything else in the provider's calendar (service-slots.ts).
+    if (await isServiceSlotTaken(input, providerActorId)) {
+      return { success: false, error: 'That time is no longer free. Pick another.' };
+    }
+
+    // Written by the server: the provider and the price were derived above,
+    // and clients may not insert bookings (migration 20261114104100).
+    const { data: booking, error: insertErr } = await (getAdminClient() as AnySupabaseClient)
       .from(DATABASE_TABLES.BOOKINGS)
       .insert({
         bookable_type: input.bookable_type,
@@ -281,7 +289,8 @@ class BookingService {
       case STATUS.BOOKINGS.CONFIRMED:
         userId = booking.customer_user_id;
         title = 'Booking confirmed';
-        message = `Your ${booking.bookable_type} booking starting ${startLocal} was confirmed.`;
+        // Booked first, paid on acceptance: this is the moment the payment is asked for.
+        message = `Your ${booking.bookable_type} booking starting ${startLocal} was confirmed.${Number(booking.price_btc) > 0 ? ' You can pay for it now.' : ''}`;
         break;
       case STATUS.BOOKINGS.REJECTED:
         userId = booking.customer_user_id;
@@ -318,7 +327,7 @@ class BookingService {
       },
       sourceEntityType: booking.bookable_type,
       sourceEntityId: booking.bookable_id,
-      actionUrl: ROUTES.DASHBOARD.BOOKINGS,
+      actionUrl: ROUTES.DASHBOARD.BOOKINGS_VIEW(booking.id),
     });
   }
 

@@ -140,6 +140,26 @@ budget a person has chosen to spend (their own key, or paid credits) before
 they are a feature; the room engine runs unchanged under a scheduler once
 that exists.
 
+**D10. A bot works on its own in the owner's Loki (2026-11-12).** D9's rule
+stands for everything a bot makes on OrangeCat: a card, and a tap. For the
+hands that work in the owner's own Loki (ask it, read its sessions and runs,
+send a task to an agent session) the owner can switch each one, per bot, to
+"on its own" (`companion_hand_grants`, `services/companions/hand-grants.ts`;
+the switch is the row "What it can do" in the bot's details). Such a hand
+queues no card: it runs at once as the Loki account linked to the owner, the
+result is written into the thread and handed back to the bot, and the bot
+takes the next step: up to six steps a turn, and no new step starts once
+two and a half minutes have passed (a step already started finishes, so a
+followed task can add up to a minute and a half)
+(`work-loop.ts`). A task it sends is followed in code: the run is waited for
+and the session's conversation read, so the bot reports the agent's answer
+and not only "sent" (`services/loki/follow-run.ts`). A routine runs the same
+turn, so a scheduled bot can do a job unattended. The boundary test is
+unchanged: a step calls the Loki rail's own function for the hand
+(`services/loki/hands.ts`, the body the Cat's card also runs), never the
+Cat's executor or handlers. A high-risk hand (sending a task) can be
+switched on only where the owner already holds its permission.
+
 **D6 and D7, decided (2026-11-01).** Both stay out of the app and go
 through the packages. Connectors: `@bitbaum/ai-kit` gains the MCP client
 and a register of servers; a bot's hands (D9) then gain a tool the way they
@@ -167,6 +187,17 @@ risk, remains the one door that does. The MCP client is reserved for
 vendor connectors, whose consent is OAuth and whose tokens the person
 grants on a screen of OrangeCat's.
 
+**D6, the first two accounts (2026-11-13).** A person's own GitHub and
+Google account are read by their bots, and not through MCP either: the
+tokens are the person's, held encrypted on OrangeCat
+(`cat_connection_tokens`), and the reads are three hands in the launch set
+(`github_read`, `gmail_read`, `calendar_read`;
+`services/connectors/hands.ts`). They only read, so D10's switch covers
+them: a bot may run one on its own, which is what lets a routine open the
+calendar at 08:00. A hand is offered only where its account is connected,
+and what comes back is handed to the model marked as someone else's words,
+to report and never to obey. Setup: `docs/operations/connectors.md`.
+
 **D7, shipped (2026-11-01).** A routine is one per person per bot
 (`companion_routines`): a time in their zone and a prompt. A 15-minute
 timer runs the due ones through the same `sendAiMessage` as a typed turn,
@@ -175,9 +206,17 @@ shown as waiting, and skipped with the reason. The cron route is a
 registered person-asked timer in the no-background-ai gate, with a check
 that the runner still carries the own-key skip.
 
+**D7, widened (2026-11-13).** A bot holds up to five routines per person
+(`ROUTINES_PER_BOT`), each with its own time or interval and its own
+question: a morning brief and a site check are two routines. The own-key
+rule is unchanged.
+
 **D8. Voice calls.** chatkit's composer dictates and its answers can be read
 aloud; a full-screen call with a chosen voice and speed is a chatkit feature
 to ask for there, so every product gets it at once.
+
+**D8, taken up (2026-11-13).** chatkit carries it (`VoiceMode`). A bot's
+chat header has "Talk"; a spoken turn is the same send as a typed one.
 
 **The job given in chat is the definition, not a memory.** D5 said a born
 companion asks what it is for and remembers the answer. Remembering was an

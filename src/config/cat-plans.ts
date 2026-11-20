@@ -50,6 +50,36 @@ export type CatPlanId = 'free' | 'supporter' | 'byok' | 'credits';
  */
 export const CAT_CREDITS_LIVE = FEATURES.catCreditsLive;
 
+/**
+ * Can a person buy Cat Credits right now: the wallet is live AND the platform
+ * may take payments. Anything that says "add credits" asks this first; the chat
+ * once offered credits while the checkout was switched off.
+ */
+export const CAT_CREDITS_ON_SALE = CAT_CREDITS_LIVE && PAID_PLANS_OPEN;
+
+/**
+ * How to get more Cat than the free pool, as the sentences /faq prints, by
+ * whether Cat Credits can be bought. /faq said "you can add credits" and
+ * listed Cat Credits as one of four routes while /pricing badged the same
+ * plan "Not open yet" (2026-11-13 review): two hand-written copies of one
+ * fact. Both pages now read CAT_CREDITS_ON_SALE, here.
+ */
+export function catBeyondFreeCopy(creditsOnSale: boolean): string {
+  return creditsOnSale
+    ? 'beyond that you can add credits, bring your own API key, or run a model on your own machine'
+    : `beyond that you can bring your own API key or run a model on your own machine. Cat Credits, the prepaid option, are ${COMMERCE_CLOSED.badge.toLowerCase()}`;
+}
+
+export function catRoutesCopy(creditsOnSale: boolean, freeLimit: number, markup: string): string {
+  const free = `OrangeCat's free pool (${freeLimit} messages a day, no setup)`;
+  const key = 'your own API key (you pay the provider directly, OrangeCat takes nothing)';
+  const local = 'a model running on your own computer (nothing leaves your machine)';
+  const credits = `Cat Credits (${markup}, paid in Bitcoin)`;
+  return creditsOnSale
+    ? `Four routes, and you can mix them: ${free}, ${credits}, ${key}, or ${local}.`
+    : `Three routes today, and you can mix them: ${free}, ${key}, or ${local}. A fourth, ${credits}, is built but ${COMMERCE_CLOSED.badge.toLowerCase()}: ${COMMERCE_CLOSED.short}`;
+}
+
 /** Platform margin label — derived from CREDIT_USAGE_MARKUP so marketing never drifts. */
 export const CAT_CREDITS_MARKUP_LABEL = `provider cost + ${Math.round((CREDIT_USAGE_MARKUP - 1) * 100)}%`;
 
@@ -63,6 +93,10 @@ export interface CatPlan {
   cta: {
     label: string;
     href: string;
+    /**
+     * `accent` is the one warm action on the page: the plan that brings a
+     * newcomer in (Free). Every paid or set-up action is `outline`.
+     */
     variant: 'accent' | 'outline';
   };
   status: 'available' | 'coming-soon';
@@ -86,6 +120,14 @@ export const TOPUP_PRESETS_BTC = ([0.0001, 0.0005, 0.001] as const).filter(
 );
 
 export const CAT_FREE_DAILY_LIMIT = 10;
+
+/** The two FAQ sentences about getting more Cat, for the till as it is today. */
+export const CAT_BEYOND_FREE_COPY = catBeyondFreeCopy(CAT_CREDITS_ON_SALE);
+export const CAT_ROUTES_COPY = catRoutesCopy(
+  CAT_CREDITS_ON_SALE,
+  CAT_FREE_DAILY_LIMIT,
+  CAT_CREDITS_MARKUP_LABEL
+);
 
 /**
  * Supporter plan — OrangeCat's own flat, Bitcoin-native subscription, built on
@@ -172,11 +214,12 @@ export const CAT_PLANS: CatPlan[] = [
     priceCopy: 'CHF 0 / mo',
     bullets: [
       `${CAT_FREE_DAILY_LIMIT} Cat messages every day`,
-      'Best free open-source model, picked automatically (Llama, Gemini, DeepSeek)',
+      // Not "open-source": Gemini is not an open-source model.
+      'Best free model, picked automatically (Llama, Gemini, DeepSeek)',
       'Cat reads your entities — knows your projects, products, wallet',
       'Visible tool calls, cited results, chats clearable any time',
     ],
-    cta: { label: 'Start chatting', href: ROUTES.DASHBOARD.CAT, variant: 'outline' },
+    cta: { label: 'Start chatting', href: ROUTES.DASHBOARD.CAT, variant: 'accent' },
     status: 'available',
   },
   {
@@ -197,7 +240,7 @@ export const CAT_PLANS: CatPlan[] = [
     ],
     cta:
       SUPPORTER_LIVE && PAID_PLANS_OPEN
-        ? { label: 'Become a Supporter', href: SUPPORTER_CHECKOUT_URL, variant: 'accent' }
+        ? { label: 'Become a Supporter', href: SUPPORTER_CHECKOUT_URL, variant: 'outline' }
         : { label: 'How Cat runs', href: ROUTES.HOW_CAT_RUNS, variant: 'outline' },
     status: SUPPORTER_LIVE && PAID_PLANS_OPEN ? 'available' : 'coming-soon',
     // "Activating" reads as "any moment now" for a plan with no price and no
@@ -219,7 +262,7 @@ export const CAT_PLANS: CatPlan[] = [
       'Cat routes through your key — OrangeCat never sees your bill, never marks it up',
       'Keys encrypted at rest, scrubbed from logs, never echoed back to the client',
     ],
-    cta: { label: 'Add your key', href: SETTINGS_AI_ANCHORS.byok, variant: 'accent' },
+    cta: { label: 'Add your key', href: SETTINGS_AI_ANCHORS.byok, variant: 'outline' },
     status: 'available',
     badge: 'Available now',
   },
@@ -237,12 +280,11 @@ export const CAT_PLANS: CatPlan[] = [
     // The PRICE stays visible and real whether or not the till is open — a
     // plan you cannot evaluate is worse than one you cannot yet buy. Only the
     // CTA changes, and it changes to the truth.
-    cta:
-      CAT_CREDITS_LIVE && PAID_PLANS_OPEN
-        ? { label: 'Top up credits', href: SETTINGS_AI_ANCHORS.credits, variant: 'accent' }
-        : { label: 'How Cat runs', href: ROUTES.HOW_CAT_RUNS, variant: 'outline' },
-    status: CAT_CREDITS_LIVE && PAID_PLANS_OPEN ? 'available' : 'coming-soon',
-    badge: CAT_CREDITS_LIVE && PAID_PLANS_OPEN ? 'Live' : COMMERCE_CLOSED.badge,
+    cta: CAT_CREDITS_ON_SALE
+      ? { label: 'Top up credits', href: SETTINGS_AI_ANCHORS.credits, variant: 'outline' }
+      : { label: 'How Cat runs', href: ROUTES.HOW_CAT_RUNS, variant: 'outline' },
+    status: CAT_CREDITS_ON_SALE ? 'available' : 'coming-soon',
+    badge: CAT_CREDITS_ON_SALE ? 'Live' : COMMERCE_CLOSED.badge,
   },
 ];
 

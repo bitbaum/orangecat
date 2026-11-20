@@ -1,7 +1,6 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import Loading from '@/components/Loading';
 import {
   DashboardHeader,
   DashboardInviteCTA,
@@ -10,7 +9,9 @@ import {
   DashboardSection,
 } from '@/components/dashboard/sections';
 import { CatNudges } from '@/components/dashboard/CatNudges';
-import { DashboardIntent } from '@/components/dashboard/DashboardIntent';
+import { DashboardSkeleton } from '@/components/dashboard/DashboardSkeleton';
+import { TheDoor } from '@/components/map/TheDoor';
+import { DOOR_EXAMPLES } from '@/config/cat-door';
 import { PendingActionsCard } from '@/components/ai-chat/PendingActionsCard';
 import { useDashboard } from './useDashboard';
 
@@ -34,7 +35,6 @@ export default function DashboardPage() {
   const {
     user,
     profile,
-    isLoading,
     hydrated,
     localLoading,
     timelineFeed,
@@ -58,17 +58,17 @@ export default function DashboardPage() {
   // already owned. Cat-first is still honoured where it belongs: sign-in goes
   // to CAT_WELCOME (auth/callback + auth/confirm) and "/" redirects to the Cat.
 
-  if (!hydrated || localLoading) {
-    return <Loading fullScreen message="Loading your account..." />;
+  // Until the account is known (and while a signed-out visitor is sent to
+  // sign-in) the page keeps drawing the route's own skeleton. A full-screen
+  // spinner here replaced loading.tsx with a different screen and then with
+  // the page: three loading states and the column jumping on a phone.
+  if (!hydrated || localLoading || !user) {
+    return <DashboardSkeleton />;
   }
 
-  if (!user && !isLoading) {
-    return <Loading fullScreen message="Redirecting to login..." />;
-  }
-
-  if (!user) {
-    return null;
-  }
+  // Projects are the one kind this page loads; with none, the door (and its
+  // examples) is the way in, and an empty "Your projects" box is not shown.
+  const ownsNothing = safeProjects.length === 0;
 
   // One column, in the order a person asks: does anything need me (the
   // header line and the Cat's pending questions), what do I want to do (the
@@ -87,11 +87,16 @@ export default function DashboardPage() {
               profile={profile}
               waiting={pendingActionsLoaded ? pendingActions.length : undefined}
               totalDrafts={totalDrafts}
+              ownsNothing={ownsNothing}
             />
             {/* The door: one sentence in, the right thing out. The Cat answers
                 with a draft card, so this is the fastest route from wanting to
                 having. */}
-            <DashboardIntent />
+            <TheDoor
+              // A person with nothing yet has nothing to recognise in an empty
+              // box; the examples say what kind of sentence it takes.
+              examples={safeProjects.length === 0 && totalDrafts === 0 ? DOOR_EXAMPLES : undefined}
+            />
           </div>
 
           {pendingActions.length > 0 && (

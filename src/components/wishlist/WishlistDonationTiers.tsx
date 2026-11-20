@@ -105,7 +105,7 @@ export function WishlistDonationTiers({
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 mb-2">
-        <Gift className="h-5 w-5 text-accent-warm" />
+        <Gift className="h-5 w-5 text-fg-secondary" />
         <h4 className="font-semibold text-fg-primary">Support a specific goal:</h4>
       </div>
 
@@ -124,7 +124,7 @@ export function WishlistDonationTiers({
               onClick={() => handleTierClick(item)}
               className="flex flex-col items-start p-4 border-2 border-default rounded-lg hover:border-bitcoinOrange hover:bg-bitcoinOrange/5 transition-all text-left group"
             >
-              <span className="text-sm font-bold text-fg-primary group-hover:text-bitcoinOrange">
+              <span className="text-sm font-bold text-fg-primary group-hover:text-bitcoin-text">
                 {formattedAmount}
               </span>
               <span className="text-xs text-fg-tertiary mt-0.5">≈ {btcDisplay}</span>

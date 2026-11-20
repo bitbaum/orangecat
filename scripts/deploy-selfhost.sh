@@ -202,6 +202,18 @@ if [ -f "$LSN" ] && ! grep -q "max-http-header-size" "$LSN"; then
   sed -i 's#/usr/bin/node "#/usr/bin/node --max-http-header-size=65536 "#' "$LSN"
 fi
 
+# Keep V8's heap below the unit's cgroup memory.high (768M on the box). V8
+# sizes its heap from the machine's RAM, not the cgroup, so it let garbage
+# build past 768M without a full GC; the kernel then throttled the process
+# (main thread in __mem_cgroup_handle_over_high, state D) and the site hung
+# for hours — 2026-11-14/15, six freezes, every stop needing SIGKILL. With a
+# 512M old-space cap V8 collects before the throttle point; a real leak now
+# aborts with a heap-limit error and Restart=always is back in 3s.
+# Idempotent, like the header-size line above.
+if [ -f "$LSN" ] && ! grep -q "max-old-space-size" "$LSN"; then
+  sed -i 's#/usr/bin/node #/usr/bin/node --max-old-space-size=512 #' "$LSN"
+fi
+
 chown -R ubuntu:ubuntu "$BASE/app-next"
 
 # boot-test the staged build on a scratch port before touching the live tree
@@ -367,6 +379,7 @@ echo "=== ship ops scripts + nightly gate timers ==="
     "orangecat-cron@cat-watches.timer"
     "orangecat-cron@review-nudges.timer"
     "orangecat-cron@companion-routines.timer"
+    "orangecat-cron@task-reminders.timer"
   )
   # Units this repo USED to install. Removing a unit from UNITS does not remove
   # it from the box, so each one is disabled and deleted on every deploy until

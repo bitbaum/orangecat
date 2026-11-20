@@ -9,13 +9,16 @@
  * match first. An empty query browses instead: everything public, newest first.
  *
  * Fixture patterns travel as RPC arguments from src/config/public-directory.ts,
- * the one list. The two rules SQL cannot express the same way (stamped audit
- * group names, the "User" display name) are applied here to the rows returned.
+ * the one list, so a count, a total and the rows it counts agree. The rule SQL
+ * does not take (the "User" display name) is applied here to the rows returned;
+ * the group-name check below repeats what SQL already did, from the same list.
  */
 
+import { isMintedHandle } from '@/config/usernames';
 import { ENTITY_REGISTRY, type EntityType } from '@/config/entity-registry';
 import {
   EXACT_FIXTURE_USERNAMES,
+  FIXTURE_GROUP_NAME_PATTERNS,
   FIXTURE_TITLE_LIKE_PATTERNS,
   FIXTURE_USERNAME_ILIKE_PATTERNS,
   isFixtureDisplayName,
@@ -42,7 +45,7 @@ export interface PublicHit {
   startsAt: string | null;
   place: string | null;
   createdAt: string | null;
-  /** The profile's username, for an "@handle" line. */
+  /** The profile's chosen username, for an "@handle" line; null when it was minted. */
   handle: string | null;
   rank: number;
 }
@@ -65,6 +68,13 @@ export interface PublicSearchOptions {
    * searchkit). Any one of them makes a row a candidate.
    */
   terms?: string[];
+  /**
+   * Throw on a failed call instead of answering "nothing". For a page that
+   * caches what it shows (/discover's shelf): an empty answer there was cached
+   * and rendered as "That's everything for now" — a broken database read as an
+   * empty marketplace. A throw reaches the route's error page and is not cached.
+   */
+  strict?: boolean;
 }
 
 interface SearchRow {
@@ -88,6 +98,7 @@ export const FIXTURE_RPC_ARGS = {
   p_exclude_title_like: [...FIXTURE_TITLE_LIKE_PATTERNS],
   p_exclude_handle_ilike: [...FIXTURE_USERNAME_ILIKE_PATTERNS],
   p_exclude_handles: [...EXACT_FIXTURE_USERNAMES],
+  p_exclude_group_names: [...FIXTURE_GROUP_NAME_PATTERNS],
 };
 
 /**
@@ -148,15 +159,27 @@ export function toPublicHit(row: SearchRow): PublicHit {
     startsAt: row.starts_at,
     place: row.place,
     createdAt: row.created_at,
-    handle: row.entity_type === 'profile' ? row.path_key : null,
+    // A minted `user_<hex>` handle is an account id, not a name: no "@" line for it.
+    handle:
+      row.entity_type === 'profile' && row.path_key && !isMintedHandle(row.path_key)
+        ? row.path_key
+        : null,
     rank: row.rank ?? 0,
   };
 }
 
-/** Search (or, with no query, browse) everything public. Never throws. */
+/** Search (or, with no query, browse) everything public. Never throws unless `strict`. */
 export async function searchPublic(
   client: AnySupabaseClient,
-  { query = '', types, limit = 24, offset = 0, perType, terms }: PublicSearchOptions = {}
+  {
+    query = '',
+    types,
+    limit = 24,
+    offset = 0,
+    perType,
+    terms,
+    strict = false,
+  }: PublicSearchOptions = {}
 ): Promise<PublicSearchPage> {
   try {
     const { data, error } = await client.rpc('search_public', {
@@ -170,6 +193,9 @@ export async function searchPublic(
     } as never);
     if (error) {
       logger.warn('search_public failed', error, 'Search');
+      if (strict) {
+        throw new PublicSearchError('search_public failed');
+      }
       return { hits: [], total: 0 };
     }
     const rows = (data as SearchRow[] | null) ?? [];
@@ -178,19 +204,37 @@ export async function searchPublic(
       total: toNumber(rows[0]?.total ?? 0) ?? 0,
     };
   } catch (error) {
+    if (error instanceof PublicSearchError) {
+      throw error;
+    }
     logger.warn('search_public threw', error, 'Search');
+    if (strict) {
+      throw new PublicSearchError('search_public threw');
+    }
     return { hits: [], total: 0 };
+  }
+}
+
+/** A public search or count that failed, raised only when the caller asked (`strict`). */
+export class PublicSearchError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'PublicSearchError';
   }
 }
 
 /** How many public rows each type has, by the same rules as the search. */
 export async function countPublic(
-  client: AnySupabaseClient
+  client: AnySupabaseClient,
+  { strict = false }: { strict?: boolean } = {}
 ): Promise<Partial<Record<PublicHitType, number>>> {
   try {
     const { data, error } = await client.rpc('public_counts', FIXTURE_RPC_ARGS as never);
     if (error) {
       logger.warn('public_counts failed', error, 'Search');
+      if (strict) {
+        throw new PublicSearchError('public_counts failed');
+      }
       return {};
     }
     const counts: Partial<Record<PublicHitType, number>> = {};
@@ -199,7 +243,13 @@ export async function countPublic(
     }
     return counts;
   } catch (error) {
+    if (error instanceof PublicSearchError) {
+      throw error;
+    }
     logger.warn('public_counts threw', error, 'Search');
+    if (strict) {
+      throw new PublicSearchError('public_counts threw');
+    }
     return {};
   }
 }

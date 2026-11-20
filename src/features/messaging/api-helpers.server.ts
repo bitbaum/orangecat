@@ -10,6 +10,7 @@ import { fromTable } from '@/lib/supabase/untyped';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { noteCatMention } from '@/services/mentions/note-mention';
 import { DATABASE_TABLES } from '@/config/database-tables';
+import { CAT_DISPLAY_NAME, CAT_USERNAME, isCatUsername } from '@/config/cat-identity';
 import { logger } from '@/utils/logger';
 import type { Database } from '@/types/database';
 import {
@@ -17,6 +18,34 @@ import {
   sendMessage as svcSendMessage,
 } from '@/features/messaging/service.server';
 import type { Message, Pagination } from './types';
+import { attachmentSummary } from '@bitbaum/chatkit';
+import { writeMessage } from './server/write-message';
+import { callBotsIn, seatPricesFor, seatsOfAccounts } from './server/bot-seats';
+import {
+  PAYMENT_REQUEST_KEY,
+  REPLY_KEY,
+  claimablePaymentRequest,
+  replySnapshot,
+  withoutServerKeys,
+} from './server/extras';
+import {
+  attachToMessage,
+  claimableAttachments,
+  toAttachmentDto,
+  type MessageAttachmentDto,
+} from './server/attachments';
+
+/** What a message of only files is called in the conversation list. */
+export const ATTACHMENT_PREVIEW_LABELS = {
+  you: '',
+  photo: 'Photo',
+  photos: '{n} photos',
+  video: 'Video',
+  audio: 'Voice message',
+  file: 'File',
+  attachments: '{n} attachments',
+  empty: '',
+};
 // Single source of truth for the actor shape — shared with the client hook
 // that consumes this endpoint (avoids the response/consumer types drifting).
 import type { MessagingActor } from '@/features/messaging/hooks/useMessagingActors';
@@ -28,6 +57,9 @@ type ParticipantRow = {
   role: string;
   joined_at: string;
   last_read_at: string | null;
+  last_delivered_at: string | null;
+  pinned_at: string | null;
+  muted: boolean | null;
   is_active: boolean;
   profiles: { username: string | null; name: string | null; avatar_url: string | null } | null;
 };
@@ -42,9 +74,17 @@ export interface ConversationContext {
     role: string;
     joined_at: string;
     last_read_at: string | null;
+    last_delivered_at: string | null;
     is_active: boolean;
+    /** The Cat or a bot's seat: drawn as an agent, never as a person. */
+    is_agent: boolean;
+    /** What a bot that is not the viewer's charges them per message, in BTC. */
+    agent_price_btc?: number;
   }>;
   unreadCount: number;
+  /** The viewer's own pin and mute. */
+  pinned: boolean;
+  muted: boolean;
 }
 
 /**
@@ -61,7 +101,7 @@ export async function fetchConversationContext(
     admin
       .from(DATABASE_TABLES.CONVERSATION_PARTICIPANTS)
       .select(
-        'user_id, role, joined_at, last_read_at, is_active, profiles:user_id (id, username, name, avatar_url)'
+        'user_id, role, joined_at, last_read_at, last_delivered_at, pinned_at, muted, is_active, profiles:user_id (id, username, name, avatar_url)'
       )
       .eq('conversation_id', conversationId),
   ]);
@@ -70,7 +110,16 @@ export async function fetchConversationContext(
     return null;
   }
 
-  const formattedParticipants = ((participantsResult.data || []) as ParticipantRow[]).map(p => ({
+  const rows = (participantsResult.data || []) as ParticipantRow[];
+  // The page of a thread carries its conversation, and the screen redraws
+  // from it: without the agent flag here, a bot was drawn as an agent in the
+  // list and as a person once its messages had loaded.
+  const seats = await seatsOfAccounts(
+    admin,
+    rows.map(p => p.user_id)
+  );
+  const prices = await seatPricesFor(admin, userId, seats);
+  const formattedParticipants = rows.map(p => ({
     user_id: p.user_id,
     username: p.profiles?.username || '',
     name: p.profiles?.name || '',
@@ -78,8 +127,12 @@ export async function fetchConversationContext(
     role: p.role,
     joined_at: p.joined_at,
     last_read_at: p.last_read_at,
+    last_delivered_at: p.last_delivered_at ?? null,
     is_active: p.is_active,
+    is_agent: isCatUsername(p.profiles?.username) || seats.has(p.user_id),
+    ...(prices.has(p.user_id) ? { agent_price_btc: prices.get(p.user_id) } : {}),
   }));
+  const viewerRow = rows.find(p => p.user_id === userId);
 
   const userParticipant = formattedParticipants.find(p => p.user_id === userId);
   let unreadCount = 0;
@@ -98,6 +151,8 @@ export async function fetchConversationContext(
     conversation: convResult.data as Record<string, unknown>,
     formattedParticipants,
     unreadCount,
+    pinned: Boolean(viewerRow?.pinned_at),
+    muted: Boolean(viewerRow?.muted),
   };
 }
 
@@ -195,6 +250,8 @@ export async function loadConversationMessages(
         ...ctx.conversation,
         participants: ctx.formattedParticipants,
         unread_count: ctx.unreadCount,
+        pinned: ctx.pinned,
+        muted: ctx.muted,
       },
       messages,
       pagination,
@@ -205,9 +262,20 @@ export async function loadConversationMessages(
 /** Validated input for sending a message. */
 export interface SendMessageInput {
   content: string;
+  /** Uploads to put on the message; checked before the message is written. */
+  attachmentIds?: string[];
   messageType: string;
   metadata?: Record<string, unknown>;
+  /** Echoed on the stored row so the sender's bubble is not drawn twice. */
+  clientId?: string;
   senderActorId?: string;
+  replyToId?: string;
+  paymentRequestId?: string;
+  /** Bots picked from the @ menu (companion ids), brought in before the message. */
+  callBotIds?: string[];
+  /** Another of the sender's own names says it (the Workshop), already checked
+   *  by the route (domain/identities/workshop.ts, maySpeakAs). */
+  speakerId?: string;
 }
 
 /**
@@ -221,7 +289,17 @@ export async function postConversationMessage(
   conversationId: string,
   userId: string,
   input: SendMessageInput
-): Promise<{ ok: true; id: string } | { ok: false; code: 'forbidden' }> {
+): Promise<
+  | { ok: true; id: string; attachments: MessageAttachmentDto[]; called: string[] }
+  | {
+      ok: false;
+      code:
+        | 'forbidden'
+        | 'attachments_invalid'
+        | 'attachments_not_uploaded'
+        | 'payment_request_invalid';
+    }
+> {
   const admin = createAdminClient();
 
   const membership = await verifyParticipantAndReactivate(admin, conversationId, userId);
@@ -229,31 +307,90 @@ export async function postConversationMessage(
     return { ok: false, code: 'forbidden' };
   }
 
-  const id = await svcSendMessage(
-    conversationId,
+  // Before the message exists: a message must never be written and then
+  // found to be pointing at files that are not the sender's, or not there.
+  const claim = await claimableAttachments(
+    admin,
     userId,
-    input.content,
-    input.messageType,
-    input.metadata || null,
-    input.senderActorId || null
+    conversationId,
+    input.attachmentIds ?? []
   );
+  if (!claim.ok) {
+    return {
+      ok: false,
+      code: claim.code === 'not_uploaded' ? 'attachments_not_uploaded' : 'attachments_invalid',
+    };
+  }
+  const kinds = claim.rows.map(row => row.kind);
 
-  // Recording that @cat was tagged must not make the sender wait for an LLM,
-  // and must not fail their message if the Cat is unavailable — so the debt is
-  // recorded here and paid elsewhere. Deliberately awaited rather than
-  // fire-and-forget: the insert is one indexed statement, and losing it would
-  // mean a question that silently never gets an answer.
+  // Server-owned metadata: whatever a client put under these keys is dropped,
+  // and each is written only from a row this request was allowed to name.
+  const metadata = withoutServerKeys(input.metadata);
+  if (input.clientId) {
+    metadata.client_id = input.clientId;
+  }
+  if (input.replyToId) {
+    const quoted = await replySnapshot(admin, conversationId, input.replyToId);
+    if (quoted) {
+      metadata[REPLY_KEY] = quoted;
+    }
+  }
+  let requestPreview: string | undefined;
+  if (input.paymentRequestId) {
+    if (!(await claimablePaymentRequest(admin, userId, conversationId, input.paymentRequestId))) {
+      return { ok: false, code: 'payment_request_invalid' };
+    }
+    metadata[PAYMENT_REQUEST_KEY] = input.paymentRequestId;
+    requestPreview = 'Payment request';
+  }
+
+  // Before the message, so a bot called in reads it as written after it came.
+  const called = input.callBotIds?.length
+    ? await callBotsIn(admin, userId, conversationId, input.callBotIds)
+    : [];
+
+  const speaker = input.speakerId && input.speakerId !== userId ? input.speakerId : null;
+  const type =
+    kinds.length === 0 ? input.messageType : kinds.every(k => k === 'image') ? 'image' : 'file';
+  const preview = input.content
+    ? undefined
+    : requestPreview || attachmentSummary(kinds, ATTACHMENT_PREVIEW_LABELS);
+  const id = speaker
+    ? // One of the sender's other names, in their Workshop: written as that
+      // account, which is not the session's (as the Cat's replies are).
+      await writeMessage(admin, {
+        conversationId,
+        senderId: speaker,
+        content: input.content,
+        type,
+        metadata: Object.keys(metadata).length > 0 ? metadata : null,
+        preview,
+      })
+    : await svcSendMessage(
+        conversationId,
+        userId,
+        input.content,
+        // What older readers of `message_type` expect of a message with files.
+        type,
+        Object.keys(metadata).length > 0 ? metadata : null,
+        input.senderActorId || null,
+        // The list's second line for a message without words: what it carries
+        // ("Photo", "2 photos", "Payment request").
+        preview
+      );
+  await attachToMessage(admin, userId, id, claim.rows);
+
   await noteCatMention(admin, {
     conversationId,
     messageId: id,
-    senderId: userId,
+    senderId: speaker ?? userId,
     content: input.content,
+    hasMedia: claim.rows.length > 0,
   });
 
-  return { ok: true, id };
+  return { ok: true, id, attachments: claim.rows.map(toAttachmentDto), called };
 }
 
-// Actor row shape from database (joined with profiles)
 interface ActorRow {
   id: string;
   actor_type: string;
@@ -296,6 +433,12 @@ export async function fetchMessagingActors(userId: string): Promise<MessagingAct
     .select('id, actor_type, user_id, profiles:user_id (name, avatar_url)')
     .eq('user_id', userId)
     .eq('actor_type', 'user')
+    // Oldest first, take one: the same rule as lookupUserActor. maybeSingle()
+    // errors for a person with duplicate actors, and the picker then offered
+    // no way to write as themselves.
+    .order('created_at', { ascending: true })
+    .order('id', { ascending: true })
+    .limit(1)
     .maybeSingle();
 
   if (personalError) {
@@ -386,4 +529,34 @@ export async function fetchMessagingActors(userId: string): Promise<MessagingAct
   }
 
   return actors;
+}
+
+/** The Cat, as a member people can bring into a conversation. */
+export interface MessagingAgent {
+  id: string;
+  username: string;
+  name: string;
+  avatar_url: string | null;
+}
+
+/**
+ * The Cat's account, for the Messenger. `null` when it has not been
+ * established yet (the daily cat-account job does that): the Messenger then
+ * simply offers no agent.
+ */
+export async function fetchMessagingAgent(): Promise<MessagingAgent | null> {
+  const { data, error } = await createAdminClient()
+    .from(DATABASE_TABLES.PROFILES)
+    .select('id, username, name, avatar_url')
+    .eq('username', CAT_USERNAME)
+    .maybeSingle();
+  if (error || !data) {
+    return null;
+  }
+  return {
+    id: data.id,
+    username: data.username ?? CAT_USERNAME,
+    name: data.name || CAT_DISPLAY_NAME,
+    avatar_url: data.avatar_url ?? null,
+  };
 }

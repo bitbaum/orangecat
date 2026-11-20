@@ -30,6 +30,12 @@ import Loading from '@/components/Loading';
 import { ROUTES } from '@/config/routes';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
 
+// The registry's names ("Organization"), so the create chooser, this list and
+// the create form say the same word; this page said "Group" while the form
+// and chooser said otherwise. In-app Create is the primary (ink) button, not
+// the orange accent.
+const GROUP = ENTITY_REGISTRY['group'];
+
 export function GroupsDashboard() {
   const router = useRouter();
   const [myGroups, setMyGroups] = useState<Group[]>([]);
@@ -95,29 +101,31 @@ export function GroupsDashboard() {
   const filteredAvailable = availableGroups.filter(matches);
   const hasAnyGroups = myGroups.length + availableGroups.length > 0;
 
-  const headerActions = (
-    <Button href={ROUTES.DASHBOARD.GROUPS_CREATE} variant="accent" className="gap-2">
-      <Plus className="h-4 w-4" />
-      Create Group
-    </Button>
-  );
+  // In-app actions are primary, not the warm accent; and while the list is
+  // empty its empty state owns the one button, so the header carries none.
+  const headerActions =
+    myGroups.length > 0 ? (
+      <Button href={ROUTES.DASHBOARD.GROUPS_CREATE} className="gap-2">
+        <Plus className="h-4 w-4" />
+        Create {GROUP.name}
+      </Button>
+    ) : undefined;
 
   return (
     <EntityListShell
-      title="My Groups"
-      description="Create groups, join communities, and collaborate with like-minded people"
+      title={`My ${GROUP.namePlural}`}
+      description={GROUP.plain.what}
       headerActions={headerActions}
     >
       {/* Search across both tabs (only when there's something to search) */}
       {hasAnyGroups && (
-        <div className="relative mb-6">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-secondary" />
+        <div className="mb-6">
           <Input
             type="search"
+            icon={Search}
             value={query}
             onChange={e => setQuery(e.target.value)}
             placeholder="Search groups by name or description…"
-            className="pl-9"
             aria-label="Search groups"
           />
         </div>
@@ -128,7 +136,7 @@ export function GroupsDashboard() {
         <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="my-groups" className="gap-2 text-xs sm:text-sm">
             <Users className="h-4 w-4" />
-            <span className="truncate">My Groups ({filteredMyGroups.length})</span>
+            <span className="truncate">Mine ({filteredMyGroups.length})</span>
           </TabsTrigger>
           <TabsTrigger value="discover" className="gap-2 text-xs sm:text-sm">
             <Building2 className="h-4 w-4" />
@@ -141,12 +149,12 @@ export function GroupsDashboard() {
             <EmptyState
               icon={Users}
               className="rounded-lg border border-default bg-surface-base px-4"
-              title="No groups yet"
+              title={`No ${GROUP.namePlural.toLowerCase()} yet`}
               description="A group is a shared space for a team, a club, a family or a neighbourhood: members, a shared treasury, events and proposals. Create one and invite people."
               action={
                 <Button href={ROUTES.DASHBOARD.GROUPS_CREATE} className="gap-2">
                   <Plus className="h-4 w-4" />
-                  Create a group
+                  Create {GROUP.name}
                 </Button>
               }
             />
@@ -167,11 +175,15 @@ export function GroupsDashboard() {
         <TabsContent value="discover" className="space-y-4">
           {availableGroups.length === 0 ? (
             <div className="text-center py-12 px-4 bg-surface-base rounded-lg border dark:border-default">
-              <h3 className="text-lg font-semibold mb-2">No groups available</h3>
-              <p className="text-fg-secondary mb-6">Be the first to create a group!</p>
-              <Button href={ROUTES.DASHBOARD.GROUPS_CREATE} className="gap-2">
+              <h3 className="text-lg font-semibold mb-2">
+                No {GROUP.namePlural.toLowerCase()} to join yet
+              </h3>
+              <p className="text-fg-secondary mb-6">
+                Start the first one, and invite the people it is for.
+              </p>
+              <Button href={ROUTES.DASHBOARD.GROUPS_CREATE} variant="outline" className="gap-2">
                 <Plus className="h-4 w-4" />
-                Create Group
+                Create {GROUP.name}
               </Button>
             </div>
           ) : filteredAvailable.length === 0 ? (
@@ -193,7 +205,9 @@ export function GroupsDashboard() {
       <div className="hidden md:grid md:grid-cols-3 gap-4 pt-6 border-t mt-6">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Groups</CardTitle>
+            <CardTitle className="text-sm font-medium">
+              Total {ENTITY_REGISTRY.group.namePlural}
+            </CardTitle>
             <Users className="h-4 w-4 text-fg-secondary" />
           </CardHeader>
           <CardContent>
@@ -206,7 +220,9 @@ export function GroupsDashboard() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Group Types</CardTitle>
+            <CardTitle className="text-sm font-medium">
+              {ENTITY_REGISTRY.group.name} Types
+            </CardTitle>
             <Target className="h-4 w-4 text-fg-secondary" />
           </CardHeader>
           <CardContent>
@@ -227,7 +243,9 @@ export function GroupsDashboard() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{availableGroups.length}</div>
-            <p className="text-xs text-fg-secondary">Groups to discover</p>
+            <p className="text-xs text-fg-secondary">
+              {ENTITY_REGISTRY.group.namePlural} to discover
+            </p>
           </CardContent>
         </Card>
       </div>

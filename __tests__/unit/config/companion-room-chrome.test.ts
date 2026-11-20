@@ -29,6 +29,8 @@ describe('companion room chrome', () => {
       // returns to the list.
       immersiveChat: false,
       feedbackTab: true,
+      quietHeaderSignup: false,
+      ownApp: null,
     });
     expect(getRouteChrome('/companions/abc')).toEqual({
       ownsMobileNavClearance: false,
@@ -36,7 +38,9 @@ describe('companion room chrome', () => {
       preferCollapsedSidebar: false,
       hideGlobalCat: false,
       immersiveChat: false,
-      feedbackTab: false,
+      feedbackTab: true,
+      quietHeaderSignup: false,
+      ownApp: null,
     });
   });
 
@@ -49,6 +53,8 @@ describe('companion room chrome', () => {
       // The Cat hub owns the phone: its toolbar floats and carries Home.
       immersiveChat: true,
       feedbackTab: true,
+      quietHeaderSignup: false,
+      ownApp: null,
     });
   });
 

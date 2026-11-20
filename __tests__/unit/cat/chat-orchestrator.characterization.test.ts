@@ -368,6 +368,7 @@ describe('before any model is called', () => {
           "pageExcerpt": "page",
           "preferredCurrency": "CHF",
           "requestedConversationId": "99999999-9999-4999-8999-999999999999",
+          "timeZone": undefined,
           "tokenBudget": 4826,
           "wholePromptIfItCannotFit": true,
         },
@@ -777,6 +778,38 @@ describe('streaming', () => {
         ],
       ]
     `);
+  });
+
+  // Live, 2026-11-15: "what's the bitcoin price" sat 45s on a slow free
+  // model with the price already read in code, and the browser gave up.
+  it('a model silent for 15s does not hold back an answer done in code', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      const silent = {
+        name: 'S',
+        streamChatCompletion: vi.fn(() =>
+          (async function* () {
+            await new Promise(() => undefined);
+            yield { content: 'never' };
+          })()
+        ),
+        chatCompletion: vi.fn(),
+      };
+      (resolveProvider as Mock).mockResolvedValue(
+        resolved({ provider: 'groq', modelToUse: 'llama-x', aiService: silent as never })
+      );
+      const res = await run({ stream: true, message: 'what is 17*23' });
+      const read = frames(res);
+      await vi.advanceTimersByTimeAsync(15_000);
+      const got = await read;
+      expect(got).toContainEqual({ content: '17*23 = 391.' });
+      // While it waited, the browser was told every 15s that the turn is alive.
+      expect(got).toContainEqual({ alive: true });
+      expect(got.at(-1)).toMatchObject({ done: true });
+      expect(JSON.stringify(got)).not.toContain('never');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('a stream that ends without a done chunk still finishes', async () => {
@@ -1507,6 +1540,10 @@ describe('non-streaming', () => {
           {
             "entityType": "service",
             "fields": {},
+            "photo": {
+              "field": "cover_image_url",
+              "ref": "u/old.png",
+            },
           },
         ],
         "provider": "groq",
