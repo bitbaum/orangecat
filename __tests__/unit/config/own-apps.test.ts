@@ -12,6 +12,7 @@ import {
   OWN_APPS,
   ownAppFullName,
   ownAppIconPath,
+  ownAppLaunchUrl,
   ownAppManifestPath,
   ownAppMetadata,
 } from '@/config/own-apps';
@@ -62,7 +63,9 @@ describe.each(Object.values(OWN_APPS))('the $name app', app => {
       id: app.startUrl,
       name: ownAppFullName(app),
       short_name: app.name,
-      start_url: app.startUrl,
+      // Marked, so the window knows it is the app (useLaunchedOwnApp); the
+      // id stays the unmarked start page, so installed apps are not doubled.
+      start_url: ownAppLaunchUrl(app),
       scope: app.scope,
       display: 'standalone',
     });

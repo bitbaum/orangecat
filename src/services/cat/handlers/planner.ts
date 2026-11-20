@@ -18,6 +18,6 @@ export const plannerHandlers: Record<string, ActionHandler> = {
   tasks_read: viaPlanner('tasks_read'),
   calendar_read: viaPlanner('calendar_read'),
   calendar_add: viaPlanner('calendar_add'),
-  calendar_remove: viaPlanner('calendar_remove'),
   calendar_move: viaPlanner('calendar_move'),
+  calendar_remove: viaPlanner('calendar_remove'),
 };

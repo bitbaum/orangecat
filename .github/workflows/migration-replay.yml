@@ -16,12 +16,6 @@ name: Migration Replay
 # that introduces it) and on demand.
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'supabase/migrations/**'
-      - 'supabase/config.toml'
-      - '.github/workflows/migration-replay.yml'
   pull_request:
     branches: [main]
     paths:

@@ -75,16 +75,10 @@ export const PLANNER_HANDS: Readonly<Record<string, PlannerHand>> = {
       madeBy: madeBy ?? 'cat',
       zone: await zoneOf(supabase, userId),
     }),
-  calendar_remove: (supabase, userId, params) => removeCalendarEntry(supabase, userId, params),
   /** Only an own entry moves; one from a linked calendar, Google, a booking or an event says where. */
   calendar_move: async (supabase, userId, params) =>
-    moveCalendarEntry(supabase, userId, params, {
-      zone: await plannerZone(
-        supabase,
-        userId,
-        typeof params.zone === 'string' ? params.zone : null
-      ).catch(() => null),
-    }),
+    moveCalendarEntry(supabase, userId, params, { zone: await zoneOf(supabase, userId) }),
+  calendar_remove: (supabase, userId, params) => removeCalendarEntry(supabase, userId, params),
 };
 
 export function isPlannerHand(actionId: string): boolean {
