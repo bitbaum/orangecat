@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { OUTSIDE_CONTENT_NOTE } from '@/services/connectors/hands';
-import { calendarReach, connectorIntent, preReadForTurn } from '@/services/connectors/pre-read';
+import {
+  calendarAnswerNote,
+  calendarReach,
+  connectorIntent,
+  preReadForTurn,
+} from '@/services/connectors/pre-read';
 import { buildCompanionSystemPrompt } from '@/services/companions/system-prompt';
 
 /**
@@ -145,5 +150,73 @@ describe('a bot’s prompt', () => {
       readNow: '## Read just now, for this message\n\n### Their calendar\nDentist',
     });
     expect(prompt?.endsWith('### Their calendar\nDentist')).toBe(true);
+  });
+});
+
+describe('the calendar read before the model answers', () => {
+  it('carries the zone the browser sent, for a person who never set one', async () => {
+    const seen: Array<Record<string, unknown>> = [];
+    const hands = {
+      calendar_read: async (_s: unknown, _u: string, params: Record<string, unknown>) => {
+        seen.push(params);
+        return { success: true, data: { text: 'Nothing in your calendar for the next 7 days.' } };
+      },
+    };
+    await preReadForTurn({} as never, 'u1', "what's my day?", {
+      hands: hands as never,
+      zone: 'Europe/Zurich',
+    });
+    expect(seen).toEqual([{ days: 1, zone: 'Europe/Zurich' }]);
+  });
+});
+
+describe('asking about one’s day in plain words', () => {
+  it('reads today for "my day" and a week for "my week"', () => {
+    expect(connectorIntent("what's my day?")).toEqual({ calendar: { days: 1 } });
+    expect(connectorIntent('Wie sieht mein Tag aus?')).toEqual({ calendar: { days: 1 } });
+    expect(connectorIntent('how does my week look')).toEqual({ calendar: { days: 7 } });
+  });
+});
+
+describe('a sum in the message', () => {
+  it('is worked out before the model answers, with no hand needed', async () => {
+    const read = await preReadForTurn({} as never, 'u1', 'What is 17.5% of 2,348.60?', {
+      allowed: () => false,
+    });
+    expect(read?.block).toMatch(/17\.5% of 2348\.60 = 411\.005/);
+    expect(read?.plain).toBe('17.5% of 2348.60 = 411.005.');
+  });
+});
+
+describe('a read that hangs (live, 2026-11-15)', () => {
+  it('is stopped after 12 seconds and said so; the answer goes on without it', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      const hang = () => new Promise<never>(() => undefined);
+      const read = preReadForTurn({} as never, 'u1', 'what do I have next week', {
+        hands: { calendar_read: hang, tasks_read: hang, gmail_read: hang } as never,
+      });
+      await vi.advanceTimersByTimeAsync(12_000);
+      const got = await read;
+      expect(got?.block).toMatch(/took longer than 12 seconds/);
+      expect(got?.evidence).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('what the owner saw live, 2026-11-15', () => {
+  it('a sentence in quotes is the subject, not an ask to read the calendar', () => {
+    expect(connectorIntent("Translate 'I will be late for the meeting' into German")).toBeNull();
+    expect(connectorIntent('Translate "my calendar is full" into French')).toBeNull();
+    expect(connectorIntent('What is in my calendar next week?')).not.toBeNull();
+  });
+
+  it('a calendar answer is a list by day that flags what needs attention', () => {
+    const note = calendarAnswerNote('Europe/Zurich');
+    expect(note).toMatch(/grouped by day/);
+    expect(note).toMatch(/Europe\/Zurich/);
+    expect(note).toMatch(/Do not list what you cannot do/);
   });
 });

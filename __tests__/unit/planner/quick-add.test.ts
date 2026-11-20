@@ -16,6 +16,7 @@ describe('one line into an entry', () => {
       time: '09:00',
       minutes: 30,
       place: 'Chur',
+      links: [],
     });
   });
 
@@ -57,6 +58,7 @@ describe('one line into an entry', () => {
       time: '09:00',
       minutes: 30,
       place: 'Chur',
+      links: [],
     });
     expect(read('Steuererklärung morgen').day).toBe('2026-11-15');
     expect(read('Erinnere mich an Miete übermorgen')).toMatchObject({
@@ -71,6 +73,15 @@ describe('one line into an entry', () => {
     expect(read('Put dentist on Monday at 9').title).toBe('dentist');
   });
 
+  it('drops the word that brings in a deadline (live, 2026-11-15)', () => {
+    expect(read('Pick up the parcel at the post office by Friday')).toMatchObject({
+      title: 'Pick up the parcel at the post office',
+      day: '2026-11-20',
+    });
+    expect(read('Steuererklärung bis Montag').title).toBe('Steuererklärung');
+    expect(read('Stand by').title).toBe('Stand by');
+  });
+
   it('leaves alone what it does not recognise', () => {
     expect(read('Read chapter 3')).toEqual({
       title: 'Read chapter 3',
@@ -78,6 +89,7 @@ describe('one line into an entry', () => {
       time: null,
       minutes: null,
       place: null,
+      links: [],
     });
     // A number that is not a time or a date stays in the title.
     expect(read('Buy 2 tickets').title).toBe('Buy 2 tickets');

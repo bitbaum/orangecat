@@ -77,6 +77,21 @@ export function feedHint(url: string): string {
   return `${u.hostname}/…${tail}`;
 }
 
+/**
+ * The calendar's own name, as the file gives it ("Work", "Family"):
+ * X-WR-CALNAME, the property calendar services write for the calendar's
+ * name. Folded lines are joined first (RFC 5545 §3.1). Pure.
+ */
+export function calendarNameIn(text: string): string | null {
+  const head = text.slice(0, 20_000).replace(/\r?\n[ \t]/g, '');
+  const match = head.match(/^X-WR-CALNAME(?:;[^:\r\n]*)?:(.*)$/im);
+  const name = match?.[1]
+    ?.replace(/\\([,;\\])/g, '$1')
+    .replace(/\\n/gi, ' ')
+    .trim();
+  return name ? name.slice(0, 80) : null;
+}
+
 const DEFAULT_NAME: Record<FeedProvider, string> = {
   google: 'Google',
   apple: 'Apple',
@@ -241,15 +256,19 @@ export async function listLinkedCalendars(
  * link is refused with the reason instead of being kept and failing quietly.
  */
 /**
- * Reading linked calendars is paused again (2026-11-14, 23:25 UTC). With
- * reads in a time-limited worker (#1770) the app still stalled within 25
- * minutes: Cat diagnostics showed its main thread in state D, throttled by
- * the box's memory ceiling (__mem_cgroup_handle_over_high), at 869 MiB and
- * climbing, with 35 outbound HTTPS sockets left in CLOSE-WAIT. While reads
- * were paused (21:42 to 22:50) every stop was clean. Until a read is shown
- * to hold its memory flat under load, nothing is fetched or parsed.
+ * Reading linked calendars is on. It was paused on 14 Nov 2026 after the app
+ * stalled at the box's memory ceiling. Two causes were found and fixed:
+ * reads now run one at a time with failures remembered (#1773), and the
+ * app's V8 heap is capped below its cgroup limit (#1784), which was what
+ * froze it even while reads were paused. Measured on 15 Nov with a 2.5 MB
+ * file of 4,000 weekly series, eight concurrent reads for twelve rounds
+ * under --max-old-space-size=512: every read complete, memory level at
+ * 140 MB from round six on.
+ *
+ * CALENDAR_LINKED_READS=off in the app's environment pauses them again
+ * without a deploy.
  */
-export const LINKED_READS_PAUSED = true;
+export const LINKED_READS_PAUSED = process.env.CALENDAR_LINKED_READS === 'off';
 const PAUSED_NOTE =
   'Calendars linked from Google, Apple or Outlook are paused for a short while as we fix a problem. Your own entries are all here.';
 
@@ -276,10 +295,13 @@ export async function linkCalendar(
     return { ok: false, error: `You can link up to ${FEEDS_MAX} calendars.` };
   }
   const provider = feedProvider(url);
-  const name = (input.name?.trim() || DEFAULT_NAME[provider]).slice(0, 80);
+  let name = (input.name?.trim() || DEFAULT_NAME[provider]).slice(0, 80);
   let events = 0;
   try {
     const text = await fetchFile(url, now.getTime());
+    if (!input.name?.trim()) {
+      name = calendarNameIn(text) ?? name;
+    }
     events = (await readCalendarFile(text, now, new Date(now.getTime() + 31 * 86_400_000), name))
       .items.length;
   } catch (error) {
@@ -318,6 +340,26 @@ export async function unlinkCalendar(
 }
 
 /**
+ * A calendar linked before its own name was read is called "Google" or
+ * "Apple": once its file is at hand, it takes the name the file gives.
+ * Never throws.
+ */
+async function nameFromFile(supabase: AnySupabaseClient, row: FeedRow): Promise<void> {
+  const text = cache.get(row.url)?.text;
+  const own = text ? calendarNameIn(text) : null;
+  if (!own || own === row.name || !Object.values(DEFAULT_NAME).includes(row.name)) {
+    return;
+  }
+  await fromTable(supabase, DATABASE_TABLES.CALENDAR_FEEDS)
+    .update({ name: own })
+    .eq('id', row.id)
+    .then(
+      () => undefined,
+      () => undefined
+    );
+}
+
+/**
  * Every linked calendar's events in the span. A calendar that cannot be read
  * is left out and named in `notes`, and its row keeps the reason. Never throws.
  */
@@ -340,6 +382,7 @@ export async function readLinkedCalendars(
     rows.map(async row => {
       try {
         const { items, complete } = await readFeed(row.url, from, until, row.name);
+        await nameFromFile(supabase, row);
         if (row.last_error) {
           await fromTable(supabase, DATABASE_TABLES.CALENDAR_FEEDS)
             .update({ last_error: null, last_ok_at: new Date().toISOString() })

@@ -19,7 +19,8 @@ import {
 } from '@/features/messaging/service.server';
 import type { Message, Pagination } from './types';
 import { attachmentSummary } from '@bitbaum/chatkit';
-import { seatPricesFor, seatsOfAccounts } from './server/bot-seats';
+import { writeMessage } from './server/write-message';
+import { callBotsIn, seatPricesFor, seatsOfAccounts } from './server/bot-seats';
 import {
   PAYMENT_REQUEST_KEY,
   REPLY_KEY,
@@ -35,12 +36,12 @@ import {
 } from './server/attachments';
 
 /** What a message of only files is called in the conversation list. */
-const ATTACHMENT_PREVIEW_LABELS = {
+export const ATTACHMENT_PREVIEW_LABELS = {
   you: '',
   photo: 'Photo',
   photos: '{n} photos',
   video: 'Video',
-  audio: 'Audio',
+  audio: 'Voice message',
   file: 'File',
   attachments: '{n} attachments',
   empty: '',
@@ -56,6 +57,9 @@ type ParticipantRow = {
   role: string;
   joined_at: string;
   last_read_at: string | null;
+  last_delivered_at: string | null;
+  pinned_at: string | null;
+  muted: boolean | null;
   is_active: boolean;
   profiles: { username: string | null; name: string | null; avatar_url: string | null } | null;
 };
@@ -70,6 +74,7 @@ export interface ConversationContext {
     role: string;
     joined_at: string;
     last_read_at: string | null;
+    last_delivered_at: string | null;
     is_active: boolean;
     /** The Cat or a bot's seat: drawn as an agent, never as a person. */
     is_agent: boolean;
@@ -77,6 +82,9 @@ export interface ConversationContext {
     agent_price_btc?: number;
   }>;
   unreadCount: number;
+  /** The viewer's own pin and mute. */
+  pinned: boolean;
+  muted: boolean;
 }
 
 /**
@@ -93,7 +101,7 @@ export async function fetchConversationContext(
     admin
       .from(DATABASE_TABLES.CONVERSATION_PARTICIPANTS)
       .select(
-        'user_id, role, joined_at, last_read_at, is_active, profiles:user_id (id, username, name, avatar_url)'
+        'user_id, role, joined_at, last_read_at, last_delivered_at, pinned_at, muted, is_active, profiles:user_id (id, username, name, avatar_url)'
       )
       .eq('conversation_id', conversationId),
   ]);
@@ -119,10 +127,12 @@ export async function fetchConversationContext(
     role: p.role,
     joined_at: p.joined_at,
     last_read_at: p.last_read_at,
+    last_delivered_at: p.last_delivered_at ?? null,
     is_active: p.is_active,
     is_agent: isCatUsername(p.profiles?.username) || seats.has(p.user_id),
     ...(prices.has(p.user_id) ? { agent_price_btc: prices.get(p.user_id) } : {}),
   }));
+  const viewerRow = rows.find(p => p.user_id === userId);
 
   const userParticipant = formattedParticipants.find(p => p.user_id === userId);
   let unreadCount = 0;
@@ -141,6 +151,8 @@ export async function fetchConversationContext(
     conversation: convResult.data as Record<string, unknown>,
     formattedParticipants,
     unreadCount,
+    pinned: Boolean(viewerRow?.pinned_at),
+    muted: Boolean(viewerRow?.muted),
   };
 }
 
@@ -238,6 +250,8 @@ export async function loadConversationMessages(
         ...ctx.conversation,
         participants: ctx.formattedParticipants,
         unread_count: ctx.unreadCount,
+        pinned: ctx.pinned,
+        muted: ctx.muted,
       },
       messages,
       pagination,
@@ -257,6 +271,11 @@ export interface SendMessageInput {
   senderActorId?: string;
   replyToId?: string;
   paymentRequestId?: string;
+  /** Bots picked from the @ menu (companion ids), brought in before the message. */
+  callBotIds?: string[];
+  /** Another of the sender's own names says it (the Workshop), already checked
+   *  by the route (domain/identities/workshop.ts, maySpeakAs). */
+  speakerId?: string;
 }
 
 /**
@@ -271,7 +290,7 @@ export async function postConversationMessage(
   userId: string,
   input: SendMessageInput
 ): Promise<
-  | { ok: true; id: string; attachments: MessageAttachmentDto[] }
+  | { ok: true; id: string; attachments: MessageAttachmentDto[]; called: string[] }
   | {
       ok: false;
       code:
@@ -325,30 +344,51 @@ export async function postConversationMessage(
     requestPreview = 'Payment request';
   }
 
-  const id = await svcSendMessage(
-    conversationId,
-    userId,
-    input.content,
-    // What older readers of `message_type` expect of a message with files.
-    kinds.length === 0 ? input.messageType : kinds.every(k => k === 'image') ? 'image' : 'file',
-    Object.keys(metadata).length > 0 ? metadata : null,
-    input.senderActorId || null,
-    // The list's second line for a message without words: what it carries
-    // ("Photo", "2 photos", "Payment request").
-    input.content
-      ? undefined
-      : requestPreview || attachmentSummary(kinds, ATTACHMENT_PREVIEW_LABELS)
-  );
+  // Before the message, so a bot called in reads it as written after it came.
+  const called = input.callBotIds?.length
+    ? await callBotsIn(admin, userId, conversationId, input.callBotIds)
+    : [];
+
+  const speaker = input.speakerId && input.speakerId !== userId ? input.speakerId : null;
+  const type =
+    kinds.length === 0 ? input.messageType : kinds.every(k => k === 'image') ? 'image' : 'file';
+  const preview = input.content
+    ? undefined
+    : requestPreview || attachmentSummary(kinds, ATTACHMENT_PREVIEW_LABELS);
+  const id = speaker
+    ? // One of the sender's other names, in their Workshop: written as that
+      // account, which is not the session's (as the Cat's replies are).
+      await writeMessage(admin, {
+        conversationId,
+        senderId: speaker,
+        content: input.content,
+        type,
+        metadata: Object.keys(metadata).length > 0 ? metadata : null,
+        preview,
+      })
+    : await svcSendMessage(
+        conversationId,
+        userId,
+        input.content,
+        // What older readers of `message_type` expect of a message with files.
+        type,
+        Object.keys(metadata).length > 0 ? metadata : null,
+        input.senderActorId || null,
+        // The list's second line for a message without words: what it carries
+        // ("Photo", "2 photos", "Payment request").
+        preview
+      );
   await attachToMessage(admin, userId, id, claim.rows);
 
   await noteCatMention(admin, {
     conversationId,
     messageId: id,
-    senderId: userId,
+    senderId: speaker ?? userId,
     content: input.content,
+    hasMedia: claim.rows.length > 0,
   });
 
-  return { ok: true, id, attachments: claim.rows.map(toAttachmentDto) };
+  return { ok: true, id, attachments: claim.rows.map(toAttachmentDto), called };
 }
 
 interface ActorRow {

@@ -685,9 +685,17 @@
       transform: rotate(360deg);
     }
   }
+  /* A bot's disc (CompanionFace) turns at the Cat's thinking speed while the
+     bot answers: in a group chat you see who is working without a word. */
+  .oc-disc-turn {
+    transform-box: view-box;
+    transform-origin: 50px 50px;
+    animation: oc-mark-spin 2.4s linear infinite;
+  }
   @media (prefers-reduced-motion: reduce) {
     .oc-mark-draw,
     .oc-mark-spin,
+    .oc-disc-turn,
     .oc-mark-turn [data-turn],
     .oc-mark-draw [data-paint] {
       animation: none;
@@ -1506,6 +1514,17 @@ html[data-mobile-action-bar] .app-fab-anchor {
   }
 }
 
+/* A separate app (components/layout/own-app, config/own-apps.ts) has no tab
+   bar. What cleared the tab bar (sticky action bars, the messages list)
+   clears the home indicator instead, and a page that is not a full-height
+   frame ends clear of it. A full-height frame (messages) pads its own foot. */
+.oc-own-app {
+  --mobile-nav-clearance: env(safe-area-inset-bottom, 0px);
+}
+.oc-own-app:not(:has(.oc-messages)) {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
 /* Safe areas (viewportFit: 'cover'): each inset is applied once, by the
    surface at that edge. The header pads the status-bar inset itself
    (Header.tsx), so its height — and everything measured from it — includes
@@ -1611,13 +1630,6 @@ body:has(.oc-messages) {
   --ck-accent: hsl(var(--text-primary));
   --ck-on-accent: hsl(var(--text-inverted));
 }
-/* The one-line field shows focus on its frame (chatkit); the app's own
-   input ring inside it drew a second box. */
-.oc-planner .ck-field-input:focus,
-.oc-planner .ck-field-input:focus-visible {
-  outline: none;
-  box-shadow: none;
-}
 /* Fifteen start times in one row that scrolls, not five rows that push the
    Add button off a phone. */
 .oc-planner-times .wk-chips {
@@ -1629,6 +1641,11 @@ body:has(.oc-messages) {
 }
 .oc-planner-times .wk-chip {
   flex: none;
+}
+.oc-article-pile {
+  /* In-app, so "Write the article" is ink, not the accent (AGENTS.md, "One orange"). */
+  --ck-accent: hsl(var(--text-primary));
+  --ck-on-accent: hsl(var(--text-inverted));
 }
 .oc-messages {
   /* Inside the app the one action is monochrome (AGENTS.md, "One orange"):
@@ -1977,33 +1994,14 @@ body:has(.oc-messages) {
 }
 
 /*
- * Messages (chatkit's Messenger) inside this site's own base styles.
- * UNLAYERED on purpose, like the Cat chat above. Each rule answers one base
- * rule of this file that the Messenger was not written for, and each was a
- * defect on a phone (owner's screenshot, 2026-11-13):
+ * Messages (chatkit's Messenger): only what is OrangeCat's own. How the
+ * Messenger holds up inside this site's base styles (the focus ring, 44px
+ * links, paragraph spacing, avatar photos) is chatkit's, since 0.39.1 for
+ * every composer; the copies that lived here are gone.
  */
-/* `*:focus-visible` draws a ring on the message field, a box inside the box
-   that is already the composer. The composer's own border shows the focus. */
-.ck-msgr .ck-input,
-.ck-msgr .ck-input:focus-visible {
-  box-shadow: none;
-  border-radius: 0;
-}
-/* `a { min-height: 44px; min-width: 44px }` made the name in the top bar a
-   44px row and pushed the line under it away. A link in a sentence is text. */
-.ck-msgr .ck-msgr-top-name,
-.ck-msgr .ck-msgr-link,
-.ck-msgr .ck-md a {
-  min-width: 0;
-  min-height: 0;
-}
-/* `p { leading-relaxed }` loosened an agent's answer against a person's. */
-.ck-msgr .ck-md p {
-  line-height: inherit;
-}
-/* A photo that is not square was drawn as a tall oval: a percentage height
-   does not resolve inside the avatar's grid. (Also fixed in the package.) */
-.ck-msgr .ck-msgr-avatar > img {
-  position: absolute;
-  inset: 0;
+/* In-app actions are monochrome; orange is Bitcoin's. Send, the voice
+   button and the Messenger's own primary buttons were the package's orange. */
+.ck-msgr {
+  --ck-accent: hsl(var(--text-primary));
+  --ck-on-accent: hsl(var(--text-inverted));
 }

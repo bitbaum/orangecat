@@ -1546,7 +1546,10 @@ export type Database = {
           id: string;
           is_active: boolean;
           joined_at: string;
+          last_delivered_at: string | null;
           last_read_at: string;
+          muted: boolean;
+          pinned_at: string | null;
           role: string;
           user_id: string;
         };
@@ -1555,7 +1558,10 @@ export type Database = {
           id?: string;
           is_active?: boolean;
           joined_at?: string;
+          last_delivered_at?: string | null;
           last_read_at?: string;
+          muted?: boolean;
+          pinned_at?: string | null;
           role?: string;
           user_id: string;
         };
@@ -1564,7 +1570,10 @@ export type Database = {
           id?: string;
           is_active?: boolean;
           joined_at?: string;
+          last_delivered_at?: string | null;
           last_read_at?: string;
+          muted?: boolean;
+          pinned_at?: string | null;
           role?: string;
           user_id?: string;
         };

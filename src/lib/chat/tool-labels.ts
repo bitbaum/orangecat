@@ -65,6 +65,7 @@ export const VERB_FORMS: Record<string, { gerund: string; past: string }> = {
   fund: { gerund: 'Funding', past: 'Funded' },
   invite: { gerund: 'Inviting', past: 'Invited' },
   like: { gerund: 'Liking', past: 'Liked' },
+  move: { gerund: 'Moving', past: 'Moved' },
   mark: { gerund: 'Marking', past: 'Marked' },
   post: { gerund: 'Posting', past: 'Posted' },
   propose: { gerund: 'Proposing', past: 'Proposed' },

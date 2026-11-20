@@ -34,7 +34,12 @@ afterEach(() => {
 it('an answered call is one served line at the vendor, marked paid', async () => {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => new Response(JSON.stringify({ data: [{ index: 0, embedding: [1, 2] }] })))
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({ data: [{ index: 0, embedding: [1, 2] }], usage: { prompt_tokens: 7 } })
+        )
+    )
   );
   expect(await embedTexts(['hello'])).toEqual([[1, 2]]);
   expect(seen).toHaveLength(1);

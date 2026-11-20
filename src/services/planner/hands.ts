@@ -9,9 +9,12 @@
  * be trusted to add one without a tap where publishing something may not.
  */
 
+import { plannerZone } from './zone';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { getBotSettings } from '@/services/companions/rules';
 import { addCalendarEntry, agendaText, readAgenda, removeCalendarEntry } from './calendar';
+import { moveCalendarEntry } from './calendar-move';
+import { freeTimeText } from './free-time';
 import {
   completeTask,
   createTask,
@@ -53,17 +56,27 @@ export const PLANNER_HANDS: Readonly<Record<string, PlannerHand>> = {
 
   /** The coming days: own entries, what falls due, and a connected Google calendar. Read-only. */
   calendar_read: async (supabase, userId, params) => {
+    // Their own zone, else the one their browser sent with the message: a
+    // person who never set one read their day in UTC, an hour early in
+    // Zurich (dogfooded 2026-11-15).
+    const offered = typeof params.zone === 'string' ? params.zone : null;
     const [agenda, zone] = await Promise.all([
       readAgenda(supabase, userId, params.days),
-      zoneOf(supabase, userId),
+      plannerZone(supabase, userId, offered).catch(() => null),
     ]);
-    return said(agendaText(agenda, zone));
+    // With what is taken comes what is open, worked out in code: a model
+    // asked "when am I free tomorrow?" otherwise subtracts times in its head.
+    return said(
+      [agendaText(agenda, zone), freeTimeText(agenda, zone)].filter(Boolean).join('\n\n')
+    );
   },
   calendar_add: async (supabase, userId, params, madeBy) =>
     addCalendarEntry(supabase, userId, params, {
       madeBy: madeBy ?? 'cat',
       zone: await zoneOf(supabase, userId),
     }),
+  calendar_move: async (supabase, userId, params) =>
+    moveCalendarEntry(supabase, userId, params, { zone: await zoneOf(supabase, userId) }),
   calendar_remove: (supabase, userId, params) => removeCalendarEntry(supabase, userId, params),
 };
 

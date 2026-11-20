@@ -45,6 +45,7 @@ import {
   CalendarDays,
   UserPlus,
   Landmark,
+  Sparkles,
 } from 'lucide-react';
 import { ECOSYSTEM, ECOSYSTEM_PILLARS } from './ecosystem';
 import { SOURCE_REPO_URL } from './brand';
@@ -351,13 +352,6 @@ const moneyAndWorkSection: NavSection = {
       requiresAuth: true,
     },
     {
-      name: 'To-do',
-      href: ROUTES.DASHBOARD.TASKS,
-      icon: ClipboardList,
-      description: 'Your list',
-      requiresAuth: true,
-    },
-    {
       name: 'Bookings',
       href: ROUTES.DASHBOARD.BOOKINGS,
       icon: CalendarCheck,
@@ -459,6 +453,27 @@ const simplifiedSections: NavSection[] = [
         requiresAuth: true,
       },
       {
+        // The list a person checks every day. Under "Money and work" it was
+        // one collapsed group away, and the owner could not find his own
+        // to-do on 2026-11-19. Top level, right after Calendar; the
+        // analytics view and the team view stay one link away on the page.
+        name: 'To-do',
+        href: ROUTES.DASHBOARD.TASKS,
+        icon: ClipboardList,
+        description: 'Your list',
+        requiresAuth: true,
+      },
+      {
+        // The Studio: turn a feeling or a scene into music, writing or art
+        // direction. It only had a tile inside Create, so people who had
+        // used it could not find their way back. Top level, after Calendar.
+        name: 'Studio',
+        href: ROUTES.STUDIO,
+        icon: Sparkles,
+        description: 'Make music, writing and art from a feeling',
+        requiresAuth: false,
+      },
+      {
         // Everything the person made or joined, one list. Replaces the four
         // collapsed entity sections that used to sit under Home.
         name: 'My things',
@@ -491,15 +506,6 @@ const simplifiedSections: NavSection[] = [
         requiresAuth: true,
         counter: 'messages',
       },
-      {
-        // The map. Every capability in plain words with a Start button — the
-        // answer to "what can I even do here?", reachable from every screen.
-        name: 'What you can do',
-        href: ROUTES.WHAT_YOU_CAN_DO,
-        icon: Map,
-        description: 'Everything here, explained',
-        requiresAuth: false,
-      },
     ],
   },
   peopleSection,
@@ -527,6 +533,17 @@ const simplifiedSections: NavSection[] = [
         href: ROUTES.ABOUT,
         icon: Info,
         description: 'About OrangeCat',
+        requiresAuth: false,
+      },
+      {
+        // The map. Every capability in plain words with a Start button. It moved
+        // to More on 2026-11-19 so To-do could sit at the top level without the
+        // primary list growing past nine rows; the Cat and the search still
+        // answer "what can I even do here?" from every screen.
+        name: 'What you can do',
+        href: ROUTES.WHAT_YOU_CAN_DO,
+        icon: Map,
+        description: 'Everything here, explained',
         requiresAuth: false,
       },
     ],

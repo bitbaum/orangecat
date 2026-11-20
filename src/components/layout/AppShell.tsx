@@ -20,6 +20,9 @@ import { sidebarSections, bottomNavItems } from '@/config/navigation';
 import { MessageSyncManagerInitializer } from '@/components/MessageSyncManagerInitializer';
 import { useUnreadMessagesSync } from '@/hooks/useUnreadMessagesSync';
 import { ViewportHeightSync } from './ViewportHeightSync';
+import { OwnAppShell } from './own-app/OwnAppShell';
+import { OWN_APPS } from '@/config/own-apps';
+import { useLaunchedOwnApp } from './own-app/useLaunchedOwnApp';
 
 interface AppShellProps {
   children: ReactNode;
@@ -84,6 +87,7 @@ function AppShellChrome({ children }: AppShellProps) {
   useUnreadMessagesSync();
 
   const routeChrome = getRouteChrome(pathname ?? '/');
+  const launchedOwnApp = useLaunchedOwnApp();
   // Mirrors MobileBottomNav visibility — when the bottom nav renders, reserve
   // space below the main scroll area so its content isn't covered.
   const showsMobileBottomNav = isAppSurface && !routeChrome.hideMobileBottomNav;
@@ -150,6 +154,23 @@ function AppShellChrome({ children }: AppShellProps) {
 
   // Get filtered sections based on auth state
   const filteredSections = getFilteredSections();
+
+  // A separate app (config/own-apps.ts) wears its own bar only in the window
+  // it was installed and launched as. Opened from OrangeCat, its pages are
+  // OrangeCat pages (owner, 2026-11-16: "people should be able to view it in
+  // OrangeCat").
+  if (routeChrome.ownApp && routeChrome.ownApp === launchedOwnApp) {
+    return (
+      <OwnAppShell
+        app={OWN_APPS[routeChrome.ownApp]}
+        showCat={isAuthReady && !!user && !routeChrome.hideGlobalCat}
+      >
+        <main id="main-content" data-fc-place="tab" className="min-w-0">
+          {children}
+        </main>
+      </OwnAppShell>
+    );
+  }
 
   // Auth surface: no global chrome at all. The /auth page is its own
   // self-contained universe with its own minimal back-link.

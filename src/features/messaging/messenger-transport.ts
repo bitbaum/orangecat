@@ -30,6 +30,8 @@ import { DATABASE_TABLES } from '@/config/database-tables';
 import { apiErrorMessage } from '@/lib/api/errorMessage';
 import supabase from '@/lib/supabase/browser';
 import { fetchFollowList } from '@/services/social/followList';
+import type { MentionSuggestion } from '@/domain/mentions/rank';
+import { handleOf } from '@/services/companions/rooms/mentions';
 import { logger } from '@/utils/logger';
 import { namedBots } from './lib/named-bots';
 import { newMessageSuggestions, recentPeople } from './lib/new-suggestions';
@@ -55,9 +57,15 @@ export interface MessengerTransportOptions {
   onConversation?: (conversation: Conversation) => void;
   /** The Cat's account, once known: offered first in "New", as an agent. */
   cat?: () => MessengerPerson | null;
+  /** The bots this message calls in, picked from the @ menu (their companion ids). */
+  calledBots?: (body: string) => string[];
+  /** In the Workshop: which of the viewer's own names says it. Read at send time. */
+  speakAs?: () => string | null;
 }
 
 const PAGE = 50;
+/** Deliveries reported within this window go in one request. */
+const DELIVERED_BATCH_MS = 1_500;
 /** How long "is typing" lives without being renewed (the row's expires_at). */
 const TYPING_TTL_MS = 8_000;
 /** How a bot is named in the people list, so `open` can tell it from a person. */
@@ -161,6 +169,53 @@ async function ownBots(
   return bots.filter(bot => (bot.title ?? '').toLowerCase().includes(asked)).map(asPerson);
 }
 
+/**
+ * The bots the @ menu offers for what was typed: the viewer's own, then other
+ * people's public ones (never someone else's private bot: the server would
+ * refuse it anyway). The handle inserted is the bot's name without spaces,
+ * which is how a bot is named in a message (lib/named-bots.ts).
+ */
+export async function mentionableBots(
+  userId: string,
+  query: string,
+  signal: AbortSignal
+): Promise<{ own: MentionSuggestion[]; shared: MentionSuggestion[] }> {
+  const asked = query.trim().toLowerCase();
+  const [own, shared] = await Promise.all([
+    listBots(`limit=50&user_id=${encodeURIComponent(userId)}`, signal).catch(() => []),
+    asked ? listBots(`limit=10&q=${encodeURIComponent(asked)}`, signal).catch(() => []) : [],
+  ]);
+  const mine = new Set(own.map(bot => bot.id));
+  const row = (bot: BotRow, whose: 'own' | 'public'): MentionSuggestion | null => {
+    const name = bot.title?.trim() || 'Bot';
+    const username = handleOf(name);
+    if (!username) {
+      return null;
+    }
+    return {
+      id: `${BOT_PERSON_PREFIX}${bot.id}`,
+      username,
+      name,
+      avatarUrl: bot.avatar_url ?? null,
+      isCat: false,
+      isAnonymous: false,
+      bot: { assistantId: bot.id, whose },
+    };
+  };
+  const matches = (bot: BotRow) =>
+    (bot.title ?? '').toLowerCase().replace(/\s+/g, '').includes(asked.replace(/\s+/g, ''));
+  return {
+    own: own
+      .filter(matches)
+      .slice(0, 4)
+      .flatMap(bot => row(bot, 'own') ?? []),
+    shared: shared
+      .filter(bot => !mine.has(bot.id))
+      .slice(0, 3)
+      .flatMap(bot => row(bot, 'public') ?? []),
+  };
+}
+
 /** Other people's public bots that match what was typed (ADR-0015, 5). */
 async function publicBots(query: string, signal?: AbortSignal): Promise<MessengerPerson[]> {
   const bots = await listBots(`limit=10&q=${encodeURIComponent(query.trim())}`, signal);
@@ -173,11 +228,74 @@ async function followedPeople(userId: string): Promise<PickerPerson[]> {
   return rows.flatMap(row => (row.profile?.id ? [row.profile] : []));
 }
 
+/**
+ * What a message and a conversation can have done to them besides being
+ * read and written: pin, mute, forward, delete for me, receipts, edits.
+ * Plain requests with no state of their own, kept out of the transport's
+ * body (which holds the live connection) so that stays readable.
+ */
+function messageAndConversationExtras(
+  onUnreadMayHaveChanged: () => void
+): Pick<MessengerTransport, 'pin' | 'mute' | 'forward' | 'hide' | 'receipts' | 'edits'> {
+  return {
+    async pin(conversationId, pinned) {
+      await api<{ pinned?: boolean }>(API_ROUTES.MESSAGES.SETTINGS(conversationId), {
+        method: 'PATCH',
+        body: JSON.stringify({ pinned }),
+      });
+    },
+
+    async mute(conversationId, muted) {
+      await api<{ muted?: boolean }>(API_ROUTES.MESSAGES.SETTINGS(conversationId), {
+        method: 'PATCH',
+        body: JSON.stringify({ muted }),
+      });
+      // The navigation's badge leaves muted conversations out.
+      onUnreadMayHaveChanged();
+    },
+
+    async forward(message, conversationIds) {
+      await api<{ ids: string[] }>(API_ROUTES.MESSAGES.FORWARD, {
+        method: 'POST',
+        body: JSON.stringify({ messageId: message.id, conversationIds }),
+      });
+    },
+
+    async hide(message) {
+      await api<{ hidden: boolean }>(API_ROUTES.MESSAGES.HIDE, {
+        method: 'POST',
+        body: JSON.stringify({ messageId: message.id }),
+      });
+    },
+
+    async receipts(message, { signal }) {
+      const data = await api<{
+        receipts: Array<{ actorId: string; deliveredAt: string | null; readAt: string | null }>;
+      }>(API_ROUTES.MESSAGES.RECEIPTS(message.id), { signal });
+      return data.receipts.map(r => ({
+        actorId: r.actorId,
+        deliveredAt: r.deliveredAt ? new Date(r.deliveredAt) : null,
+        readAt: r.readAt ? new Date(r.readAt) : null,
+      }));
+    },
+
+    async edits(message, { signal }) {
+      const data = await api<{ edits: Array<{ body: string; replacedAt: string }> }>(
+        API_ROUTES.MESSAGES.EDITS(message.id),
+        { signal }
+      );
+      return data.edits.map(e => ({ body: e.body, replacedAt: new Date(e.replacedAt) }));
+    },
+  };
+}
+
 export function createMessengerTransport(options: MessengerTransportOptions): MessengerTransport {
   const { userId } = options;
   const listeners = new Set<(event: MessengerEvent) => void>();
   const emit = (event: MessengerEvent) => listeners.forEach(on => on(event));
   const mentionsCat = mentionMatcher([CAT_MENTION]);
+  const deliveredQueue = new Set<string>();
+  let deliveredTimer: ReturnType<typeof setTimeout> | null = null;
 
   // The bots of each conversation (ADR-0015), so the thread can say a bot is
   // writing from the moment it is owed an answer: always when it is the only
@@ -303,6 +421,7 @@ export function createMessengerTransport(options: MessengerTransportOptions): Me
     },
 
     async send(conversationId, draft) {
+      const called = options.calledBots?.(draft.body) ?? [];
       const data = await api<{ id: string; attachments?: MessageAttachmentDto[] }>(
         API_ROUTES.MESSAGES.CONVERSATION(conversationId),
         {
@@ -314,11 +433,13 @@ export function createMessengerTransport(options: MessengerTransportOptions): Me
             senderActorId: options.senderActorId?.() ?? undefined,
             replyToId: draft.replyTo?.id,
             paymentRequestId: paymentRequestIdOfCard(draft.card),
+            callBotIds: called.length > 0 ? called : undefined,
+            speakAs: options.speakAs?.() ?? undefined,
           }),
         }
       );
       const owed = owedBy(conversationId, draft.body);
-      if (owed.length > 0) {
+      if (owed.length > 0 || called.length > 0) {
         // A push normally brings each answer; these looks are for when the
         // push does not arrive.
         owed.forEach(bot => startWriting(conversationId, bot.id));
@@ -376,6 +497,26 @@ export function createMessengerTransport(options: MessengerTransportOptions): Me
         method: 'POST',
         body: JSON.stringify({ conversationId: message.threadId, ids: [message.id] }),
       });
+    },
+
+    ...messageAndConversationExtras(() => options.onUnreadMayHaveChanged?.()),
+
+    markDelivered(conversationId) {
+      // Batched: loading the list reports every conversation with something
+      // new at once, and that is one request, not one per conversation.
+      deliveredQueue.add(conversationId);
+      if (!deliveredTimer) {
+        deliveredTimer = setTimeout(() => {
+          const ids = [...deliveredQueue];
+          deliveredQueue.clear();
+          deliveredTimer = null;
+          void api<{ marked: number }>(API_ROUTES.MESSAGES.DELIVERED, {
+            method: 'POST',
+            body: JSON.stringify({ conversationIds: ids.slice(0, 100) }),
+          }).catch(() => undefined);
+        }, DELIVERED_BATCH_MS);
+      }
+      return Promise.resolve();
     },
 
     async markRead(conversationId) {
@@ -575,8 +716,27 @@ export function createMessengerTransport(options: MessengerTransportOptions): Me
               'postgres_changes',
               { event: 'UPDATE', schema: 'public', table: DATABASE_TABLES.MESSAGES, filter },
               payload => {
-                const row = payload.new as { id?: string; is_deleted?: boolean } | null;
-                if (row?.id && row.is_deleted) {
+                const row = payload.new as {
+                  id?: string;
+                  is_deleted?: boolean;
+                  sender_id?: string;
+                  created_at?: string;
+                  updated_at?: string;
+                } | null;
+                if (row?.id && row.is_deleted && row.sender_id && row.created_at) {
+                  // Deleted for everyone: its place stays, saying so.
+                  emit({
+                    type: 'message',
+                    message: {
+                      id: row.id,
+                      threadId: conversationId,
+                      authorId: row.sender_id,
+                      body: '',
+                      createdAt: new Date(row.created_at),
+                      deletedAt: new Date(row.updated_at ?? Date.now()),
+                    },
+                  });
+                } else if (row?.id && row.is_deleted) {
                   emit({ type: 'message-removed', conversationId, messageId: row.id });
                 } else {
                   void pushLatest(conversationId);
@@ -592,13 +752,25 @@ export function createMessengerTransport(options: MessengerTransportOptions): Me
                 filter,
               },
               payload => {
-                const row = payload.new as { user_id?: string; last_read_at?: string } | null;
+                const row = payload.new as {
+                  user_id?: string;
+                  last_read_at?: string;
+                  last_delivered_at?: string | null;
+                } | null;
                 if (row?.user_id && row.last_read_at) {
                   emit({
                     type: 'read',
                     conversationId,
                     actorId: row.user_id,
                     at: new Date(row.last_read_at),
+                  });
+                }
+                if (row?.user_id && row.last_delivered_at) {
+                  emit({
+                    type: 'delivered',
+                    conversationId,
+                    actorId: row.user_id,
+                    at: new Date(row.last_delivered_at),
                   });
                 }
               }

@@ -14,6 +14,7 @@
  */
 
 import { addDays, isISODate, weekday, type ISODate, type WallTime } from '@bitbaum/whenkit';
+import { linksIn } from './task-attachment-shape';
 
 export interface QuickAdd {
   title: string;
@@ -22,6 +23,13 @@ export interface QuickAdd {
   /** How long, in minutes. */
   minutes: number | null;
   place: string | null;
+  /** Web addresses in the line, kept out of the words the day is read from. */
+  links: string[];
+}
+
+/** The words with the line's links back on, as the server stores them (it moves them onto the task). Pure. */
+export function titleWithLinks(entry: Pick<QuickAdd, 'title' | 'links'>): string {
+  return [entry.title, ...entry.links].join(' ').trim();
 }
 
 /** A whole word, umlauts included: JavaScript's \b does not see "ü" as a letter. */
@@ -192,8 +200,16 @@ const LEAD_IN =
 
 /** Read one line. `today` is the person's own day. Never throws. */
 export function parseQuickAdd(line: string, today: ISODate): QuickAdd {
-  let text = ` ${line.replace(/\s+/g, ' ').trim()} `;
-  const out: QuickAdd = { title: '', day: null, time: null, minutes: null, place: null };
+  const found = linksIn(line);
+  let text = ` ${found.rest} `;
+  const out: QuickAdd = {
+    title: '',
+    day: null,
+    time: null,
+    minutes: null,
+    place: null,
+    links: found.links.map(l => l.url),
+  };
   const length = takeLength(text);
   if (length) {
     out.minutes = length.value;
@@ -220,5 +236,10 @@ export function parseQuickAdd(line: string, today: ISODate): QuickAdd {
     .replace(LEAD_IN, '')
     .replace(/\s+(on|at|um|am|in|for|f[uü]r)$/i, '')
     .replace(/^[,;:\s-]+|[,;:\s-]+$/g, '');
+  // "Pick up the parcel by Friday": the day is the deadline, and the word
+  // that introduced it goes with it ("Stand by" with no day keeps its "by").
+  if (out.day || out.time) {
+    out.title = out.title.replace(/\s+(?:by|until|till|before|due|bis|sp[aä]testens)$/i, '');
+  }
   return out;
 }

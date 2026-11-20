@@ -3,6 +3,8 @@
  * typed drafts/topics, or throw a friendly Error the composer can surface.
  */
 
+import type { PileItem } from '@bitbaum/writingkit';
+import type { PileResult } from '@bitbaum/writingkit/react';
 import { API_ROUTES } from '@/config/api-routes';
 import type {
   ArticleDraft,
@@ -18,7 +20,7 @@ import type {
 async function postJson<T>(url: string, body: unknown, signal?: AbortSignal): Promise<T> {
   const res = await fetch(url, {
     method: 'POST',
-    signal,
+    signal: signal ?? null,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
@@ -32,6 +34,14 @@ async function postJson<T>(url: string, body: unknown, signal?: AbortSignal): Pr
     throw new Error(message);
   }
   return json.data as T;
+}
+
+/** AI-first: the writer's pile becomes an illustrated, cited article. */
+export function composeArticleFromPile(
+  items: PileItem[],
+  signal?: AbortSignal
+): Promise<PileResult> {
+  return postJson<PileResult>(API_ROUTES.AI.WRITING.COMPOSE, { items }, signal);
 }
 
 export function fetchWritingTopics(

@@ -8,17 +8,27 @@
  * chips underneath: the day, the time, how long. A tap changes any of them,
  * so nobody types a date or opens a date field. The line has a microphone
  * (chatkit's DictationField); the chips are whenkit's.
+ *
+ * A to-do also takes what it is about: the paperclip (the same one as in
+ * Messages, from chatkit) adds a photo or a text file, and a link typed in
+ * the line shows as a chip and is kept on the task, out of its words.
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { DictationField } from '@bitbaum/chatkit/react';
+import { Link2 } from 'lucide-react';
+import type { Attachment } from '@bitbaum/chatkit';
+import { DictationField, useAttachments } from '@bitbaum/chatkit/react';
 import { formatLength, formatTime, type ISODate, type WallTime } from '@bitbaum/whenkit';
 import { ChipGroup, DayStrip } from '@bitbaum/whenkit/react';
 import '@bitbaum/chatkit/styles.css';
 import '@bitbaum/whenkit/styles.css';
 import Button from '@/components/ui/Button';
 import { CHAT_VOICE } from '@/hooks/useDictation';
-import { parseQuickAdd, type QuickAdd as Parsed } from '@/services/planner/quick-add';
+import {
+  parseQuickAdd,
+  titleWithLinks,
+  type QuickAdd as Parsed,
+} from '@/services/planner/quick-add';
 import { APP_LOCALE } from '@/utils/locale';
 
 const ALL_DAY = 'all-day';
@@ -40,6 +50,8 @@ export interface QuickAddCopy {
   adding: string;
   /** Tasks only: the chip that clears the day. */
   otherDate: string;
+  /** Names the row of links found in the line. */
+  links: string;
 }
 
 export function QuickAdd({
@@ -50,6 +62,7 @@ export function QuickAdd({
   onAdd,
   initialDay = null,
   initialTime = null,
+  initialLine = '',
   autoFocus = false,
 }: {
   /** A calendar entry has a time and a length; a task has at most a day. */
@@ -57,27 +70,35 @@ export function QuickAdd({
   today: ISODate;
   copy: QuickAddCopy;
   busy: boolean;
-  /** Resolves true when it was added, and the line clears. */
-  onAdd: (entry: Parsed) => Promise<boolean>;
+  /**
+   * Resolves true when it was added, and the line clears. The title carries
+   * the line's links back (the server moves them onto the task); `files` are
+   * what the paperclip staged, a to-do's only.
+   */
+  onAdd: (entry: Parsed, files: Attachment[]) => Promise<boolean>;
   /** The day and hour tapped to get here, used until the line says otherwise. */
   initialDay?: ISODate | null;
   initialTime?: WallTime | null;
+  /** Words already known (a task being given a time): the line starts with them. */
+  initialLine?: string;
   autoFocus?: boolean;
 }) {
-  const [line, setLine] = useState('');
+  const [line, setLine] = useState(initialLine);
   // What a tap chose. `undefined` follows the line; a tap wins until the line is sent.
   const [day, setDay] = useState<ISODate | null | undefined>(undefined);
   const [time, setTime] = useState<WallTime | null | undefined>(undefined);
   const [minutes, setMinutes] = useState<number | undefined>(undefined);
 
   const read = useMemo(() => parseQuickAdd(line, today), [line, today]);
+  const files = useAttachments();
+  const attach = kind === 'task';
   const entry: Parsed = {
     ...read,
     day: day === undefined ? (read.day ?? initialDay) : day,
     time: time === undefined ? (read.time ?? initialTime) : time,
     minutes: minutes ?? read.minutes,
   };
-  const ready = entry.title.length > 0 && !busy;
+  const ready = (entry.title.length > 0 || entry.links.length > 0) && !busy;
 
   const times = useMemo(
     () => (entry.time && !HOURS.includes(entry.time) ? [...HOURS, entry.time].sort() : HOURS),
@@ -97,11 +118,13 @@ export function QuickAdd({
     if (!ready) {
       return;
     }
+    const words: Parsed = { ...entry, title: titleWithLinks(entry) };
     const sent: Parsed =
       kind === 'calendar'
-        ? { ...entry, day: entry.day ?? today }
-        : { ...entry, time: null, minutes: null };
-    if (await onAdd(sent)) {
+        ? { ...words, day: entry.day ?? today }
+        : { ...words, time: null, minutes: null };
+    if (await onAdd(sent, attach ? files.toWire() : [])) {
+      files.clear();
       setLine('');
       setDay(undefined);
       setTime(undefined);
@@ -122,7 +145,22 @@ export function QuickAdd({
         onSubmit={() => void add()}
         autoFocus={autoFocus}
         inputProps={{ enterKeyHint: 'done', autoComplete: 'off' }}
+        attach={attach}
+        attachments={attach ? files : undefined}
       />
+      {entry.links.length > 0 && (
+        <ul aria-label={copy.links} className="m-0 flex list-none flex-wrap gap-2 p-0">
+          {entry.links.map(url => (
+            <li
+              key={url}
+              className="inline-flex min-h-9 pointer-coarse:min-h-11 max-w-full items-center gap-1.5 rounded-full border border-subtle px-3 text-sm text-fg-secondary"
+            >
+              <Link2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">{new URL(url).hostname.replace(/^www\./, '')}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       <DayStrip
         label={copy.when}
         today={today}

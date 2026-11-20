@@ -242,6 +242,34 @@ export interface RouteChrome {
    * one is the action.
    */
   quietHeaderSignup: boolean;
+  /**
+   * The separate app this route belongs to (config/own-apps.ts), or null.
+   * A separate app lives at an OrangeCat address but brings its own bar, in
+   * place of the site's header, sidebar, footer and tab bar (owner,
+   * 2026-11-15: OrangeCat is so large that some things need to be their own
+   * app, installable on their own).
+   */
+  ownApp: OwnAppId | null;
+}
+
+export type OwnAppId = 'studio' | 'calendar' | 'messages';
+
+/**
+ * Which separate app owns a path. The paths live here, beside the routes;
+ * everything else about each app (name, mark, sections) is config/own-apps.ts.
+ */
+export function ownAppIdFor(pathname: string): OwnAppId | null {
+  const under = (base: string) => pathname === base || pathname.startsWith(`${base}/`);
+  if (under(ROUTES.STUDIO)) {
+    return 'studio';
+  }
+  if (under(ROUTES.DASHBOARD.CALENDAR) || under(ROUTES.DASHBOARD.TASKS)) {
+    return 'calendar';
+  }
+  if (under(ROUTES.MESSAGES)) {
+    return 'messages';
+  }
+  return null;
 }
 
 /** One person's pay page (/pay/<username>), not the /pay landing. */
@@ -296,6 +324,7 @@ export function getRouteChrome(pathname: string): RouteChrome {
     // "Hide the code" (QA 2026-11-10). The edge tab is the host's quiet shape.
     feedbackTab: true,
     quietHeaderSignup: isPayPagePath(pathname) || pathname === '/',
+    ownApp: ownAppIdFor(pathname),
   };
 }
 

@@ -24,7 +24,12 @@ import '@bitbaum/chatkit/styles/messenger.css';
 import MentionSuggestions from '@/components/mentions/MentionSuggestions';
 import { textareaSurface } from '@/components/mentions/caret';
 import { BrandMarkIcon } from '@/components/shell/BrandMarkIcon';
-import { CAT_AVATAR_SRC, CAT_DISPLAY_NAME, CAT_MENTION } from '@/config/cat-identity';
+import {
+  CAT_AVATAR_SRC,
+  CAT_DISPLAY_NAME,
+  CAT_MENTION,
+  isCatUsername,
+} from '@/config/cat-identity';
 import { APP_CONTENT_HEIGHT_CLASS, IMMERSIVE_CHAT_ATTR } from '@/config/layout-chrome';
 import {
   MESSAGE_ATTACHMENT_POLICY,
@@ -34,7 +39,13 @@ import {
 import { ROUTES } from '@/config/routes';
 import { useMessagingActors } from '@/features/messaging/hooks/useMessagingActors';
 import { takeMessageDraft } from '@/features/messaging/lib/draft';
-import { createMessengerTransport } from '@/features/messaging/messenger-transport';
+import {
+  createMessengerTransport,
+  mentionableBots,
+} from '@/features/messaging/messenger-transport';
+import { useWorkshopVoice, WorkshopVoicePicker } from '@/components/identities/WorkshopVoice';
+import { calledIn, memberSuggestions } from '@/features/messaging/lib/named-bots';
+import type { Participant } from '@/features/messaging/types';
 import { moneyActions } from '@/features/messaging/money-actions';
 import { pricedBots, sameBots, type PricedBot } from '@/features/messaging/lib/priced-bots';
 import { CHAT_VOICE } from '@/hooks/useDictation';
@@ -86,6 +97,14 @@ export default function MessagesScreen({
     ? actors.find(a => a.actor_id === selectedActorId)
     : personalActor;
 
+  const workshop = useWorkshopVoice(conversationId);
+  // Bots picked from the @ menu: handle → companion id, read at send time.
+  const calledRef = useRef(new Map<string, string>());
+  // Who is in each conversation: the @ menu offers its members, nobody else.
+  const membersRef = useRef(new Map<string, Participant[]>());
+  const openIdRef = useRef<string | null>(conversationId ?? null);
+  openIdRef.current = conversationId ?? null;
+
   // What a bot in each conversation charges the viewer, so the price is on
   // the screen before the first message is written (ADR-0015, build order 5).
   const [prices, setPrices] = useState<Record<string, PricedBot[]>>({});
@@ -97,6 +116,7 @@ export default function MessagesScreen({
       createMessengerTransport({
         userId,
         onConversation: conversation => {
+          membersRef.current.set(conversation.id, conversation.participants ?? []);
           const priced = pricedBots(conversation);
           setPrices(current =>
             sameBots(current[conversation.id], priced)
@@ -106,6 +126,8 @@ export default function MessagesScreen({
         },
         senderActorId: () => actorRef.current,
         cat: () => catRef.current,
+        calledBots: body => calledIn(calledRef.current, body),
+        speakAs: () => workshop.speakAs(),
         // The app shell's useUnreadMessagesSync owns the badge; this nudges it.
         onUnreadMayHaveChanged: announceMessagesRead,
       }),
@@ -144,9 +166,25 @@ export default function MessagesScreen({
     [agent]
   );
 
-  // The @mention menu is a combobox on the box the package draws.
+  // The @mention menu is a combobox on the box the package draws. Picking a
+  // bot there calls it into this conversation: its handle → its companion.
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
-  const mentions = useMentionAutocomplete({ surface: textareaSurface(inputRef) });
+  const mentions = useMentionAutocomplete({
+    surface: textareaSurface(inputRef),
+    bots: (query, signal) => mentionableBots(userId, query, signal),
+    members: query =>
+      memberSuggestions(
+        membersRef.current.get(openIdRef.current ?? '') ?? [],
+        userId,
+        query,
+        isCatUsername
+      ),
+    onPick: suggestion => {
+      if (suggestion.bot) {
+        calledRef.current.set(suggestion.username, suggestion.bot.assistantId);
+      }
+    },
+  });
   const { open: menuOpen, activeIndex } = mentions;
   useEffect(() => {
     const el = inputRef.current;
@@ -232,26 +270,27 @@ export default function MessagesScreen({
             wrap,
             // A message typed FOR the person by a link ("Ask about this").
             initialDraft: id => takeMessageDraft(id) ?? undefined,
-            header:
-              openPrices.length > 0 || (actors.length > 1 && selectedActor) ? (
-                <>
-                  {openPrices.map(bot => (
-                    <p key={bot.id} className="mb-0 px-3 pt-1 text-sm text-fg-secondary">
-                      {bot.name} charges {formatAmountBtc(bot.priceBtc)} per message, from your Cat
-                      Credits.
-                    </p>
-                  ))}
-                  {actors.length > 1 && selectedActor && (
-                    <MessageActorSelector
-                      selectedActor={selectedActor}
-                      selectedActorId={selectedActorId}
-                      personalActor={personalActor}
-                      groupActors={groupActors}
-                      onSelectActor={setSelectedActorId}
-                    />
-                  )}
-                </>
-              ) : undefined,
+            header: workshop.active ? (
+              <WorkshopVoicePicker voice={workshop} />
+            ) : openPrices.length > 0 || (actors.length > 1 && selectedActor) ? (
+              <>
+                {openPrices.map(bot => (
+                  <p key={bot.id} className="mb-0 px-3 pt-1 text-sm text-fg-secondary">
+                    {bot.name} charges {formatAmountBtc(bot.priceBtc)} per message, from your Cat
+                    Credits.
+                  </p>
+                ))}
+                {actors.length > 1 && selectedActor && (
+                  <MessageActorSelector
+                    selectedActor={selectedActor}
+                    selectedActorId={selectedActorId}
+                    personalActor={personalActor}
+                    groupActors={groupActors}
+                    onSelectActor={setSelectedActorId}
+                  />
+                )}
+              </>
+            ) : undefined,
             labels: { voice: 'Speak your message' },
           }}
         />

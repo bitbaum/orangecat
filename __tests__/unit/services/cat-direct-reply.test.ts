@@ -5,9 +5,19 @@
  */
 
 const llm = vi.hoisted(() => ({ call: vi.fn() }));
-vi.mock('@/services/cat/platform-llm', () => ({
-  callPlatformJson: llm.call,
-  parseJsonLoose: (raw: string) => JSON.parse(raw),
+vi.mock('@/services/mentions/cat-think', () => ({
+  catThinks: (_admin: unknown, p: { systemPrompt: string; prompt: string }) =>
+    llm.call(p.systemPrompt, p.prompt),
+}));
+vi.mock('@/features/messaging/server/attachment-media', () => ({
+  mediaForAgent: async () => ({ images: [], notes: new Map(), unheard: [], spoken: new Map() }),
+  unheardWords: () => 'unheard',
+  withMediaNote: (content: string | null) => content ?? '',
+}));
+const acts = vi.hoisted(() => ({ run: vi.fn() }));
+vi.mock('@/services/mentions/cat-acts', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/services/mentions/cat-acts')>()),
+  catActs: acts.run,
 }));
 const written = vi.hoisted(() => ({ write: vi.fn() }));
 vi.mock('@/features/messaging/server/write-message', () => ({ writeMessage: written.write }));
@@ -69,8 +79,10 @@ function admin(members: string[]) {
 }
 
 beforeEach(() => {
-  llm.call.mockReset().mockResolvedValue('{"reply":"Hello."}');
+  llm.call.mockReset().mockResolvedValue({ reply: 'Hello.' });
   written.write.mockReset().mockResolvedValue('m-reply');
+  // No tool-capable model by default: the turn is answered by talking.
+  acts.run.mockReset().mockResolvedValue(null);
 });
 
 describe('isAloneWithCat', () => {
@@ -122,5 +134,51 @@ describe('the Cat’s reply', () => {
     expect(systemPrompt(true)).not.toBe(systemPrompt(false));
     expect(buildPrompt([], 'u1', 'cat-id')).toContain('tagged');
     expect(buildPrompt([], 'u1', 'cat-id', true)).not.toContain('tagged');
+  });
+});
+
+describe('the Cat acting from Messages', () => {
+  it('alone with one person: their newest message runs through the Cat’s hands, as them', async () => {
+    acts.run.mockResolvedValue({
+      reply: 'Moved Visit Anja to 7:00 PM.',
+      done: ['calendar_move'],
+      called: ['calendar_read', 'calendar_move'],
+    });
+    await replyToConversationMention(admin(['u1', 'cat-id']), {
+      conversationId: 'c1',
+      requesterId: 'u1',
+      catId: 'cat-id',
+    });
+    expect(acts.run).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ requesterId: 'u1' })
+    );
+    expect(llm.call).not.toHaveBeenCalled();
+    expect(written.write).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ content: 'Moved Visit Anja to 7:00 PM.' })
+    );
+  });
+
+  it('among people it never acts: a calendar read would be read out to all of them', async () => {
+    await replyToConversationMention(admin(['u1', 'u2']), {
+      conversationId: 'c1',
+      requesterId: 'u1',
+      catId: 'cat-id',
+    });
+    expect(acts.run).not.toHaveBeenCalled();
+  });
+
+  it('without hands, a "Done." is not posted: nothing changed', async () => {
+    llm.call.mockResolvedValue({ reply: 'Done. Visit Anja is now at 7:00 PM Monday.' });
+    await replyToConversationMention(admin(['u1', 'cat-id']), {
+      conversationId: 'c1',
+      requesterId: 'u1',
+      catId: 'cat-id',
+    });
+    const content = (written.write.mock.calls[0]![1] as { content: string }).content;
+    expect(content).not.toMatch(/^Done/);
+    expect(content).toContain('not changed anything');
+    expect(llm.call.mock.calls[0]![0]).toContain('Never say you did');
   });
 });

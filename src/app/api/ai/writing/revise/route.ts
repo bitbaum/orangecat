@@ -12,6 +12,7 @@ import { withAuth, type AuthenticatedRequest } from '@/lib/api/withAuth';
 import { createRateLimitResponse, rateLimitWriteAsync } from '@/lib/rate-limit';
 import { apiBadRequest, apiError, apiInternalError, apiSuccess } from '@/lib/api/standardResponse';
 import { generateExcerpt, reviseText, suggestTitles } from '@/services/cat/writing-revise';
+import { apiInvalidInput, promptText } from '@/lib/api/ai-input';
 import { planArticleMedia } from '@/services/cat/writing-media';
 import { logger } from '@/utils/logger';
 
@@ -32,9 +33,9 @@ const bodySchema = z.object({
   ]),
   text: z.string().trim().max(100_000).optional(),
   tone: z.enum(['casual', 'formal', 'punchy', 'warm']).optional(),
-  title: z.string().trim().max(300).optional(),
-  topic: z.string().trim().max(300).optional(),
-  instruction: z.string().trim().max(300).optional(),
+  title: promptText(1000).optional(),
+  topic: promptText().optional(),
+  instruction: promptText().optional(),
   /** 'post' (short) vs 'article' (long-form, default) — changes framing + length. */
   kind: z.enum(['post', 'article']).optional(),
 });
@@ -50,9 +51,13 @@ export const POST = withAuth(async (request: AuthenticatedRequest) => {
       return createRateLimitResponse(rl) as NextResponse;
     }
 
-    const parsed = bodySchema.safeParse(await (request as NextRequest).json().catch(() => ({})));
+    const raw: unknown = await (request as NextRequest).json().catch(() => ({}));
+    const parsed = bodySchema.safeParse(raw);
     if (!parsed.success) {
-      return apiBadRequest('Invalid request', parsed.error.flatten());
+      return apiInvalidInput(parsed.error, raw, {
+        topic: 'Your topic',
+        instruction: 'Your instruction',
+      });
     }
     const { action, text, tone, title, topic, instruction, kind } = parsed.data;
 

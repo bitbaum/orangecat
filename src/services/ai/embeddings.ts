@@ -91,12 +91,8 @@ export async function embedTexts(inputs: string[]): Promise<(number[] | null)[]>
       }
       throw error;
     });
-    if (remote) {
-      recordModelCall(
-        res.ok
-          ? { ...call, outcome: 'served', ms: Date.now() - started }
-          : { ...call, outcome: 'failed', status: res.status }
-      );
+    if (remote && !res.ok) {
+      recordModelCall({ ...call, outcome: 'failed', status: res.status });
     }
     if (!res.ok) {
       const body = await res.text().catch(() => '');
@@ -109,7 +105,18 @@ export async function embedTexts(inputs: string[]): Promise<(number[] | null)[]>
     }
     const data = (await res.json()) as {
       data?: Array<{ index: number; embedding: number[] }>;
+      usage?: { prompt_tokens?: number };
     };
+    if (remote) {
+      // The tokens are what the vendor bills; the AI card turns them into money.
+      const tokens = data.usage?.prompt_tokens;
+      recordModelCall({
+        ...call,
+        outcome: 'served',
+        ms: Date.now() - started,
+        ...(typeof tokens === 'number' ? { inputTokens: tokens } : {}),
+      });
+    }
     const out: (number[] | null)[] = inputs.map(() => null);
     for (const row of data.data ?? []) {
       // null out the placeholder rows whose source was empty

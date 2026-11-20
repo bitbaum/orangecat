@@ -15,6 +15,7 @@ import { recordCatCompletionSuccess, recordCatCompletionFailure } from './comple
 import { z } from 'zod';
 import { classifyAnswerPrefix } from '@bitbaum/ai-kit';
 import { logger } from '@/utils/logger';
+import { getAIProvider } from '@/data/aiProviders';
 import { apiSuccess } from '@/lib/api/standardResponse';
 import type { AuthenticatedRequest } from '@/lib/api/withAuth';
 import { applyRateLimitHeaders, type RateLimitResult } from '@/lib/rate-limit';
@@ -25,8 +26,7 @@ import { saveMessages } from '@/services/cat/conversation-history';
 import { buildFailedTurnMessages } from '@/services/cat/failed-turn';
 import { alertCatChatFailure } from '@/services/cat/failure-alert';
 import { resolveProvider, type FallbackProvider } from '@/services/cat/provider-resolver';
-import { preReadForTurn } from '@/services/connectors/pre-read';
-import { writeCalendarFromChat } from '@/services/planner/chat-write';
+import { afterModel, beforeModel, type BeforeModel } from '@/services/turn/in-code';
 import { actionsViaForModel, observedToolVerdict } from '@/services/cat/tool-capability';
 import { meterCreditUsage } from '@/services/cat/credit-metering';
 import { getAdminClient } from '@/lib/supabase/admin';
@@ -244,6 +244,8 @@ interface CatTurn {
    * must not be told only that the Cat could not reach a model.
    */
   doneInCode: string | null;
+  /** What was done in code before the model (services/turn/in-code.ts). */
+  inCode: BeforeModel | null;
 }
 
 /**
@@ -404,15 +406,15 @@ async function prepareTurn(
     );
   }
 
-  // A plain ask about the calendar or the mail is read in code, now, and put
-  // in front of whichever model answers (connectors/pre-read.ts): the read
-  // must not depend on how well that model chooses tools.
-  // And a plain instruction to put something in the calendar is carried out
-  // in code too (planner/chat-write.ts), so it does not depend on the model
-  // choosing a tool. It is a write, so the calendar is not also read for it.
-  const written = await writeCalendarFromChat(supabase, user.id, message, body.timeZone);
-  const preRead = written ? null : await preReadForTurn(supabase, user.id, message);
-  const before = written ?? preRead;
+  // What the turn does in code before any model, the same for every bot
+  // (services/turn/in-code.ts): a calendar write, "email me this", a sum, the
+  // bitcoin price, a plain read of the calendar, list or mail.
+  const before = await beforeModel(supabase, {
+    userId: user.id,
+    message,
+    history: prepared.messages,
+    zone: body.timeZone,
+  });
   if (before) {
     prepared.grounding.evidence.push(...before.evidence);
   }
@@ -451,7 +453,8 @@ async function prepareTurn(
     conversationId: prepared.conversationId,
     baseMessages,
     withDraftPhoto,
-    doneInCode: written?.reply ?? preRead?.plain ?? null,
+    doneInCode: before?.fallback ?? null,
+    inCode: before,
   };
 }
 
@@ -486,15 +489,40 @@ interface StreamState {
    * been sent to the user yet.
    */
   streamStarted: boolean;
+  /** The answer done in code was given; a model still working is ignored. */
+  cutOff?: boolean;
 }
+
+/**
+ * How long a turn whose answer is already done in code (a sum, the bitcoin
+ * price, a calendar write or read) waits for a model's first word before it
+ * gives that answer itself. Live, 2026-11-15: "what's the bitcoin price" sat
+ * 45s on a slow free model with the price already read, and the browser gave
+ * up at 60s with "Response timed out".
+ */
+const IN_CODE_FIRST_WORD_MS = 15_000;
+
+/** A model link that was still working when the turn was answered in code. */
+class TurnAnsweredInCode extends Error {}
+
+/** The tool step's deadline on a person's own key (the platform's is 25s). */
+const OWN_KEY_TOOL_PHASE_MS = 45_000;
+
+/** How often a working turn tells the browser it is still alive. */
+const ALIVE_EVERY_MS = 15_000;
 
 /** One SSE writer per stream; each call enqueues exactly what it did inline before. */
 interface SseOut {
   controller: ReadableStreamDefaultController;
   encoder: TextEncoder;
+  /** Set once the turn is answered and closed: a late model writes nothing. */
+  muted?: boolean;
 }
 
 function sendData(out: SseOut, payload: unknown): void {
+  if (out.muted) {
+    return;
+  }
   out.controller.enqueue(out.encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
 }
 
@@ -533,6 +561,10 @@ async function runStreamingTurn(turn: CatTurn, out: SseOut): Promise<void> {
     streamStarted: false,
   };
   const streamedToolCalls: ToolCallEvent[] = [];
+  // While a slow model thinks, the browser hears nothing and gives up after a
+  // minute of silence (useCatTransport). A small frame every 15s says the
+  // turn is alive; the browser ignores it beyond resetting its clock.
+  const alive = setInterval(() => sendData(out, { alive: true }), ALIVE_EVERY_MS);
   try {
     sendData(out, { model: modelToUse, provider });
 
@@ -540,13 +572,42 @@ async function runStreamingTurn(turn: CatTurn, out: SseOut): Promise<void> {
     // tool results. A live-data lookup must ground the answer just as a page
     // does, or the repair can erase a correct answer as "Not in your data."
     const webEvidence: string[] = [];
-    const messages = await runStreamingToolPhase(turn, out, streamedToolCalls, webEvidence);
-
-    await walkStreamingChain(turn, out, state, messages, webEvidence);
+    const work = (async () => {
+      const messages = await runStreamingToolPhase(turn, out, streamedToolCalls, webEvidence);
+      await walkStreamingChain(turn, out, state, messages, webEvidence);
+    })();
+    const inCode = turn.doneInCode;
+    const slow = inCode
+      ? await Promise.race([
+          work.then(() => false),
+          new Promise<boolean>(resolve =>
+            setTimeout(() => resolve(!state.streamStarted), IN_CODE_FIRST_WORD_MS)
+          ),
+        ])
+      : false;
+    if (slow && inCode && !state.streamStarted) {
+      // The answer is in hand; a model that has not said a word in 15s does
+      // not hold it back. It is left to finish into nothing.
+      state.cutOff = true;
+      work.catch(() => undefined);
+      logger.warn(
+        'Cat chat: no first word in time, answered in code',
+        { provider: state.activeProvider, model: state.activeModel },
+        'cat/chat'
+      );
+      state.fullContent = inCode;
+      sendData(out, { content: inCode });
+      await emitDone(turn, out, state, webEvidence);
+      out.muted = true;
+    } else {
+      await work;
+    }
     await settleStreamedTurn(turn, state, streamedToolCalls);
   } catch (err) {
     await failStreamedTurn(turn, out, state, err, streamedToolCalls);
   } finally {
+    clearInterval(alive);
+    out.muted = true;
     out.controller.close();
   }
 }
@@ -594,6 +655,10 @@ async function runStreamingToolPhase(
     // read-only.
     {
       actorId: turn.actorId,
+      // A person's own model may think longer than the free ones before it
+      // asks for a tool (a reminder on Grok "did not finish" at 25s, live
+      // 2026-11-15); the browser now waits on silence, not on the total.
+      ...(turn.resolved.hasByok ? { timeoutMs: OWN_KEY_TOOL_PHASE_MS } : {}),
       ephemeral: turn.prepared.ephemeral,
       ...(turn.body.currentEntity ? { currentEntity: turn.body.currentEntity } : {}),
       // The active step's own endpoint and key, so a BYOK user's tools
@@ -679,6 +744,17 @@ async function emitDone(
     state.fullContent = withoutLeak;
     correctedContent = withoutLeak;
   }
+  // "Email me a summary of X": the answer just written goes to their inbox,
+  // and the answer on screen says whether it did.
+  const mailed = await afterModel(user.id, turn.inCode, {
+    answer: state.fullContent,
+    question: turn.storedMessage,
+    botName: 'the Cat',
+  });
+  if (mailed !== state.fullContent) {
+    state.fullContent = mailed;
+    correctedContent = mailed;
+  }
 
   const { actions, quickReplies } = parseActionsFromResponse(state.fullContent);
   const execResults = await runExecActions(supabase, user.id, turn.actorId, actions);
@@ -722,6 +798,9 @@ async function consumeStream(
   })) {
     if (chunk.usage) {
       state.usage = chunk.usage;
+    }
+    if (state.cutOff) {
+      throw new TurnAnsweredInCode();
     }
     if (chunk.content) {
       let content = chunk.content;
@@ -832,7 +911,7 @@ async function walkStreamingChain(
     }
   }
   let fallbackIndex = 0;
-  while (lastErr && !state.streamStarted && fallbackIndex < fallbacks.length) {
+  while (lastErr && !state.streamStarted && !state.cutOff && fallbackIndex < fallbacks.length) {
     state.attemptedFallback = true;
     const reason = isAiRateLimitError(lastErr) ? 'rate_limit' : 'provider_error';
     markFailedLink(state.activeIsPlatform, state.activeProvider, state.activeModel, lastErr);
@@ -869,6 +948,9 @@ async function walkStreamingChain(
     } catch (nextErr) {
       lastErr = nextErr;
     }
+  }
+  if (state.cutOff) {
+    return;
   }
   if (lastErr) {
     markFailedLink(state.activeIsPlatform, state.activeProvider, state.activeModel, lastErr);
@@ -926,7 +1008,10 @@ async function settleStreamedTurn(
         user.id,
         conversationId,
         turn.body.message,
-        fullContent,
+        // A reply that carried a read (calendar, mail, the price) is the
+        // read, not the person: live, 2026-11-15, a subscribed hiking group
+        // in California became "participates in SVE Hiking Monthly".
+        turn.inCode ? '' : fullContent,
         activeService,
         activeModel
       );
@@ -991,11 +1076,54 @@ export function allProvidersDownMessage(now: number = Date.now()): string {
  * down" when the real cause was a config bug erodes trust and sends users
  * chasing outages.
  */
+/**
+ * What went wrong with the person's OWN key, in words they can act on.
+ * "Check your keys" was said for every failure, including the ones a key
+ * cannot cause (the provider down, a slow answer, a too-long request): seen
+ * live 2026-11-15 on the owner's xAI key. Only the status class and the
+ * provider's name are used, never the error's own text. Pure.
+ */
+export function ownKeyFailure(err: unknown, providerId: string): string | null {
+  const name = getAIProvider(providerId)?.name ?? providerId;
+  const e = err as { statusCode?: unknown; status?: unknown; name?: unknown; message?: unknown };
+  const code =
+    typeof e?.statusCode === 'number'
+      ? e.statusCode
+      : typeof e?.status === 'number'
+        ? e.status
+        : null;
+  const text = typeof e?.message === 'string' ? e.message : '';
+  if (code === 401 || code === 403) {
+    return `${name} refused your key. Open Settings → AI and check the ${name} key, then try again.`;
+  }
+  if (code === 402) {
+    return `${name} says your account is out of credit. Top it up with ${name}, or pick another model, then try again.`;
+  }
+  if (code === 413 || /context.length|too.many.tokens|maximum context/i.test(text)) {
+    return `The request was too long for ${name}. Try a shorter question, or start a new chat.`;
+  }
+  if (code !== null && code >= 500) {
+    return `${name} is having trouble right now (it answered with an error). Try again in a minute, or pick another model.`;
+  }
+  if (e?.name === 'AbortError' || /timeout|timed out|aborted/i.test(text)) {
+    return `${name} did not answer in time. Try again, or pick a faster model.`;
+  }
+  if (code === 400 || code === 404 || code === 422) {
+    return `${name} turned the request down (it answered ${code}). Try again, or pick another model in the chat.`;
+  }
+  return null;
+}
+
 function streamErrorPayload(
   err: unknown,
   hasByok: boolean,
-  attemptedFallback: boolean
+  attemptedFallback: boolean,
+  activeProvider = ''
 ): { error: string; code: string } {
+  const own = hasByok && !isAiRateLimitError(err) ? ownKeyFailure(err, activeProvider) : null;
+  if (own) {
+    return { error: own, code: attemptedFallback ? 'ALL_PROVIDERS_DOWN' : 'STREAM_ERROR' };
+  }
   if (isAiRateLimitError(err)) {
     return {
       error: hasByok
@@ -1038,7 +1166,7 @@ async function failStreamedTurn(
     { err, attemptedFallback, hasByok, provider: activeProvider, model: activeModel },
     'cat/chat'
   );
-  const errPayload = streamErrorPayload(err, hasByok, attemptedFallback);
+  const errPayload = streamErrorPayload(err, hasByok, attemptedFallback, activeProvider);
   // Persist the turn even though it failed. The success path saves
   // only `if (fullContent)`, so before this a total provider failure
   // threw away the user's own words: they reloaded to an empty thread

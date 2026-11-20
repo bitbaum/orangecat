@@ -30,6 +30,7 @@ describe('companion room chrome', () => {
       immersiveChat: false,
       feedbackTab: true,
       quietHeaderSignup: false,
+      ownApp: null,
     });
     expect(getRouteChrome('/companions/abc')).toEqual({
       ownsMobileNavClearance: false,
@@ -39,6 +40,7 @@ describe('companion room chrome', () => {
       immersiveChat: false,
       feedbackTab: true,
       quietHeaderSignup: false,
+      ownApp: null,
     });
   });
 
@@ -52,6 +54,7 @@ describe('companion room chrome', () => {
       immersiveChat: true,
       feedbackTab: true,
       quietHeaderSignup: false,
+      ownApp: null,
     });
   });
 

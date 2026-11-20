@@ -8,6 +8,8 @@ export interface Participant {
   role: string;
   joined_at: string;
   last_read_at: string;
+  /** When this person's device last received the conversation (second tick). */
+  last_delivered_at?: string | null;
   is_active: boolean;
   /** The Cat or a bot's seat: an agent, shown as one. */
   is_agent?: boolean;
@@ -27,6 +29,10 @@ export interface Conversation {
   last_message_sender_id?: string | null;
   participants: Participant[];
   unread_count: number;
+  /** The viewer keeps it at the top of their list. */
+  pinned?: boolean;
+  /** The viewer is not told about new messages in it. */
+  muted?: boolean;
 }
 
 export interface MessageReplyDto {

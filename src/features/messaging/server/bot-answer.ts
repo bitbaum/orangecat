@@ -6,15 +6,25 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { CAT_CONTEXT_MESSAGE_WINDOW } from '@/config/cat-identity';
+import { CAT_CONTEXT_MESSAGE_WINDOW, CAT_DISPLAY_NAME, isCatUsername } from '@/config/cat-identity';
 import { DATABASE_TABLES } from '@/config/database-tables';
+import { BOT_ROUND_MAX_TURNS, botsMayTalk } from '@/config/messages-bots';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fromTable } from '@/lib/supabase/untyped';
 import { decideConversationAccess } from '@/services/companions/access';
 import { companionAnswer } from '@/services/companions/answer';
+import { enqueueMention } from '@/services/mentions/queue';
 import { logger } from '@/utils/logger';
-import { namedBots } from '../lib/named-bots';
+import { MAX_BOTS_PER_MESSAGE, namedBots, spokenTo } from '../lib/named-bots';
+import {
+  mediaForAgent,
+  mediaOfMessages,
+  transcribeAttachment,
+  unheardWords,
+  withMediaNote,
+} from './attachment-media';
 import { seatsOfAccounts } from './bot-seats';
+import { excerpt, replyOf } from './extras';
 import { writeMessage } from './write-message';
 
 /** What a bot says when it could not answer. Never silence: a message that
@@ -86,11 +96,15 @@ interface Seat {
 }
 
 interface Room {
+  /** Every bot in the conversation. */
+  bots: Seat[];
   /** The bots this message is owed an answer from, in the order to answer. */
   owed: Seat[];
   /** One person and one bot: every message is answered, and it is private. */
   direct: boolean;
   names: Map<string, string>;
+  /** The Cat's account, when the Cat is in this conversation. */
+  catId: string | null;
 }
 
 /**
@@ -100,6 +114,8 @@ interface Room {
  * the message names, at most MAX_BOTS_PER_MESSAGE. A bot's own line is never
  * owed an answer, so two bots cannot keep each other talking: that is
  * stricter than D3's bounded round, and it costs nothing to loosen later.
+ *
+ * Null when nobody here answers: no bot and no Cat, or the sender is one.
  */
 async function roomOf(
   admin: SupabaseClient,
@@ -114,19 +130,23 @@ async function roomOf(
   const members = (data ?? []) as Array<{ user_id: string; joined_at: string | null }>;
   const ids = members.map(m => m.user_id);
   const seats = await seatsOfAccounts(admin, ids);
-  if (seats.size === 0 || seats.has(senderId)) {
-    return null;
-  }
   const { data: profiles } = await fromTable(admin, DATABASE_TABLES.PROFILES)
     .select('id, name, username')
     .in('id', ids);
   const names = new Map<string, string>();
+  let catId: string | null = null;
   for (const p of (profiles ?? []) as Array<{
     id: string;
     name: string | null;
     username: string | null;
   }>) {
     names.set(p.id, p.name?.trim() || p.username || 'Someone');
+    if (isCatUsername(p.username)) {
+      catId = p.id;
+    }
+  }
+  if ((seats.size === 0 && !catId) || seats.has(senderId) || senderId === catId) {
+    return null;
   }
   const bots: Seat[] = members
     .filter(m => seats.has(m.user_id))
@@ -137,8 +157,32 @@ async function roomOf(
       joinedAt: m.joined_at,
     }));
   const others = ids.filter(id => id !== senderId);
-  const direct = others.length === 1;
-  return { owed: direct ? bots : namedBots(content, bots), direct, names };
+  const direct = others.length === 1 && bots.length === 1;
+  return { bots, owed: direct ? bots : namedBots(content, bots), direct, names, catId };
+}
+
+/**
+ * The words of a voice message that has no typed words, when someone here
+ * could be the one it is spoken to. Uncounted (see transcribeAttachment): it
+ * is made to listen for a name, and kept for whoever asks for it next.
+ */
+async function spokenWords(
+  admin: SupabaseClient,
+  messageId: string,
+  senderId: string
+): Promise<string> {
+  const media = (await mediaOfMessages(admin, [messageId])).get(messageId) ?? [];
+  const words: string[] = [];
+  for (const row of media) {
+    if (row.kind !== 'audio') {
+      continue;
+    }
+    const heard = await transcribeAttachment(admin, row, senderId, { uncounted: true });
+    if (heard.ok && heard.text) {
+      words.push(heard.text);
+    }
+  }
+  return words.join(' ');
 }
 
 /** What a bot says in place of an answer it could not give. */
@@ -153,13 +197,21 @@ function refusalWords(error: { code: string; message?: string }, name: string): 
 
 async function answerOne(
   admin: SupabaseClient,
-  params: { conversationId: string; senderId: string; seat: Seat; room: Room }
-): Promise<boolean> {
-  const { conversationId, senderId, seat, room } = params;
+  params: {
+    conversationId: string;
+    senderId: string;
+    seat: Seat;
+    room: Room;
+    messageId: string | null;
+    /** Who named this bot, when it was another bot (a round, see botsMayTalk). */
+    namedBy?: string;
+  }
+): Promise<string | null> {
+  const { conversationId, senderId, seat, room, messageId } = params;
   const { name } = seat;
 
   let query = fromTable(admin, DATABASE_TABLES.MESSAGES)
-    .select('sender_id, content, created_at')
+    .select('id, sender_id, content, created_at, metadata')
     .eq('conversation_id', conversationId)
     .eq('is_deleted', false);
   if (!room.direct && seat.joinedAt) {
@@ -170,19 +222,59 @@ async function answerOne(
   const { data: rows } = await query
     .order('created_at', { ascending: false })
     .limit(CAT_CONTEXT_MESSAGE_WINDOW);
+  const window = (
+    (rows ?? []) as Array<{
+      id: string;
+      sender_id: string;
+      content: string | null;
+      metadata: Record<string, unknown> | null;
+    }>
+  )
+    .slice()
+    .reverse();
+  const asked = window.find(row => row.id === messageId) ?? window[window.length - 1];
+  const replyTo = asked ? replyOf(asked.metadata) : null;
+
+  // Photos and voice notes of the message that asked and the one it answers
+  // are shown and heard; the rest of the window reads what is already known.
+  const media = await mediaForAgent(admin, {
+    window: window.map(row => row.id),
+    focus: [asked?.id ?? '', replyTo?.id ?? ''],
+    payerId: senderId,
+  });
   const transcript = transcriptForSeat(
-    ((rows ?? []) as Array<{ sender_id: string; content: string | null }>).slice().reverse(),
+    window.map(row => ({
+      sender_id: row.sender_id,
+      content: withMediaNote(row.content, media.notes.get(row.id)),
+    })),
     seat.userId,
     room.direct ? undefined : room.names
   );
   const last = transcript[transcript.length - 1];
   if (!last || last.role !== 'user') {
-    // Only files, or nothing to answer.
-    return false;
+    // Nothing to answer.
+    return null;
   }
+  if (replyTo) {
+    // "Answer this later": a reply that names the bot hands it the message
+    // being answered, even when that one is older than the window.
+    const quoted = await quotedLine(admin, conversationId, replyTo.id, media.notes);
+    if (quoted) {
+      const who =
+        replyTo.sender_id === seat.userId
+          ? 'you'
+          : (room.names.get(replyTo.sender_id) ?? 'someone');
+      last.content = `(In reply to ${who}: ${quoted})\n${last.content}`;
+    }
+  }
+  const unheard =
+    asked && !asked.content?.trim() ? media.unheard.find(u => u.messageId === asked.id) : undefined;
 
   let refusal: { code: string; message?: string } | null = null;
-  if (!seat.assistantId) {
+  if (unheard) {
+    // A voice message with nothing heard is not answered as if it were empty.
+    refusal = { code: 'UNHEARD', message: unheardWords(unheard.reason) };
+  } else if (!seat.assistantId) {
     // Its companion was deleted: say so, in its place.
     refusal = { code: 'NOT_FOUND', message: `${name} is not here any more.` };
   } else if (!room.direct) {
@@ -209,7 +301,7 @@ async function answerOne(
   let reply = '';
   let settle: ((messageId: string) => Promise<void>) | null = null;
   if (!refusal && seat.assistantId) {
-    const asker = room.names.get(senderId) ?? 'Someone';
+    const asker = params.namedBy ?? room.names.get(senderId) ?? 'Someone';
     const answer = await companionAnswer({
       supabase: admin,
       userId: senderId,
@@ -217,6 +309,7 @@ async function answerOne(
       name,
       history: transcript.slice(0, -1),
       content: last.content,
+      images: media.images.length > 0 ? media.images : undefined,
       // What the asker told this bot in private stays out of a group.
       recall: room.direct,
       scene: room.direct
@@ -242,7 +335,7 @@ async function answerOne(
     logger.warn('A bot could not answer', { conversationId, code: refusal.code }, 'BotSeats');
   }
 
-  const messageId = await writeMessage(admin, {
+  const writtenId = await writeMessage(admin, {
     conversationId,
     senderId: seat.userId,
     content: reply,
@@ -251,9 +344,52 @@ async function answerOne(
     metadata: room.direct ? { is_bot_reply: true } : { is_bot_reply: true, requested_by: senderId },
   });
   if (settle) {
-    await settle(messageId);
+    await settle(writtenId);
   }
-  return true;
+  // Written either way; only an answer, not a refusal, can hand a line on.
+  return refusal ? '' : reply;
+}
+
+/**
+ * The bots a bot's answer hands the next line to, in a round. Never itself,
+ * never more than the turns left. Pure.
+ */
+export function nextInRound<T extends { userId: string; name: string }>(
+  reply: string,
+  speaker: T,
+  bots: readonly T[],
+  turnsLeft: number
+): T[] {
+  if (turnsLeft <= 0) {
+    return [];
+  }
+  return namedBots(
+    reply,
+    bots.filter(bot => bot.userId !== speaker.userId)
+  ).slice(0, turnsLeft);
+}
+
+/** The message being answered, as the bot is told it, or null. */
+async function quotedLine(
+  admin: SupabaseClient,
+  conversationId: string,
+  messageId: string,
+  notes: ReadonlyMap<string, string>
+): Promise<string | null> {
+  const { data } = await fromTable(admin, DATABASE_TABLES.MESSAGES)
+    .select('content')
+    .eq('id', messageId)
+    .eq('conversation_id', conversationId)
+    .eq('is_deleted', false)
+    .maybeSingle();
+  if (!data) {
+    return null;
+  }
+  const words = withMediaNote(
+    excerpt((data as { content: string | null }).content ?? ''),
+    notes.get(messageId)
+  );
+  return words ? `"${words}"` : null;
 }
 
 /**
@@ -266,24 +402,88 @@ async function answerOne(
  * words: a limit reached says so with its way out, anything else is the
  * fallback line.
  *
+ * A voice message with no typed words is listened to when someone here could
+ * be the one it is spoken to: a bot named at its opening answers, and so does
+ * the Cat ("Cat, what do you think?").
+ *
  * @returns how many messages were written.
  */
 export async function answerAsBot(
   admin: SupabaseClient,
-  params: { conversationId: string; senderId: string; content: string }
+  params: {
+    conversationId: string;
+    senderId: string;
+    content: string;
+    messageId?: string;
+    /** Seats the message called in from the @ menu: owed an answer whatever the words say. */
+    called?: readonly string[];
+  }
 ): Promise<number> {
   const { conversationId, senderId, content } = params;
+  const messageId = params.messageId ?? null;
   let written = 0;
   try {
     const room = await roomOf(admin, conversationId, senderId, content);
     if (!room) {
       return 0;
     }
+    for (const seatId of params.called ?? []) {
+      const seat = room.bots.find(bot => bot.userId === seatId);
+      if (seat && !room.owed.some(owed => owed.userId === seatId)) {
+        room.owed.push(seat);
+      }
+    }
+    room.owed = room.owed.slice(0, MAX_BOTS_PER_MESSAGE);
+    const aloneWithCat = room.catId !== null && room.bots.length === 0 && room.names.size === 2;
+    if (!content.trim() && messageId && !room.direct && !aloneWithCat) {
+      const spoken = await spokenWords(admin, messageId, senderId);
+      if (spoken) {
+        const callable = [
+          ...room.bots,
+          ...(room.catId ? [{ userId: room.catId, name: CAT_DISPLAY_NAME }] : []),
+        ];
+        const called = spokenTo(spoken, callable);
+        for (const one of called) {
+          if (one.userId === room.catId) {
+            // The Cat answers from its own queue, as it does an @cat.
+            await enqueueMention(admin, {
+              sourceType: 'message',
+              sourceId: messageId,
+              requesterId: senderId,
+              conversationId,
+            });
+          } else if (!room.owed.some(seat => seat.userId === one.userId)) {
+            room.owed.push(one as Seat);
+          }
+        }
+        room.owed = room.owed.slice(0, MAX_BOTS_PER_MESSAGE);
+      }
+    }
     // One after the other, so each bot reads what the one before it said.
-    for (const seat of room.owed) {
+    // With bots allowed to talk (off: see config/messages-bots.ts), a bot that
+    // names another hands it the next line, up to BOT_ROUND_MAX_TURNS lines.
+    const queue: Array<{ seat: Seat; namedBy?: string }> = room.owed.map(seat => ({ seat }));
+    const mayTalk = botsMayTalk() && !room.direct;
+    while (queue.length > 0 && written < BOT_ROUND_MAX_TURNS) {
+      const { seat, namedBy } = queue.shift()!;
       try {
-        if (await answerOne(admin, { conversationId, senderId, seat, room })) {
-          written += 1;
+        const said = await answerOne(admin, {
+          conversationId,
+          senderId,
+          seat,
+          room,
+          messageId: namedBy ? null : messageId,
+          namedBy,
+        });
+        if (said === null) {
+          continue;
+        }
+        written += 1;
+        if (mayTalk && said) {
+          const left = BOT_ROUND_MAX_TURNS - written - queue.length;
+          for (const next of nextInRound(said, seat, room.bots, left)) {
+            queue.push({ seat: next, namedBy: seat.name });
+          }
         }
       } catch (error) {
         logger.error(
@@ -311,7 +511,9 @@ export async function answerAsBot(
 export function answerAfterSend(
   conversationId: string,
   senderId: string,
-  content: string
+  content: string,
+  messageId?: string,
+  called?: readonly string[]
 ): Promise<number> {
-  return answerAsBot(createAdminClient(), { conversationId, senderId, content });
+  return answerAsBot(createAdminClient(), { conversationId, senderId, content, messageId, called });
 }

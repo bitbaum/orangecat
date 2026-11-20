@@ -27,7 +27,7 @@ import {
 import type { SendMessageResult, SendMessageError } from './sendMessage-types';
 import { recallCompanionMemories, extractCompanionMemories } from '@/services/companions/memory';
 import { buildCompanionSystemPrompt } from '@/services/companions/system-prompt';
-import { preReadForTurn } from '@/services/connectors/pre-read';
+import { afterModel, beforeModel } from '@/services/turn/in-code';
 import { adoptJob, isJobAnswer } from '@/services/companions/born';
 import {
   proposalFromMetadata,
@@ -198,14 +198,23 @@ export async function sendAiMessage(
     // The owner's own rules and time zone, for the owner's own bot only.
     isOwner ? getBotSettings(supabase, userId) : Promise.resolve(null),
   ]);
-  // A plain ask about the owner's calendar or mail is read in code before the
-  // bot answers, where that hand is one this bot is offered (the account is
-  // connected and the owner did not switch it off).
+  // What the turn does in code before the model, the same steps as the Cat's
+  // (services/turn/in-code.ts). This bot reaches the owner's calendar, list
+  // and mail only where it is offered that hand; it writes to the calendar
+  // only where the owner let it add entries without a tap. A sum, the
+  // bitcoin price and "email me this" (to the person's own address) are for
+  // anyone.
   const offered = new Set(hands?.allowed.map(h => h.action.id) ?? []);
-  const readNow =
-    isOwner && offered.size > 0
-      ? (await preReadForTurn(supabase, userId, content, { allowed: id => offered.has(id) }))?.block
-      : undefined;
+  const inCode = await beforeModel(supabase, {
+    userId,
+    message: content,
+    history,
+    zone: botSettings?.timeZone,
+    allowed: id => isOwner && offered.has(id),
+    writeCalendar:
+      isOwner && Boolean(hands?.allowed.some(h => h.action.id === 'calendar_add' && h.auto)),
+  });
+  const readNow = inCode?.block;
   timer.mark('context');
   const systemPrompt = buildCompanionSystemPrompt({
     definition: assistant.system_prompt,
@@ -265,9 +274,17 @@ export async function sendAiMessage(
         assistant.id
       )
     : null;
-  const aiResponse = proposed
-    ? { ...aiResult.response, content: proposed.text }
-    : aiResult.response;
+  const answered = proposed ? { ...aiResult.response, content: proposed.text } : aiResult.response;
+  // "Email me a summary of X": the answer just written goes to their inbox,
+  // and the stored answer says whether it did.
+  const aiResponse = {
+    ...answered,
+    content: await afterModel(userId, inCode, {
+      answer: answered.content,
+      question: content,
+      botName: assistant.title ?? 'Your bot',
+    }),
+  };
 
   // 11. Store AI response
   const apiCostBtc = aiResponse.costBtc;
@@ -420,7 +437,8 @@ export async function sendAiMessage(
     ...memoryKey,
     conversationId: convId,
     userMessage: content,
-    assistantMessage: lastResponse.content,
+    // A reply that carried a read is the read, not the person (in-code.ts).
+    assistantMessage: inCode ? '' : lastResponse.content,
     aiService: aiResult.chatService,
     model: aiResponse.model,
   });

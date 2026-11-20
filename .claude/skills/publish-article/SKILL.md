@@ -43,25 +43,35 @@ published: true
 Loki Thoughts: the block in `docs/thoughts-style-guide.md` (`summary`,
 `excerpt`, `publishedAt`, `tags` comma-separated, `readingTimeMin`, `author: Loki`).
 
-## 3. Voice (the short form of the style guide)
+## 3. Voice: what George wants, not a template
 
-- Declarative, systems-first. Mechanism, then consequence. No hedging.
-- One earned metaphor, not a parade. Concrete over abstract: the file, the
-  number, the real event.
-- No hype words, no exclamation marks, no emoji in prose.
-- Honest about limits: name what is not built and where it fails.
-- Short paragraphs; each section's first sentence can stand alone.
-- Lead with the tension or the finding, not background. End on one line
-  that compresses the piece.
-- Numbers are the ones in the code or the commits; never rounded up.
-- Pseudonymous: never the founder's real name.
+These are tastes, not a checklist (stated 2026-11-15: "don't be so
+categorical"). Every piece should feel written for its subject, not stamped
+from the same mould, and never like a machine wrote it. Vary the shape: one
+piece opens on a scene, another on a number, another on a question; some are
+short, some long; some have sections, some run straight through.
 
-## 3b. Anyone first, depth on request (stated 2026-10-09)
+What holds across them:
 
-The prose is for anyone: a reader with no technical background follows it
-start to end and finds it interesting. The technical depth — files,
-functions, regexes, the exact numbers — goes into closed sections the reader
-opens on purpose:
+- **Anyone can read it, and wants to.** Write for a curious person with no
+  technical background, and make it interesting, even exciting: a reason to
+  keep reading in every section. Easy is not enough; it has to be good.
+- **Technical subjects stay technical, underneath.** When a piece is about how
+  something works, the main text explains it in plain words, and the depth
+  (files, functions, exact numbers, protocols) goes into closed sections the
+  reader opens on purpose (3b). A non-technical piece needs none.
+- **Concrete over abstract**: the real event, the real number from the code or
+  the commits, never rounded up. Honest about limits and about what went wrong.
+- **Plain, confident sentences.** No hype words, no exclamation marks, no emoji
+  in prose. Metaphor where it earns its place, not by quota.
+- **Pseudonymous**: never the founder's real name.
+- **Signs a reader smells AI**, avoid them: every section the same length, a
+  list of three everywhere, "not X but Y" on repeat, a summary that restates
+  the headings, a closing line that sounds like a slogan.
+
+## 3b. Depth on request
+
+When a piece is technical, the depth goes into closed sections:
 
 ````md
 ```deep Under the hood: the grammar
@@ -71,20 +81,24 @@ Any markdown: paragraphs, tables, mermaid, code.
 
 Both sites render that fence as a native `<details>` (Loki
 `components/thoughts/DeepBlock.tsx`, OrangeCat `lib/longform/DeepBlock.tsx`).
-Rules: the piece must read whole with every deep section closed; two to four
-deep sections per piece, each titled "Under the hood: <topic>"; a stats block
-or a diagram stays in the open prose, a seam table goes inside.
+The piece must read whole with every deep section closed. Use as many as the
+subject needs; title them so a reader knows what is inside.
 
-## 4. Media rule
+## 4. Pictures and visual aids
 
-A piece that compares systems, lists seams or describes a pipeline carries at
-least one non-prose block: a GFM table, a ` ```mermaid ` diagram, a
-` ```chart ` block, or a committed SVG. Text-only is a failure mode. A piece
-with numbers draws them in a ` ```chart ` block (writingkit's spec: JSON, or
-`title:` / `kind:` lines over a CSV table); OrangeCat draws it with
-`@bitbaum/chartkit` (`src/lib/longform/DeepBlock.tsx`, `LongformChart`). Both sites render through
-`bip-kit` (`ArticleBody` + `MermaidBlock`); a lone YouTube/Vimeo URL on its
-own line embeds; nothing else is an iframe.
+George wants pieces to be visual. Use what helps the reader see it: a
+screenshot of the real product, a photo, an illustration, a diagram, a table, a
+small chart. Not every piece needs a diagram, and a picture is not decoration:
+each one should show something the words would take a paragraph to say.
+
+- Screenshots: of the live product, at phone size, light or dark as the piece
+  suits; committed under the site's public images, with alt text.
+- Diagrams: ` ```mermaid ` renders on both sites (bip-kit `MermaidBlock`). On a
+  phone a flowchart reads top-down (`TD`).
+- Charts: a piece with numbers draws them in a ` ```chart ` block (writingkit's
+  spec: JSON, or `title:` / `kind:` lines over a CSV table); OrangeCat draws it
+  with `@bitbaum/chartkit` (`src/lib/longform/DeepBlock.tsx`, `LongformChart`).
+- A lone YouTube/Vimeo URL on its own line embeds; nothing else is an iframe.
 
 ## 5. Before the PR
 
@@ -108,17 +122,15 @@ a merged PR is not live until the deploy has run — confirm the URL returns
 
 ## 7. What George has said he wants (keep this list current)
 
-- Mobile first, short, scannable; the reader "looks and acts". Long walls of
-  text are the thing he complains about.
+- Accessible to anyone, most of all non-technical readers, and genuinely
+  interesting and exciting to read; with the technical depth there for those
+  who want it, behind "Under the hood" (2026-10-09, 2026-11-15).
+- Pictures and visual aids. Not a diagram by rule; whatever helps the reader see.
+- Flexibility: pieces should not all read alike, and none should read as if AI
+  wrote it. These notes are taste, not a template (2026-11-15).
+- Mobile first, scannable; long walls of text are what he complains about.
 - Build in public: roadmap and changelog on every product, and the article is
-  the narrative of what the records say.
-- When something does not work, say so in the piece — the record of being
-  wrong is part of the product.
-- Easy and interesting for anyone, with the extremely technical parts behind
-  `deep` sections (3b). Progressive disclosure, not a wall of text and not a
-  wall of code.
-- Phone first, including diagrams: a Mermaid flowchart goes top-down (`TD`),
-  not left-right — six nodes side by side are unreadable at 390px. Check the
-  rendered page on a phone, not only in the build.
+  the narrative of what the records say. When something did not work, say so.
+- Check the rendered page on a phone, diagrams included.
 - Blog and marketing pages are products too: if the index buries the first
   post under filters, fix the index in the same PR.

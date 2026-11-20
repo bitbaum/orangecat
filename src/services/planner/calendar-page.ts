@@ -12,6 +12,8 @@ export interface CalendarPageRow {
   source: AgendaSource;
   /** Present for an own entry, which the page can remove. */
   entryId?: string;
+  /** Present for a task or a reminder, which the page can tick off or move. */
+  taskId?: string;
   title: string;
   /** "09:00", "09:00 to 09:30", or "All day". */
   time: string;
@@ -20,6 +22,8 @@ export interface CalendarPageRow {
   madeBy?: string;
   /** The name of the linked calendar it came from. */
   calendarName?: string;
+  /** The page that acts on it: a booking to answer, an event to open. */
+  href?: string;
   /** Minutes after midnight in the person's clock, for placing it on a time grid; null = all day. */
   startMinute: number | null;
   /** Where it ends on that grid; never past midnight, at least a quarter hour after it starts. */
@@ -66,11 +70,15 @@ function rowOf(item: AgendaItem, zone: string | null): { day: string; row: Calen
     row: {
       source: item.source,
       ...(item.source === 'calendar' && item.id ? { entryId: item.id } : {}),
+      ...((item.source === 'task' || item.source === 'reminder') && item.id
+        ? { taskId: item.id }
+        : {}),
       title: item.title,
       time: end && end !== clock ? `${clock} to ${end}` : clock,
       location: item.location ?? null,
       ...(item.madeBy ? { madeBy: item.madeBy } : {}),
       ...(item.calendarName ? { calendarName: item.calendarName } : {}),
+      ...(item.href ? { href: item.href } : {}),
       startMinute,
       endMinute: endMinute === null ? null : Math.min(endMinute, 24 * 60),
     },
