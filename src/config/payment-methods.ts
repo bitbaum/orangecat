@@ -19,7 +19,7 @@
  * the app with the amount filled in, or the handle to copy — and they settle
  * OUTSIDE OrangeCat. Nothing here is ever marked paid.
  *
- * Pseudonymous by default (.claude/CLAUDE.md): listing a fiat rail is the
+ * Pseudonymous by default (AGENTS.md → "Principles"): listing a fiat rail is the
  * opt-in to real identity, so the sheet says what a payer learns before Save,
  * and every row can be `on_request` — shown on the page by name only, the
  * handle shared in a message when the owner decides.
@@ -527,6 +527,9 @@ export const PAYMENT_METHODS_COPY = {
   publicOnlyHeading: (name: string) => `Pay ${name} with`,
   publicNote: (name: string) => `Paid in that app, straight to ${name}. OrangeCat never holds it.`,
   sharedOnRequest: (name: string) => `${name} shares the details when asked`,
+  /** Signed out: Ask opens a conversation, which needs an account. Say so before the tap. */
+  sharedOnRequestSignedOut: (name: string) =>
+    `${name} shares the details when asked. Asking needs a free account.`,
   open: 'Open',
   copy: 'Copy',
   copied: 'Copied',

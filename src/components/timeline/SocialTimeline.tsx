@@ -6,16 +6,20 @@ import Button from '@/components/ui/Button';
 import TimelineLayout from './TimelineLayout';
 import { TimelineFeedResponse } from '@/types/timeline';
 import TimelineComposer from './TimelineComposer';
+import SignInToPost from './SignInToPost';
 import { TimelineSkeleton } from './TimelineSkeleton';
-import { useSocialTimeline } from './useSocialTimeline';
+import { feedNeedsSignIn, useSocialTimeline, type SocialTimelineMode } from './useSocialTimeline';
 import { TimelineSortingControls } from './TimelineSortingControls';
 import { TimelineSearchControls } from './TimelineSearchControls';
-import { TIMELINE_COPY, TIMELINE_SURFACE } from '@/config/timeline';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { FEED_TITLE, FEED_VIEWS, TIMELINE_COPY, TIMELINE_SURFACE } from '@/config/timeline';
+import { TimelineEmptyFeed } from './TimelineEmptyFeed';
+import { scrollBehavior } from '@/lib/scroll-behavior';
 
 export interface SocialTimelineProps {
   title: string;
   icon: LucideIcon;
-  mode: 'timeline' | 'community' | 'following';
+  mode: SocialTimelineMode;
   timelineOwnerId?: string;
   timelineOwnerType?: 'profile' | 'project';
   timelineOwnerName?: string;
@@ -82,7 +86,7 @@ export default function SocialTimeline({
     invalidateTimelineCache,
   } = useSocialTimeline({ mode, defaultSort, onOptimisticUpdate });
 
-  if (hydrated && authCheckComplete && !isLoading && !user) {
+  if (hydrated && authCheckComplete && !isLoading && !user && feedNeedsSignIn(mode)) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-surface-page">
         <div className="text-center">
@@ -145,7 +149,18 @@ export default function SocialTimeline({
       </div>
     ) : undefined;
 
-  const postComposer = inlineComposer === undefined ? searchControls : undefined;
+  // Signed out on a feed anyone can read, the composer's place says how to post.
+  const postComposer =
+    inlineComposer === undefined ? (
+      <>
+        {searchControls}
+        {showInlineComposer && !user ? (
+          <div className={TIMELINE_SURFACE.composer}>
+            <SignInToPost />
+          </div>
+        ) : null}
+      </>
+    ) : undefined;
 
   const timelineStats =
     customStats ||
@@ -227,46 +242,43 @@ export default function SocialTimeline({
       </Button>
     </div>
   ) : timelineFeed?.events.length === 0 ? (
-    <div className="text-center py-16">
-      <Icon className="w-20 h-20 text-fg-tertiary dark:text-fg-secondary mx-auto mb-4" />
-      <h3 className="text-lg font-semibold text-fg-primary mb-2">No posts yet</h3>
-      <p className="text-fg-secondary max-w-md mx-auto">
-        {mode === 'timeline'
-          ? "Share your first update about what you're working on!"
-          : 'Be the first to share something productive with the community!'}
-      </p>
-    </div>
+    <TimelineEmptyFeed mode={mode} icon={Icon} />
   ) : null;
 
+  // Signed in, the three feeds are one page with one pick-one row; a visitor
+  // reading Community sees only that feed, under its own name.
+  const viewSwitch =
+    user && !timelineOwnerId ? (
+      <SegmentedControl label="Feed" items={FEED_VIEWS} value={mode} />
+    ) : undefined;
+
+  const headerTabs = showSortingControls ? (
+    <TimelineSortingControls sortBy={sortBy} onSortChange={handleSortChange} />
+  ) : undefined;
+
   const headerContent =
-    showSortingControls || (showShareButton && user) ? (
-      <>
-        {showSortingControls && (
-          <TimelineSortingControls sortBy={sortBy} onSortChange={handleSortChange} />
-        )}
-        {showShareButton && user && (
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => {
-              if (composerRef.current) {
-                const element = composerRef.current;
-                const elementPosition = element.getBoundingClientRect().top + window.scrollY;
-                window.scrollTo({ top: elementPosition - 80, behavior: 'smooth' });
-              }
-            }}
-            className={TIMELINE_SURFACE.chip}
-          >
-            <ShareIcon className="w-4 h-4" />
-            {shareButtonText}
-          </Button>
-        )}
-      </>
+    showShareButton && user ? (
+      <Button
+        size="sm"
+        variant="secondary"
+        onClick={() => {
+          if (composerRef.current) {
+            const element = composerRef.current;
+            const elementPosition = element.getBoundingClientRect().top + window.scrollY;
+            window.scrollTo({ top: elementPosition - 80, behavior: scrollBehavior() });
+          }
+        }}
+        className={TIMELINE_SURFACE.chip}
+      >
+        <ShareIcon className="w-4 h-4" />
+        {shareButtonText}
+      </Button>
     ) : undefined;
 
   return (
     <TimelineLayout
-      title={title}
+      title={viewSwitch ? FEED_TITLE : title}
+      viewSwitch={viewSwitch}
       feed={activeFeed}
       onEventUpdate={handleEventUpdate}
       onLoadMore={handleLoadMore}
@@ -276,6 +288,7 @@ export default function SocialTimeline({
       compact={false}
       enableMultiSelect={mode === 'timeline'}
       additionalHeaderContent={headerContent}
+      headerTabs={headerTabs}
       emptyState={emptyState}
       inlineComposer={inlineComposer}
       postComposer={postComposer}

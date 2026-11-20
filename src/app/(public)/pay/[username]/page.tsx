@@ -16,11 +16,14 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import { cache, Suspense } from 'react';
 import { Loader2 } from 'lucide-react';
 import { getAdminClient } from '@/lib/supabase/admin';
-import { SITE_URL } from '@/config/brand';
+import { APP_NAME, SITE_URL } from '@/config/brand';
+import { PayeeIdentity } from '@/components/money/PayeeIdentity';
 import { PAY_COPY, renamedPayHref } from '@/config/pay';
+import { ROUTES } from '@/config/routes';
+import { pageMetadata } from '@/lib/seo/metadata';
 import { resolveLnurlRecipient } from '@/domain/lightning-address/lnurl-service';
 import { listPublicPaymentMethods } from '@/domain/payments/paymentMethodsService';
-import { getRequestStatusFor } from '@/domain/payments/paymentRequestService';
+import { getOpenAskBtcNow, getRequestStatusFor } from '@/domain/payments/paymentRequestService';
 import { parsePayPrefill } from '@/config/pay';
 import { getTipReceiveInfo } from '@/domain/tips/tip-service';
 import { PayPageClient } from './PayPageClient';
@@ -46,10 +49,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
   const title = PAY_COPY.title(recipient.displayName);
   return {
-    title,
-    description: PAY_COPY.subtitle,
-    alternates: { canonical: `${SITE_URL}/pay/${recipient.username}` },
-    openGraph: { title: `${title} — OrangeCat`, description: PAY_COPY.subtitle, type: 'website' },
+    ...pageMetadata({
+      title,
+      shareTitle: `${title} — ${APP_NAME}`,
+      description: PAY_COPY.subtitle,
+      path: ROUTES.PAY(recipient.username),
+      // The person's own card: a pay link in a chat shows who is being paid.
+      image: `${SITE_URL}/api/og/profile/${encodeURIComponent(recipient.username)}`,
+    }),
     // A personal payment page is for the person holding the link, not for search.
     robots: { index: false, follow: false },
   };
@@ -71,7 +78,14 @@ export default async function PayPage({ params, searchParams }: PageProps) {
   const { requestId } = parsePayPrefill({
     get: name => (typeof search[name] === 'string' ? (search[name] as string) : null),
   });
-  const requestStatus = requestId ? await getRequestStatusFor(recipient.userId, requestId) : null;
+  const [requestStatus, requestAmountBtc] = requestId
+    ? await Promise.all([
+        getRequestStatusFor(recipient.userId, requestId),
+        // An ask made in a currency is worth today's Bitcoin, not the Bitcoin
+        // frozen into a link that may be days old.
+        getOpenAskBtcNow(recipient.userId, requestId),
+      ])
+    : [null, null];
 
   // Resolve "can this person receive?" here rather than from the browser. It is
   // the one thing standing between arriving and being able to type an amount,
@@ -85,11 +99,16 @@ export default async function PayPage({ params, searchParams }: PageProps) {
   return (
     <div className="mx-auto w-full max-w-md px-4 py-10">
       <header className="mb-8 text-center">
-        <p className="text-sm text-fg-tertiary">Pay</p>
-        <h1 className="mt-1 font-heading text-3xl font-bold tracking-display text-fg-primary">
-          {recipient.displayName}
-        </h1>
-        <p className="mt-2 text-sm text-fg-secondary">{PAY_COPY.subtitle}</p>
+        <p className="mb-0 text-sm text-fg-tertiary">Pay</p>
+        <PayeeIdentity
+          asHeading
+          name={recipient.displayName}
+          username={recipient.username}
+          avatarUrl={recipient.avatarUrl}
+          profileHref={ROUTES.PROFILES.VIEW(recipient.username)}
+          className="mt-2"
+        />
+        <p className="mb-0 mt-2 text-sm text-fg-secondary">{PAY_COPY.subtitle}</p>
       </header>
 
       <Suspense
@@ -105,6 +124,7 @@ export default async function PayPage({ params, searchParams }: PageProps) {
           recipientId={recipient.userId}
           canReceive={!!receiveInfo?.canReceive}
           requestPaid={requestStatus === 'paid'}
+          requestAmountBtc={requestAmountBtc}
           methods={methods}
         />
       </Suspense>

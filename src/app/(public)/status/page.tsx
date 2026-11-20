@@ -1,9 +1,11 @@
-import { CheckCircle, AlertTriangle, XCircle, Clock } from 'lucide-react';
+import { CheckCircle, AlertTriangle, XCircle, Clock, CircleHelp } from 'lucide-react';
 import Link from 'next/link';
 import { checkHealth } from '@/lib/health';
-import { PageHeading } from '@/components/layout/PageHeading';
+import { PUBLIC_PAGE_WIDTH, PublicPageHeader } from '@/components/layout/PublicPageHeader';
 import { ROUTES } from '@/config/routes';
+import { cn } from '@/lib/utils';
 import { CONTACT_EMAIL } from '@/config/brand';
+import type { LucideIcon } from 'lucide-react';
 import type { ServiceStatus } from '@/lib/health';
 import { APP_LOCALE } from '@/utils/locale';
 
@@ -15,37 +17,54 @@ export const metadata = {
 // Revalidate every 30 seconds so stale data doesn't persist
 export const revalidate = 30;
 
+// One entry per ServiceStatus, so a status with no entry is a type error rather
+// than a fall-through: the old if-chains drew every unmatched status, 'unknown'
+// included, as a red "Outage". 'unknown' means nothing probed it, so it is neutral.
+const STATUS_DISPLAY: Record<
+  ServiceStatus,
+  { label: string; Icon: LucideIcon; tone: string; badgeSurface: string }
+> = {
+  operational: {
+    label: 'Operational',
+    Icon: CheckCircle,
+    tone: 'text-status-positive',
+    badgeSurface: 'bg-status-positive-subtle',
+  },
+  degraded: {
+    label: 'Degraded',
+    Icon: AlertTriangle,
+    tone: 'text-status-warning',
+    badgeSurface: 'bg-status-warning-subtle',
+  },
+  outage: {
+    label: 'Outage',
+    Icon: XCircle,
+    tone: 'text-status-negative',
+    badgeSurface: 'bg-status-negative-subtle',
+  },
+  unknown: {
+    label: 'Not checked',
+    Icon: CircleHelp,
+    tone: 'text-fg-secondary',
+    badgeSurface: 'bg-surface-raised',
+  },
+};
+
 function StatusBadge({ status }: { status: ServiceStatus }) {
-  if (status === 'operational') {
-    return (
-      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium text-status-positive bg-status-positive-subtle">
-        Operational
-      </span>
-    );
-  }
-  if (status === 'degraded') {
-    return (
-      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium text-status-warning bg-status-warning-subtle">
-        Degraded
-      </span>
-    );
-  }
+  const { label, tone, badgeSurface } = STATUS_DISPLAY[status];
   return (
-    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium text-status-negative bg-status-negative-subtle">
-      Outage
+    <span
+      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${tone} ${badgeSurface}`}
+    >
+      {label}
     </span>
   );
 }
 
 function StatusIcon({ status, size = 'sm' }: { status: ServiceStatus; size?: 'sm' | 'lg' }) {
   const cls = size === 'lg' ? 'w-8 h-8' : 'w-5 h-5';
-  if (status === 'operational') {
-    return <CheckCircle className={`${cls} text-status-positive`} />;
-  }
-  if (status === 'degraded') {
-    return <AlertTriangle className={`${cls} text-status-warning`} />;
-  }
-  return <XCircle className={`${cls} text-status-negative`} />;
+  const { Icon, tone } = STATUS_DISPLAY[status];
+  return <Icon className={`${cls} ${tone}`} />;
 }
 
 function overallMessage(status: ServiceStatus) {
@@ -82,13 +101,12 @@ export default async function StatusPage() {
 
   return (
     <div className="min-h-screen bg-surface-page">
-      <div className="max-w-4xl mx-auto py-12 px-4 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="text-center mb-12">
-          <PageHeading className="mb-4">System Status</PageHeading>
-          <p className="text-xl text-fg-secondary">Current status of OrangeCat platform services</p>
-          <p className="text-sm text-fg-tertiary mt-2">Last checked: {checkedAt}</p>
-        </div>
+      <div className={cn(PUBLIC_PAGE_WIDTH.reading, 'pb-12')}>
+        <PublicPageHeader
+          title="System Status"
+          lede="Current status of OrangeCat platform services"
+          meta={`Last checked: ${checkedAt}`}
+        />
 
         {/* Overall Status */}
         <div className="bg-surface-base rounded-lg shadow-sm border border-default p-6 mb-8">
@@ -106,7 +124,7 @@ export default async function StatusPage() {
           <div className="px-6 py-4 border-b border-default">
             <h3 className="text-lg font-semibold text-fg-primary">Services</h3>
           </div>
-          <div className="divide-y divide-fg-tertiary dark:divide-fg-tertiary">
+          <div className="divide-y divide-subtle">
             {report.services.map(service => (
               <div key={service.name} className="px-6 py-4 flex items-center justify-between">
                 <div className="flex items-center space-x-3">

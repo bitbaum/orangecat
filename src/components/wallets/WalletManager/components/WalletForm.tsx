@@ -7,12 +7,13 @@
  * optional (collapsed), so the happy path is "paste your Lightning address → Save".
  */
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { ChevronDown, ChevronRight, Check, Wallet, ExternalLink, Camera } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/Textarea';
+import { COMPONENT_STYLES } from '@/config/design-system';
 import { PAY_DESTINATION_COPY } from '@/config/pay-destination';
 import { LIGHTNING_ADDRESS_PROVIDERS } from '@/config/wallet-providers';
 import {
@@ -26,6 +27,7 @@ import {
 import type { WalletFormProps } from '../types';
 import { apiErrorMessage } from '@/lib/api/errorMessage';
 import { normalizePastedHandle } from '@/lib/wallets/pastedHandle';
+import { cn } from '@/lib/utils';
 
 /** Loaded on tap, never at page load — the decoder is the heavy part. */
 const WalletQrScanner = dynamic(() => import('@/components/wallets/WalletQrScanner'), {
@@ -34,6 +36,20 @@ const WalletQrScanner = dynamic(() => import('@/components/wallets/WalletQrScann
 import { ReceiveVerdict } from './ReceiveVerdict';
 
 /** Friendly label + hint for whatever the user pasted. */
+/**
+ * The form's words. "Wallet connection" is the one term for an NWC link, the
+ * same one Send uses when it sends someone here.
+ */
+const WALLET_FORM_COPY = {
+  receiveHeading: 'Get paid in Bitcoin',
+  receiveBody: 'Add where you want the money to land. You can change this anytime.',
+  sendHeading: 'Connect a wallet to send',
+  sendBody:
+    "Paste the wallet connection link from your Lightning wallet's Connect screen. Your keys stay in your wallet.",
+  advancedToggle: 'Add an on-chain address or a wallet connection',
+  detailsToggle: 'Name and details',
+} as const;
+
 const DETECTED: Record<Exclude<WalletInputKind, 'unknown'>, string> = {
   lightning: 'Lightning address',
   onchain: 'Bitcoin address',
@@ -47,11 +63,16 @@ export function WalletForm({
   onCancel,
   cancelLabel = 'Cancel',
   submitLabel = 'Save',
+  submitVariant = 'primary',
+  title = WALLET_FORM_COPY.receiveHeading,
   defaultLabel = 'My wallet',
   hideIntro = false,
   onFieldFocus,
   hasSavedConnection = false,
+  bare = false,
+  purpose = 'receive',
 }: WalletFormProps) {
+  const forSend = purpose === 'send';
   const [formData, setFormData] = useState<WalletFormData>({
     label: initialData?.label || '',
     description: initialData?.description || '',
@@ -71,11 +92,20 @@ export function WalletForm({
   // The advanced (technical) rails — reveal only if the user already has one
   // saved (editing) or explicitly asks for them.
   const [showAdvanced, setShowAdvanced] = useState(
-    !!initialData?.address_or_xpub || !!initialData?.nwc_connection_uri || hasSavedConnection
+    forSend ||
+      !!initialData?.address_or_xpub ||
+      !!initialData?.nwc_connection_uri ||
+      hasSavedConnection
   );
   const [showDetails, setShowDetails] = useState(false);
   const [showGetWallet, setShowGetWallet] = useState(false);
   const [scanning, setScanning] = useState(false);
+  // Each label names its control, so a screen reader reads "Your wallet", not
+  // the placeholder.
+  const fieldId = useId();
+  const walletInputId = `${fieldId}-wallet`;
+  const goalAmountId = `${fieldId}-goal`;
+  const categoryLabelId = `${fieldId}-category`;
 
   // The whole point: paste ANYTHING your wallet gives you — a Lightning address,
   // a Bitcoin address, an xpub, or a wallet-connect link — and we route it to
@@ -174,14 +204,14 @@ export function WalletForm({
   const selectedCategory = WALLET_CATEGORIES[formData.category];
 
   return (
-    <div className="rounded-lg border border-default bg-surface-raised p-4">
+    <div className={bare ? undefined : 'rounded-lg border border-default bg-surface-raised p-4'}>
       {!hideIntro && (
         <>
           <h4 className="mb-1 font-semibold text-fg-primary">
-            {submitLabel === 'Save' ? 'Get paid in Bitcoin' : submitLabel}
+            {forSend ? WALLET_FORM_COPY.sendHeading : title}
           </h4>
           <p className="mb-4 text-sm text-fg-secondary">
-            Add where you want the money to land. You can change this anytime.
+            {forSend ? WALLET_FORM_COPY.sendBody : WALLET_FORM_COPY.receiveBody}
           </p>
         </>
       )}
@@ -190,7 +220,10 @@ export function WalletForm({
 
       {/* Smart "paste anything" input — auto-routes Lightning / on-chain / NWC. */}
       <div className="mb-4">
-        <label className="mb-2 flex items-center gap-1.5 text-sm font-medium text-fg-primary">
+        <label
+          htmlFor={walletInputId}
+          className="mb-2 flex items-center gap-1.5 text-sm font-medium text-fg-primary"
+        >
           <Wallet className="h-4 w-4 text-fg-secondary" />
           Your wallet
         </label>
@@ -204,6 +237,7 @@ export function WalletForm({
               inside the flex row instead of overflowing on a phone. */}
           <div className="min-w-0 flex-1">
             <Input
+              id={walletInputId}
               value={walletInput}
               onChange={e => handleWalletInput(e.target.value)}
               onFocus={() => onFieldFocus?.('lightningAddress')}
@@ -256,7 +290,7 @@ export function WalletForm({
         <button
           type="button"
           onClick={() => setShowGetWallet(v => !v)}
-          className="mt-2 text-xs font-medium text-accent-warm underline hover:text-accent-warm-hover"
+          className={cn('min-h-11 text-xs font-medium', COMPONENT_STYLES.link.text)}
         >
           Don&apos;t have a wallet? Get one free →
         </button>
@@ -291,22 +325,21 @@ export function WalletForm({
       <button
         type="button"
         onClick={() => setShowAdvanced(v => !v)}
-        className="mb-2 flex items-center gap-1 text-xs font-medium text-fg-secondary hover:text-fg-primary"
+        aria-expanded={showAdvanced}
+        className="mb-2 flex items-center gap-1 text-xs font-medium text-fg-secondary hover:text-fg-primary pointer-coarse:min-h-11"
       >
         {showAdvanced ? (
           <ChevronDown className="h-3.5 w-3.5" />
         ) : (
           <ChevronRight className="h-3.5 w-3.5" />
         )}
-        Other ways to get paid (advanced)
+        {WALLET_FORM_COPY.advancedToggle}
       </button>
       {showAdvanced && (
         <div className="mb-4 space-y-4 border-l-2 border-subtle pl-3">
           <div>
-            <label className="mb-2 block text-sm font-medium text-fg-primary">
-              On-chain Bitcoin address or extended key
-            </label>
             <Input
+              label="On-chain Bitcoin address or extended key"
               value={formData.address_or_xpub ?? ''}
               onChange={e => setFormData({ ...formData, address_or_xpub: e.target.value })}
               onFocus={() => onFieldFocus?.('addressOrXpub')}
@@ -319,16 +352,15 @@ export function WalletForm({
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-medium text-fg-primary">
-              Wallet connection link
-            </label>
             <Input
+              label="Wallet connection link"
               type="password"
               value={formData.nwc_connection_uri || ''}
               onChange={e => setFormData({ ...formData, nwc_connection_uri: e.target.value })}
               onFocus={() => onFieldFocus?.('addressOrXpub')}
               placeholder="nostr+walletconnect://…"
               autoComplete="off"
+              autoFocus={forSend}
             />
             <p className="mt-1.5 text-xs text-fg-secondary">
               Connect a wallet (Alby, Coinos, …) so payments settle automatically — the best
@@ -343,20 +375,21 @@ export function WalletForm({
       <button
         type="button"
         onClick={() => setShowDetails(v => !v)}
-        className="mb-2 flex items-center gap-1 text-xs font-medium text-fg-secondary hover:text-fg-primary"
+        aria-expanded={showDetails}
+        className="mb-2 flex items-center gap-1 text-xs font-medium text-fg-secondary hover:text-fg-primary pointer-coarse:min-h-11"
       >
         {showDetails ? (
           <ChevronDown className="h-3.5 w-3.5" />
         ) : (
           <ChevronRight className="h-3.5 w-3.5" />
         )}
-        Name &amp; details (optional)
+        {WALLET_FORM_COPY.detailsToggle}
       </button>
       {showDetails && (
         <div className="mb-4 space-y-4 border-l-2 border-subtle pl-3">
           <div>
-            <label className="mb-2 block text-sm font-medium text-fg-primary">Wallet name</label>
             <Input
+              label="Wallet name"
               value={formData.label}
               onChange={e => setFormData({ ...formData, label: e.target.value })}
               onFocus={() => onFieldFocus?.('label')}
@@ -365,8 +398,8 @@ export function WalletForm({
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-medium text-fg-primary">Description</label>
             <Textarea
+              label="Description"
               value={formData.description ?? ''}
               onChange={e => setFormData({ ...formData, description: e.target.value })}
               onFocus={() => onFieldFocus?.('description')}
@@ -375,8 +408,10 @@ export function WalletForm({
             />
           </div>
 
-          <div>
-            <label className="mb-2 block text-sm font-medium text-fg-primary">Category</label>
+          <div role="group" aria-labelledby={categoryLabelId}>
+            <p id={categoryLabelId} className="mb-2 text-sm font-medium text-fg-primary">
+              Category
+            </p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {(Object.keys(WALLET_CATEGORIES) as WalletCategory[]).map(cat => {
                 const catInfo = WALLET_CATEGORIES[cat];
@@ -404,9 +439,15 @@ export function WalletForm({
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-medium text-fg-primary">Funding goal</label>
+            <label
+              htmlFor={goalAmountId}
+              className="mb-2 block text-sm font-medium text-fg-primary"
+            >
+              Funding goal
+            </label>
             <div className="flex gap-2">
               <Input
+                id={goalAmountId}
                 type="number"
                 step="0.01"
                 value={formData.goal_amount || ''}
@@ -418,6 +459,7 @@ export function WalletForm({
                 className="flex-1"
               />
               <select
+                aria-label="Goal currency"
                 value={formData.goal_currency ?? ''}
                 onChange={e => setFormData({ ...formData, goal_currency: e.target.value })}
                 onFocus={() => onFieldFocus?.('goalCurrency')}
@@ -471,17 +513,19 @@ export function WalletForm({
       )}
 
       {/* Actions */}
-      <div className="flex flex-col gap-2 sm:flex-row">
+      {/* Two actions together are two equal cells; one action is full width. */}
+      <div className={cn('grid gap-2', onCancel ? 'grid-cols-2' : 'grid-cols-1')}>
         <Button
           type="button"
           onClick={handleSubmit}
           disabled={isSubmitting}
-          className="w-full sm:flex-1"
+          variant={submitVariant}
+          className="min-h-11 w-full"
         >
           {isSubmitting ? 'Saving…' : submitLabel}
         </Button>
         {onCancel && (
-          <Button type="button" onClick={onCancel} variant="outline" className="w-full sm:w-auto">
+          <Button type="button" onClick={onCancel} variant="outline" className="min-h-11 w-full">
             {cancelLabel}
           </Button>
         )}

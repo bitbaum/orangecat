@@ -16,7 +16,9 @@
 
 import { ComponentType, SVGProps } from 'react';
 import { BrandMarkIcon } from '@/components/shell/BrandMarkIcon';
+import { COMPANION_COPY } from './companions';
 import { ROUTES } from './routes';
+import { ENTITY_REGISTRY, ENTITY_TYPES } from './entity-registry';
 import { XBrandIcon, GitHubIcon } from '@/components/icons/BrandIcons';
 import {
   Home,
@@ -34,15 +36,20 @@ import {
   Globe,
   Info,
   HelpCircle,
-  Search,
+  Pencil,
+  ShoppingBag,
   ClipboardList,
   BarChart3,
   Handshake,
   CalendarCheck,
+  CalendarDays,
   UserPlus,
   Landmark,
+  Sparkles,
 } from 'lucide-react';
-import { ECOSYSTEM_PILLARS } from './ecosystem';
+import { ECOSYSTEM, ECOSYSTEM_PILLARS } from './ecosystem';
+import { SOURCE_REPO_URL } from './brand';
+import { CTA_LABELS } from './landing-page';
 
 /**
  * Counter source identifier for nav items showing a live numeric badge.
@@ -63,6 +70,8 @@ export interface NavigationItem {
   external?: boolean; // For external links that open in new tab
   comingSoon?: boolean; // For features not yet available
   counter?: NavCounterSource; // Optional live counter source for badges
+  /** Other paths this item owns: it shows active on them as well as on href. */
+  activeFor?: readonly string[];
 }
 
 export interface NavSection {
@@ -84,11 +93,107 @@ interface NavItem {
 }
 
 /**
+ * The name and one-line description of each public page, keyed by route.
+ *
+ * The header, the visitor menu and the footer used to label the same routes
+ * independently, so one page had several names ("Pricing" in the header,
+ * "Cat plans" in the footer; "Docs" and "Documentation"). Every public link is
+ * built from this map, so a page is called one thing wherever it is listed.
+ */
+export const PUBLIC_PAGES = {
+  [ROUTES.HOW_IT_WORKS]: {
+    name: 'How it works',
+    description: 'How people and agents publish and fund work with Bitcoin',
+  },
+  [ROUTES.WHAT_YOU_CAN_DO]: {
+    name: 'What you can do',
+    description: 'Everything here, explained',
+  },
+  [ROUTES.DISCOVER]: {
+    name: 'Discover',
+    description: 'Explore projects, causes, products and services',
+  },
+  [ROUTES.PAY_LANDING]: {
+    name: 'Get paid',
+    description: 'Your own pay page; the money goes to your wallet',
+  },
+  [ROUTES.BUILDERS]: { name: 'Builders', description: 'Independent builders the studio approves' },
+  [ROUTES.PRICING]: {
+    name: 'Pricing',
+    description: 'Free to sell, 0% fee. Cat plans',
+    keywords: 'plans cost price subscription free',
+  },
+  [ROUTES.BLOG]: { name: 'Blog', description: 'Guides and stories from the build' },
+  [ROUTES.ABOUT]: { name: 'About & mission', description: 'Why OrangeCat exists' },
+  [ROUTES.ROADMAP]: { name: 'Roadmap', description: 'What works now and what comes next' },
+  [ROUTES.CHANGELOG]: { name: 'Changelog', description: 'Every shipped improvement' },
+  [ROUTES.DOCS]: {
+    name: 'Docs',
+    description: 'Entities, Bitcoin payments, and security',
+    keywords: 'documentation help guide',
+  },
+  [ROUTES.WHITEPAPER]: { name: 'Whitepaper', description: 'The economic coordination thesis' },
+  [ROUTES.GOVERNANCE]: { name: 'Governance', description: 'Solon-governed platform policies' },
+  [ROUTES.SUPPORT]: {
+    name: 'Support OrangeCat',
+    description: 'Back OrangeCat with Bitcoin',
+    keywords: 'fund back contribute',
+  },
+  [ROUTES.STUDY_BITCOIN]: {
+    name: 'Bitcoin guide',
+    description: 'Wallets, Lightning Network and self-custody',
+  },
+  [ROUTES.FEEDBACK]: {
+    name: 'Ask the Cat',
+    description: 'Ask anything, or tell us what could be better',
+  },
+  [ROUTES.FAQ]: {
+    name: 'FAQ',
+    description: 'Frequently asked questions',
+    keywords: 'help questions support',
+  },
+  [ROUTES.STATUS]: { name: 'Status', description: 'Current status of the platform services' },
+  [ROUTES.ECOSYSTEM]: {
+    name: 'The stack',
+    description: 'One stack, three pillars — and what binds them',
+  },
+  [ROUTES.COMMUNITY]: { name: 'Community', description: 'Public timeline and community posts' },
+  [ROUTES.STEAL]: {
+    name: 'Steal the cat',
+    description: 'MIT-licensed: take the code and own your copy',
+  },
+  [ROUTES.PRIVACY]: { name: 'Privacy', description: 'How we handle your data' },
+  [ROUTES.TERMS]: { name: 'Terms', description: 'Terms of service' },
+  [ROUTES.SECURITY]: { name: 'Security', description: 'Security practices and data protection' },
+} as const satisfies Record<string, { name: string; description: string; keywords?: string }>;
+
+export type PublicPageRoute = keyof typeof PUBLIC_PAGES;
+
+/** A public page as a navigation link: its one name, its one line, its route. */
+export function publicPageLink(route: PublicPageRoute): NavigationItem & { href: string } {
+  const page = PUBLIC_PAGES[route];
+  return { name: page.name, href: route, description: page.description };
+}
+
+/** The sibling products, from the pillar SSOT, as external links. */
+const ecosystemPillarLinks: Array<NavigationItem & { href: string; external: true }> =
+  ECOSYSTEM_PILLARS.filter(pillar => !pillar.isSelf).map(pillar => ({
+    name: pillar.title,
+    href: pillar.siteUrl,
+    external: true,
+    description: pillar.tagline,
+  }));
+
+/**
  * Header navigation configuration
  *
  * SSOT for the marketing/public header links. This nav is for anonymous
  * visitors only — signed-in users get ONE navigation system (the app
  * sidebar + header actions), never a second marketing nav on top of it.
+ *
+ * "Product" is what the product does; "About" is the company and its record.
+ * They used to be one menu called Product, and a top-level "Support" pointed
+ * at the page where people fund OrangeCat — not where they get help.
  */
 const headerNavigationConfig = {
   /** Navigation for unauthenticated visitors (marketing surfaces) */
@@ -96,57 +201,34 @@ const headerNavigationConfig = {
     {
       name: 'Product',
       children: [
-        { name: 'About & mission', href: ROUTES.ABOUT, description: 'Why OrangeCat exists' },
-        {
-          name: 'Roadmap',
-          href: ROUTES.ROADMAP,
-          description: 'What works now and what comes next',
-        },
-        { name: 'Changelog', href: ROUTES.CHANGELOG, description: 'Every shipped improvement' },
-        {
-          name: 'Docs',
-          href: ROUTES.DOCS,
-          description: 'Entities, Bitcoin payments, and security',
-        },
-        {
-          name: 'Whitepaper',
-          href: ROUTES.WHITEPAPER,
-          description: 'The economic coordination thesis',
-        },
-        {
-          name: 'Governance',
-          href: ROUTES.GOVERNANCE,
-          description: 'Solon-governed platform policies',
-        },
-        {
-          name: 'Pricing',
-          href: ROUTES.PRICING,
-          description: 'Cat plans — free, BYOK, credits, supporter',
-        },
+        publicPageLink(ROUTES.HOW_IT_WORKS),
+        publicPageLink(ROUTES.WHAT_YOU_CAN_DO),
+        publicPageLink(ROUTES.DISCOVER),
+        publicPageLink(ROUTES.PAY_LANDING),
       ],
     },
-    { name: 'Blog', href: ROUTES.BLOG },
-    { name: 'Support', href: ROUTES.SUPPORT },
+    publicPageLink(ROUTES.PRICING),
+    publicPageLink(ROUTES.BLOG),
+    {
+      name: 'About',
+      children: [
+        publicPageLink(ROUTES.ABOUT),
+        publicPageLink(ROUTES.ROADMAP),
+        publicPageLink(ROUTES.CHANGELOG),
+        publicPageLink(ROUTES.DOCS),
+        publicPageLink(ROUTES.WHITEPAPER),
+        publicPageLink(ROUTES.GOVERNANCE),
+        publicPageLink(ROUTES.SUPPORT),
+      ],
+    },
     {
       // The sibling products used to sit loose in the top bar, one link each,
       // with nothing saying they belong together. One menu, three pillars —
       // led by the page that explains the stack.
       name: 'Ecosystem',
-      children: [
-        {
-          name: 'The stack',
-          href: ROUTES.ECOSYSTEM,
-          description: 'One stack, three pillars — and what binds them',
-        },
-        ...ECOSYSTEM_PILLARS.filter(pillar => !pillar.isSelf).map(pillar => ({
-          name: pillar.title,
-          href: pillar.siteUrl,
-          external: true,
-          description: pillar.tagline,
-        })),
-      ],
+      children: [publicPageLink(ROUTES.ECOSYSTEM), ...ecosystemPillarLinks],
     },
-  ],
+  ] satisfies NavigationItem[],
 };
 
 /**
@@ -167,10 +249,13 @@ export function getHeaderNavigationItems(): NavigationItem[] {
  * - Less cognitive load, faster navigation
  *
  * Structure:
- * 1. Main (Home, Timeline, Messages, Explore) - flat, no nesting
+ * 1. Main (Cat, Home, Discover, My things, Money, Messages, the map) - flat
  * 2. Create (single section for all creation - collapsed by default)
  * 3. More (Settings, Profile, Help) - collapsed by default
  */
+
+/** The money screens toggle between themselves; one nav item owns all three. */
+const MONEY_PATHS: readonly string[] = [ROUTES.RECEIVE, ROUTES.SEND, ROUTES.REQUESTS];
 
 /**
  * The four entity sections the sidebar used to carry (Create · Fund ·
@@ -195,6 +280,27 @@ const peopleSection: NavSection = {
       requiresAuth: true,
     },
     {
+      name: 'Timeline',
+      href: ROUTES.TIMELINE,
+      icon: BookOpen,
+      description: 'Your feed',
+      requiresAuth: true,
+    },
+    {
+      name: 'Community',
+      href: ROUTES.COMMUNITY,
+      icon: Globe,
+      description: 'Public feed',
+      requiresAuth: false,
+    },
+    {
+      name: 'Collaborate',
+      href: ROUTES.COLLABORATE,
+      icon: Handshake,
+      description: 'Open roles',
+      requiresAuth: true,
+    },
+    {
       // The claims dashboard shipped complete on 2026-08-18 — table,
       // API, dashboard, and a public /claim/<id> landing page — and had
       // written zero rows by 2026-09-05, because nothing in this file
@@ -205,24 +311,98 @@ const peopleSection: NavSection = {
       description: 'Create a profile for someone who has not joined yet',
       requiresAuth: true,
     },
+  ],
+};
+
+/**
+ * Money and work: what you earned, owe and traded, and the work that brings
+ * it in. One word per place, the same word its page uses ("Finances", not
+ * "Your money"), and no icon shared with another row (Deals used to wear
+ * Collaborate's handshake).
+ */
+const moneyAndWorkSection: NavSection = {
+  id: 'operations',
+  title: 'Money and work',
+  priority: 6,
+  defaultExpanded: false,
+  collapsible: true,
+  requiresAuth: true,
+  items: [
+    {
+      name: 'Finances',
+      href: ROUTES.DASHBOARD.FINANCES,
+      icon: Receipt,
+      description: 'Income, debts, civic split, tax estimate',
+      requiresAuth: true,
+    },
+    {
+      name: 'Deals',
+      href: ROUTES.DASHBOARD.DEALS,
+      icon: ShoppingBag,
+      description: 'What you bought and sold, and reviewing the other side',
+      requiresAuth: true,
+    },
     {
       // "Of the money you owe the public, how would you divide it?" —
       // a person's declared split between locality, region and nation.
-      name: 'Your civic split',
+      name: 'Civic split',
       href: ROUTES.DASHBOARD.CIVIC_SPLIT,
       icon: Landmark,
       description: 'Say where your public money should go',
       requiresAuth: true,
     },
     {
-      name: 'Collaborate',
-      href: ROUTES.COLLABORATE,
-      icon: Handshake,
-      description: 'Open roles',
+      name: 'Bookings',
+      href: ROUTES.DASHBOARD.BOOKINGS,
+      icon: CalendarCheck,
+      description: 'Service bookings',
+      requiresAuth: true,
+    },
+    {
+      name: 'Analytics',
+      href: ROUTES.DASHBOARD.TASKS_ANALYTICS,
+      icon: BarChart3,
+      description: 'Task analytics',
       requiresAuth: true,
     },
   ],
 };
+
+/**
+ * The places under "you" — your page, your profile, settings, help. They live
+ * in the account menu (the avatar), not in the sidebar: listing them in both
+ * gave one place two names and two icons. The palette reads them from here.
+ */
+export const accountNavItems: NavigationItem[] = [
+  {
+    name: 'Your page',
+    href: ROUTES.PROFILE.SELF,
+    icon: UserIcon,
+    description: 'Your profile, as others see it',
+    requiresAuth: true,
+  },
+  {
+    name: 'Edit profile',
+    href: ROUTES.DASHBOARD.INFO_EDIT,
+    icon: Pencil,
+    description: 'Name, photo, bio and links',
+    requiresAuth: true,
+  },
+  {
+    name: 'Settings',
+    href: ROUTES.SETTINGS,
+    icon: Settings,
+    description: 'Preferences',
+    requiresAuth: true,
+  },
+  {
+    name: 'Help',
+    href: ROUTES.FAQ,
+    icon: HelpCircle,
+    description: 'FAQ & Support',
+    requiresAuth: false,
+  },
+];
 
 // Simplified main navigation - X/Twitter style
 const simplifiedSections: NavSection[] = [
@@ -249,6 +429,51 @@ const simplifiedSections: NavSection[] = [
         requiresAuth: true,
       },
       {
+        // The shelf where makers are found. It used to sit under "More", next
+        // to About: two clicks away, and with its group collapsed nothing in
+        // the sidebar lit up on /discover. Top level, so it is one tap and
+        // always shows where you are. The phone tab bar is full (five slots,
+        // and Create is the only way to create below the header's sm
+        // breakpoint), so on a phone Discover is the drawer's top level.
+        // Named after its page, with the compass the visitor tab bar uses.
+        name: PUBLIC_PAGES[ROUTES.DISCOVER].name,
+        href: ROUTES.DISCOVER,
+        icon: Compass,
+        description: 'Find people and projects',
+        requiresAuth: false,
+      },
+      {
+        // Used every day, by the person and by their Cat. Folded inside
+        // "Money and work" a new person could not find it (walked live
+        // 2026-11-14), so it sits at the top level, after Discover.
+        name: 'Calendar',
+        href: ROUTES.DASHBOARD.CALENDAR,
+        icon: CalendarDays,
+        description: 'Your days, and the calendars you linked',
+        requiresAuth: true,
+      },
+      {
+        // The list a person checks every day. Under "Money and work" it was
+        // one collapsed group away, and the owner could not find his own
+        // to-do on 2026-11-19. Top level, right after Calendar; the
+        // analytics view and the team view stay one link away on the page.
+        name: 'To-do',
+        href: ROUTES.DASHBOARD.TASKS,
+        icon: ClipboardList,
+        description: 'Your list',
+        requiresAuth: true,
+      },
+      {
+        // The Studio: turn a feeling or a scene into music, writing or art
+        // direction. It only had a tile inside Create, so people who had
+        // used it could not find their way back. Top level, after Calendar.
+        name: 'Studio',
+        href: ROUTES.STUDIO,
+        icon: Sparkles,
+        description: 'Make music, writing and art from a feeling',
+        requiresAuth: false,
+      },
+      {
         // Everything the person made or joined, one list. Replaces the four
         // collapsed entity sections that used to sit under Home.
         name: 'My things',
@@ -256,6 +481,9 @@ const simplifiedSections: NavSection[] = [
         icon: LayoutGrid,
         description: 'Everything you made or joined',
         requiresAuth: true,
+        // Each type's own list belongs to My things: without this, opening
+        // your products left every row in the sidebar dark.
+        activeFor: ENTITY_TYPES.map(type => ENTITY_REGISTRY[type].basePath),
       },
       {
         // Moving money is the defining verb on an economic platform, so it gets
@@ -266,6 +494,7 @@ const simplifiedSections: NavSection[] = [
         icon: QrCode,
         description: 'Get paid or send Bitcoin',
         requiresAuth: true,
+        activeFor: MONEY_PATHS,
       },
       {
         // Stays primary: it carries the unread counter and holds a slot in the
@@ -277,50 +506,14 @@ const simplifiedSections: NavSection[] = [
         requiresAuth: true,
         counter: 'messages',
       },
-      {
-        // The map. Every capability in plain words with a Start button — the
-        // answer to "what can I even do here?", reachable from every screen.
-        name: 'What you can do',
-        href: ROUTES.WHAT_YOU_CAN_DO,
-        icon: Map,
-        description: 'Everything here, explained',
-        requiresAuth: false,
-      },
     ],
   },
   peopleSection,
+  moneyAndWorkSection,
   {
-    id: 'operations',
-    title: 'Work',
-    priority: 6,
-    defaultExpanded: false, // Collapsed by default
-    collapsible: true,
-    requiresAuth: true,
-    items: [
-      {
-        name: 'Tasks',
-        href: ROUTES.DASHBOARD.TASKS,
-        icon: ClipboardList,
-        description: 'Manage team tasks',
-        requiresAuth: true,
-      },
-      {
-        name: 'Analytics',
-        href: ROUTES.DASHBOARD.TASKS_ANALYTICS,
-        icon: BarChart3,
-        description: 'Task analytics',
-        requiresAuth: true,
-      },
-      {
-        name: 'Bookings',
-        href: ROUTES.DASHBOARD.BOOKINGS,
-        icon: CalendarCheck,
-        description: 'Service bookings',
-        requiresAuth: true,
-      },
-    ],
-  },
-  {
+    // Three rows, not ten: Profile, Settings and Help moved to the account
+    // menu; Timeline and Community to People; Finances and Deals to Money and
+    // work.
     id: 'more',
     title: 'More',
     priority: 7,
@@ -329,53 +522,11 @@ const simplifiedSections: NavSection[] = [
     requiresAuth: false,
     items: [
       {
-        name: 'Profile',
-        href: ROUTES.PROFILES.ME,
-        icon: UserIcon,
-        description: 'Your profile',
+        name: COMPANION_COPY.talk.title,
+        href: ROUTES.AI_ASSISTANTS.TALK,
+        icon: ENTITY_REGISTRY['ai_assistant'].icon,
+        description: 'The Cat, the fleet’s specialists and your own bots, one list',
         requiresAuth: true,
-      },
-      {
-        name: 'Your money',
-        href: ROUTES.DASHBOARD.FINANCES,
-        icon: Receipt,
-        description: 'Income, debts, civic split, tax estimate',
-        requiresAuth: true,
-      },
-      {
-        name: 'Your deals',
-        href: ROUTES.DASHBOARD.DEALS,
-        icon: Handshake,
-        description: 'What you bought and sold, and reviewing the other side',
-        requiresAuth: true,
-      },
-      {
-        name: 'Settings',
-        href: ROUTES.SETTINGS,
-        icon: Settings,
-        description: 'Preferences',
-        requiresAuth: true,
-      },
-      {
-        name: 'Timeline',
-        href: ROUTES.TIMELINE,
-        icon: BookOpen,
-        description: 'Your feed',
-        requiresAuth: true,
-      },
-      {
-        name: 'Explore',
-        href: ROUTES.DISCOVER,
-        icon: Search,
-        description: 'Discover',
-        requiresAuth: false,
-      },
-      {
-        name: 'Community',
-        href: ROUTES.COMMUNITY,
-        icon: Globe,
-        description: 'Public feed',
-        requiresAuth: false,
       },
       {
         name: 'About',
@@ -385,10 +536,14 @@ const simplifiedSections: NavSection[] = [
         requiresAuth: false,
       },
       {
-        name: 'Help',
-        href: ROUTES.FAQ,
-        icon: HelpCircle,
-        description: 'FAQ & Support',
+        // The map. Every capability in plain words with a Start button. It moved
+        // to More on 2026-11-19 so To-do could sit at the top level without the
+        // primary list growing past nine rows; the Cat and the search still
+        // answer "what can I even do here?" from every screen.
+        name: 'What you can do',
+        href: ROUTES.WHAT_YOU_CAN_DO,
+        icon: Map,
+        description: 'Everything here, explained',
         requiresAuth: false,
       },
     ],
@@ -423,20 +578,29 @@ export interface MobileTabItem {
   /** Opens the contextual create surface rather than navigating to `href`. */
   opensCreate?: boolean;
   counter?: NavCounterSource;
+  /** Other paths this slot owns: it shows active on them as well as on href. */
+  activeFor?: readonly string[];
 }
 
 export const mobileTabBar: MobileTabItem[] = [
   { name: 'Cat', href: ROUTES.DASHBOARD.CAT, icon: BrandMarkIcon },
   { name: 'Home', href: ROUTES.DASHBOARD.HOME, icon: Home },
-  { name: 'Receive', href: ROUTES.RECEIVE, icon: QrCode, primary: true },
+  // Same name as the sidebar's entry: one destination, one word.
+  { name: 'Money', href: ROUTES.RECEIVE, icon: QrCode, primary: true, activeFor: MONEY_PATHS },
   { name: 'Create', href: ROUTES.CREATE, icon: Plus, opensCreate: true },
   { name: 'Messages', href: ROUTES.MESSAGES, icon: MessageSquare, counter: 'messages' },
 ];
 
+/**
+ * A visitor's bar: places to look, and the way in. Creating needs an account,
+ * so a raised Create slot here was the loudest control on Discover and led
+ * straight to the sign-in form. No slot is raised.
+ */
 export const mobileTabBarAnonymous: MobileTabItem[] = [
   { name: 'Home', href: ROUTES.HOME, icon: Home },
-  { name: 'Explore', href: ROUTES.DISCOVER, icon: Compass },
-  { name: 'Create', href: ROUTES.CREATE, icon: Plus, primary: true, opensCreate: true },
+  // Same word as the page it opens and the signed-in sidebar: one place, one name.
+  { name: PUBLIC_PAGES[ROUTES.DISCOVER].name, href: ROUTES.DISCOVER, icon: Compass },
+  { name: PUBLIC_PAGES[ROUTES.HOW_IT_WORKS].name, href: ROUTES.HOW_IT_WORKS, icon: Info },
   { name: 'Sign in', href: ROUTES.AUTH, icon: UserIcon },
 ];
 
@@ -454,46 +618,42 @@ export const bottomNavItems: NavItem[] = [];
  */
 export const footerNavigation = {
   product: [
-    { name: 'Discover', href: ROUTES.DISCOVER },
-    { name: 'Get paid', href: ROUTES.PAY_LANDING },
-    { name: 'How it works', href: ROUTES.HOW_IT_WORKS },
-    { name: 'What you can do', href: ROUTES.WHAT_YOU_CAN_DO },
-    { name: 'Partners', href: ROUTES.PARTNERS },
-    { name: 'Roadmap', href: ROUTES.ROADMAP },
-    { name: 'Changelog', href: ROUTES.CHANGELOG },
-    { name: 'Cat plans', href: ROUTES.PRICING },
+    publicPageLink(ROUTES.DISCOVER),
+    publicPageLink(ROUTES.PAY_LANDING),
+    publicPageLink(ROUTES.HOW_IT_WORKS),
+    publicPageLink(ROUTES.WHAT_YOU_CAN_DO),
+    // /builders only redirects to bitbaum; say so in the link itself.
+    { ...publicPageLink(ROUTES.BUILDERS), href: ECOSYSTEM.studio.buildersUrl, external: true },
+    publicPageLink(ROUTES.ROADMAP),
+    publicPageLink(ROUTES.CHANGELOG),
+    publicPageLink(ROUTES.PRICING),
   ],
   learn: [
-    { name: 'Documentation', href: ROUTES.DOCS },
-    { name: 'Whitepaper', href: ROUTES.WHITEPAPER },
-    { name: 'Blog', href: ROUTES.BLOG },
-    { name: 'Bitcoin guide', href: ROUTES.STUDY_BITCOIN },
+    publicPageLink(ROUTES.DOCS),
+    publicPageLink(ROUTES.WHITEPAPER),
+    publicPageLink(ROUTES.BLOG),
+    publicPageLink(ROUTES.STUDY_BITCOIN),
   ],
   support: [
-    { name: 'Ask the Cat', href: ROUTES.FEEDBACK },
-    { name: 'Support OrangeCat', href: ROUTES.SUPPORT },
-    { name: 'FAQ', href: ROUTES.FAQ },
-    { name: 'Status', href: ROUTES.STATUS },
-    { name: 'Security', href: ROUTES.SECURITY },
+    publicPageLink(ROUTES.FEEDBACK),
+    publicPageLink(ROUTES.SUPPORT),
+    publicPageLink(ROUTES.FAQ),
+    publicPageLink(ROUTES.STATUS),
   ],
   ecosystem: [
-    { name: 'The stack', href: ROUTES.ECOSYSTEM },
+    publicPageLink(ROUTES.ECOSYSTEM),
     // Sibling products come from the pillar SSOT, so a fourth pillar (or a
     // moved domain) never has to be remembered here.
-    ...ECOSYSTEM_PILLARS.filter(pillar => !pillar.isSelf).map(pillar => ({
-      name: pillar.title,
-      href: pillar.siteUrl,
-      external: true,
-    })),
-    { name: 'Governance', href: ROUTES.GOVERNANCE },
-    { name: 'Community', href: ROUTES.COMMUNITY },
-    { name: 'About OrangeCat', href: ROUTES.ABOUT },
-    { name: 'Steal the cat', href: ROUTES.STEAL },
+    ...ecosystemPillarLinks,
+    publicPageLink(ROUTES.GOVERNANCE),
+    publicPageLink(ROUTES.COMMUNITY),
+    publicPageLink(ROUTES.ABOUT),
+    publicPageLink(ROUTES.STEAL),
   ],
   legal: [
-    { name: 'Privacy', href: ROUTES.PRIVACY },
-    { name: 'Terms', href: ROUTES.TERMS },
-    { name: 'Security', href: ROUTES.SECURITY },
+    publicPageLink(ROUTES.PRIVACY),
+    publicPageLink(ROUTES.TERMS),
+    publicPageLink(ROUTES.SECURITY),
   ],
   social: [
     {
@@ -503,19 +663,10 @@ export const footerNavigation = {
     },
     {
       name: 'GitHub',
-      href: 'https://github.com/bitbaum/orangecat',
+      href: SOURCE_REPO_URL,
       icon: GitHubIcon,
     },
   ],
-  // Compact bottom-bar links (rendered next to the copyright line in
-  // <Footer>). Kept in config so adding/removing one is a config-only
-  // change. External URLs are marked with `external: true`.
-  bottomBar: [
-    { name: 'Documentation', href: ROUTES.DOCS },
-    { name: 'Source Code', href: 'https://github.com/bitbaum/orangecat', external: true },
-    { name: 'Roadmap', href: ROUTES.ROADMAP },
-    { name: 'Support', href: ROUTES.SUPPORT },
-  ] as { name: string; href: string; external?: boolean }[],
 };
 
 /**
@@ -523,7 +674,7 @@ export const footerNavigation = {
  */
 export const authNavigationItems = [
   { name: 'Sign In', href: `${ROUTES.AUTH}?mode=login` },
-  { name: 'Get Started', href: `${ROUTES.AUTH}?mode=register` },
+  { name: CTA_LABELS.primaryAction, href: ROUTES.AUTH_REGISTER },
 ];
 
 /**
@@ -535,4 +686,5 @@ export const navigationLabels = {
   COMING_SOON: 'Coming soon',
   SIDEBAR_EXPAND: 'Expand sidebar',
   SIDEBAR_COLLAPSE: 'Collapse sidebar',
+  SIDEBAR_MORE: 'More',
 } as const;

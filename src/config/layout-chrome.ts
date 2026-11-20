@@ -24,9 +24,17 @@ export const APP_HEADER_HEIGHT_DESKTOP = '4rem' as const;
  * strings referenced only from this .ts const, so an `h-[calc(...)]` here never
  * generated a rule — the height silently didn't apply and chat surfaces collapsed
  * to content height (composer floated, whole page scrolled). The globals.css
- * utility is always present and handles the responsive header offset (56/64px).
+ * utility is always present and handles the responsive header offset (56/64px,
+ * plus the status-bar inset in an iPhone home-screen app: --app-header-height).
  */
 export const APP_CONTENT_HEIGHT_CLASS = 'app-content-height' as const;
 
 /** Max width for chat message columns (ChatGPT-style readable measure) */
 export const CHAT_CONTENT_MAX_WIDTH_CLASS = 'max-w-3xl' as const;
+
+/**
+ * Marks an open conversation that owns the phone screen on a page that is not
+ * always a chat (the talk home with `?with=`). globals.css hides the app
+ * header below md while it is on the page; see "A chat that owns the phone".
+ */
+export const IMMERSIVE_CHAT_ATTR = 'data-immersive-chat' as const;

@@ -12,7 +12,7 @@
 import { useEffect } from 'react';
 import { Search } from 'lucide-react';
 import { CommandPalette } from './CommandPalette';
-import { setPaletteOpen, usePaletteOpen } from './palette-store';
+import { returnPaletteFocus, setPaletteOpen, usePaletteOpen } from './palette-store';
 import { HeaderIconButton } from '@/components/layout/HeaderIconButton';
 import { cn } from '@/lib/utils';
 
@@ -26,6 +26,14 @@ const PLACEHOLDER = 'Search or jump to…';
 /** The one palette on the page, and the keys that open it. Mount once. */
 export function CommandPaletteHost() {
   const open = usePaletteOpen();
+
+  // Runs after the palette has unmounted (a parent's effect follows its
+  // children's cleanups), so the dialog's focus trap is already gone.
+  useEffect(() => {
+    if (!open) {
+      returnPaletteFocus();
+    }
+  }, [open]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -73,7 +81,7 @@ export function SearchTrigger({ compact = false, className }: SearchTriggerProps
           aria-label="Open search"
           className={cn(
             'flex h-9 w-full items-center justify-between gap-2 rounded-md border border-subtle bg-surface-raised/40 px-3 text-sm text-fg-secondary',
-            'transition-colors hover:bg-surface-raised/60 hover:text-fg-primary',
+            'transition-colors hover:bg-surface-overlay hover:text-fg-primary',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
             className
           )}
@@ -82,7 +90,7 @@ export function SearchTrigger({ compact = false, className }: SearchTriggerProps
             <Search className="h-4 w-4 flex-shrink-0" aria-hidden />
             <span className="truncate">{PLACEHOLDER}</span>
           </span>
-          <kbd className="hidden flex-shrink-0 items-center rounded border border-subtle bg-surface-page px-1.5 py-0.5 text-2xs font-medium text-fg-tertiary sm:inline-flex">
+          <kbd className="hidden flex-shrink-0 items-center rounded border border-subtle bg-surface-page px-1.5 py-0.5 text-2xs font-medium text-fg-secondary sm:inline-flex">
             ⌘K
           </kbd>
         </button>

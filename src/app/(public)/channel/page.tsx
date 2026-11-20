@@ -6,7 +6,7 @@ import { API_ROUTES } from '@/config/api-routes';
 import Button from '@/components/ui/Button';
 import { Card, CardContent } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
-import { PlayCircle, Radio, Video, Mic2, Share2, Users, Clock } from 'lucide-react';
+import { Radio, Video, Mic2, Share2, Users, Clock } from 'lucide-react';
 import ProfileShare from '@/components/sharing/ProfileShare';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -14,9 +14,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { waitlistSchema, type WaitlistFormData } from '@/lib/validation/social';
 import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api/errorMessage';
+import { PUBLIC_PAGE_WIDTH, PublicPageHeader } from '@/components/layout/PublicPageHeader';
+import { cn } from '@/lib/utils';
 
 export default function ChannelComingSoonPage() {
-  const { user, profile } = useAuth();
+  const { profile } = useAuth();
   const [showShare, setShowShare] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const {
@@ -31,20 +33,11 @@ export default function ChannelComingSoonPage() {
 
   return (
     <div className="min-h-screen bg-surface-page">
-      <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-lg bg-surface-raised border border-subtle text-fg-primary shadow-sm">
-            <PlayCircle className="w-8 h-8" />
-          </div>
-          <h1 className="mt-4 font-heading tracking-display text-3xl sm:text-4xl font-bold text-fg-primary">
-            Stream anything. Get paid directly.
-          </h1>
-          <p className="mt-3 text-fg-secondary max-w-2xl mx-auto">
-            Share videos, audio, and live sessions. Build your audience, accept Bitcoin payments,
-            and keep your creative freedom. We respect rights and make support simple.
-          </p>
-        </div>
+      <div className={cn(PUBLIC_PAGE_WIDTH.wide, 'pb-8')}>
+        <PublicPageHeader
+          title="Stream anything. Get paid directly."
+          lede="Share videos, audio, and live sessions. Build your audience, accept Bitcoin payments, and keep your creative freedom. We respect rights and make support simple."
+        />
 
         {/* Highlights */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
@@ -150,24 +143,28 @@ export default function ChannelComingSoonPage() {
                 </form>
               </div>
               <div className="flex flex-col-reverse sm:flex-row items-center gap-2 relative">
-                <Button href={ROUTES.DASHBOARD.PEOPLE} variant="outline">
+                <Button href={ROUTES.DISCOVER_TYPE('people')} variant="outline">
                   <Users className="w-4 h-4 mr-2" /> Discover People
                 </Button>
-                <div className="relative">
-                  <Button variant="accent" onClick={() => setShowShare(!showShare)}>
-                    <Share2 className="w-4 h-4 mr-2" /> Share My Profile
-                  </Button>
-                  {showShare && (
-                    <div className="absolute right-0 mt-2 z-50">
-                      <ProfileShare
-                        username={profile?.username || user?.id || ''}
-                        profileName={profile?.name || profile?.username || 'My Profile'}
-                        profileBio={profile?.bio || undefined}
-                        onClose={() => setShowShare(false)}
-                      />
-                    </div>
-                  )}
-                </div>
+                {/* Only someone with a profile has one to share; a visitor got a
+                    share sheet for an empty username. */}
+                {profile?.username && (
+                  <div className="relative">
+                    <Button variant="outline" onClick={() => setShowShare(!showShare)}>
+                      <Share2 className="w-4 h-4 mr-2" /> Share My Profile
+                    </Button>
+                    {showShare && (
+                      <div className="absolute right-0 mt-2 z-50">
+                        <ProfileShare
+                          username={profile.username}
+                          profileName={profile.name || profile.username}
+                          profileBio={profile.bio || undefined}
+                          onClose={() => setShowShare(false)}
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           </CardContent>
@@ -178,7 +175,7 @@ export default function ChannelComingSoonPage() {
           {[
             {
               title: 'Phase 1 — Uploads',
-              desc: 'Upload videos and audio, with shareable links, Bitcoin tipping, and basic analytics.',
+              desc: 'Upload videos and audio, with shareable links, Bitcoin payments, and basic analytics.',
             },
             {
               title: 'Phase 2 — Live',

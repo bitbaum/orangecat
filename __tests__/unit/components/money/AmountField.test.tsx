@@ -213,6 +213,15 @@ describe('suggestions are exact', () => {
     expect(screen.queryByRole('button', { name: /CHF/ })).not.toBeInTheDocument();
   });
 
+  it('shows a BTC rung as the number alone, the unit kept in what is spoken', () => {
+    // "0.00005 BTC" does not fit a quarter of a 390px row at 14px, and the
+    // field above already says BTC.
+    mockCurrency = 'BTC';
+    setup({ presetsBtc: undefined });
+
+    expect(screen.getByRole('button', { name: '0.0001 BTC' })).toHaveTextContent(/^0\.0001$/);
+  });
+
   it('hides suggestions that fall outside the allowed range', () => {
     setup({ maxBtc: 0.0005 });
 
@@ -247,6 +256,14 @@ describe('out of range says so instead of quietly changing the number', () => {
   });
 });
 
+describe('the focus indicator is the plate, not the digits', () => {
+  it('cancels the global ring on the input and rings the plate instead', () => {
+    const { input } = setup();
+    expect(input.className).toContain('focus-visible:ring-0');
+    expect(input.closest('.cursor-text')?.className).toContain('focus-within:ring-2');
+  });
+});
+
 describe('switching the entry unit re-expresses, never re-values', () => {
   it('keeps the same BTC amount when switching to BTC entry', () => {
     const { onChange } = setup({ value: 0.0002 });
@@ -256,5 +273,37 @@ describe('switching the entry unit re-expresses, never re-values', () => {
     // The displayed unit changed; the amount did not.
     expect(screen.getByRole('textbox')).toHaveValue('0.0002');
     expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('what was typed is reported in the currency it was typed in', () => {
+  it('reports the figure, not the Bitcoin it converts to', () => {
+    const onEntry = vi.fn();
+    const { input } = setup({ onEntry });
+
+    fireEvent.change(input, { target: { value: '20' } });
+
+    expect(onEntry).toHaveBeenLastCalledWith({ amount: 20, currency: 'CHF' });
+  });
+
+  it('reports a suggestion as the round number it is', () => {
+    const onEntry = vi.fn();
+    setup({ onEntry });
+
+    fireEvent.click(screen.getByRole('button', { name: 'CHF 10.00' }));
+
+    expect(onEntry).toHaveBeenLastCalledWith({ amount: 10, currency: 'CHF' });
+  });
+
+  it('reports nothing once the amount is entered in BTC, or emptied', () => {
+    const onEntry = vi.fn();
+    const { input } = setup({ onEntry, value: 0.0002 });
+    expect(onEntry).toHaveBeenLastCalledWith({ amount: 20, currency: 'CHF' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Enter in BTC' }));
+    expect(onEntry).toHaveBeenLastCalledWith(null);
+
+    fireEvent.change(input, { target: { value: '' } });
+    expect(onEntry).toHaveBeenLastCalledWith(null);
   });
 });

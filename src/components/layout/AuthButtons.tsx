@@ -1,9 +1,11 @@
 'use client';
 
 import Button from '@/components/ui/Button';
-import UserProfileDropdown from '@/components/ui/UserProfileDropdown';
+import AccountMenuControl from '@/components/layout/AccountMenuControl';
 import { useAuth } from '@/hooks/useAuth';
+import { usePathname } from 'next/navigation';
 import { useIsAuthRoute } from '@/hooks/useRouteContext';
+import { getRouteChrome } from '@/config/routes';
 import { authNavigationItems } from '@/config/navigation';
 import { getAuthStatus } from '@/lib/auth/utils';
 import { Loader2 } from 'lucide-react';
@@ -18,6 +20,9 @@ export default function AuthButtons({ className = '' }: AuthButtonsProps) {
   const isAuthRoute = useIsAuthRoute();
   const isMobileNav = className.includes('flex-col');
   const [signIn, getStarted] = authNavigationItems;
+  const signupVariant = getRouteChrome(usePathname() ?? '/').quietHeaderSignup
+    ? 'outline'
+    : 'accent';
 
   // During auth hydration: on a public surface keep Sign In / Get Started
   // actionable; on an authed surface render a neutral avatar skeleton so a
@@ -33,6 +38,7 @@ export default function AuthButtons({ className = '' }: AuthButtonsProps) {
         getStarted={getStarted}
         isMobileNav={isMobileNav}
         className={className}
+        signupVariant={signupVariant}
       />
     );
   }
@@ -46,9 +52,9 @@ export default function AuthButtons({ className = '' }: AuthButtonsProps) {
     );
   }
 
-  // If authenticated, show user profile dropdown
+  // If authenticated, show the account menu
   if (authStatus.authenticated) {
-    return <UserProfileDropdown variant="advanced" />;
+    return <AccountMenuControl />;
   }
 
   // Show auth buttons for unauthenticated users
@@ -58,6 +64,7 @@ export default function AuthButtons({ className = '' }: AuthButtonsProps) {
       getStarted={getStarted}
       isMobileNav={isMobileNav}
       className={className}
+      signupVariant={signupVariant}
     />
   );
 }
@@ -67,6 +74,8 @@ interface UnauthenticatedButtonsProps {
   getStarted: (typeof authNavigationItems)[number];
   isMobileNav: boolean;
   className: string;
+  /** Outline where the page already has its own orange action (getRouteChrome). */
+  signupVariant: 'accent' | 'outline';
 }
 
 function UnauthenticatedButtons({
@@ -74,19 +83,22 @@ function UnauthenticatedButtons({
   getStarted,
   isMobileNav,
   className,
+  signupVariant,
 }: UnauthenticatedButtonsProps) {
   return (
     <div
       className={`flex items-center ${isMobileNav ? 'flex-col space-y-2 w-full' : 'space-x-2'} ${className}`}
     >
-      {/* Mobile: Single prominent login button — warm accent (top-of-funnel) */}
+      {/* Mobile: one prominent button — warm accent (top-of-funnel). It opens
+          registration, so it must say so; "Login" sent newcomers to sign-up
+          and returning people to the wrong form. */}
       <Button
         href={getStarted.href}
-        variant="accent"
+        variant={signupVariant}
         size="sm"
-        className="min-h-9 min-w-18 text-sm font-medium sm:hidden"
+        className="min-h-9 text-sm font-medium sm:hidden"
       >
-        Login
+        {getStarted.name}
       </Button>
       {/* Desktop: Both sign in and get started buttons */}
       <Button
@@ -99,7 +111,7 @@ function UnauthenticatedButtons({
       </Button>
       <Button
         href={getStarted.href}
-        variant="accent"
+        variant={signupVariant}
         size="sm"
         className={`hidden sm:inline-flex min-h-9 text-sm ${isMobileNav ? 'w-full justify-center' : ''}`}
       >

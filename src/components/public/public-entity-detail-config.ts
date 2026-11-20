@@ -40,7 +40,7 @@ export interface EntityDetailConfig {
   ownerLabel?: string;
   /** Label for the timestamps card (e.g., "Listed") */
   createdLabel?: string;
-  /** Description card title (e.g., "About this Service") */
+  /** Description card title; defaults to "About this <kind>" from the registry name. */
   descriptionTitle?: string;
   /** Back link text override */
   backText?: string;
@@ -52,8 +52,9 @@ export interface EntityDetailConfig {
   renderHeaderIcon?: (entity: EntityData) => ReactNode;
   /**
    * Ordered cover image URLs (cover first) for the full-width hero, rendered
-   * below the header. Return [] for entities with no imagery — the page then
-   * falls back to the header type icon. Drives PublicEntityHero.
+   * below the header. Leave it unset: the page reads the kind's cover and
+   * gallery from ENTITY_COVER (entityCoverImages). Set it only to opt out
+   * (return []) — the page then shows the header icon alone.
    */
   getCoverImages?: (entity: EntityData) => string[];
   /** Header badges/extra info (e.g., date for events, category for products) */
@@ -85,8 +86,18 @@ export interface EntityDetailConfig {
     entity: EntityData,
     pageUrl: string
   ) => { title?: string; body: string; category: string };
-  /** Extra sidebar cards rendered after EntityShare (e.g., Quick Stats, CTAs) */
-  renderSidebarExtra?: (entity: EntityData) => ReactNode;
+  /**
+   * Extra sidebar cards rendered after EntityShare (e.g., Quick Stats, CTAs).
+   * `contactHref` opens a message to the owner about this listing (the owner
+   * card's "Ask … about this"); null for the owner, or an owner nobody can
+   * message. A loan's visitor action IS that message.
+   */
+  renderSidebarExtra?: (
+    entity: EntityData,
+    isOwner: boolean,
+    isSignedIn: boolean,
+    contactHref: string | null
+  ) => ReactNode;
   /** Select columns for metadata query (defaults to 'title, description, price_btc') */
   metadataSelect?: string;
   /** View route for sign-in redirect */
@@ -107,6 +118,15 @@ export interface EntityDetailConfig {
    */
   paymentSectionFor?: (entity: EntityData) => boolean;
   /**
+   * True when a visitor should see no payment section at all unless a wallet
+   * can be reached. A support card that only says "hasn't connected a wallet
+   * yet" reads as broken on a page whose action is elsewhere (a companion's is
+   * Talk). The owner still sees the section, which tells them how to add one.
+   */
+  paymentNeedsWallet?: boolean;
+  /** The support card's title, when the entity itself is what is supported ("Support Mira"). */
+  supportTitle?: (entity: EntityData) => string;
+  /**
    * What a visitor needs before anything else, rendered first in the main
    * column — above the description. An event's guest arrives from a link in a
    * group chat to learn when, where, and to get in; a paragraph of prose ahead
@@ -123,19 +143,32 @@ export interface EntityDetailConfig {
    * bottom bar so the primary visitor action is one tap from any scroll
    * position. When omitted: defaults to a "Support" button anchored to
    * the payment section (suppressed when showPaymentSection is false).
-   * Pass an entity-aware getter for actions that depend on entity data
-   * (e.g. loans → /auth?from=/loans/:id). Returning null suppresses
-   * the bar entirely.
+   * Pass an entity-aware getter for actions that depend on entity data or
+   * on the visitor (e.g. loans → a message to the lister, through sign-in
+   * when signed out; `contactHref` as for renderSidebarExtra). Returning
+   * null suppresses the bar entirely. Never rendered for the owner.
    */
   mobileStickyCTA?:
     | { label: string; href: string }
-    | ((entity: EntityData) => { label: string; href: string } | null)
+    | ((
+        entity: EntityData,
+        isSignedIn: boolean,
+        contactHref: string | null
+      ) => { label: string; href: string } | null)
     | null;
 }
 
 /**
  * Fetch entity data for metadata generation
  */
+/**
+ * A status only the owner needs: "Active" is the owner's word and tells a buyer
+ * nothing (an active listing is simply the listing). For entities whose status
+ * never changes a visitor's plans; events say "Full" or "Cancelled" instead.
+ */
+export const ownerOnlyStatus = (entity: EntityData, isOwner: boolean): string | null =>
+  isOwner ? ((entity.status as string | null) ?? null) : null;
+
 export async function fetchEntityForMetadata(
   entityType: EntityType,
   id: string,

@@ -1,47 +1,11 @@
 import brandAssets from '@/config/brand-assets.json';
-import localFont from 'next/font/local';
 import { ECOSYSTEM } from '@/config/ecosystem';
 
-// Self-hosted fonts (src/fonts/*.woff2) — NO build-time fetch from Google Fonts.
-// Removes a non-sovereign external dependency and the ETIMEDOUT build flakiness;
-// builds are now fully deterministic + offline. Inter & Space Grotesk are variable
-// (one file each, all weights); IBM Plex Mono ships the 3 weights actually used.
-const inter = localFont({
-  src: '../fonts/inter-variable.woff2',
-  variable: '--font-inter',
-  display: 'swap',
-  weight: '100 900',
-  fallback: [
-    'system-ui',
-    '-apple-system',
-    'BlinkMacSystemFont',
-    'Segoe UI',
-    'Roboto',
-    'sans-serif',
-  ],
-  preload: true,
-});
-
-// Loki-aligned display typography: Space Grotesk for display/heading,
-// IBM Plex Mono for code. Body stays Inter.
-const spaceGrotesk = localFont({
-  src: '../fonts/space-grotesk-variable.woff2',
-  variable: '--font-heading',
-  display: 'swap',
-  weight: '300 700',
-  preload: true,
-});
-const ibmPlexMono = localFont({
-  src: [
-    { path: '../fonts/ibm-plex-mono-400.woff2', weight: '400', style: 'normal' },
-    { path: '../fonts/ibm-plex-mono-500.woff2', weight: '500', style: 'normal' },
-    { path: '../fonts/ibm-plex-mono-600.woff2', weight: '600', style: 'normal' },
-  ],
-  variable: '--font-mono',
-  display: 'swap',
-  preload: false,
-  fallback: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
-});
+// Self-hosted fonts — NO build-time fetch from Google Fonts. Inter (body),
+// Space Grotesk (display/heading, Loki-aligned) and IBM Plex Mono (code) ship
+// in @bitbaum/design-tokens; ./fonts is the next/font/local module its
+// design-tokens-next-fonts command writes (latin and hinted, as before).
+import { ibmPlexMono, inter, spaceGrotesk } from './fonts';
 import './globals.css';
 import Script from 'next/script';
 import { AuthProvider } from '@/components/providers/AuthProvider';
@@ -55,6 +19,7 @@ import { Toaster } from '@/components/ui/sonner';
 
 import type { Metadata, Viewport } from 'next';
 import { APP_DESCRIPTION, APP_NAME, APP_TAGLINE, SITE_URL } from '@/config/brand';
+import { FEED_ALTERNATES } from '@/lib/seo/metadata';
 
 // Required for env(safe-area-inset-*) to take effect on iOS (notch + home indicator).
 // Without `viewportFit: 'cover'` the inset values resolve to 0.
@@ -82,21 +47,18 @@ export const metadata: Metadata = {
     'AI economic agent, bitcoin, finance, community, fund, invest, lend, products, services, lightning network, peer-to-peer, pseudonymous, non-custodial',
   metadataBase: new URL(SITE_URL),
   // Feed autodiscovery — browsers/readers find /rss.xml from any page.
-  alternates: {
-    types: { 'application/rss+xml': `${SITE_URL}/rss.xml` },
-  },
+  alternates: { types: FEED_ALTERNATES },
+  // Only what is true of every page. Every page that does not set its own
+  // openGraph inherits this object whole, so a url, title or description here
+  // made /about, /faq and the rest share as the homepage. Without them Next.js
+  // fills og:* and twitter:* from the page's own title and description.
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    url: SITE_URL,
     siteName: APP_NAME,
-    title: `${APP_NAME} — ${APP_TAGLINE}`,
-    description: APP_DESCRIPTION,
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'OrangeCat - Your AI Economic Agent',
-    description: 'Fund, lend, invest, trade, and govern with any identity, settled in Bitcoin.',
   },
   manifest: '/manifest.json',
   icons: {
@@ -140,8 +102,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                   name: APP_NAME,
                   url: SITE_URL,
                   logo: `${SITE_URL}/images/orange-cat-logo.svg`,
-                  description:
-                    'Fund, lend, invest, trade, and govern with any identity, settled in Bitcoin.',
+                  description: APP_DESCRIPTION,
                   sameAs: [],
                 },
                 {

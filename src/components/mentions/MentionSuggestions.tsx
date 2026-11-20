@@ -16,6 +16,7 @@
 import React from 'react';
 import Image from 'next/image';
 import DefaultAvatar from '@/components/ui/DefaultAvatar';
+import { CatAvatar } from '@/components/cat/CatAvatar';
 import { cn } from '@/lib/utils';
 import type { MentionSuggestion } from '@/domain/mentions/rank';
 
@@ -70,7 +71,9 @@ export default function MentionSuggestions({
             index === activeIndex ? 'bg-surface-base' : 'bg-transparent'
           )}
         >
-          {item.avatarUrl ? (
+          {item.isCat ? (
+            <CatAvatar size={28} />
+          ) : item.avatarUrl ? (
             <Image
               src={item.avatarUrl}
               alt=""
@@ -98,6 +101,11 @@ export default function MentionSuggestions({
                   AI
                 </span>
               )}
+              {(item.bot || item.isAgent) && (
+                <span className="flex-shrink-0 rounded-sm border border-subtle px-1.5 py-0.5 text-xs font-medium text-fg-secondary">
+                  Bot
+                </span>
+              )}
             </span>
             {/* For a named profile the handle is always shown, including for the
                 Cat: the point of the menu is that you learn `@cat` exists and
@@ -106,6 +114,7 @@ export default function MentionSuggestions({
               <span className="block truncate text-xs text-fg-tertiary">
                 @{item.username}
                 {item.isCat && ' · ask about this thread'}
+                {item.bot && (item.bot.whose === 'own' ? ' · yours' : ' · public')}
               </span>
             )}
           </span>

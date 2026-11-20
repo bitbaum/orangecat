@@ -27,7 +27,6 @@ export const ROUTE_CONTEXTS = {
     '/settings',
     '/messages',
     '/timeline',
-    '/post',
     '/project',
     '/onboarding',
   ] as const,
@@ -86,7 +85,7 @@ export const ROUTE_CONTEXTS = {
    * Routes that show different content based on auth state
    * (e.g., profiles show different data for own vs others)
    */
-  contextual: ['/profiles'] as const,
+  contextual: ['/profiles', '/post'] as const,
 } as const;
 
 /**
@@ -194,6 +193,25 @@ export function getRouteSurface(pathname: string): RouteSurface {
   return 'public';
 }
 
+/**
+ * Public pages that the app's own navigation also lists (src/config/navigation.ts):
+ * signed in, they open inside the app shell, so the sidebar and tab bar do not
+ * vanish on the way there and back.
+ */
+const SIGNED_IN_APP_PAGES: readonly string[] = ['/what-you-can-do'];
+
+/**
+ * getRouteSurface, given who is looking. Shell chrome (AppShell, the tab bar)
+ * reads this; everything that only needs the route's own class keeps
+ * getRouteSurface.
+ */
+export function getShellSurface(pathname: string, signedIn: boolean): RouteSurface {
+  const surface = getRouteSurface(pathname);
+  return surface === 'public' && signedIn && SIGNED_IN_APP_PAGES.includes(pathname)
+    ? 'app'
+    : surface;
+}
+
 /** Shell chrome overrides for routes that need a focused, low-distraction layout. */
 export interface RouteChrome {
   hideMobileBottomNav: boolean;
@@ -210,6 +228,53 @@ export interface RouteChrome {
    * toolbar row). From md up the shell stays.
    */
   immersiveChat: boolean;
+  /**
+   * The conversation fills the screen and its composer spans the width: the
+   * Loki feedback launcher is drawn as the slim edge tab (its host contract,
+   * `data-fc-place="tab"`), not a round button over the last message or a
+   * Confirm card (seen live 2026-11-01 at 390px).
+   */
+  feedbackTab: boolean;
+  /**
+   * The page already has its one orange action (a pay page's "Pay CHF 20",
+   * the home page's "Claim your link"), so the header's sign-up steps down to
+   * outline: two orange buttons on one screen leave the person guessing which
+   * one is the action.
+   */
+  quietHeaderSignup: boolean;
+  /**
+   * The separate app this route belongs to (config/own-apps.ts), or null.
+   * A separate app lives at an OrangeCat address but brings its own bar, in
+   * place of the site's header, sidebar, footer and tab bar (owner,
+   * 2026-11-15: OrangeCat is so large that some things need to be their own
+   * app, installable on their own).
+   */
+  ownApp: OwnAppId | null;
+}
+
+export type OwnAppId = 'studio' | 'calendar' | 'messages';
+
+/**
+ * Which separate app owns a path. The paths live here, beside the routes;
+ * everything else about each app (name, mark, sections) is config/own-apps.ts.
+ */
+export function ownAppIdFor(pathname: string): OwnAppId | null {
+  const under = (base: string) => pathname === base || pathname.startsWith(`${base}/`);
+  if (under(ROUTES.STUDIO)) {
+    return 'studio';
+  }
+  if (under(ROUTES.DASHBOARD.CALENDAR) || under(ROUTES.DASHBOARD.TASKS)) {
+    return 'calendar';
+  }
+  if (under(ROUTES.MESSAGES)) {
+    return 'messages';
+  }
+  return null;
+}
+
+/** One person's pay page (/pay/<username>), not the /pay landing. */
+export function isPayPagePath(pathname: string): boolean {
+  return /^\/pay\/[^/]+\/?$/.test(pathname);
 }
 
 /** True when the pathname is the Cat hub (or a sub-route of it). SSOT — do
@@ -218,9 +283,15 @@ export function isCatHubPath(pathname: string): boolean {
   return pathname === '/dashboard/cat' || pathname.startsWith('/dashboard/cat/');
 }
 
-/** True in a companion's room (/companions/<id>/talk): the conversation is the page. */
+/**
+ * True on the talk home (/companions/talk) and in a companion's old room
+ * address (/companions/<id>/talk, which now forwards there): the conversation
+ * is the page.
+ */
 export function isCompanionTalkPath(pathname: string): boolean {
-  return /^\/companions\/[^/]+\/talk\/?$/.test(pathname);
+  return (
+    /^\/companions\/talk\/?$/.test(pathname) || /^\/companions\/[^/]+\/talk\/?$/.test(pathname)
+  );
 }
 
 /**
@@ -237,9 +308,29 @@ export function getRouteChrome(pathname: string): RouteChrome {
     // A create/edit form has its own Cat (the "Fill with AI" bar at the top).
     // The floating button over it was a second Cat on the same screen, and it
     // sat on the right edge of the inputs and the submit row.
-    hideGlobalCat: focus || isEntityFormPath(pathname),
+    // The profile editor is the exception: it has no "Fill with AI" bar, and
+    // filling your profile by talking to Cat (update_profile) is the promised
+    // way in — hiding the launcher there left no chat at all.
+    // Messages is a conversation too, and its composer has its own "Ask Cat"
+    // button (and @cat). The floating circle sat on top of Send (seen live
+    // 2026-11-10 at 1366px), so it yields there as well.
+    hideGlobalCat:
+      focus ||
+      matchesPrefix(pathname, [ROUTES.MESSAGES]) ||
+      (isEntityFormPath(pathname) && !isProfileEditorPath(pathname)),
     immersiveChat: isCatHubPath(pathname),
+    // Everywhere, not only in chats: at 390px the round launcher sat on profile
+    // headings, the Open Accounting card, My things, /pay and a project's
+    // "Hide the code" (QA 2026-11-10). The edge tab is the host's quiet shape.
+    feedbackTab: true,
+    quietHeaderSignup: isPayPagePath(pathname) || pathname === '/',
+    ownApp: ownAppIdFor(pathname),
   };
+}
+
+/** The own-profile editor (/dashboard/info/edit). */
+export function isProfileEditorPath(pathname: string): boolean {
+  return /^\/dashboard\/info\/edit\/?$/.test(pathname);
 }
 
 /** A create or edit form: /…/create, /…/<id>/edit. */
@@ -286,12 +377,34 @@ export const SIGN_IN_REQUIRED_PREFIXES = [
   '/settings',
   '/timeline',
   '/messages',
-  '/post',
+  // Not '/post': a public post is readable signed out at /post/<id>, the URL
+  // people share. What a post shows a reader is decided by the database
+  // (timeline_events RLS), not by this list.
   '/ai-chat',
   '/profile/',
   // The "Following" feed: signed out it can only say "Please sign in".
   '/home',
 ] as const;
+
+/**
+ * Which form a signed-out person meets when sign-in is required.
+ *
+ * Sign-in by default: someone opening /dashboard, /settings or /messages
+ * without a session is almost always a returning person on a new device or
+ * after a timeout. Sign-up only where a newcomer is the likely visitor:
+ *   - a create form ("Create your account" is what they are doing);
+ *   - the Cat, which the public "What do you want to do?" box sends a sentence
+ *     to, when this browser has never held a session (no `sb-*` cookie).
+ */
+export function signInModeFor(pathname: string, hasHeldSession: boolean): 'login' | 'register' {
+  if (/\/create(\/|$)/.test(pathname)) {
+    return 'register';
+  }
+  if (!hasHeldSession && pathname.startsWith(ROUTES.DASHBOARD.CAT)) {
+    return 'register';
+  }
+  return 'login';
+}
 
 /** True when the middleware must see a signed-in user before the page renders. */
 export function requiresSignIn(pathname: string): boolean {
@@ -377,10 +490,13 @@ export const ROUTES = {
   GOVERNANCE: '/governance',
   ECOSYSTEM: '/ecosystem',
   ABOUT: '/about',
+  /** The studio behind OrangeCat (bitbaum). */
   HOW_IT_WORKS: '/how-it-works',
   /** The map: every capability in the visitor's words, with a Start on each. */
   WHAT_YOU_CAN_DO: '/what-you-can-do',
-  /** Redirects to bitbaum's partner directory — partners live there (ECOSYSTEM.studio.partnersUrl). */
+  /** Redirects to bitbaum's builder directory — builders live there (ECOSYSTEM.studio.buildersUrl). */
+  BUILDERS: '/builders',
+  /** The old address of BUILDERS, kept because it was linked; same redirect. */
   PARTNERS: '/partners',
   BLOG: '/blog',
   RSS: '/rss.xml',
@@ -391,6 +507,8 @@ export const ROUTES = {
   ARTICLES_NEW: '/articles/new',
   ARTICLE: (slug: string) => `/articles/${slug}`,
   ARTICLE_EDIT: (slug: string) => `/articles/${slug}/edit`,
+  /** A wall post and its thread; public posts are readable signed out. */
+  POST: (id: string) => `/post/${id}`,
   DOCS: '/docs',
   /** Canonical explanation of the four ways Cat can be powered. */
   HOW_CAT_RUNS: '/docs/how-cat-runs',
@@ -452,6 +570,16 @@ export const ROUTES = {
   },
   AI_ASSISTANTS: {
     VIEW: (id: string) => `${ENTITY_REGISTRY['ai_assistant'].publicBasePath}/${id}`,
+    /** The talk home: every companion, group chat and fleet bot in one list, and the open chat beside it. */
+    TALK: `${ENTITY_REGISTRY['ai_assistant'].publicBasePath}/talk`,
+    /** The Cat, as the first row of the bots list. */
+    TALK_CAT: `${ENTITY_REGISTRY['ai_assistant'].publicBasePath}/talk?with=cat`,
+    TALK_WITH: (id: string) =>
+      `${ENTITY_REGISTRY['ai_assistant'].publicBasePath}/talk?with=${encodeURIComponent(id)}`,
+    TALK_ROOM: (roomId: string) =>
+      `${ENTITY_REGISTRY['ai_assistant'].publicBasePath}/talk?room=${encodeURIComponent(roomId)}`,
+    TALK_FLEET: (slug: string) =>
+      `${ENTITY_REGISTRY['ai_assistant'].publicBasePath}/talk?with=fleet:${encodeURIComponent(slug)}`,
   },
   ASSETS: {
     VIEW: (id: string) => `${ENTITY_REGISTRY['asset'].publicBasePath}/${id}`,
@@ -479,6 +607,8 @@ export const ROUTES = {
     PEOPLE: '/dashboard/people',
     WALLETS: ENTITY_REGISTRY['wallet'].basePath,
     WALLETS_CREATE: ENTITY_REGISTRY['wallet'].createPath,
+    /** Opens the wallet form on the connection field, for someone who came to send. */
+    WALLETS_FOR_SEND: `${ENTITY_REGISTRY['wallet'].basePath}?for=send`,
     GROUPS: ENTITY_REGISTRY['group'].basePath,
     GROUPS_CREATE: ENTITY_REGISTRY['group'].createPath,
     ASSETS: ENTITY_REGISTRY['asset'].basePath,
@@ -500,6 +630,8 @@ export const ROUTES = {
     AI_ASSISTANTS: ENTITY_REGISTRY['ai_assistant'].basePath,
     AI_ASSISTANTS_CREATE: ENTITY_REGISTRY['ai_assistant'].createPath,
     WISHLISTS: ENTITY_REGISTRY['wishlist'].basePath,
+    /** Your own calendar: entries, what falls due, a connected Google calendar. */
+    CALENDAR: '/dashboard/calendar',
     TASKS: '/dashboard/tasks',
     TASKS_NEW: '/dashboard/tasks/new',
     TASKS_VIEW: (id: string) => `/dashboard/tasks/${id}`,
@@ -524,6 +656,8 @@ export const ROUTES = {
     FINANCES: '/dashboard/finances',
     /** Every deal you were part of, and reviewing the other side (ADR-0010). */
     DEALS: '/dashboard/deals',
+    /** Every paid order you are a side of: who, what, their note, the reference. */
+    ORDERS: '/dashboard/orders',
     /** Where a person declares how they would split their public money. */
     CIVIC_SPLIT: '/dashboard/civic-split',
     /** Where an invitee answers a group invitation (the notification links here). */
@@ -599,4 +733,5 @@ export const ROUTES = {
   SETTINGS_NOTIFICATIONS: '/settings/notifications',
   SETTINGS_MEMORY: '/settings/memory',
   SETTINGS_USAGE: '/settings/usage',
+  SETTINGS_PREFERENCES: '/settings/preferences',
 } as const;

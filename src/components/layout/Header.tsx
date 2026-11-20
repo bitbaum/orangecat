@@ -1,15 +1,17 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useHeaderScroll } from '@/hooks/useHeaderScroll';
 import { useMobileMenu } from '@/hooks/useMobileMenu';
 import { useIsAuthRoute } from '@/hooks/useRouteContext';
+import { useIsDesktop } from '@/hooks/useMediaQuery';
 import { useMobileMenuAnimation } from '@/hooks/useMobileMenuAnimation';
-import { getHeaderNavigationItems, footerNavigation } from '@/config/navigation';
+import { authNavigationItems, getHeaderNavigationItems } from '@/config/navigation';
 import { getAuthStatus } from '@/lib/auth/utils';
+import { ROUTES } from '@/config/routes';
 import { getHeaderClasses } from '@/lib/ui/header-utils';
-import { HEADER_DIMENSIONS, HEADER_SPACING } from '@/constants/header';
+import { HEADER_DIMENSIONS, HEADER_SPACING, VISITOR_MENU_ID } from '@/constants/header';
 import Logo from './Logo';
 import AuthButtons from './AuthButtons';
 import { HeaderCreateButton } from '@/components/dashboard/HeaderCreateButton';
@@ -20,7 +22,7 @@ import { MessagesButton, NotificationsButton } from './HeaderActions';
 import { MenuToggleButton } from './MenuToggleButton';
 import { DesktopNavigation } from './DesktopNavigation';
 import { MobileMenu } from './MobileMenu';
-import UserProfileDropdown from '@/components/ui/UserProfileDropdown';
+import AccountMenuControl from './AccountMenuControl';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 
 interface HeaderProps {
@@ -50,10 +52,15 @@ export function Header({
   className = '',
 }: HeaderProps) {
   const [showNotifications, setShowNotifications] = useState(false);
+  const notificationsButtonRef = useRef<HTMLButtonElement>(null);
 
   const authState = useAuth();
   const authStatus = getAuthStatus(authState);
-  const { isScrolled, isHidden } = useHeaderScroll();
+  // The header hides on scroll-down only where screen height is scarce. From
+  // lg up the sidebar is pinned under it (`.app-sidebar` top), so a hidden
+  // header left a 64px empty band above the sidebar.
+  const isDesktop = useIsDesktop();
+  const { isScrolled, isHidden } = useHeaderScroll({ hideOnScrollDown: !isDesktop });
 
   // Announce the header's visibility on <html> so anything pinned below it
   // (`.sticky-below-header` in globals.css) can move up when it hides —
@@ -69,7 +76,10 @@ export function Header({
   // only. Signed-in users get ONE navigation system — the app sidebar +
   // header actions — everywhere, including public pages and 404/error
   // pages, instead of a second competing marketing nav.
-  const showMarketingNav = !isAuthRoute && !authStatus.authenticated;
+  // A visitor on an app surface (Discover, a public listing) gets it too: it
+  // was their only way to the rest of the site. There it waits for auth to
+  // settle, so a signed-in person never sees it flash before the sidebar.
+  const showMarketingNav = !authStatus.authenticated && (!isAuthRoute || authStatus.ready);
 
   // Mobile menu animation state
   const { menuRef, buttonRef, isClosing, handleClose } = useMobileMenuAnimation({
@@ -77,13 +87,17 @@ export function Header({
     onClose: mobileMenu.close,
   });
 
+  // Signed in, the mark leads to the dashboard: "/" only redirects a member
+  // to the Cat, so "home" meant a third place.
+  const logoHref = authStatus.authenticated ? ROUTES.DASHBOARD.HOME : undefined;
+
   // Header classes with scroll behavior
   const headerClasses = getHeaderClasses(isScrolled, isHidden, className);
 
   return (
     <>
       <header
-        className={headerClasses}
+        className={`app-header ${headerClasses}`}
         style={{
           paddingTop: 'env(safe-area-inset-top, 0px)',
         }}
@@ -100,15 +114,17 @@ export function Header({
             ) : showMarketingNav ? (
               <MenuToggleButton
                 ref={buttonRef}
-                onClick={() => mobileMenu.open()}
-                ariaLabel="Open navigation menu"
+                onClick={() => (mobileMenu.isOpen ? handleClose() : mobileMenu.open())}
+                ariaLabel={mobileMenu.isOpen ? 'Close navigation menu' : 'Open navigation menu'}
+                expanded={mobileMenu.isOpen}
+                controls={VISITOR_MENU_ID}
               />
             ) : null}
 
             {/* Logo - Icon only on mobile, text on larger screens */}
             <div className="flex-shrink-0 min-w-0">
-              <Logo showText={false} size="sm" className="sm:hidden" />
-              <Logo showText={true} size="md" className="hidden sm:flex" />
+              <Logo showText={false} size="sm" className="sm:hidden" href={logoHref} />
+              <Logo showText={true} size="md" className="hidden sm:inline-flex" href={logoHref} />
             </div>
 
             {/* Desktop Navigation Links — anonymous marketing surfaces only.
@@ -135,8 +151,8 @@ export function Header({
               </div>
             )}
 
-            {/* Create Button (authenticated only) - Icon only on mobile */}
-            {isAuthRoute && (
+            {/* Create Button (signed in, in-app only) - Icon only on mobile */}
+            {isAuthRoute && authStatus.authenticated && (
               <div className="hidden sm:block">
                 <HeaderCreateButton />
               </div>
@@ -156,6 +172,7 @@ export function Header({
             {/* Notifications - Always visible for authenticated users regardless of route */}
             {authStatus.authenticated && (
               <NotificationsButton
+                ref={notificationsButtonRef}
                 onClick={() => setShowNotifications(!showNotifications)}
                 isOpen={showNotifications}
               />
@@ -166,7 +183,7 @@ export function Header({
 
             {/* User Menu or Auth Buttons */}
             <div className="flex-shrink-0">
-              {authStatus.authenticated ? <UserProfileDropdown /> : <AuthButtons />}
+              {authStatus.authenticated ? <AccountMenuControl /> : <AuthButtons />}
             </div>
           </div>
         </div>
@@ -199,6 +216,7 @@ export function Header({
         <NotificationCenter
           isOpen={showNotifications}
           onClose={() => setShowNotifications(false)}
+          returnFocusRef={notificationsButtonRef}
         />
       )}
 
@@ -209,7 +227,8 @@ export function Header({
           isClosing={isClosing}
           menuRef={menuRef}
           navigation={navigation}
-          footer={footerNavigation}
+          signIn={authNavigationItems[0]}
+          getStarted={authNavigationItems[1]}
           onClose={handleClose}
         />
       )}

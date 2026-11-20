@@ -11,7 +11,6 @@
 
 @layer base {
   html {
-    @apply scroll-smooth;
     font-size: 16px;
     /* Prevent zoom on iOS when focusing inputs */
     -webkit-text-size-adjust: 100%;
@@ -21,9 +20,21 @@
        fallback for browsers without clip.) */
     overflow-x: hidden;
     overflow-x: clip;
-    /* Support for iOS safe areas */
-    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
-      env(safe-area-inset-left);
+    /* iOS safe areas: only the side insets (a landscape notch) are taken
+       here, for in-flow content; no fixed surface pads those. The top and
+       bottom insets belong to the surface at that edge, which pads its own
+       ("Safe areas" further down). Padding html as well applied each of
+       them twice: content 47px lower under a header already 47px taller,
+       full-height chat frames 47px past the bottom of the screen. */
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+
+  /* Anchor jumps glide only for people who have not asked for less motion. */
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
   }
 
   body {
@@ -77,9 +88,58 @@
     border-radius: var(--radius-control);
   }
 
+  /* Time and date fields: same 16px floor so iOS does not zoom on focus
+     (AvailabilityEditor's text-sm time inputs did), without the appearance
+     reset above, which would strip the native picker. */
+  input[type='time'],
+  input[type='date'],
+  input[type='datetime-local'] {
+    font-size: 16px !important;
+  }
+
   /* Improve focus visibility for better accessibility */
   *:focus-visible {
-    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+    @apply outline-hidden ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+
+  /* The ring above is a box-shadow, and forced colours (Windows High
+     Contrast) remove every box-shadow: 67 of 67 tab stops showed no focus at
+     all. A real outline survives. Important, and in the base layer, so it
+     outranks every `focus-visible:outline-none` a component writes. */
+  @media (forced-colors: active) {
+    *:focus-visible {
+      outline: 2px solid Highlight !important;
+      outline-offset: 2px;
+    }
+  }
+
+  /* Keyboard focus is never hidden under the fixed bars (WCAG 2.4.11). The
+     browser scrolls a focused control only as far as the viewport's edge, and
+     both edges are covered: on a phone, Reply / Like / Share on /timeline took
+     focus at y=609, under a tab bar spanning 583-664, and tabbing back up put
+     them at y=0, under the header. Scroll padding moves each edge in to its
+     bar, keyed on the bar being on the page (.app-mobile-nav is the tab bar,
+     MobileBottomNav; .app-header the header). The header's height includes
+     the status-bar inset it pads itself, and the email banner inside it.
+     The top only while focus is keyboard-visible: in-page anchors (#pay, the
+     settings sections) already clear the header with their own scroll-margin,
+     and a tap that jumps to one should land where it always has. */
+  @media (max-width: 767px) {
+    html:has(.app-mobile-nav) {
+      scroll-padding-bottom: var(--mobile-nav-clearance);
+    }
+  }
+  html:has(.app-header):has(:focus-visible) {
+    scroll-padding-top: calc(
+      3.5rem + env(safe-area-inset-top, 0px) + var(--header-banner-height, 0px)
+    );
+  }
+  @media (min-width: 640px) {
+    html:has(.app-header):has(:focus-visible) {
+      scroll-padding-top: calc(
+        4rem + env(safe-area-inset-top, 0px) + var(--header-banner-height, 0px)
+      );
+    }
   }
 
   /* Better typography scaling for mobile */
@@ -89,10 +149,12 @@
   h4,
   h5,
   h6 {
-    /* Better text wrapping on mobile */
+    /* A long word moves to the next line whole; it is cut only when it is
+       wider than the screen. `hyphens: auto` cut ordinary words instead
+       ("permission-less", "al-ready"). */
     overflow-wrap: break-word;
     word-wrap: break-word;
-    hyphens: auto;
+    hyphens: manual;
   }
 
   h1 {
@@ -149,6 +211,12 @@
     --bitcoin-orange-dark: #e8830f;
     /* RGB channels for Tailwind opacity-modifier support (bg-tiffany-500/50 etc.) */
     --bitcoin-orange-channels: 247 147 26;
+    /* Bitcoin orange for WORDS (text-bitcoin-text): BTC amounts, labels.
+       #f7931a is 2.0-2.3:1 on every light surface, so light takes #9d5906
+       (4.97:1 on raised); dark keeps the true orange (.dark below). Fills,
+       icons and borders keep --bitcoin-orange. Mirrors
+       @bitbaum/design-tokens --bitcoin-orange-text. */
+    --bitcoin-orange-text: #9d5906;
     --tiffany-50: 230 247 247;
     --tiffany-100: 186 235 234;
     --tiffany-200: 142 222 221;
@@ -225,10 +293,16 @@
        single warm accent. Existing tokens above stay live; components
        adopt this tier incrementally. See docs/architecture/CAT_AND_DESIGN_SSOT.
        ────────────────────────────────────────────────────────────────────── */
-    /* Text */
+    /* Text. Primary, secondary and tertiary are all copy, so each clears
+       4.5:1 on every surface below; tertiary sits at the floor on purpose
+       (42% reads 4.66:1 on surface-overlay, 43% misses). @bitbaum/design-tokens#62
+       sets tertiary to 44% and 55%, which holds on page, base and raised;
+       these go two to three points further so it holds on overlay too, and
+       secondary moves with it to keep the step. check:token-contrast holds
+       this in both themes. Muted is for dots and hairlines, not copy. */
     --text-primary: 0 0% 10%;
-    --text-secondary: 0 0% 40%;
-    --text-tertiary: 0 0% 58%;
+    --text-secondary: 0 0% 30%;
+    --text-tertiary: 0 0% 42%;
     --text-muted: 0 0% 72%;
     --text-inverted: 0 0% 98%;
     /* Surfaces — page < base < raised < overlay < modal < drawer */
@@ -240,22 +314,40 @@
     --surface-drawer: 0 0% 98%;
     /* Marketing band — always near-black so CTAs read regardless of app theme */
     --surface-public: 0 0% 4%;
+    /* The ink for text ON --surface-public. Like --on-accent, it is the same
+       in both theme blocks because the band is: --text-inverted flips to
+       near-black in dark and vanished on it (1.1:1). */
+    --on-public: 0 0% 98%;
     /* Border tier */
     --border-default: 0 0% 82%;
+    /* The account menu (@bitbaum/accountkit) draws its dividers in
+       --border-subtle by default. Here that is the same shade as the overlay
+       the menu sits on, so in light mode the groups ran together. */
+    --acct-line: hsl(var(--border-default));
     --border-interactive: 0 0% 30%;
     /* Accent — single warm color for download-tier CTAs; rest is monochrome */
     --accent-primary: var(--public-accent);
     --accent-hover: var(--bitcoin-orange-dark);
     --accent-muted: 0 0% 10%;
     --accent-text: 0 0% 10%;
-    /* Status — only chromatic colors permitted outside accent */
-    --status-positive: 145 60% 35%;
+    /* Status — only chromatic colors permitted outside accent. These are the
+       colours as TEXT: dark enough to read at 4.5:1 on every surface and on
+       their own -subtle tint. Fills are the -fill tokens below. */
+    --status-positive: 145 60% 29%;
     --status-positive-subtle: 145 60% 35% / 0.08;
-    --status-warning: 38 92% 50%;
+    --status-warning: 38 92% 29%;
     --status-warning-subtle: 38 92% 50% / 0.08;
-    --status-negative: 0 65% 50%;
+    --status-negative: 0 65% 47%;
     --status-negative-subtle: 0 65% 50% / 0.08;
-    --status-neutral: 0 0% 58%;
+    /* Fills. `bg-status-*` paints these (tailwind.config.ts → backgroundColor),
+       so a dot, a bar, a danger button and every /NN tint keep their hue while
+       the colours above stay dark or light enough to be read as words. Ink on
+       a fill: text-fg-inverted on positive and negative, and
+       text-warning-foreground on warning, which is amber in both themes. */
+    --status-positive-fill: var(--status-positive);
+    --status-warning-fill: 38 92% 50%;
+    --status-negative-fill: var(--status-negative);
+    --status-neutral: 0 0% 42%;
     /* Typography tracking */
     --tracking-display: -0.03em;
     --tracking-label: 0.1em;
@@ -274,6 +366,7 @@
     --mobile-nav-clearance: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px));
   }
   .dark {
+    --bitcoin-orange-text: var(--bitcoin-orange);
     --background: var(--surface-page);
     --foreground: var(--text-primary);
     --card: var(--surface-base);
@@ -298,15 +391,15 @@
     --secondary: var(--surface-raised);
     --secondary-foreground: var(--text-primary);
     --muted: var(--surface-raised);
-    /* Dark muted-foreground bumped 53% → 60% to clear WCAG AA contrast
-       against bg-surface-raised (#1C1C1C). Was ~4.1:1 (fails AA), now ~4.6:1. */
     --muted-foreground: var(--text-secondary);
     --accent: var(--surface-overlay);
     --accent-foreground: var(--text-primary);
     --destructive: var(--status-negative);
     --destructive-foreground: var(--text-inverted);
     --success: var(--status-positive);
-    --success-foreground: 0 0% 98%;
+    /* The dark status fills are light, so their ink is dark (white on the
+       dark green is 2.1:1). */
+    --success-foreground: 0 0% 9%;
     --warning: var(--status-warning);
     --warning-foreground: 0 0% 9%;
     --border: var(--border-default);
@@ -325,8 +418,8 @@
 
     /* ─── Loki-aligned semantic tier (dark) ────────────────────────── */
     --text-primary: 0 0% 92%;
-    --text-secondary: 0 0% 65%;
-    --text-tertiary: 0 0% 48%;
+    --text-secondary: 0 0% 72%;
+    --text-tertiary: 0 0% 58%;
     --text-muted: 0 0% 32%;
     --text-inverted: 0 0% 10%;
     --surface-page: 0 0% 7%;
@@ -336,6 +429,7 @@
     --surface-modal: 0 0% 11%;
     --surface-drawer: 0 0% 9%;
     --surface-public: 0 0% 4%;
+    --on-public: 0 0% 98%;
     --border-default: 0 0% 20%;
     --border-interactive: 0 0% 60%;
     --accent-primary: var(--public-accent);
@@ -346,9 +440,14 @@
     --status-positive-subtle: 145 55% 50% / 0.12;
     --status-warning: 38 92% 60%;
     --status-warning-subtle: 38 92% 60% / 0.12;
-    --status-negative: 0 75% 60%;
+    --status-negative: 0 90% 68%;
     --status-negative-subtle: 0 75% 60% / 0.12;
-    --status-neutral: 0 0% 48%;
+    --status-positive-fill: var(--status-positive);
+    --status-warning-fill: var(--status-warning);
+    /* Deeper than the text red above: a danger button has to read as red,
+       and this is the darkest that still carries the dark ink at 4.5:1. */
+    --status-negative-fill: 0 90% 60%;
+    --status-neutral: 0 0% 58%;
   }
 }
 
@@ -447,16 +546,8 @@
     @apply flex min-h-0 flex-col overflow-hidden bg-surface-page;
   }
 
-  .oc-chat-toolbar {
-    @apply flex flex-shrink-0 items-center justify-between gap-3 border-b border-border-subtle px-3 py-2 sm:px-4;
-  }
-
   .oc-chat-scroll {
     @apply flex-1 overflow-y-auto overscroll-contain;
-  }
-
-  .oc-chat-thread {
-    @apply mx-auto w-full max-w-3xl space-y-6 px-4 py-6 sm:px-6;
   }
 
   /* Bottom-anchored, so it must clear the home indicator / gesture bar on
@@ -471,31 +562,10 @@
     }
   }
 
-  .oc-chat-composer {
-    @apply relative flex w-full flex-col gap-1 rounded-2xl border border-border-subtle bg-surface-raised/30 px-3 py-2 shadow-sm;
-    @apply focus-within:border-ring/40 focus-within:ring-2 focus-within:ring-ring/15;
-  }
-
-  /* Bottom control row inside the composer box: model picker + clear on the
-     left, dictation + send on the right — one cohesive control. */
-  .oc-chat-composer-controls {
-    @apply flex items-center justify-between gap-2;
-  }
-
-  .oc-chat-composer-input {
-    @apply max-h-[200px] min-h-[2.25rem] w-full resize-none border-0 bg-transparent px-1 py-1.5 text-sm leading-relaxed text-fg-primary shadow-none;
-    /* The composer box shows focus (focus-within); the global form-field
-       ring drew a second box inside it. */
-    @apply placeholder:text-fg-secondary focus:outline-none focus:ring-0 focus-visible:ring-0 focus-visible:ring-offset-0;
-  }
-
-  /* Empty chat: one centred column — greeting, the Cat's opener, the
-     composer, then chips. Vertically centred, but scrolls on short screens. */
-  .oc-chat-empty {
-    @apply flex min-h-full flex-col items-center justify-center px-4 py-8;
-  }
+  /* Empty chat: the greeting and the Cat's opener over chatkit's starters. */
   .oc-chat-home {
-    @apply flex w-full max-w-2xl flex-col gap-5;
+    /* mx-auto: the greeting sat 48px left of the column and composer below it. */
+    @apply mx-auto flex w-full max-w-2xl flex-col gap-5 text-left;
   }
 
   /* The Cat speaking first: its mark, what it noticed, the replies. */
@@ -506,20 +576,12 @@
     @apply flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-fg-primary text-fg-inverted;
   }
 
-  /* A reply the user can tap — Cat's quick replies and the opener's actions. */
-  .oc-chat-reply {
-    @apply rounded-full border border-border-subtle bg-surface-page px-3 py-1.5 text-left text-sm text-fg-primary transition-colors;
-    @apply hover:border-border-strong hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring;
+  /* What needs the person today: rows that are each the link that acts. */
+  .oc-chat-today {
+    @apply flex flex-col rounded-2xl border border-border-subtle bg-surface-raised/40 p-1.5 text-left;
   }
-
-  /* Starter chips under the composer. ONE line each, always: a chip that
-     wraps is a card that hasn't noticed yet. On phones they stack. */
-  .oc-chat-chips {
-    @apply flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-center;
-  }
-  .oc-chat-chip {
-    @apply min-h-10 truncate rounded-full border border-border-subtle px-3.5 py-2 text-left text-sm text-fg-secondary transition-colors sm:max-w-[24rem];
-    @apply hover:bg-surface-raised hover:text-fg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring;
+  .oc-chat-today-row {
+    @apply flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm leading-snug text-fg-primary transition-colors hover:bg-surface-raised;
   }
 
   /* An attached file or thing: in the composer, and on the sent message. */
@@ -539,7 +601,7 @@
     @apply h-10 w-10 sm:h-11 sm:w-11;
   }
   .ui-kicker {
-    @apply text-[10px] font-medium uppercase tracking-[0.14em] text-fg-secondary sm:text-xs;
+    @apply text-xs font-medium uppercase tracking-[0.14em] text-fg-secondary;
   }
   /* Any mark from the registry (<Mark>, src/config/marks/). Painted with
      currentColor so it inherits text colour and theme. A surface that asks
@@ -565,9 +627,18 @@
     animation: oc-mark-fade-in 1.2s ease-out 0.4s both;
   }
   .oc-mark-spin {
-    animation: oc-mark-spin 28s linear infinite;
+    animation: oc-mark-spin 14s linear infinite;
     filter: drop-shadow(0 0 4px hsl(var(--text-primary) / 0.3));
     transform-origin: 50% 50%;
+  }
+  /* A rotorelief: only the rings turn, about the point the mark names
+     (Mark.tsx sets the origin). Off-centre rings read as a breathing tunnel. */
+  .oc-mark-turn [data-turn] {
+    animation: oc-mark-spin 16s linear infinite;
+  }
+  /* While the Cat's opener loads, the rings turn fast: it is thinking. */
+  .oc-chat-opener-mark .oc-mark-turn [data-turn] {
+    animation-duration: 2.4s;
   }
   /* A project with no mark yet stands in with its initial (<ProjectMark>). */
   .oc-mark-monogram {
@@ -614,9 +685,18 @@
       transform: rotate(360deg);
     }
   }
+  /* A bot's disc (CompanionFace) turns at the Cat's thinking speed while the
+     bot answers: in a group chat you see who is working without a word. */
+  .oc-disc-turn {
+    transform-box: view-box;
+    transform-origin: 50px 50px;
+    animation: oc-mark-spin 2.4s linear infinite;
+  }
   @media (prefers-reduced-motion: reduce) {
     .oc-mark-draw,
     .oc-mark-spin,
+    .oc-disc-turn,
+    .oc-mark-turn [data-turn],
     .oc-mark-draw [data-paint] {
       animation: none;
     }
@@ -664,69 +744,26 @@
     @apply mb-6 text-fg-primary sm:mb-8;
     animation: oc-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
-  .oc-public-hero-badge {
-    @apply mb-5 inline-flex max-w-full items-center gap-2 whitespace-nowrap rounded-full border border-border-subtle bg-surface-raised/40 px-3.5 py-1.5 text-2xs font-medium uppercase tracking-caps text-fg-secondary sm:mb-7 sm:gap-2.5 sm:px-4 sm:text-xs;
-    animation: oc-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.05s both;
-  }
-  /* The live dot leading the badge — the warm accent with a soft halo. */
-  .oc-public-hero-badge::before {
-    content: '';
-    @apply h-1.5 w-1.5 shrink-0 rounded-full;
-    background: var(--accent-primary);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-primary) 22%, transparent);
-  }
   /* Viewport-relative display size: a headline on a phone, a billboard on a
-     desk. Two tones — the statement at full ink, its consequence a step down. */
+     desk. */
   .oc-public-hero-title {
     @apply max-w-4xl font-heading font-bold text-fg-primary;
-    font-size: clamp(2.5rem, 11vw, 6.25rem);
+    font-size: clamp(2.5rem, 10vw, 5.25rem);
     line-height: 0.96;
     letter-spacing: -0.04em;
     text-wrap: balance;
     animation: oc-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
-  }
-  .oc-public-hero-title-dim {
-    @apply text-fg-secondary;
   }
   .oc-public-hero-lede {
     @apply mx-auto mt-5 max-w-2xl text-lg leading-snug tracking-tight text-fg-secondary sm:mt-7 sm:text-2xl sm:leading-tight;
     text-wrap: pretty;
     animation: oc-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.18s both;
   }
-  /* One thumb target per row on a phone, the inline pair from `sm` up. */
-  .oc-public-hero-actions {
-    @apply mt-8 flex w-full max-w-sm flex-col items-stretch gap-2.5 sm:mt-10 sm:w-auto sm:max-w-none sm:flex-row sm:items-center sm:justify-center sm:gap-3;
+  /* The claim: the pay-link field and its one warm action, then the page
+     it makes. Arrives last, like the actions it replaced. */
+  .oc-public-hero-claim {
+    @apply mt-8 w-full max-w-xl sm:mt-10;
     animation: oc-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.26s both;
-  }
-  .oc-public-hero-actions > * {
-    @apply w-full sm:w-auto;
-  }
-  /* "On OrangeCat right now" — real counts under the fold, in a panel with
-     the same status language the product uses. */
-  .oc-public-pulse {
-    @apply mt-12 w-full max-w-2xl rounded-lg border border-default bg-surface-base/80 p-4 text-left sm:mt-16 sm:p-6;
-    backdrop-filter: blur(8px);
-    animation: oc-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.34s both;
-  }
-  .oc-public-pulse-head {
-    @apply mb-4 flex items-center justify-between gap-3 border-b border-border-subtle pb-3 font-mono text-2xs uppercase tracking-caps text-fg-tertiary sm:text-xs;
-  }
-  .oc-public-pulse-live {
-    @apply inline-flex items-center gap-1.5;
-  }
-  .oc-public-pulse-live::before {
-    content: '';
-    @apply h-1.5 w-1.5 rounded-full bg-status-positive;
-    animation: oc-pulse-dot 2.4s ease-in-out infinite;
-  }
-  .oc-public-pulse-grid {
-    @apply grid grid-cols-3 gap-3 sm:gap-6;
-  }
-  .oc-public-pulse-value {
-    @apply block font-heading text-2xl font-bold leading-none tracking-display text-fg-primary sm:text-4xl;
-  }
-  .oc-public-pulse-label {
-    @apply mt-1.5 block text-xs leading-snug text-fg-secondary sm:text-sm;
   }
   @keyframes oc-rise {
     from {
@@ -736,11 +773,6 @@
     to {
       opacity: 1;
       transform: translateY(0);
-    }
-  }
-  @keyframes oc-pulse-dot {
-    50% {
-      opacity: 0.35;
     }
   }
 
@@ -808,7 +840,7 @@
     overflow: hidden;
   }
   .oc-studio-moved {
-    @apply mt-auto pt-3 font-mono text-2xs uppercase tracking-caps text-fg-tertiary;
+    @apply mt-auto pt-3 font-mono text-xs uppercase tracking-caps text-fg-tertiary;
   }
   /* ── Discover (/discover) ──────────────────────────────────────────────
      One search field, one row of kinds, then rails of equal cards that end.
@@ -823,6 +855,10 @@
   .oc-discover-h1 {
     @apply font-heading text-4xl font-bold tracking-display text-fg-primary sm:text-5xl;
   }
+  /* On one kind's page: the way back to everything, above the kind's name. */
+  .oc-discover-up {
+    @apply mb-1 inline-flex min-h-11 items-center font-mono text-xs uppercase tracking-caps text-fg-secondary transition-colors hover:text-fg-primary;
+  }
   .oc-discover-lede {
     @apply mt-3 max-w-2xl text-base leading-relaxed text-fg-secondary sm:text-lg;
   }
@@ -830,13 +866,34 @@
     @apply mt-6 flex min-h-14 w-full max-w-2xl items-center gap-3 rounded-md border border-default bg-surface-base pl-4 pr-1 transition-colors focus-within:border-fg-primary;
   }
   .oc-discover-search-input {
-    @apply min-w-0 flex-1 border-0 bg-transparent py-3 text-base text-fg-primary placeholder:text-fg-tertiary focus:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 sm:text-lg;
+    @apply min-w-0 flex-1 border-0 bg-transparent py-3 text-base text-fg-primary placeholder:text-fg-tertiary focus:outline-hidden focus-visible:ring-0 focus-visible:ring-offset-0 sm:text-lg;
   }
   .oc-discover-search-input::-webkit-search-cancel-button {
     display: none;
   }
+  /* One sideways line at every width: a row of choices is one row, never a
+     wrapping box (it read 10 + 3 on a desktop). A mouse gets a thin bar.
+     A scroller clips on both axes (overflow-x: auto makes overflow-y auto),
+     and the focus ring sits 4px outside a chip: it lost its top and bottom,
+     and from sm the first chip its left edge. So the row keeps 4px of padding
+     on every side the ring reaches and gives it back in margin: nothing moves. */
   .oc-discover-chips {
-    @apply -mx-4 mt-5 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0;
+    @apply -mx-4 -mb-1 mt-4 flex gap-2 overflow-x-auto px-4 py-1 sm:-mx-1 sm:px-1;
+    scrollbar-width: none;
+  }
+  .oc-discover-chips::-webkit-scrollbar {
+    display: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .oc-discover-chips {
+      scrollbar-width: thin;
+      padding-bottom: 0.5rem;
+      margin-bottom: 0;
+    }
+    .oc-discover-chips::-webkit-scrollbar {
+      display: block;
+      height: 6px;
+    }
   }
   .oc-discover-chip {
     @apply inline-flex min-h-11 flex-shrink-0 items-center gap-2 rounded-md border border-border-subtle bg-surface-base px-3.5 text-sm font-medium text-fg-secondary transition-colors hover:border-border-strong hover:text-fg-primary;
@@ -845,7 +902,7 @@
     @apply border-fg-primary bg-fg-primary text-fg-inverted hover:text-fg-inverted;
   }
   .oc-discover-chip-count {
-    @apply font-mono text-xs tabular-nums opacity-60;
+    @apply font-mono text-xs tabular-nums;
   }
   .oc-discover-rail {
     @apply mt-10 first:mt-0 sm:mt-14;
@@ -859,8 +916,10 @@
   .oc-discover-see-all {
     @apply inline-flex min-h-11 flex-shrink-0 items-center gap-1 text-sm font-medium text-fg-secondary transition-colors hover:text-fg-primary;
   }
+  /* On a phone the rail scrolls, so it clips: 4px above the cards keeps the
+     top of the focus ring, given back in margin. From sm it is a grid. */
   .oc-discover-rail-track {
-    @apply -mx-4 grid snap-x snap-mandatory scroll-px-4 auto-cols-[78%] grid-flow-col gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:auto-cols-auto sm:grid-flow-row sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 lg:grid-cols-4;
+    @apply -mx-4 -mt-1 grid snap-x snap-mandatory scroll-px-4 auto-cols-[78%] grid-flow-col gap-3 overflow-x-auto px-4 pb-2 pt-1 sm:mx-0 sm:mt-0 sm:pt-0 sm:auto-cols-auto sm:grid-flow-row sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 lg:grid-cols-4;
     scrollbar-width: none;
   }
   .oc-discover-rail-track::-webkit-scrollbar {
@@ -870,7 +929,8 @@
     @apply min-w-0 snap-start;
   }
   /* A phone scrolls the whole rail; from sm up it shows four and the rest
-     sit behind "See all", so the shelf stays a page you can finish. */
+     sit behind "See all", so the shelf stays a page you can finish. The four
+     is DISCOVER_RAIL_VISIBLE (src/config/discover-tabs.ts): change both. */
   .oc-discover-rail-item:nth-child(n + 5) {
     @apply sm:hidden;
   }
@@ -881,30 +941,38 @@
     @apply flex h-full min-w-0 flex-col overflow-hidden rounded-md border border-border-subtle bg-surface-base transition-colors hover:border-border-strong;
   }
   .oc-discover-media {
-    @apply relative flex aspect-video w-full items-center justify-center overflow-hidden border-b border-border-subtle bg-surface-raised/40;
+    @apply relative flex aspect-[2/1] w-full items-center justify-center overflow-hidden border-b border-border-subtle bg-surface-raised/40;
+  }
+  /* In a one-column phone grid the card is a row with a square face, so five
+     or six listings fit a screen instead of two. */
+  .oc-discover-grid .oc-discover-card {
+    @apply flex-row min-[420px]:flex-col;
+  }
+  .oc-discover-grid .oc-discover-media {
+    @apply aspect-square w-24 flex-shrink-0 border-b-0 border-r min-[420px]:aspect-[2/1] min-[420px]:w-full min-[420px]:border-b min-[420px]:border-r-0;
   }
   .oc-discover-body {
     @apply flex flex-1 flex-col p-4;
   }
   .oc-discover-kind {
-    @apply font-mono text-2xs uppercase tracking-caps text-fg-tertiary;
+    @apply mb-0 font-mono text-xs uppercase tracking-caps text-fg-secondary;
   }
   .oc-discover-title {
-    @apply mt-1.5 text-base font-semibold leading-snug text-fg-primary;
+    @apply mt-1.5 mb-0 text-base font-semibold leading-snug text-fg-primary;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
   .oc-discover-snippet {
-    @apply mt-1.5 text-sm leading-relaxed text-fg-secondary;
+    @apply mt-1.5 mb-0 text-sm leading-relaxed text-fg-secondary;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
   .oc-discover-fact {
-    @apply mt-auto truncate pt-3 text-sm text-fg-secondary;
+    @apply mt-auto mb-0 truncate pt-3 text-sm text-fg-secondary;
   }
   .oc-discover-status {
     @apply mb-4 text-sm text-fg-secondary;
@@ -915,8 +983,15 @@
   .oc-discover-also {
     @apply mt-10 text-sm text-fg-secondary;
   }
+  /* A link inside running text: the ink of the words around it is not enough
+     to find it (content#9). One look on every content and legal page. */
+  .oc-text-link {
+    @apply text-fg-primary underline decoration-border-strong underline-offset-4 hover:decoration-fg-primary;
+  }
   .oc-discover-inline-link {
-    @apply font-medium text-fg-primary underline decoration-border-strong underline-offset-4 hover:decoration-fg-primary;
+    /* These are the only way to the kinds without a rail: a full 44px tap
+       target each, not the 17px of a text line. */
+    @apply inline-flex min-h-11 items-center font-medium text-fg-primary underline decoration-border-strong underline-offset-4 hover:decoration-fg-primary;
   }
   .oc-discover-end {
     @apply mt-16 border-t border-border-subtle pt-10 text-center;
@@ -926,17 +1001,14 @@
   }
   /* A searched-for word inside a result: weight, not colour. */
   .oc-search-mark {
-    @apply bg-transparent font-semibold text-fg-primary underline decoration-accent-warm/60 decoration-2 underline-offset-2;
+    @apply bg-transparent font-semibold text-fg-primary underline decoration-fg-primary/50 decoration-2 underline-offset-2;
   }
 
   @media (prefers-reduced-motion: reduce) {
     .oc-public-hero-mark,
-    .oc-public-hero-badge,
     .oc-public-hero-title,
     .oc-public-hero-lede,
-    .oc-public-hero-actions,
-    .oc-public-pulse,
-    .oc-public-pulse-live::before {
+    .oc-public-hero-claim {
       animation: none;
     }
   }
@@ -944,7 +1016,7 @@
   /* Professional Form Elements - fast, subtle transitions */
   .input {
     @apply w-full px-3 sm:px-4 py-3 border border-input rounded-md bg-surface-base text-fg-primary;
-    @apply focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-ring;
+    @apply focus:outline-hidden focus:ring-2 focus:ring-ring/20 focus:border-ring;
     @apply text-base; /* Prevents zoom on iOS */
     @apply min-h-[44px];
     /* iOS-specific styling */
@@ -956,7 +1028,7 @@
   /* Professional mobile input - subtle feedback */
   .input-mobile {
     @apply w-full px-3 sm:px-4 py-3 border border-input rounded-md bg-surface-base text-fg-primary;
-    @apply focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-ring;
+    @apply focus:outline-hidden focus:ring-2 focus:ring-ring/20 focus:border-ring;
     @apply text-base min-h-[44px];
     -webkit-appearance: none;
     -webkit-text-size-adjust: 100%;
@@ -970,7 +1042,7 @@
   /* Textarea styling */
   .textarea {
     @apply w-full px-3 sm:px-4 py-3 border border-input rounded-md bg-surface-base text-fg-primary;
-    @apply focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-ring;
+    @apply focus:outline-hidden focus:ring-2 focus:ring-ring/20 focus:border-ring;
     @apply text-base resize-y min-h-[100px];
     /* Mobile-specific */
     -webkit-appearance: none;
@@ -979,7 +1051,7 @@
   /* Select styling */
   .select {
     @apply w-full px-3 sm:px-4 py-3 border border-input rounded-md bg-surface-base text-fg-primary;
-    @apply focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-ring;
+    @apply focus:outline-hidden focus:ring-2 focus:ring-ring/20 focus:border-ring;
     @apply text-base min-h-[44px] appearance-none;
     /* iOS-specific */
     -webkit-appearance: none;
@@ -1005,7 +1077,7 @@
 
   /* Bitcoin-themed elements */
   .bitcoin-text {
-    @apply text-bitcoinOrange font-semibold;
+    @apply text-bitcoin-text font-semibold;
   }
 
   .bitcoin-card {
@@ -1188,16 +1260,6 @@
 
   .scrollbar-hide::-webkit-scrollbar {
     display: none; /* Chrome, Safari and Opera */
-  }
-
-  /* Professional PWA Install Banner - faster transitions */
-  .pwa-install-banner {
-    @apply fixed top-16 left-4 right-4 z-50;
-    @apply bg-foreground;
-    @apply text-white rounded-lg shadow-sm p-4;
-    @apply transform transition-all duration-200;
-    /* Mobile-first positioning */
-    @apply md:max-w-md md:left-auto md:right-4;
   }
 
   /* Mobile-first modal */
@@ -1403,17 +1465,32 @@
   padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
 }
 @media (min-width: 768px) {
+  /* No bar from md; the home indicator (an iPad's) is still there. */
   .app-bottom-nav-clearance {
-    padding-bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 }
 
 /* Fixed-height messaging reserves the same bottom bar inside its frame.
    A second clearance in AppShell or the composer would create a blank band. */
+.app-chat-nav-clearance {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
 @media (max-width: 767px) {
   .app-chat-nav-clearance {
     padding-bottom: var(--mobile-nav-clearance);
   }
+}
+
+/* The foot of a page with no tab bar (public pages, the article editor, the
+   sign-in screen): the shell's last edge clears the home indicator, below the
+   footer when there is one. Not under a full-height frame: a chat's composer
+   pads its own inset, and room below the frame would push it off the screen. */
+.app-page-foot {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.app-page-foot:has(.app-content-height) {
+  padding-bottom: 0;
 }
 
 /*
@@ -1437,41 +1514,86 @@ html[data-mobile-action-bar] .app-fab-anchor {
   }
 }
 
+/* A separate app (components/layout/own-app, config/own-apps.ts) has no tab
+   bar. What cleared the tab bar (sticky action bars, the messages list)
+   clears the home indicator instead, and a page that is not a full-height
+   frame ends clear of it. A full-height frame (messages) pads its own foot. */
+.oc-own-app {
+  --mobile-nav-clearance: env(safe-area-inset-bottom, 0px);
+}
+.oc-own-app:not(:has(.oc-messages)) {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Safe areas (viewportFit: 'cover'): each inset is applied once, by the
+   surface at that edge. The header pads the status-bar inset itself
+   (Header.tsx), so its height — and everything measured from it — includes
+   that inset. Without it here, content and the drawer started 47px under the
+   header of an iPhone home-screen app, and full-height frames ran 47px past
+   the bottom of the screen. */
+:root {
+  --app-header-height: calc(3.5rem + env(safe-area-inset-top, 0px));
+}
+@media (min-width: 640px) {
+  :root {
+    --app-header-height: calc(4rem + env(safe-area-inset-top, 0px));
+  }
+}
+
 /* Pinned just below the app header — and at the very top once the header
    hides on scroll-down (Header sets html[data-header-hidden]). Pinning at the
    header's height alone left an empty band where the header had been. */
 .sticky-below-header {
   position: sticky;
-  top: calc(3.5rem + var(--header-banner-height, 0px));
+  top: calc(var(--app-header-height) + var(--header-banner-height, 0px));
   transition: top 200ms ease;
-}
-@media (min-width: 640px) {
-  .sticky-below-header {
-    top: calc(4rem + var(--header-banner-height, 0px));
-  }
 }
 
 /* Room under the fixed header for page content: the header row plus the
    email banner it may carry (EmailConfirmationBanner sets the variable). */
 .app-header-offset {
-  padding-top: calc(3.5rem + var(--header-banner-height, 0px));
-}
-@media (min-width: 640px) {
-  .app-header-offset {
-    padding-top: calc(4rem + var(--header-banner-height, 0px));
-  }
+  padding-top: calc(var(--app-header-height) + var(--header-banner-height, 0px));
 }
 html[data-header-hidden='true'] .sticky-below-header {
-  top: 0;
+  top: env(safe-area-inset-top, 0px);
 }
-/* A chat that owns the phone (getRouteChrome().immersiveChat): no header
-   above it, so nothing to clear, and the content region is the viewport. */
+
+/* The app sidebar: from under the header to the bottom edge, clear of the
+   home indicator. On a phone, over the tab bar, the drawer stops on top of
+   the bar instead (the bar already clears the indicator): it ran under the
+   bar, which is drawn above it, and its "Close menu" could not be tapped. */
+.app-sidebar {
+  top: var(--app-header-height);
+  bottom: 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+}
 @media (max-width: 767px) {
-  .app-immersive-chat.app-header-offset {
+  .app-sidebar[data-above-mobile-nav] {
+    bottom: var(--mobile-nav-clearance);
+    padding-bottom: 0;
+  }
+}
+/* A chat that owns the phone: no header above it, so nothing to clear, and
+   the content region is the viewport. Two ways in, one rule set:
+   - a route that is always a chat (getRouteChrome().immersiveChat: the Cat
+     hub) — AppShell also hides the header there;
+   - a page that is a chat only while one is open (/companions/talk?with=…,
+     where the path alone cannot tell): it marks the open conversation with
+     [data-immersive-chat] (IMMERSIVE_CHAT_ATTR) and the header steps aside
+     here. CSS, not state, so the first paint is already right: no header
+     flashing in and out on the way from the list to a chat. */
+@media (max-width: 767px) {
+  .app-immersive-chat.app-header-offset,
+  .app-header-offset:has([data-immersive-chat]) {
     padding-top: 0;
   }
-  .app-immersive-chat .app-content-height {
+  .app-immersive-chat .app-content-height,
+  .app-content-height:has([data-immersive-chat]) {
     height: var(--app-viewport-height, 100dvh);
+  }
+  body:has([data-immersive-chat]) .app-header {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1480,17 +1602,74 @@ html[data-header-hidden='true'] .sticky-below-header {
   }
 }
 
+/*
+ * Messages (components/messaging/MessagesScreen, the packaged Messenger).
+ *
+ * The page behind it never scrolls. The app shell is at least one LARGE
+ * viewport tall (min-h-screen), while this surface is sized to the VISIBLE
+ * one, which is shorter whenever a phone browser is showing its bars. The
+ * difference was a page that scrolled by the height of those bars: the header
+ * slid away, the conversation's top went under the browser bar, and a blank
+ * band opened between the box and the tab bar ("you scroll down and then the
+ * half screen is taken", owner, 2026-11-12, Android/Brave). A fixed-height
+ * surface on a page that cannot scroll has no such band.
+ */
+html:has(.oc-messages),
+body:has(.oc-messages) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+/* The planner (calendar and to-do): its chips and its one-line field are
+   ink, not orange. Orange is Bitcoin and the one action that brings someone
+   in (AGENTS.md, "One orange"). The soft tint is restated because whenkit
+   resolves it once, at :root, from the accent it found there. */
+.oc-planner {
+  --wk-accent: hsl(var(--text-primary));
+  --wk-on-accent: hsl(var(--text-inverted));
+  --wk-accent-soft: hsl(var(--surface-raised));
+  --ck-accent: hsl(var(--text-primary));
+  --ck-on-accent: hsl(var(--text-inverted));
+}
+/* Fifteen start times in one row that scrolls, not five rows that push the
+   Add button off a phone. */
+.oc-planner-times .wk-chips {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding-bottom: 0.25rem;
+  scrollbar-width: none;
+}
+.oc-planner-times .wk-chip {
+  flex: none;
+}
+.oc-article-pile {
+  /* In-app, so "Write the article" is ink, not the accent (AGENTS.md, "One orange"). */
+  --ck-accent: hsl(var(--text-primary));
+  --ck-on-accent: hsl(var(--text-inverted));
+}
+.oc-messages {
+  /* Inside the app the one action is monochrome (AGENTS.md, "One orange"):
+     Send is ink, not the accent. */
+  --ck-accent: hsl(var(--text-primary));
+  --ck-on-accent: hsl(var(--text-inverted));
+}
+@media (max-width: 767px) {
+  /* An open conversation owns the phone: the tab bar steps aside as the
+     header already does, and the box takes its place at the bottom. The list
+     keeps both. */
+  body:has(.oc-messages [data-immersive-chat]) [data-app-mobile-nav] {
+    display: none;
+  }
+}
+
 .app-content-height {
   /* --app-viewport-height is the VISUAL viewport (ViewportHeightSync), which
      shrinks when the soft keyboard opens; 100dvh does not, and sizing against
      it left the composer behind the keyboard. The fallback keeps first paint
      correct, before the effect has run. */
-  height: calc(var(--app-viewport-height, 100dvh) - 3.5rem - var(--header-banner-height, 0px));
-}
-@media (min-width: 640px) {
-  .app-content-height {
-    height: calc(var(--app-viewport-height, 100dvh) - 4rem - var(--header-banner-height, 0px));
-  }
+  height: calc(
+    var(--app-viewport-height, 100dvh) - var(--app-header-height) - var(--header-banner-height, 0px)
+  );
 }
 
 /*
@@ -1617,7 +1796,7 @@ html[data-header-hidden='true'] .sticky-below-header {
 }
 .oc-journey-ring-text {
   font-weight: 600;
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   fill: hsl(var(--text-secondary));
 }
@@ -1705,7 +1884,7 @@ html[data-header-hidden='true'] .sticky-below-header {
   transition: color 0.3s ease;
 }
 .oc-raise-think[data-state='next'] {
-  color: hsl(var(--text-muted));
+  color: hsl(var(--text-tertiary));
 }
 .oc-raise-think[data-state='now'] {
   color: hsl(var(--text-primary));
@@ -1770,61 +1949,59 @@ html[data-header-hidden='true'] .sticky-below-header {
 }
 
 /*
- * The Cat chat as the whole screen (chatkit's ChatScreen). UNLAYERED on
- * purpose: chatkit's stylesheet is imported unlayered (ChatInput.tsx) and
- * unlayered CSS beats anything inside @layer components, so an override
- * written up there silently does nothing. The conversation runs edge to
- * edge; the hub's toolbar and the composer float over it, and the words fade
- * as they pass under each (owner, 2026-10-20: "the whole display is used").
+ * The Cat chat (chatkit's ChatApp). UNLAYERED on purpose: chatkit's
+ * stylesheet is imported unlayered and unlayered CSS beats anything inside
+ * @layer components, so an override written up there silently does nothing.
  */
-.oc-chat-layout > .ck-screen {
-  flex: 1;
-  height: auto;
+.oc-chat-app {
+  display: flex;
   min-height: 0;
-  background: transparent;
+  /* In-app actions are monochrome; orange is Bitcoin's. */
+  --ck-accent: hsl(var(--text-primary));
+  --ck-on-accent: hsl(var(--text-inverted));
 }
-.ck-screen .oc-chat-scroll {
-  padding-top: var(--ck-top-inset, 0px);
-  padding-bottom: var(--ck-bottom-inset, 0px);
-  scroll-padding-top: var(--ck-top-inset, 0px);
-  scroll-padding-bottom: var(--ck-bottom-inset, 0px);
-}
-/* The toolbar in the floating header: no bar of its own, its controls
-   frosted pills like chatkit's ck-glass. */
-.ck-screen-header .oc-chat-toolbar {
+.oc-chat-app > .ck-app {
   flex: 1;
-  border: 0;
-  padding: 0;
-  background: transparent;
 }
-.ck-screen-header .oc-chat-toolbar :is(a, button) {
-  border: 1px solid hsl(var(--border-default) / 0.6);
-  border-radius: 999px;
-  background: hsl(var(--surface-base) / 0.7);
-  -webkit-backdrop-filter: blur(16px) saturate(1.4);
-  backdrop-filter: blur(16px) saturate(1.4);
-  color: hsl(var(--text-primary));
+/* The Cat's own header controls sit in ChatApp's row as its own pills. */
+.oc-chat-header-end {
+  display: flex;
+  flex: none;
+  min-width: 0;
+  align-items: center;
+  gap: 0.5rem;
 }
-/* The composer in the dock: ChatScreen owns the gutter and the safe area. */
-.ck-screen-dock .oc-chat-composer-wrap {
-  padding: 0;
-  background: transparent;
+/* Over the composer: actions waiting for a yes, what one just did, what the
+   Cat noted — where the person is looking, never under the fold. */
+.oc-chat-above {
+  display: flex;
+  max-height: 40vh;
+  flex-direction: column;
+  gap: 0.5rem;
+  overflow-y: auto;
+  margin-bottom: 0.5rem;
 }
-/* Empty chat, from sm up: the composer sits in the centred column, so there
-   is no dock; the greeting keeps clear of the floating toolbar. */
-.oc-chat-screen-empty .ck-screen-dock {
-  display: none;
+.oc-chat-outcome {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  border: 1px solid hsl(var(--border-default));
+  border-radius: 1rem;
+  background: hsl(var(--surface-base));
+  padding: 0 0 0 0.75rem;
+  font-size: 0.875rem;
 }
-.oc-chat-screen-empty .oc-chat-scroll {
-  padding-top: calc(var(--ck-top-inset, 0px) + 0.5rem);
-}
-/* Empty chat on a phone: the composer floats at the bottom as in a thread,
-   and the greeting, the Cat's opener and the chips gather just above it,
-   where the thumb is — the ChatGPT app's one pinned suggestion over the
-   box, with the screen above left quiet. */
-@media (max-width: 639px) {
-  .ck-screen .oc-chat-empty {
-    justify-content: flex-end;
-    padding-bottom: 0.25rem;
-  }
+
+/*
+ * Messages (chatkit's Messenger): only what is OrangeCat's own. How the
+ * Messenger holds up inside this site's base styles (the focus ring, 44px
+ * links, paragraph spacing, avatar photos) is chatkit's, since 0.39.1 for
+ * every composer; the copies that lived here are gone.
+ */
+/* In-app actions are monochrome; orange is Bitcoin's. Send, the voice
+   button and the Messenger's own primary buttons were the package's orange. */
+.ck-msgr {
+  --ck-accent: hsl(var(--text-primary));
+  --ck-on-accent: hsl(var(--text-inverted));
 }

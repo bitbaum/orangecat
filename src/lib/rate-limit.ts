@@ -24,7 +24,7 @@
  * nothing, so a hammered key recovers as soon as the traffic stops.
  */
 
-import { slidingWindow, toHeaders, type Limiter, type LimitResult } from 'limitkit';
+import { slidingWindow, toHeaders, type Limiter, type LimitResult } from '@bitbaum/limitkit';
 import { clientIpKey } from '@/lib/client-ip';
 
 // ==================== TYPES ====================
@@ -112,6 +112,20 @@ const mcpLimiter = slidingWindow({ limit: 120, windowMs: 60_000 });
 // so a person gets a handful per ten minutes — plenty for real use, flat for a
 // script (or a thread trying to make someone's Cat do a hundred things).
 const catPostInstructionLimiter = slidingWindow({ limit: 10, windowMs: 10 * 60_000 });
+// Dictation for a visitor with no account (/api/cat/transcribe). Each take is a
+// paid speech-to-text call made for someone we cannot name, so it gets the same
+// treatment as Ask-Cat: a per-IP budget on top of the general limiter. Twelve
+// takes in ten minutes covers a person filling a box by voice and correcting
+// themselves; it is flat for a script turning the route into free transcription.
+const dictationLimiter = slidingWindow({ limit: 12, windowMs: 10 * 60_000 });
+// A Studio draft for a visitor with no account (/api/ai/creative): one free-pool
+// model call each. Six in ten minutes is a person trying a feeling in a few
+// forms and revising once or twice; it is flat for a script.
+const studioLimiter = slidingWindow({ limit: 6, windowMs: 10 * 60_000 });
+// The Cat's first answer to a visitor with no account (the home page), per IP.
+// The page gives each visitor one; three an hour lets a household or an office
+// behind one address each have theirs, and makes it useless as a free chat.
+const firstAnswerLimiter = slidingWindow({ limit: 3, windowMs: 60 * 60_000 });
 
 // ==================== RATE LIMIT FUNCTIONS ====================
 //
@@ -231,6 +245,27 @@ export async function rateLimitL402Verify(paymentIntentId: string): Promise<Rate
  */
 export async function rateLimitAskCat(request: RequestLike): Promise<RateLimitResult> {
   return toRateLimitResult(askCatLimiter.check(`ask-cat:${clientIpKey(request)}`));
+}
+
+/** A Studio draft by a signed-out visitor, per IP: 6 per 10 minutes. */
+export async function rateLimitStudio(request: RequestLike): Promise<RateLimitResult> {
+  return toRateLimitResult(studioLimiter.check(`studio:${clientIpKey(request)}`));
+}
+
+/**
+ * The Cat's first answer to a signed-out visitor, per IP: 3 per hour.
+ * Apply IN ADDITION to the general per-IP `rateLimit` (visitorOrUserBudget does).
+ */
+export async function rateLimitFirstAnswer(request: RequestLike): Promise<RateLimitResult> {
+  return toRateLimitResult(firstAnswerLimiter.check(`first-answer:${clientIpKey(request)}`));
+}
+
+/**
+ * Rate limit dictation by a signed-out visitor, per IP: 12 takes per 10 minutes.
+ * Apply IN ADDITION to the general per-IP `rateLimit`.
+ */
+export async function rateLimitDictation(request: RequestLike): Promise<RateLimitResult> {
+  return toRateLimitResult(dictationLimiter.check(`dictation:${clientIpKey(request)}`));
 }
 
 /**
@@ -367,6 +402,8 @@ export const ACTION_RATE_LIMITS = {
   MESSAGE_SEND: { requests: 60, windowMs: 60 * 1000 },
   /** Conversation creation: 10 per minute. */
   CONVERSATION_CREATE: { requests: 10, windowMs: 60 * 1000 },
+  /** "Show text" under a voice message: 30 per minute (each new one is a speech call). */
+  VOICE_TRANSCRIPT: { requests: 30, windowMs: 60 * 1000 },
 } as const;
 
 export type RateLimitAction = keyof typeof ACTION_RATE_LIMITS;

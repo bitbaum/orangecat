@@ -47,6 +47,7 @@ import { EVENT_COVER_SOURCES, EVENT_TYPES } from '@/config/events';
 import { CURRENCY_CODES } from '@/config/currencies';
 import { GROUP_LABEL_IDS } from '@/config/group-labels';
 import { PROPOSAL_TYPES } from '@/config/proposal-constants';
+import { INVESTOR_ROOM_ACTIONS } from './cat-actions-room';
 
 // ==================== ACTION TYPES ====================
 
@@ -75,7 +76,13 @@ interface ActionParameter {
 export interface CatAction {
   id: string;
   name: string;
+  /** For the model: when to call this tool and how to report it. Never shown to people. */
   description: string;
+  /**
+   * For people: one plain sentence on the permissions page. Needed wherever
+   * `description` addresses the model ("say SENT", "NOT add_wallet").
+   */
+  summary?: string;
   category: ActionCategory;
   icon: LucideIcon;
   riskLevel: ActionRiskLevel;
@@ -89,6 +96,7 @@ export interface CatAction {
 // ==================== ACTION DEFINITIONS ====================
 
 export const CAT_ACTIONS: Record<string, CatAction> = {
+  ...INVESTOR_ROOM_ACTIONS,
   // ---------- ENTITY ACTIONS ----------
 
   create_product: {
@@ -663,9 +671,8 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
 
   create_ai_assistant: {
     id: 'create_ai_assistant',
-    name: 'Create AI Assistant',
-    description:
-      'Build an autonomous AI service that earns Bitcoin — define its personality, capabilities, and pricing',
+    name: 'Create Bot',
+    description: 'Build a bot — define its personality, capabilities, and pricing',
     category: 'entities',
     icon: Bot,
     riskLevel: 'medium',
@@ -708,7 +715,7 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
       },
     ],
     examples: [
-      'Create a Bitcoin tax advisor AI assistant',
+      'Create a Bitcoin tax advisor bot',
       'Build a code reviewer that charges per message',
       'Launch a free educational assistant about Lightning Network',
     ],
@@ -773,6 +780,8 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     name: 'Build a Website',
     description:
       'Commission Loki to build and deploy a real website on its own subdomain. Queued, not instant: the reply must say a build was STARTED, never that a site is ready.',
+    summary:
+      'Ask Loki to build and publish a website for you. The build starts when you confirm and takes a while.',
     category: 'entities',
     icon: Hammer,
     riskLevel: 'high',
@@ -813,7 +822,8 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     id: 'send_task_to_loki',
     name: 'Send a Task to Loki',
     description:
-      'Send one coding task to several Loki projects at once. Dispatched, not done: say SENT.',
+      'Send one coding task to several Loki projects at once. Dispatched, not done: say SENT. A question is ask_loki.',
+    summary: 'Send one coding task to several of your Loki projects at once.',
     category: 'entities',
     icon: Hammer,
     riskLevel: 'high',
@@ -831,6 +841,24 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
         required: true,
         description: 'Loki project names',
       },
+      {
+        name: 'builder',
+        type: 'string',
+        required: false,
+        description: '"cloud" = the always-on runner',
+      },
+      {
+        name: 'queue_if_busy',
+        type: 'boolean',
+        required: false,
+        description: 'Queue behind a running session',
+      },
+      {
+        name: 'fresh_session',
+        type: 'boolean',
+        required: false,
+        description: 'Separate session for a one-off',
+      },
     ],
     examples: [
       'Send this to OrangeCat and Loki: make it so I can post prompts in both',
@@ -840,11 +868,346 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     enabled: true,
   },
 
+  ask_loki: {
+    id: 'ask_loki',
+    name: 'Ask Loki',
+    description:
+      "A question to the user's own Loki (what is live, built, queued), answered as them. Read-only, NOT send_task_to_loki.",
+    summary: 'Ask your Loki what is live, built or queued. Read-only.',
+    category: 'communication',
+    icon: Bot,
+    riskLevel: 'low',
+    requiresConfirmation: true,
+    parameters: [
+      {
+        name: 'question',
+        type: 'string',
+        required: true,
+        description: 'In their words',
+      },
+    ],
+    examples: [
+      'Ask Loki what is live on my sites',
+      'What did the agents do on orangecat yesterday?',
+      'Is the build for my shop finished?',
+    ],
+    enabled: true,
+  },
+
+  loki_sessions: {
+    id: 'loki_sessions',
+    name: 'Read Loki Sessions',
+    description:
+      "Read the user's Loki agent sessions: state, task, run, PR. With project: what its agent last said. Read-only.",
+    summary: 'Read what your Loki agents are working on and what they last said. Read-only.',
+    category: 'communication',
+    icon: Bot,
+    riskLevel: 'low',
+    requiresConfirmation: true,
+    parameters: [
+      {
+        name: 'project',
+        type: 'string',
+        required: false,
+        description: 'One project, to read its transcript',
+      },
+    ],
+    examples: [
+      'What are my Loki sessions doing?',
+      'Read what the agent on orangecat answered',
+      'Which of my projects is waiting on me in Loki?',
+    ],
+    enabled: true,
+  },
+
+  project_status: {
+    id: 'project_status',
+    name: 'Read Project Status',
+    description:
+      "User's Loki projects: work, latest run and PR, inbox, live site up or down. Read-only.",
+    summary:
+      'Read how your Loki projects are doing: current work, latest run, inbox, and whether the live site is up. Read-only.',
+    category: 'communication',
+    icon: Bot,
+    riskLevel: 'low',
+    requiresConfirmation: true,
+    parameters: [
+      { name: 'project', type: 'string', required: false, description: 'Only this one' },
+    ],
+    examples: ['How are my projects doing?', 'Is anything down?', 'What is orangecat working on?'],
+    enabled: true,
+  },
+
+  loki_run_status: {
+    id: 'loki_run_status',
+    name: 'Read a Loki Run',
+    description: 'Where one Loki run is: working, PR, merged, live. Read-only.',
+    category: 'communication',
+    icon: Bot,
+    riskLevel: 'low',
+    requiresConfirmation: true,
+    parameters: [
+      {
+        name: 'run_id',
+        type: 'string',
+        required: true,
+        description: 'The runId a sent task returned',
+      },
+    ],
+    examples: ['Where is run 70d1a78d?', 'Did that task open a pull request yet?'],
+    enabled: true,
+  },
+
+  github_read: {
+    id: 'github_read',
+    name: 'Read GitHub',
+    description: 'Connected GitHub: repos, open issues, pulls, a file. Read-only.',
+    summary:
+      'Read your connected GitHub: your repositories, open issues and pull requests, or a file. Read-only.',
+    category: 'communication',
+    icon: Bot,
+    riskLevel: 'low',
+    requiresConfirmation: true,
+    parameters: [
+      { name: 'what', type: 'string', required: true, description: 'repos|issues|pulls|file' },
+      { name: 'repo', type: 'string', required: false, description: 'owner/name' },
+      { name: 'path', type: 'string', required: false, description: 'File or folder, for file' },
+    ],
+    examples: ['What is assigned to me on GitHub?', 'Which pull requests are open in loki?'],
+    enabled: true,
+  },
+
+  gmail_read: {
+    id: 'gmail_read',
+    name: 'Read Mail',
+    description: 'Connected Gmail: search, or one message by id. Read-only.',
+    summary: 'Search your connected Gmail and read a message. Read-only: nothing is sent.',
+    category: 'communication',
+    icon: Bot,
+    riskLevel: 'low',
+    requiresConfirmation: true,
+    parameters: [
+      { name: 'query', type: 'string', required: false, description: 'Gmail search words' },
+      { name: 'message_id', type: 'string', required: false, description: 'Read this one' },
+    ],
+    examples: ['Any mail from the landlord this week?', 'What is unread in my inbox?'],
+    enabled: true,
+  },
+
+  calendar_read: {
+    id: 'calendar_read',
+    name: 'Read Calendar',
+    description:
+      "The user's coming days: own calendar, tasks and reminders due, connected Google calendar. Read-only.",
+    summary:
+      'Read your coming days: your own calendar, tasks and reminders that fall due, and your Google calendar if you connected it. Read-only.',
+    category: 'context',
+    icon: Calendar,
+    riskLevel: 'low',
+    requiresConfirmation: false,
+    parameters: [
+      { name: 'days', type: 'number', required: false, description: 'Days ahead, 1 to 62' },
+    ],
+    examples: ['What is on my calendar this week?', 'What do I have tomorrow?'],
+    enabled: true,
+  },
+
+  calendar_add: {
+    id: 'calendar_add',
+    name: 'Add to Calendar',
+    description: "Put an entry in the user's own calendar (private to them).",
+    summary: 'Put an entry in your own calendar. Only you see it.',
+    category: 'context',
+    icon: Calendar,
+    riskLevel: 'low',
+    requiresConfirmation: false,
+    parameters: [
+      { name: 'title', type: 'string', required: true, description: 'What it is' },
+      {
+        name: 'start',
+        type: 'string',
+        required: true,
+        description: 'YYYY-MM-DDTHH:MM in their time, or a date alone for all day',
+      },
+      { name: 'minutes', type: 'number', required: false, description: 'How long' },
+      { name: 'location', type: 'string', required: false, description: 'Where' },
+    ],
+    examples: [
+      'Put dentist on Monday at 9 in my calendar',
+      'Block Friday afternoon for the tax form',
+    ],
+    enabled: true,
+  },
+
+  calendar_move: {
+    id: 'calendar_move',
+    name: 'Move in Calendar',
+    description: 'Move an own calendar entry to a new time, by entry_id. Keeps its length.',
+    summary: 'Move an entry in your own calendar to another time.',
+    category: 'context',
+    icon: Calendar,
+    riskLevel: 'low',
+    requiresConfirmation: false,
+    parameters: [
+      { name: 'entry_id', type: 'string', required: true, description: 'From calendar_read' },
+      {
+        name: 'start',
+        type: 'string',
+        required: true,
+        description: 'New time, as for calendar_add',
+      },
+      {
+        name: 'minutes',
+        type: 'number',
+        required: false,
+        description: 'New length',
+      },
+    ],
+    examples: ['Move the dentist to 10', 'Reschedule Visit Anja to 7pm'],
+    enabled: true,
+  },
+
+  calendar_remove: {
+    id: 'calendar_remove',
+    name: 'Remove from Calendar',
+    description: "Remove an entry from the user's own calendar, by its entry_id.",
+    summary: 'Take an entry out of your own calendar.',
+    category: 'context',
+    icon: Calendar,
+    riskLevel: 'low',
+    requiresConfirmation: true,
+    parameters: [
+      { name: 'entry_id', type: 'string', required: true, description: 'From calendar_read' },
+    ],
+    examples: ['Take the dentist entry out of my calendar'],
+    enabled: true,
+  },
+
+  tasks_read: {
+    id: 'tasks_read',
+    name: 'Read To-do List',
+    description:
+      "The user's open tasks and reminders, with the task_id each change needs. Read-only.",
+    summary: 'Read what is open on your to-do list. Read-only.',
+    category: 'context',
+    icon: FileText,
+    riskLevel: 'low',
+    requiresConfirmation: false,
+    parameters: [],
+    examples: ['What is on my to-do list?', 'What is overdue?'],
+    enabled: true,
+  },
+
+  file_loki_finding: {
+    id: 'file_loki_finding',
+    name: 'File a Finding in Loki',
+    description:
+      "File a defect found on a live app into that Loki project's feedback inbox. Filed, not fixed.",
+    category: 'communication',
+    icon: Bot,
+    riskLevel: 'medium',
+    requiresConfirmation: true,
+    parameters: [
+      { name: 'project', type: 'string', required: true, description: 'Loki project name' },
+      { name: 'finding', type: 'string', required: true, description: 'What is wrong, and where' },
+      { name: 'url', type: 'string', required: false, description: 'The page' },
+      { name: 'filed_by', type: 'string', required: false, description: 'Your own name' },
+    ],
+    examples: [
+      'File that broken link on orangecat as a finding in Loki',
+      'Report this to the loki project inbox',
+    ],
+    enabled: true,
+  },
+
+  loki_finding_status: {
+    id: 'loki_finding_status',
+    name: 'Read a Loki Finding',
+    description: 'Where one filed finding is: waiting, working, done. Read-only.',
+    category: 'communication',
+    icon: Bot,
+    riskLevel: 'low',
+    requiresConfirmation: true,
+    parameters: [
+      { name: 'report_id', type: 'string', required: true, description: 'The id filing returned' },
+    ],
+    examples: ['What happened to the finding I filed?'],
+    enabled: true,
+  },
+
+  walk_site: {
+    id: 'walk_site',
+    name: 'Walk a Live Site',
+    description:
+      'Check up to three live pages in a phone-size browser: what is wrong on each. Read-only.',
+    category: 'communication',
+    icon: Bot,
+    riskLevel: 'low',
+    requiresConfirmation: true,
+    parameters: [
+      {
+        name: 'urls',
+        type: 'string',
+        required: true,
+        description: 'Full addresses, comma-separated',
+      },
+      {
+        name: 'must_show',
+        type: 'string',
+        required: false,
+        description: 'Phrases each page must show; ;-separated',
+      },
+    ],
+    examples: [
+      'Check orangecat.ch on a phone',
+      'Walk the pricing and sign-in pages and tell me what is broken',
+    ],
+    enabled: true,
+  },
+
+  use_browser: {
+    id: 'use_browser',
+    name: 'Use Your Own Browser',
+    description:
+      'One step in your own browser; the result shows the page with its elements numbered. Never types passwords or cards.',
+    category: 'communication',
+    icon: Bot,
+    riskLevel: 'medium',
+    requiresConfirmation: true,
+    parameters: [
+      {
+        name: 'do',
+        type: 'string',
+        required: true,
+        description: 'open|click|type|press|scroll|back|look|close',
+      },
+      { name: 'url', type: 'string', required: false, description: 'for open' },
+      { name: 'n', type: 'number', required: false, description: 'element number, for click/type' },
+      { name: 'label', type: 'string', required: false, description: 'click by its words' },
+      { name: 'text', type: 'string', required: false, description: 'for type' },
+      { name: 'submit', type: 'boolean', required: false, description: 'Enter after typing' },
+      {
+        name: 'key',
+        type: 'string',
+        required: false,
+        description: 'for press: Enter, Tab, Escape…',
+      },
+      { name: 'by', type: 'string', required: false, description: 'for scroll: down|up' },
+    ],
+    examples: [
+      'Open example.com and tell me what the pricing page says',
+      'Search that site for opening hours',
+    ],
+    enabled: true,
+  },
+
   create_project_for_person: {
     id: 'create_project_for_person',
     name: 'Set Up a Project for Someone Else',
     description:
       'Page for a person with no account + a project owned by THEM; returns the link they take it over with. No money until they accept.',
+    summary:
+      'Set up a page and project for someone without an account, and give you the link they take it over with. No money moves until they accept.',
     category: 'entities',
     icon: Gift,
     riskLevel: 'medium',
@@ -1135,6 +1498,7 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     id: 'comment_on_post',
     name: 'Comment on Post',
     description: 'Comment on a timeline post on behalf of the user (their words, confirmed)',
+    summary: 'Comment on a post in your name, with words you confirm.',
     category: 'communication',
     icon: MessageSquare,
     riskLevel: 'medium',
@@ -1165,6 +1529,8 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     name: 'Request Introduction',
     description:
       "Put the user in touch with the person behind an entity they discovered: opens a direct conversation and sends their intro message. Use after explore_topic when the user wants to connect ('introduce me', 'put me in touch', 'reach out to them'). Draft the message in the USER's voice — who they are and why they're reaching out — and show it to them before sending.",
+    summary:
+      'Put you in touch with the person behind something you found: open a conversation and send your introduction.',
     category: 'communication',
     icon: Users,
     riskLevel: 'high',
@@ -1203,6 +1569,7 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     name: 'Publish Interest',
     description:
       "Add a topic to the user's PUBLIC INTERESTS LIST so other people searching that topic can find them. This is NOT update_profile — it does not touch their bio or background, it adds a searchable topic tag. Use this, never update_profile, whenever the goal is being findable by topic. Offer it when they express an interest ('I'm into longevity') or when explore_topic finds nothing — being findable is the fix for an empty result. It makes something public: say plainly that the topic becomes visible to anyone signed in, and wait for a clear yes. Never publish a topic they only mentioned in passing, and never publish anything sensitive (health, finances, relationships, politics, anything they asked you to keep private).",
+    summary: 'Add a topic to your public interests, so people searching for it can find you.',
     category: 'context',
     icon: Users,
     riskLevel: 'high',
@@ -1228,6 +1595,7 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     name: 'Remove Interest',
     description:
       'Remove a topic from the user\'s public interests — they stop being discoverable for it. This is NOT forget_memories: it removes a PUBLIC listing and touches no private memory. Use it, never forget_memories, whenever the user says "remove my interest(s)", "stop being findable for X", or names something they published. Always honour it immediately and without argument.',
+    summary: 'Remove a topic from your public interests. Your private memories are not touched.',
     category: 'context',
     icon: Users,
     riskLevel: 'low',
@@ -1249,6 +1617,7 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     name: 'Watch Topic',
     description:
       "Notify the user when someone new appears on OrangeCat working on a topic. Offer this whenever explore_topic comes back empty — it turns 'nothing here yet' into a standing subscription instead of a dead end.",
+    summary: 'Tell you when someone new on OrangeCat works on a topic you care about.',
     category: 'context',
     icon: Eye,
     riskLevel: 'low',
@@ -1273,6 +1642,8 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     name: 'Book Service',
     description:
       "Request a booking for someone's service at a specific time (the provider must confirm). Take service_id from context or search results.",
+    summary:
+      "Request a booking for someone's service at a time you choose. The provider confirms it.",
     category: 'payments',
     icon: Calendar,
     riskLevel: 'high',
@@ -1371,6 +1742,7 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     name: 'Connect Wallet',
     description:
       'Make the user able to RECEIVE Bitcoin — store the Lightning address, Bitcoin address/xpub or NWC string they paste. The setup step, NOT add_wallet (a savings goal on top of a rail they already have). No wallet at all? Point them at a provider first, then run this.',
+    summary: 'Save the Lightning or Bitcoin address you paste so you can get paid.',
     category: 'payments',
     icon: Zap,
     riskLevel: 'high',
@@ -1404,6 +1776,8 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     name: 'Add Wallet',
     description:
       "Create a savings goal or budget wallet on the user's profile — a bucket to save toward, NOT a way to get paid. Use connect_wallet to give the user a receiving rail; this action reuses one they already have.",
+    summary:
+      'Create a savings goal or budget on your profile, using a wallet you already connected.',
     category: 'payments',
     icon: Wallet,
     riskLevel: 'medium',
@@ -1701,7 +2075,9 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     id: 'save_economic_profile',
     name: 'Save Economic Profile',
     description:
-      'Save latent economic value the user reveals — skills, things they own to rent/sell, goals, constraints, what people come to them for, engagement scope they are not taking on, motivation, or stage — into their structured economic profile so Cat can suggest better offers. Skills, asked-for, and not-available-for are shown on their public profile; constraints, motivation, and stage stay private.',
+      'Save latent economic value the user reveals — skills, things they own to rent/sell, goals, constraints, what people come to them for, engagement scope they are not taking on, motivation, or stage — into their structured economic profile so Cat can suggest better offers. Skills, assets, asked-for, and not-available-for stay private unless the owner explicitly enables public offerings on their profile. Saving here never changes that sharing choice. Goals, constraints, motivation, and stage stay private.',
+    summary:
+      'Keep what you tell Cat about your skills, things you own and goals, so it can suggest better.',
     category: 'context',
     icon: TrendingUp,
     riskLevel: 'low',
@@ -1770,6 +2146,7 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     name: 'Forget About Me',
     description:
       "Delete stored facts the user says are wrong or wants removed — clears BOTH Cat's memories and the matching economic-profile entries. Use when the user says something you know about them is incorrect ('I don't speak French', 'remove the photography thing'). NOT for interests: 'remove my interests' or 'stop being findable for X' means unpublish_interest, a public listing — deleting memories there destroys private data the user never asked you to touch.",
+    summary: 'Delete facts Cat stored about you that are wrong or that you want gone.',
     category: 'context',
     icon: Shield,
     riskLevel: 'low',
@@ -1794,6 +2171,7 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     name: 'Remember Fact',
     description:
       'Store facts the user explicitly asks Cat to remember ("remember that I…"). Overrides any earlier forget of the same fact — a deliberate statement outranks a past deletion.',
+    summary: 'Remember something you explicitly ask Cat to keep.',
     category: 'context',
     icon: FileText,
     riskLevel: 'low',
@@ -1819,6 +2197,7 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     name: 'Edit Memory',
     description:
       'Correct ONE stored memory in place when the user says a remembered fact is slightly wrong ("it\'s 45 CHF, not 40"). Use forget_memories instead when the fact should simply be removed.',
+    summary: 'Correct a fact Cat remembered that is slightly wrong.',
     category: 'context',
     icon: Settings,
     riskLevel: 'low',
@@ -1992,6 +2371,8 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     name: 'Create Watch',
     description:
       'Notify the user when something happens. Once: funding_reached (funding hits target_btc), sale_received, booking_received. Per new public post until cancelled: person_posts (username posts; topic optional) or following_topic (anyone they follow posts about topic). Checked every 15 min.',
+    summary:
+      'Tell you when something happens: a goal is funded, a sale or booking comes in, or someone you follow posts.',
     category: 'context',
     icon: Bell,
     riskLevel: 'low',
@@ -2060,6 +2441,7 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     name: 'Cancel Watch',
     description:
       'Stop an active watch. Pass watch_id when known; without it, the single active watch is cancelled, or the result lists the active watches to choose from.',
+    summary: 'Stop one of the alerts Cat set up for you.',
     category: 'context',
     icon: Bell,
     riskLevel: 'low',
@@ -2116,6 +2498,8 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     name: 'Set Civic Split',
     description:
       'How the user would split their public money between locality, region and nation — a statement, never a tax setting. Merges over the split on file; one share rebalances the rest.',
+    summary:
+      'Record how you would split your public money between locality, region and nation. A statement, not a tax setting.',
     category: 'context',
     icon: Landmark,
     riskLevel: 'low',
@@ -2180,6 +2564,8 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     name: 'Draft Promotion',
     description:
       "Get the real posting rules for one or more channels before writing promotional copy, so the draft cannot get the user banned. Returns each channel's hard limits, prohibitions and required disclosures, and says which channels Cat may post to on its own (only Nostr and the user's own OrangeCat timeline). Use it whenever the user wants to promote, announce or share a project anywhere off-platform.",
+    summary:
+      "Look up a channel's posting rules before drafting a promotion, so the draft follows them.",
     category: 'communication',
     icon: Megaphone,
     riskLevel: 'low',
@@ -2220,6 +2606,7 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     // an entity of the user's, not Cat's context: default-off, confirm each
     // time. First use goes through grant-on-confirm like any other entity
     // action — one tap allows it, still confirmed every time.
+    summary: 'Change your public profile: handle, name, bio, background, location or website.',
     category: 'entities',
     icon: Settings,
     riskLevel: 'medium',
@@ -2275,8 +2662,9 @@ export const ACTION_CATEGORIES: Record<
   { name: string; description: string; icon: LucideIcon }
 > = {
   entities: {
-    name: 'Entities',
-    description: 'Create and manage products, services, projects, causes, and events',
+    // The sidebar's own word for what a person owns here.
+    name: 'My things',
+    description: 'Create and manage your products, services, projects, causes and events',
     icon: Package,
   },
   communication: {
@@ -2286,7 +2674,9 @@ export const ACTION_CATEGORIES: Record<
   },
   payments: {
     name: 'Payments',
-    description: 'Send Bitcoin and fund projects',
+    // Most of this category is wallets and bookings; "Send Bitcoin" told a new
+    // account with two harmless defaults on that Cat could spend.
+    description: 'Wallets, bookings and payments',
     icon: Wallet,
   },
   organization: {
@@ -2295,8 +2685,8 @@ export const ACTION_CATEGORIES: Record<
     icon: Users,
   },
   context: {
-    name: 'Context',
-    description: 'Manage what your Cat knows about you',
+    name: 'Memory and notes',
+    description: 'What Cat remembers about you, your tasks and reminders',
     icon: FileText,
   },
 };
@@ -2308,10 +2698,18 @@ export const ACTION_CATEGORY_KEYS = Object.keys(ACTION_CATEGORIES) as [
 ];
 
 export const RISK_COLORS: Record<ActionRiskLevel, string> = {
-  low: 'text-green-600 bg-green-50',
-  medium: 'text-amber-600 bg-amber-50',
-  high: 'text-red-600 bg-red-50',
+  low: 'text-status-positive bg-status-positive-subtle',
+  medium: 'text-status-warning bg-status-warning-subtle',
+  high: 'text-status-negative bg-status-negative-subtle',
 };
+
+/**
+ * The actions that move a person's own Bitcoin out of their wallet. Settings
+ * keep the warning tone for these; every other high-risk action gets a plain
+ * note, because "something high-risk is on" said about Connect Wallet alarmed
+ * brand-new accounts for no reason.
+ */
+export const CAT_SPENDING_ACTION_IDS: readonly string[] = ['send_payment', 'fund_project'];
 
 export const RISK_ICONS: Record<ActionRiskLevel, LucideIcon> = {
   low: ShieldCheck,

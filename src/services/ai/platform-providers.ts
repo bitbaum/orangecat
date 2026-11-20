@@ -19,6 +19,7 @@
  * Created: 2026-06-10
  */
 
+import type { ContentPart } from '@bitbaum/ai-kit';
 import { usableChain, linkSeesImages, type Link, type VisionVerdict } from '@bitbaum/ai-kit';
 
 import {
@@ -28,6 +29,7 @@ import {
 } from '@/services/ai';
 import { servingChain } from '@/services/cat/provider-catalog';
 import { markLinkDown, pruneDownLinks } from '@/services/ai/link-health';
+import { cappedService } from '@/services/ai/vendor-spend-cap';
 
 import type { AiService } from './types';
 
@@ -104,7 +106,9 @@ export function buildPlatformProviders(message: string): PlatformProvider[] {
     const key = process.env[link.provider.keyEnv]?.trim() ?? '';
     return {
       providerId: link.provider.id,
-      aiService: serviceFor(link, key),
+      // The platform pays for this key: every call is counted against the
+      // vendor's daily cap first (vendor-spend-cap). Others pass unchanged.
+      aiService: cappedService(serviceFor(link, key), key),
       defaultModel: link.model,
       toolEndpoint: `${link.provider.baseUrl}/chat/completions`,
       toolKey: key,
@@ -146,6 +150,23 @@ export interface PlatformCompletion {
 }
 
 /** Every link in the chain failed. `failures` says how, in chain order. */
+/** Does any turn carry an image part? */
+export function carriesImages(
+  messages: ReadonlyArray<{ content: string | ContentPart[] }>
+): boolean {
+  return messages.some(
+    m => Array.isArray(m.content) && m.content.some(part => part.type === 'image_url')
+  );
+}
+
+/** A turn with a photo, and no model on the free tier that can see it. */
+export class NoModelSeesImages extends Error {
+  constructor() {
+    super('No model on the shared pool can see images');
+    this.name = 'NoModelSeesImages';
+  }
+}
+
 export class PlatformChainExhausted extends Error {
   constructor(
     public readonly failures: Array<{ provider: string; model: string; error: unknown }>
@@ -205,9 +226,11 @@ export async function completeOnPlatform(
   message: string,
   request: {
     systemPrompt?: string | null;
-    messages: Array<{ role: 'user' | 'assistant' | 'system'; content: string }>;
+    messages: Array<{ role: 'user' | 'assistant' | 'system'; content: string | ContentPart[] }>;
     temperature: number;
     maxTokens?: number;
+    /** The cap for one link, when a vendor needs its own (Groq's per-minute budget). */
+    maxTokensFor?: (providerId: string) => number | undefined;
   },
   /** The chain to walk. Defaults to the real one; injectable so the walk can be tested. */
   chain: PlatformProvider[] = buildPlatformProviders(message)
@@ -216,15 +239,38 @@ export async function completeOnPlatform(
     ? [{ role: 'system' as const, content: request.systemPrompt }, ...request.messages]
     : request.messages;
 
+  // A turn carrying a photo skips the links declared blind, as the Cat's own
+  // chat does (cat/provider-resolver.ts): a model that cannot see answers the
+  // words around a picture fluently, about nothing. Bots on the free tier
+  // went to a blind link first until 2026-11-15.
+  const walk = carriesImages(request.messages) ? chain.filter(p => p.seesImages !== 'no') : chain;
+  if (walk.length === 0 && chain.length > 0) {
+    throw new NoModelSeesImages();
+  }
+
   const failures: Array<{ provider: string; model: string; error: unknown }> = [];
-  for (const provider of chain) {
+  for (const provider of walk) {
     try {
       const result = await provider.aiService.chatCompletion({
         model: provider.defaultModel,
         messages,
         temperature: request.temperature,
-        maxTokens: request.maxTokens,
+        maxTokens: request.maxTokensFor
+          ? request.maxTokensFor(provider.providerId)
+          : request.maxTokens,
       });
+      // An empty answer is not an answer: a reasoning model that spent its
+      // budget thinking returns a 200 with no text (seen on the live site,
+      // 2026-10-31, as a companion that "answered with nothing"). The next
+      // link gets the turn; the link is not marked down, it is not an outage.
+      if (!result.content?.trim()) {
+        failures.push({
+          provider: provider.providerId,
+          model: provider.defaultModel,
+          error: new Error('empty completion'),
+        });
+        continue;
+      }
       return { result, provider };
     } catch (error) {
       if (!isRequestTooLarge(error)) {

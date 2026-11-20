@@ -12,6 +12,8 @@ export const API_ROUTES = {
   MCP: '/api/mcp',
   CAT: {
     CHAT: '/api/cat/chat',
+    /** One answer for a visitor with no account (the home page's door). */
+    FIRST_ANSWER: '/api/cat/first-answer',
     PREPARE: '/api/cat/prepare',
     LOCAL_COMPLETE: '/api/cat/local-complete',
     TRANSCRIBE: '/api/cat/transcribe',
@@ -26,6 +28,7 @@ export const API_ROUTES = {
     CREDITS: '/api/cat/credits',
     CREDITS_TOPUP: '/api/cat/credits/topup',
     MEMORIES: '/api/cat/memories',
+    OFFERINGS: '/api/cat/offerings',
     MEMORIES_IMPORT: '/api/cat/memories/import',
     INTERESTS: '/api/cat/interests',
     DIAGNOSE: '/api/cat/diagnose',
@@ -49,6 +52,8 @@ export const API_ROUTES = {
   PEOPLE: '/api/people',
   // Public feedback + Ask Cat (no auth required)
   FEEDBACK: '/api/feedback',
+  /** Is this pay-link name free to claim? `?name=` */
+  PAY_NAME: '/api/pay/name',
   NEWSLETTER_SUBSCRIBE: '/api/newsletter/subscribe',
   INTEGRATION_KEYS: {
     BASE: '/api/integration-keys',
@@ -74,6 +79,8 @@ export const API_ROUTES = {
     CONVERSATION: (id: string) => `/api/messages/${id}`,
     CONVERSATION_READ: (id: string) => `/api/messages/${id}/read`,
     CONVERSATION_SUMMARY: (id: string) => `/api/messages/${id}/summary`,
+    /** GET ?q=: the messages of a conversation that hold these words. */
+    CONVERSATION_SEARCH: (id: string) => `/api/messages/${id}/search`,
     EDIT: (id: string) => `/api/messages/edit/${encodeURIComponent(id)}`,
     OPEN: '/api/messages/open',
     SELF: '/api/messages/self',
@@ -81,6 +88,27 @@ export const API_ROUTES = {
     BULK_CONVERSATIONS: '/api/messages/bulk-conversations',
     BULK_DELETE: '/api/messages/bulk-delete',
     UNREAD_COUNT: '/api/messages/unread-count',
+    /** PUT: put the caller's emoji on a message, or take it off. */
+    REACTIONS: '/api/messages/reactions',
+    /** POST: start an upload. GET: how much the caller has stored. */
+    ATTACHMENTS: '/api/messages/attachments',
+    /** GET: redirects a participant to a short-lived link to the file. */
+    ATTACHMENT: (id: string) => `/api/messages/attachments/${encodeURIComponent(id)}`,
+    /** POST {conversationIds}: the caller's device received these conversations. */
+    DELIVERED: '/api/messages/delivered',
+    /** PATCH {pinned?, muted?}: the caller's own settings for a conversation. */
+    SETTINGS: (id: string) => `/api/messages/${encodeURIComponent(id)}/settings`,
+    /** POST {messageId, conversationIds}: forward a copy to these conversations. */
+    FORWARD: '/api/messages/forward',
+    /** POST {messageId}: delete a message for the caller only. */
+    HIDE: '/api/messages/hide',
+    /** GET: who received and read the caller's message, and when. */
+    RECEIPTS: (id: string) => `/api/messages/receipts/${encodeURIComponent(id)}`,
+    /** GET: what a message said before each edit. */
+    EDITS: (id: string) => `/api/messages/edits/${encodeURIComponent(id)}`,
+    /** POST: the words of a voice message, made once and kept. */
+    ATTACHMENT_TRANSCRIPT: (id: string) =>
+      `/api/messages/attachments/${encodeURIComponent(id)}/transcript`,
   },
   WALLETS: {
     BASE: ENTITY_REGISTRY['wallet'].apiEndpoint,
@@ -144,6 +172,32 @@ export const API_ROUTES = {
     FOLLOW_STATUS: (id: string) => `/api/social/follow-status/${id}`,
     FOLLOWERS: (id: string) => `/api/social/followers/${id}`,
   },
+  /** The person's own calendar (services/planner). */
+  CALENDAR: {
+    BASE: '/api/calendar',
+    BY_ID: (id: string) => `/api/calendar/${id}`,
+    /** Other calendars linked by their iCal address: GET list, POST link. */
+    LINKED: '/api/calendar/linked',
+    LINKED_BY_ID: (id: string) => `/api/calendar/linked/${id}`,
+    /** The person's own calendar as a link: GET, POST make anew, DELETE stop. */
+    SHARE: '/api/calendar/share',
+    /** The feed a calendar app subscribes to (no sign-in; the secret is the key). */
+    FEED: (token: string) => `/api/calendar/feed/${token}.ics`,
+  },
+  /** The person's own to-do list, as the planner pages use it (services/planner). */
+  PLANNER_TASKS: {
+    BASE: '/api/planner/tasks',
+    BY_ID: (id: string) => `/api/planner/tasks/${id}`,
+    DONE: (id: string) => `/api/planner/tasks/${id}/done`,
+    /** Hand one of your own tasks to one of your own bots. */
+    DELEGATE: (id: string) => `/api/planner/tasks/${id}/delegate`,
+    /** One of your own task files, as a short-lived signed URL. */
+    FILE: (path: string) => `/api/planner/tasks/files?path=${encodeURIComponent(path)}`,
+    /** GET: free times for it; POST { start, zone }: put it in the calendar. */
+    WHEN: (id: string) => `/api/planner/tasks/${id}/when`,
+  },
+  /** To-dos that prepare for a calendar entry, suggested, not saved. */
+  PLANNER_PREPARE: '/api/planner/prepare',
   TASKS: {
     BASE: '/api/tasks',
     BY_ID: (id: string) => `/api/tasks/${id}`,
@@ -167,6 +221,7 @@ export const API_ROUTES = {
       TOPICS: '/api/ai/writing/topics',
       DRAFT: '/api/ai/writing/draft',
       REVISE: '/api/ai/writing/revise',
+      COMPOSE: '/api/ai/writing/compose',
     },
   },
   AUTH: {
@@ -198,6 +253,7 @@ export const API_ROUTES = {
   },
   USER: {
     API_KEYS: '/api/user/api-keys',
+    API_KEYS_ELSEWHERE: '/api/user/api-keys/elsewhere',
     AVAILABLE_MODELS: '/api/user/available-models',
     STATS: '/api/users/me/stats',
   },
@@ -207,6 +263,8 @@ export const API_ROUTES = {
     RECEIVE_INFO: '/api/payments/receive-info',
     RECIPIENT_CONFIRMATIONS: '/api/payments/recipient-confirmations',
     CAN_RECEIVE: '/api/payments/can-receive',
+    /** A fixed-price purchase without an account: the invoice and its order. */
+    PUBLIC_PURCHASE: '/api/v1/payments/public/purchase',
   },
   TIPS: {
     RECEIVE_INFO: '/api/tips/receive-info',
@@ -223,6 +281,12 @@ export const API_ROUTES = {
     GITHUB_CONNECT: '/api/integrations/github/connect',
     /** Where GitHub returns the person (the GitHub App's callback URL). */
     GITHUB_CALLBACK: '/api/integrations/github/callback',
+    /** DELETE disconnects the Google account. */
+    GOOGLE: '/api/integrations/google',
+    /** GET (full-page) starts Google's consent for mail and calendar, read-only. */
+    GOOGLE_CONNECT: '/api/integrations/google/connect',
+    /** Where Google returns the person (the OAuth client's redirect URI). */
+    GOOGLE_CALLBACK: '/api/integrations/google/callback',
   },
   LNURLP: {
     CALLBACK: (username: string) => `/api/lnurlp/${encodeURIComponent(username)}/callback`,
@@ -298,6 +362,18 @@ export const API_ROUTES = {
   JOBS: '/api/jobs',
   ACCOUNT_EXPORT: '/api/account/export',
   DELETE_USER: '/api/delete-user',
+  /** The identities one person holds (ADR-0014): list, create, switch, delete. */
+  IDENTITIES: {
+    BASE: '/api/identities',
+    SWITCH: '/api/identities/switch',
+    BY_ID: (id: string) => `/api/identities/${id}`,
+    /** Offer (POST) or withdraw (DELETE) a hand-over of one identity. */
+    HANDOVER: (id: string) => `/api/identities/${id}/handover`,
+    /** Accept a hand-over link. No session needed: the link is the credential. */
+    HANDOVER_ACCEPT: '/api/identities/handover/accept',
+    /** GET: the caller's Workshop, if they have one. POST: open it (made the first time). */
+    WORKSHOP: '/api/identities/workshop',
+  },
   WAITLIST: '/api/waitlist',
   AI_ASSISTANTS: {
     BASE: ENTITY_REGISTRY['ai_assistant'].apiEndpoint,
@@ -310,12 +386,46 @@ export const API_ROUTES = {
       `${ENTITY_REGISTRY['ai_assistant'].apiEndpoint}/${assistantId}/conversations/${conversationId}/messages`,
     CLONE: (id: string) => `${ENTITY_REGISTRY['ai_assistant'].apiEndpoint}/${id}/clone`,
     MEMORIES: (id: string) => `${ENTITY_REGISTRY['ai_assistant'].apiEndpoint}/${id}/memories`,
+    /** The bot's routine: when it writes first, and what it is asked. */
+    ROUTINE: (id: string) => `${ENTITY_REGISTRY['ai_assistant'].apiEndpoint}/${id}/routine`,
+    HANDS: (id: string) => `${ENTITY_REGISTRY['ai_assistant'].apiEndpoint}/${id}/hands`,
+    /** The bot's picture by itself: a disc, an upload or one made from words. */
+    PICTURE: (id: string) => `${ENTITY_REGISTRY['ai_assistant'].apiEndpoint}/${id}/picture`,
+    /** The photos, files and links from the caller's chats with this bot. */
+    LIBRARY: (id: string) => `${ENTITY_REGISTRY['ai_assistant'].apiEndpoint}/${id}/library`,
+    /** The caller's own rules for their bots, and their time zone. */
+    RULES: `${ENTITY_REGISTRY['ai_assistant'].apiEndpoint}/rules`,
+    /** The models this person can choose for a bot's chat (their own key's list). */
+    MODELS: `${ENTITY_REGISTRY['ai_assistant'].apiEndpoint}/models`,
+    /** The talk home (companions, group chats, fleet bots in one list) and a companion made in a minute. */
+    TALK: `${ENTITY_REGISTRY['ai_assistant'].apiEndpoint}/talk`,
+    /** Group chats between the person and two to six companions. */
+    ROOMS: `${ENTITY_REGISTRY['ai_assistant'].apiEndpoint}/rooms`,
+    ROOM: (roomId: string) => `${ENTITY_REGISTRY['ai_assistant'].apiEndpoint}/rooms/${roomId}`,
+    ROOM_MESSAGES: (roomId: string) =>
+      `${ENTITY_REGISTRY['ai_assistant'].apiEndpoint}/rooms/${roomId}/messages`,
+    ROOM_TURN: (roomId: string) =>
+      `${ENTITY_REGISTRY['ai_assistant'].apiEndpoint}/rooms/${roomId}/turn`,
+    ROOM_MEMBERS: (roomId: string) =>
+      `${ENTITY_REGISTRY['ai_assistant'].apiEndpoint}/rooms/${roomId}/members`,
+    ROOM_MEMBER: (roomId: string, memberId: string) =>
+      `${ENTITY_REGISTRY['ai_assistant'].apiEndpoint}/rooms/${roomId}/members/${memberId}`,
+    /** The fleet's own bots that can sit in a room, and a line from one of them. */
+    FLEET: `${ENTITY_REGISTRY['ai_assistant'].apiEndpoint}/fleet`,
+    FLEET_MARK: (slug: string) =>
+      `${ENTITY_REGISTRY['ai_assistant'].apiEndpoint}/fleet/${slug}/mark`,
+    FLEET_ASK: (slug: string) =>
+      `${ENTITY_REGISTRY['ai_assistant'].apiEndpoint}/fleet/${encodeURIComponent(slug)}/ask`,
   },
   TRANSACTIONS: '/api/transactions',
   BOOKINGS: {
     BASE: '/api/bookings',
     BY_ID: (id: string) => `/api/bookings/${id}`,
     RECEIVE_INFO: (id: string) => `/api/bookings/${id}/receive-info`,
+    /** The customer pays a booking the provider accepted. */
+    PAY: (id: string) => `/api/bookings/${id}/pay`,
+    /** The start times a service can really be booked at on one day. */
+    SLOTS: '/api/bookings/slots',
   },
   /** The signed-in person's rule for where money paid to them lands. */
   MONEY_ROUTES: '/api/money-routes',

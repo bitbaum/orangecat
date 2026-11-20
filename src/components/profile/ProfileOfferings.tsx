@@ -18,7 +18,8 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Sparkles, Plus, MinusCircle, Globe, MessageCircle } from 'lucide-react';
+import { Sparkles, Plus, MinusCircle, MessageCircle } from 'lucide-react';
+import Button from '@/components/ui/Button';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
 import { ROUTES } from '@/config/routes';
 import {
@@ -38,7 +39,7 @@ function askCatHref(question: string): string {
 
 const DISCOVER_QUESTION =
   "Help me work out what I can offer. Ask me what I'm good at, what I own that could earn, " +
-  'and what other people come to me for — then put it on my profile.';
+  'and what other people come to me for — then help me review my offerings.';
 
 // The Cat can remove entries as well as add them (removeFromEconomicProfile),
 // which is the only way to take something off this card. Say so, because a
@@ -71,7 +72,7 @@ function MoreToggle({
       type="button"
       onClick={onToggle}
       aria-expanded={expanded}
-      className="inline-flex min-h-7 items-center rounded-full px-2.5 py-0.5 text-xs font-medium text-fg-secondary underline-offset-2 hover:text-fg-primary hover:underline"
+      className="inline-flex min-h-7 items-center rounded-full px-2.5 py-0.5 text-xs font-medium text-fg-secondary pointer-coarse:min-h-11 underline-offset-2 hover:text-fg-primary hover:underline"
     >
       {expanded ? 'Show less' : `+${hidden} more`}
     </button>
@@ -118,10 +119,13 @@ export default function ProfileOfferings({ economicProfile, isOwnProfile }: Prof
           <Sparkles className="h-4 w-4 text-fg-secondary" />
           <h2 className="text-sm font-semibold text-fg-primary">What I can offer</h2>
         </div>
-        <p className="mb-3 text-xs text-fg-secondary">
+        <p className="mb-3 text-sm text-fg-secondary">
           Nothing here yet. This is the part of your profile a potential client actually reads.
         </p>
-        <AskCatLink label="Ask Cat to help me figure this out" question={DISCOVER_QUESTION} />
+        <Button href={askCatHref(DISCOVER_QUESTION)} variant="primary" className="min-h-11">
+          <MessageCircle className="mr-2 h-4 w-4" />
+          Ask Cat to help me figure this out
+        </Button>
       </div>
     );
   }
@@ -240,16 +244,11 @@ export default function ProfileOfferings({ economicProfile, isOwnProfile }: Prof
 
       {isOwnProfile && (
         <div className="mt-4 flex flex-col gap-2 border-t border-subtle pt-3 sm:flex-row sm:items-center sm:justify-between">
-          {/* "Only you see these create shortcuts" was true of the +buttons and
-              easy to read as though it covered the entries themselves. It does
-              not: everything above is on the public profile. Say which is which. */}
-          <p className="flex items-start gap-1.5 text-xs text-fg-tertiary">
-            <Globe className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
-            <span>
-              Visible to everyone.
-              {skills.length > 0 && ' The + shortcuts are yours alone — tap one to list it.'}
-            </span>
-          </p>
+          {skills.length > 0 && (
+            <p className="mb-0 text-xs text-fg-tertiary">
+              Only you see the + shortcuts. Use one to create a listing.
+            </p>
+          )}
           <AskCatLink label="Ask Cat to fix or add to this" question={CORRECT_QUESTION} />
         </div>
       )}

@@ -30,7 +30,13 @@ import ConnectedAppsCard from '@/components/settings/ConnectedAppsCard';
 
 export default function IntegrationsPage() {
   const { user, isLoading: authLoading } = useRequireAuth();
-  const { personalActor, groupActors } = useMessagingActors();
+  const {
+    personalActor,
+    groupActors,
+    isLoading: actorsLoading,
+    error: actorsError,
+    retry: retryActors,
+  } = useMessagingActors();
 
   if (authLoading) {
     return <Loading fullScreen message="Loading integrations..." />;
@@ -69,6 +75,21 @@ export default function IntegrationsPage() {
 
   return (
     <div className="space-y-10">
+      {actorsLoading && (
+        <p role="status" className="text-sm text-fg-secondary">
+          Loading integration identities…
+        </p>
+      )}
+      {actorsError && (
+        <div className="space-y-3 rounded-lg border border-default p-4">
+          <p role="alert" className="text-sm text-status-negative">
+            Could not load who your integrations act as.
+          </p>
+          <Button variant="outline" onClick={retryActors}>
+            Retry loading identities
+          </Button>
+        </div>
+      )}
       <div>
         <p className="text-sm text-fg-secondary">
           See which apps can act as you, let external services authenticate to OrangeCat, and
@@ -132,10 +153,17 @@ export default function IntegrationsPage() {
           Webhook endpoints
         </h2>
         <p className="mb-4 text-sm text-fg-secondary">
-          Receive signed POST events when entities the bound actor owns are created. Verify
-          deliveries with{' '}
-          <code className="rounded bg-surface-raised px-1 text-xs">verifyWebhookSignature</code>{' '}
-          from <code className="rounded bg-surface-raised px-1 text-xs">@orangecat/sdk</code>.
+          Receive signed POST events when entities the bound actor owns are created. Each delivery
+          carries an{' '}
+          <code className="rounded bg-surface-raised px-1 text-xs">X-OrangeCat-Signature</code>{' '}
+          header,{' '}
+          <code className="rounded bg-surface-raised px-1 text-xs">
+            t=&lt;unix seconds&gt;,v1=&lt;hex&gt;
+          </code>
+          : an HMAC-SHA-256 of{' '}
+          <code className="rounded bg-surface-raised px-1 text-xs">{'${t}.${raw body}'}</code> with
+          the endpoint&apos;s secret. Compare in constant time and refuse deliveries more than five
+          minutes old.
         </p>
         <WebhookEndpointsCard actors={actors} defaultActorId={defaultActorId} />
       </div>

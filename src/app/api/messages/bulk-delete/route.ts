@@ -1,3 +1,4 @@
+import { forgetDeletedMessages } from '@/features/messaging/server/deleted';
 import { withAuth, type AuthenticatedRequest } from '@/lib/api/withAuth';
 import {
   apiSuccess,
@@ -10,6 +11,8 @@ import { rateLimitWriteAsync, retryAfterSeconds } from '@/lib/rate-limit';
 import { logger } from '@/utils/logger';
 import { z } from 'zod';
 import { DATABASE_TABLES } from '@/config/database-tables';
+import { markAttachmentsRemoved } from '@/features/messaging/server/attachments';
+import { createAdminClient } from '@/lib/supabase/admin';
 
 const bulkDeleteSchema = z.object({
   conversationId: z.string().min(1),
@@ -56,11 +59,14 @@ export const POST = withAuth(async (req: AuthenticatedRequest) => {
     // PURE RLS: relies on 'Message senders can update their messages' policy
     const { error: updErr, data } = await supabase
       .from(DATABASE_TABLES.MESSAGES)
-      .update({ is_deleted: true })
+      // Deleted for everyone: its words go too, so nothing of it is left to
+      // read in the database. The thread keeps its place ("This message was
+      // deleted").
+      .update({ is_deleted: true, content: '' })
       .in('id', ids)
       .eq('conversation_id', conversationId)
       .eq('sender_id', user.id)
-      .select('id');
+      .select('id, created_at');
 
     if (updErr) {
       logger.error(
@@ -70,6 +76,17 @@ export const POST = withAuth(async (req: AuthenticatedRequest) => {
       );
       return handleApiError(updErr);
     }
+
+    // The files of a deleted message are no longer anybody's to read; the
+    // daily cleanup takes them out of storage.
+    const admin = createAdminClient();
+    const deletedIds = (data ?? []).map(row => row.id as string);
+    await markAttachmentsRemoved(admin, deletedIds);
+    await forgetDeletedMessages(
+      admin,
+      conversationId,
+      (data ?? []) as Array<{ id: string; created_at: string }>
+    );
 
     return apiSuccess({ deleted: data?.length || 0 });
   } catch (error) {

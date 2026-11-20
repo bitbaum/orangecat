@@ -63,3 +63,44 @@ describe('ContextSwitcher — collapsed mode', () => {
     expect(screen.getByText('Personal')).toBeInTheDocument();
   });
 });
+
+describe('ContextSwitcher — expanded mode', () => {
+  it('links the avatar + name to your own public profile', () => {
+    render(<ContextSwitcher profile={profile} isExpanded={true} />);
+    const link = screen.getByRole('link', { name: /view your profile/i });
+    expect(link).toHaveAttribute('href', '/profiles/mao');
+    expect(link).toContainElement(screen.getByAltText('Mao'));
+  });
+
+  it('keeps the context switcher on the chevron, with a View my profile entry', () => {
+    render(<ContextSwitcher profile={profile} isExpanded={true} />);
+    fireEvent.click(screen.getByRole('button', { name: /switch context/i }));
+    expect(screen.getByText('Personal')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /view my profile/i })).toHaveAttribute(
+      'href',
+      '/profiles/mao'
+    );
+  });
+});
+
+describe('ContextSwitcher — expanded mode, keyboard', () => {
+  it('has a 44px trigger that names the menu it opens', () => {
+    render(<ContextSwitcher profile={profile} isExpanded />);
+    const trigger = screen.getByRole('button', { name: 'Switch context' });
+    expect(trigger.className).toContain('min-h-11');
+    fireEvent.click(trigger);
+    expect(
+      document.getElementById(trigger.getAttribute('aria-controls') ?? '')
+    ).toBeInTheDocument();
+  });
+
+  it('closes on Escape and gives focus back to the trigger', () => {
+    render(<ContextSwitcher profile={profile} isExpanded />);
+    const trigger = screen.getByRole('button', { name: 'Switch context' });
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(document.activeElement).toBe(trigger);
+  });
+});

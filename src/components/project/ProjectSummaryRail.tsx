@@ -56,9 +56,16 @@ interface Props {
    *  "amount raised" — NOT the cached on-chain balance, which is Lightning-blind. */
   settledRaisedBtc?: number;
   isOwner?: boolean;
+  /** False when the owner has no wallet a payment can reach (sellerReceive null). */
+  payable?: boolean;
 }
 
-export default function ProjectSummaryRail({ project, settledRaisedBtc = 0, isOwner }: Props) {
+export default function ProjectSummaryRail({
+  project,
+  settledRaisedBtc = 0,
+  isOwner,
+  payable = true,
+}: Props) {
   const { formatAmountBtc } = useDisplayCurrency();
   const goalCurrency = project.goal_currency || project.currency || PLATFORM_DEFAULT_CURRENCY;
   const targetCompletion = formatTargetCompletion(project.target_completion);
@@ -128,16 +135,28 @@ export default function ProjectSummaryRail({ project, settledRaisedBtc = 0, isOw
     }
   }, [project.id, project.bitcoin_address]);
 
+  const showRaised = Boolean(project.goal_amount) || amountRaised !== 0;
+
   return (
     <aside className="sticky top-20 rounded-lg border bg-surface-base dark:border-default p-6 space-y-4">
       <div>
         {/* No rate → quote the Bitcoin that actually arrived rather than claim
             "CHF 0 raised", which would be a false statement about the project. */}
-        <div className="text-2xl font-bold">
-          {amountRaised === null
-            ? formatCurrency(settledRaisedBtc, 'BTC')
-            : formatCurrency(amountRaised, goalCurrency)}
-        </div>
+        {/* With no goal and nothing raised yet, a lone "CHF 0.00" over an
+            empty bar says nothing (QA 2026-11-10, Heidi at 390px). */}
+        {showRaised ? (
+          <div className="text-2xl font-bold">
+            {amountRaised === null
+              ? formatCurrency(settledRaisedBtc, 'BTC')
+              : formatCurrency(amountRaised, goalCurrency)}
+          </div>
+        ) : (
+          // "Be the first" invites an action the page cannot take while the
+          // project has no wallet to pay into.
+          <div className="text-sm text-fg-secondary">
+            {payable ? 'No contributions yet — be the first.' : 'Not open for funding yet.'}
+          </div>
+        )}
         {project.goal_amount && amountRaised !== null && (
           <div className="text-sm text-fg-secondary">
             of {formatCurrency(project.goal_amount, goalCurrency)} goal
@@ -147,7 +166,7 @@ export default function ProjectSummaryRail({ project, settledRaisedBtc = 0, isOw
           <div className="mt-3 p-3 bg-bitcoinOrange/5 rounded-lg border border-bitcoinOrange/20">
             <div className="flex items-center gap-2 mb-1">
               <Bitcoin className="w-4 h-4 text-bitcoinOrange" />
-              <span className="text-xs font-medium text-bitcoinOrange uppercase tracking-wide">
+              <span className="text-xs font-medium text-bitcoin-text uppercase tracking-wide">
                 Bitcoin Balance
               </span>
             </div>
@@ -175,9 +194,11 @@ export default function ProjectSummaryRail({ project, settledRaisedBtc = 0, isOw
           </div>
         )}
       </div>
-      <div className="w-full bg-surface-raised rounded-full h-3">
-        <div className="bg-fg-primary h-3 rounded-full" style={{ width: `${progress}%` }} />
-      </div>
+      {project.goal_amount ? (
+        <div className="w-full bg-surface-raised rounded-full h-3">
+          <div className="bg-fg-primary h-3 rounded-full" style={{ width: `${progress}%` }} />
+        </div>
+      ) : null}
 
       {/* When the creator says it will be done. The project form has collected
           this since the entity existed and no surface showed it, so backers

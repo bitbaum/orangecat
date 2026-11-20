@@ -1,3 +1,4 @@
+import { recordCatCompletionSuccess, recordCatCompletionFailure } from './completion-health';
 /**
  * Cat Chat Orchestrator
  *
@@ -12,17 +13,20 @@
  */
 
 import { z } from 'zod';
+import { classifyAnswerPrefix } from '@bitbaum/ai-kit';
 import { logger } from '@/utils/logger';
+import { getAIProvider } from '@/data/aiProviders';
 import { apiSuccess } from '@/lib/api/standardResponse';
 import type { AuthenticatedRequest } from '@/lib/api/withAuth';
 import { applyRateLimitHeaders, type RateLimitResult } from '@/lib/rate-limit';
 import { prepareCatChat } from '@/services/cat/chat-prepare';
 import { enforceGrounding } from '@/services/cat/grounding';
-import { parseActionsFromResponse } from '@/services/cat/response-parser';
+import { parseActionsFromResponse, stripLeakedToolCall } from '@/services/cat/response-parser';
 import { saveMessages } from '@/services/cat/conversation-history';
 import { buildFailedTurnMessages } from '@/services/cat/failed-turn';
 import { alertCatChatFailure } from '@/services/cat/failure-alert';
 import { resolveProvider, type FallbackProvider } from '@/services/cat/provider-resolver';
+import { afterModel, beforeModel, type BeforeModel } from '@/services/turn/in-code';
 import { actionsViaForModel, observedToolVerdict } from '@/services/cat/tool-capability';
 import { meterCreditUsage } from '@/services/cat/credit-metering';
 import { getAdminClient } from '@/lib/supabase/admin';
@@ -39,7 +43,7 @@ import { getUserActorId } from '@/domain/actors';
 import { AI_MESSAGE_MAX_CHARS } from '@/lib/validation/ai';
 import { PAGE_EXCERPT_MAX_CHARS } from '@/config/cat-page-context';
 import { markLinkDown } from '@/services/ai/link-health';
-import { isGroqDailyPoolSpent } from '@/services/ai/groq-capacity';
+import { getGroqDailyPoolReturnsAt, isGroqDailyPoolSpent } from '@/services/ai/groq-capacity';
 import { EmptyCompletion, hasUsableContent } from '@/services/cat/empty-completion';
 import { promptFitsGroqOnDemand, GROQ_CHAT_MAX_TOKENS } from '@/services/ai/groq';
 import { getGroqTpmLimit, recordOpenRouterRateLimit } from '@/services/ai/groq-capacity';
@@ -62,6 +66,8 @@ export const catChatBodySchema = z.object({
    * awareness. See RuntimeContext in document-context-types.ts.
    */
   preferredCurrency: z.string().max(8).optional(),
+  /** The browser's IANA zone, for a time said with no zone ("Monday at 9"). */
+  timeZone: z.string().max(64).optional(),
   locale: z.string().max(20).optional(),
   lastVisitedPath: z.string().max(200).optional(),
   /** The page the user is on right now (global Cat overlay), + its entity if any. */
@@ -198,6 +204,7 @@ export function isAiRateLimitError(error: unknown): boolean {
  * Only the link is recorded. Never the message, never the answer.
  */
 function logServed(provider: string, model: string): void {
+  recordCatCompletionSuccess();
   logger.info('Cat chat: model call served', { link: `${provider}/${model}` }, 'cat/chat', {
     always: true,
   });
@@ -231,6 +238,14 @@ interface CatTurn {
   baseMessages: ToolAugmentedMessage[];
   /** Puts the turn's draft photo, if any, on a prefill proposal. */
   withDraftPhoto: (proposal: PrefillProposal) => PrefillProposal;
+  /**
+   * What was already done in code this turn, as the sentence to say when no
+   * model answers: the entry is in the calendar either way, and the person
+   * must not be told only that the Cat could not reach a model.
+   */
+  doneInCode: string | null;
+  /** What was done in code before the model (services/turn/in-code.ts). */
+  inCode: BeforeModel | null;
 }
 
 /**
@@ -367,6 +382,7 @@ async function prepareTurn(
     currentPath: body.currentPath,
     currentEntity: body.currentEntity,
     pageExcerpt: body.pageExcerpt,
+    timeZone: body.timeZone,
     actionsVia,
     tokenBudget: promptTokenBudget(resolved),
     wholePromptIfItCannotFit: hasLinkWithoutGroqCap(resolved),
@@ -390,7 +406,25 @@ async function prepareTurn(
     );
   }
 
-  const baseMessages: ToolAugmentedMessage[] = prepared.messages;
+  // What the turn does in code before any model, the same for every bot
+  // (services/turn/in-code.ts): a calendar write, "email me this", a sum, the
+  // bitcoin price, a plain read of the calendar, list or mail.
+  const before = await beforeModel(supabase, {
+    userId: user.id,
+    message,
+    history: prepared.messages,
+    zone: body.timeZone,
+  });
+  if (before) {
+    prepared.grounding.evidence.push(...before.evidence);
+  }
+  const baseMessages: ToolAugmentedMessage[] = before
+    ? [
+        ...prepared.messages.slice(0, -1),
+        { role: 'system', content: before.block },
+        ...prepared.messages.slice(-1),
+      ]
+    : prepared.messages;
 
   // The photo a draft listing should carry: this turn's, else the latest one
   // in the recent thread ("sell this" → "make it a digital download" is two
@@ -419,6 +453,8 @@ async function prepareTurn(
     conversationId: prepared.conversationId,
     baseMessages,
     withDraftPhoto,
+    doneInCode: before?.fallback ?? null,
+    inCode: before,
   };
 }
 
@@ -453,15 +489,40 @@ interface StreamState {
    * been sent to the user yet.
    */
   streamStarted: boolean;
+  /** The answer done in code was given; a model still working is ignored. */
+  cutOff?: boolean;
 }
+
+/**
+ * How long a turn whose answer is already done in code (a sum, the bitcoin
+ * price, a calendar write or read) waits for a model's first word before it
+ * gives that answer itself. Live, 2026-11-15: "what's the bitcoin price" sat
+ * 45s on a slow free model with the price already read, and the browser gave
+ * up at 60s with "Response timed out".
+ */
+const IN_CODE_FIRST_WORD_MS = 15_000;
+
+/** A model link that was still working when the turn was answered in code. */
+class TurnAnsweredInCode extends Error {}
+
+/** The tool step's deadline on a person's own key (the platform's is 25s). */
+const OWN_KEY_TOOL_PHASE_MS = 45_000;
+
+/** How often a working turn tells the browser it is still alive. */
+const ALIVE_EVERY_MS = 15_000;
 
 /** One SSE writer per stream; each call enqueues exactly what it did inline before. */
 interface SseOut {
   controller: ReadableStreamDefaultController;
   encoder: TextEncoder;
+  /** Set once the turn is answered and closed: a late model writes nothing. */
+  muted?: boolean;
 }
 
 function sendData(out: SseOut, payload: unknown): void {
+  if (out.muted) {
+    return;
+  }
   out.controller.enqueue(out.encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
 }
 
@@ -499,22 +560,54 @@ async function runStreamingTurn(turn: CatTurn, out: SseOut): Promise<void> {
     usage: undefined,
     streamStarted: false,
   };
+  const streamedToolCalls: ToolCallEvent[] = [];
+  // While a slow model thinks, the browser hears nothing and gives up after a
+  // minute of silence (useCatTransport). A small frame every 15s says the
+  // turn is alive; the browser ignores it beyond resetting its clock.
+  const alive = setInterval(() => sendData(out, { alive: true }), ALIVE_EVERY_MS);
   try {
     sendData(out, { model: modelToUse, provider });
 
-    // Everything Cat read from the web this turn, as evidence blocks
-    // labelled with the citation handle that licenses each one. Fed to
-    // the grounding check below so a figure Cat correctly quoted from a
-    // page is recognised as quoted rather than flagged as invented.
+    // Everything Cat actually read this turn: web citations AND completed
+    // tool results. A live-data lookup must ground the answer just as a page
+    // does, or the repair can erase a correct answer as "Not in your data."
     const webEvidence: string[] = [];
-    const streamedToolCalls: ToolCallEvent[] = [];
-    const messages = await runStreamingToolPhase(turn, out, streamedToolCalls, webEvidence);
-
-    await walkStreamingChain(turn, out, state, messages, webEvidence);
+    const work = (async () => {
+      const messages = await runStreamingToolPhase(turn, out, streamedToolCalls, webEvidence);
+      await walkStreamingChain(turn, out, state, messages, webEvidence);
+    })();
+    const inCode = turn.doneInCode;
+    const slow = inCode
+      ? await Promise.race([
+          work.then(() => false),
+          new Promise<boolean>(resolve =>
+            setTimeout(() => resolve(!state.streamStarted), IN_CODE_FIRST_WORD_MS)
+          ),
+        ])
+      : false;
+    if (slow && inCode && !state.streamStarted) {
+      // The answer is in hand; a model that has not said a word in 15s does
+      // not hold it back. It is left to finish into nothing.
+      state.cutOff = true;
+      work.catch(() => undefined);
+      logger.warn(
+        'Cat chat: no first word in time, answered in code',
+        { provider: state.activeProvider, model: state.activeModel },
+        'cat/chat'
+      );
+      state.fullContent = inCode;
+      sendData(out, { content: inCode });
+      await emitDone(turn, out, state, webEvidence);
+      out.muted = true;
+    } else {
+      await work;
+    }
     await settleStreamedTurn(turn, state, streamedToolCalls);
   } catch (err) {
-    await failStreamedTurn(turn, out, state, err);
+    await failStreamedTurn(turn, out, state, err, streamedToolCalls);
   } finally {
+    clearInterval(alive);
+    out.muted = true;
     out.controller.close();
   }
 }
@@ -526,7 +619,7 @@ async function runStreamingTurn(turn: CatTurn, out: SseOut): Promise<void> {
  * emit a second event type carrying the structured draft so the UI can render
  * a PrefilledFormCard instead of narrating field values as prose.
  */
-function runStreamingToolPhase(
+async function runStreamingToolPhase(
   turn: CatTurn,
   out: SseOut,
   streamedToolCalls: ToolCallEvent[],
@@ -534,7 +627,7 @@ function runStreamingToolPhase(
 ): Promise<ToolAugmentedMessage[]> {
   const { user, supabase } = turn.request;
   const { provider, modelToUse, toolEndpoint, toolKey, fallbacks } = turn.resolved;
-  return maybeEnrichWithSearchResults(
+  const messages = await maybeEnrichWithSearchResults(
     supabase,
     user.id,
     turn.baseMessages,
@@ -545,7 +638,12 @@ function runStreamingToolPhase(
       // Kept as well as sent. The SSE frame reaches the live tab and
       // nothing else; without this copy the chips exist only in that
       // tab's React state and a reload erases what Cat did.
-      streamedToolCalls.push(event);
+      const previous = streamedToolCalls.findIndex(call => call.id === event.id);
+      if (previous >= 0) {
+        streamedToolCalls[previous] = event;
+      } else {
+        streamedToolCalls.push(event);
+      }
       sendData(out, { tool_call: event });
     },
     (proposal: PrefillProposal) => {
@@ -557,6 +655,12 @@ function runStreamingToolPhase(
     // read-only.
     {
       actorId: turn.actorId,
+      // A person's own model may think longer than the free ones before it
+      // asks for a tool (a reminder on Grok "did not finish" at 25s, live
+      // 2026-11-15); the browser now waits on silence, not on the total.
+      ...(turn.resolved.hasByok ? { timeoutMs: OWN_KEY_TOOL_PHASE_MS } : {}),
+      ephemeral: turn.prepared.ephemeral,
+      ...(turn.body.currentEntity ? { currentEntity: turn.body.currentEntity } : {}),
       // The active step's own endpoint and key, so a BYOK user's tools
       // reach THEIR vendor rather than being silently dropped.
       toolEndpoint,
@@ -567,6 +671,14 @@ function runStreamingToolPhase(
       },
     }
   );
+  // Only results returned to the answering model count. An unfinished lookup
+  // or a callback from an abandoned tool loop must not license a claim.
+  for (const message of messages) {
+    if (message.role === 'tool' && typeof message.content === 'string' && message.content.trim()) {
+      webEvidence.push(message.content);
+    }
+  }
+  return messages;
 }
 
 /**
@@ -618,12 +730,30 @@ async function emitDone(
     userId: user.id,
     conversationId: turn.conversationId,
   });
-  const correctedContent = groundingCheck.corrected;
+  let correctedContent = groundingCheck.corrected;
   if (correctedContent) {
     // Everything downstream — action parsing, persistence — must run on
     // the repaired text. Parsing actions from the ORIGINAL would let a
     // claim we just deleted still drive a side effect.
     state.fullContent = correctedContent;
+  }
+  // A tool call the model wrote out as text instead of making it streamed to
+  // the screen as it came; the finished answer replaces it without it.
+  const withoutLeak = stripLeakedToolCall(state.fullContent);
+  if (withoutLeak && withoutLeak !== state.fullContent.trim()) {
+    state.fullContent = withoutLeak;
+    correctedContent = withoutLeak;
+  }
+  // "Email me a summary of X": the answer just written goes to their inbox,
+  // and the answer on screen says whether it did.
+  const mailed = await afterModel(user.id, turn.inCode, {
+    answer: state.fullContent,
+    question: turn.storedMessage,
+    botName: 'the Cat',
+  });
+  if (mailed !== state.fullContent) {
+    state.fullContent = mailed;
+    correctedContent = mailed;
   }
 
   const { actions, quickReplies } = parseActionsFromResponse(state.fullContent);
@@ -659,6 +789,8 @@ async function consumeStream(
 ): Promise<void> {
   const { activeProvider, activeModel, activeService } = state;
   let doneEmitted = false;
+  let prefix = '';
+  state.usage = undefined;
   for await (const chunk of activeService.streamChatCompletion({
     model: activeModel,
     messages: withImages(messages, turn.body.images),
@@ -667,10 +799,24 @@ async function consumeStream(
     if (chunk.usage) {
       state.usage = chunk.usage;
     }
+    if (state.cutOff) {
+      throw new TurnAnsweredInCode();
+    }
     if (chunk.content) {
-      state.streamStarted = true;
-      state.fullContent += chunk.content;
-      sendData(out, { content: chunk.content });
+      let content = chunk.content;
+      if (!state.streamStarted) {
+        prefix += content;
+        const kind = classifyAnswerPrefix(prefix);
+        if (kind === 'protocol') {
+          throw new EmptyCompletion(activeProvider, activeModel);
+        }
+        content = kind === 'answer' ? prefix : '';
+      }
+      if (content) {
+        state.streamStarted = true;
+        state.fullContent += content;
+        sendData(out, { content });
+      }
     }
     if (chunk.done) {
       if (!state.streamStarted) {
@@ -765,7 +911,7 @@ async function walkStreamingChain(
     }
   }
   let fallbackIndex = 0;
-  while (lastErr && !state.streamStarted && fallbackIndex < fallbacks.length) {
+  while (lastErr && !state.streamStarted && !state.cutOff && fallbackIndex < fallbacks.length) {
     state.attemptedFallback = true;
     const reason = isAiRateLimitError(lastErr) ? 'rate_limit' : 'provider_error';
     markFailedLink(state.activeIsPlatform, state.activeProvider, state.activeModel, lastErr);
@@ -803,6 +949,9 @@ async function walkStreamingChain(
       lastErr = nextErr;
     }
   }
+  if (state.cutOff) {
+    return;
+  }
   if (lastErr) {
     markFailedLink(state.activeIsPlatform, state.activeProvider, state.activeModel, lastErr);
     // Every link came back empty. NOW the honest sentence is right —
@@ -810,7 +959,12 @@ async function walkStreamingChain(
     // instead would replace today's polite ending with an error page,
     // which would be a regression for the one case where the apology
     // was always the correct answer.
-    if (lastErr instanceof EmptyCompletion && !state.streamStarted) {
+    if (!state.streamStarted && turn.doneInCode) {
+      // The write happened in code before any model was asked; say so.
+      state.fullContent = turn.doneInCode;
+      sendData(out, { content: state.fullContent });
+      await emitDone(turn, out, state, webEvidence);
+    } else if (lastErr instanceof EmptyCompletion && !state.streamStarted) {
       await emitDone(turn, out, state, webEvidence);
     } else {
       throw lastErr;
@@ -854,21 +1008,24 @@ async function settleStreamedTurn(
         user.id,
         conversationId,
         turn.body.message,
+        // A reply that carried a read (calendar, mail, the price) is the
+        // read, not the person: live, 2026-11-15, a subscribed hiking group
+        // in California became "participates in SVE Hiking Monthly".
+        turn.inCode ? '' : fullContent,
+        activeService,
+        activeModel
+      );
+      // Reliably populate the economic-profile store from the same exchange —
+      // deterministic, not dependent on the chat model emitting an action.
+      void extractAndStoreEconomicProfile(
+        supabase,
+        user.id,
+        turn.body.message,
         fullContent,
         activeService,
         activeModel
       );
     }
-    // Reliably populate the economic-profile store from the same exchange —
-    // deterministic, not dependent on the chat model emitting an action.
-    void extractAndStoreEconomicProfile(
-      supabase,
-      user.id,
-      turn.body.message,
-      fullContent,
-      activeService,
-      activeModel
-    );
   }
   if (metered && turn.meterRef && usage?.totalTokens && activeModel === modelToUse) {
     // Credit-paid frontier exchange: debit the ledger for the model
@@ -888,6 +1045,30 @@ async function settleStreamedTurn(
 }
 
 /**
+ * What a person on the shared free models is told when the whole chain failed.
+ *
+ * "Usually momentary" was the only sentence, and it was untrue on exactly the
+ * days it was read most: with the shared daily pool spent, every retry failed
+ * the same way for the better part of an hour (seen on production 2026-11-11,
+ * a brand-new account's first message). When the pool's return is known, say
+ * when; the code stays ALL_PROVIDERS_DOWN so the chat still offers the key.
+ */
+export function allProvidersDownMessage(now: number = Date.now()): string {
+  const returnsAt = getGroqDailyPoolReturnsAt(now);
+  if (returnsAt === null) {
+    return 'Cat couldn’t reach an AI model just now — this is usually momentary. Try again; if it keeps happening, add your own free Groq key in Settings → AI.';
+  }
+  const minutes = Math.max(1, Math.ceil((returnsAt - now) / 60_000));
+  const wait =
+    minutes < 60
+      ? `about ${minutes} minute${minutes === 1 ? '' : 's'}`
+      : `about ${Math.round(minutes / 60)} hour${Math.round(minutes / 60) === 1 ? '' : 's'}`;
+  // The limit is a rolling day, so the wait is the provider's word for when a
+  // request could fit again, not a promise that the pool is full by then.
+  return `The free shared AI models are used up for now. The provider says to try again in ${wait}. Your message is saved. To keep going right away, add your own free Groq key in Settings → AI.`;
+}
+
+/**
  * Honest error copy. Never echo raw err.message — it can contain API keys
  * (e.g. a malformed Authorization header leaks the credential in the
  * Headers.append error). Log server-side; return a structured, actionable
@@ -895,16 +1076,59 @@ async function settleStreamedTurn(
  * down" when the real cause was a config bug erodes trust and sends users
  * chasing outages.
  */
+/**
+ * What went wrong with the person's OWN key, in words they can act on.
+ * "Check your keys" was said for every failure, including the ones a key
+ * cannot cause (the provider down, a slow answer, a too-long request): seen
+ * live 2026-11-15 on the owner's xAI key. Only the status class and the
+ * provider's name are used, never the error's own text. Pure.
+ */
+export function ownKeyFailure(err: unknown, providerId: string): string | null {
+  const name = getAIProvider(providerId)?.name ?? providerId;
+  const e = err as { statusCode?: unknown; status?: unknown; name?: unknown; message?: unknown };
+  const code =
+    typeof e?.statusCode === 'number'
+      ? e.statusCode
+      : typeof e?.status === 'number'
+        ? e.status
+        : null;
+  const text = typeof e?.message === 'string' ? e.message : '';
+  if (code === 401 || code === 403) {
+    return `${name} refused your key. Open Settings → AI and check the ${name} key, then try again.`;
+  }
+  if (code === 402) {
+    return `${name} says your account is out of credit. Top it up with ${name}, or pick another model, then try again.`;
+  }
+  if (code === 413 || /context.length|too.many.tokens|maximum context/i.test(text)) {
+    return `The request was too long for ${name}. Try a shorter question, or start a new chat.`;
+  }
+  if (code !== null && code >= 500) {
+    return `${name} is having trouble right now (it answered with an error). Try again in a minute, or pick another model.`;
+  }
+  if (e?.name === 'AbortError' || /timeout|timed out|aborted/i.test(text)) {
+    return `${name} did not answer in time. Try again, or pick a faster model.`;
+  }
+  if (code === 400 || code === 404 || code === 422) {
+    return `${name} turned the request down (it answered ${code}). Try again, or pick another model in the chat.`;
+  }
+  return null;
+}
+
 function streamErrorPayload(
   err: unknown,
   hasByok: boolean,
-  attemptedFallback: boolean
+  attemptedFallback: boolean,
+  activeProvider = ''
 ): { error: string; code: string } {
+  const own = hasByok && !isAiRateLimitError(err) ? ownKeyFailure(err, activeProvider) : null;
+  if (own) {
+    return { error: own, code: attemptedFallback ? 'ALL_PROVIDERS_DOWN' : 'STREAM_ERROR' };
+  }
   if (isAiRateLimitError(err)) {
     return {
       error: hasByok
         ? 'Your provider returned a rate-limit. Try again in a moment.'
-        : 'Free AI capacity is maxed out right now. Try again in a minute — or add your own free Groq key in Settings → AI for capacity that’s all yours.',
+        : 'The shared AI provider is rate-limiting requests. Try again later, or add your own provider key in Settings → AI.',
       code: 'AI_RATE_LIMITED',
     };
   }
@@ -915,7 +1139,7 @@ function streamErrorPayload(
     return {
       error: hasByok
         ? 'None of your providers could answer just now. Check your keys in Settings → AI, then try again.'
-        : 'Cat couldn’t reach an AI model just now — this is usually momentary. Try again; if it keeps happening, add your own free Groq key in Settings → AI.',
+        : allProvidersDownMessage(),
       code: 'ALL_PROVIDERS_DOWN',
     };
   }
@@ -930,17 +1154,19 @@ async function failStreamedTurn(
   turn: CatTurn,
   out: SseOut,
   state: StreamState,
-  err: unknown
+  err: unknown,
+  toolCalls: ToolCallEvent[]
 ): Promise<void> {
   const { user, supabase } = turn.request;
   const { hasByok } = turn.resolved;
   const { attemptedFallback, activeProvider, activeModel } = state;
+  recordCatCompletionFailure();
   logger.error(
     'Cat chat stream error',
     { err, attemptedFallback, hasByok, provider: activeProvider, model: activeModel },
     'cat/chat'
   );
-  const errPayload = streamErrorPayload(err, hasByok, attemptedFallback);
+  const errPayload = streamErrorPayload(err, hasByok, attemptedFallback, activeProvider);
   // Persist the turn even though it failed. The success path saves
   // only `if (fullContent)`, so before this a total provider failure
   // threw away the user's own words: they reloaded to an empty thread
@@ -962,9 +1188,12 @@ async function failStreamedTurn(
         message: turn.storedMessage,
         partialContent: state.fullContent,
         errorText: errPayload.error,
+        errorCode: errPayload.code,
+        toolCalls,
         model: activeModel,
         provider: activeProvider,
-      })
+      }),
+      { requireWrite: true }
     ).catch((persistErr: unknown) => {
       logger.error('Failed to persist failed turn', { persistErr }, 'cat/chat');
     });
@@ -1078,6 +1307,7 @@ async function walkCompletionChain(
   }
   if (!result) {
     markFailedLink(lastTried.platform, lastTried.provider, lastTried.model, lastErr);
+    recordCatCompletionFailure();
     throw lastErr ?? new Error('Cat chat: no AI provider produced a response');
   }
   logServed(lastTried.provider, lastTried.model);
@@ -1120,7 +1350,14 @@ async function answerCatChat(turn: CatTurn, rl: RateLimitResult): Promise<Respon
       collectedPrefillProposals.push(turn.withDraftPhoto(proposal));
     },
     // Same as the streaming path: an actor is what makes actions callable.
-    { actorId: turn.actorId, toolEndpoint, toolKey, toolFallbacks: fallbacks }
+    {
+      actorId: turn.actorId,
+      ephemeral: turn.prepared.ephemeral,
+      toolEndpoint,
+      toolKey,
+      toolFallbacks: fallbacks,
+      ...(turn.body.currentEntity ? { currentEntity: turn.body.currentEntity } : {}),
+    }
   );
   // The non-streaming path runs no grounding check (see below), so there is
   // nothing here to feed web evidence into. Stated rather than left as an
@@ -1175,15 +1412,15 @@ async function answerCatChat(turn: CatTurn, rl: RateLimitResult): Promise<Respon
         fellBackTo?.aiService ?? aiService,
         fellBackTo?.modelToUse ?? modelToUse
       );
+      void extractAndStoreEconomicProfile(
+        supabase,
+        user.id,
+        message,
+        cleanedMessage,
+        fellBackTo?.aiService ?? aiService,
+        fellBackTo?.modelToUse ?? modelToUse
+      );
     }
-    void extractAndStoreEconomicProfile(
-      supabase,
-      user.id,
-      message,
-      cleanedMessage,
-      fellBackTo?.aiService ?? aiService,
-      fellBackTo?.modelToUse ?? modelToUse
-    );
   }
 
   return applyRateLimitHeaders(

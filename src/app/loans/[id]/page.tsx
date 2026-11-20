@@ -4,6 +4,7 @@ import PublicEntityDetailPage, {
   fetchEntityForMetadata,
 } from '@/components/public/PublicEntityDetailPage';
 import { loanDetailConfig } from '@/components/public/detail-configs/loan';
+import { notFoundTitle } from '@/config/not-found';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -15,12 +16,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     'loan',
     id,
     'title, description, original_amount, currency',
-    { column: 'is_public', value: true }
+    loanDetailConfig.visibilityFilter
   );
 
   if (!loan) {
     return {
-      title: 'Loan Not Found',
+      title: notFoundTitle('loan'),
       description: 'The loan you are looking for does not exist.',
     };
   }

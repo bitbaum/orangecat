@@ -1,23 +1,25 @@
 import HeroSection from '@/components/home/sections/HeroSection';
-import StudioSection from '@/components/home/sections/StudioSection';
+import MakersSection from '@/components/home/sections/MakersSection';
+import FirstAnswerSection from '@/components/home/sections/FirstAnswerSection';
 import ProblemsSection from '@/components/home/sections/ProblemsSection';
 
 /**
- * Public home page — one fold, then the studio behind it, then what it solves.
+ * Public home page: the outcome, the proof, a first answer, then what it solves.
  *
- * The fold carries the three first moves itself (meet your Cat, see what
- * exists, how it works), so the row of three cards that used to repeat them
- * directly underneath is gone. Next comes the studio: the products built on
- * this stack, live, each with its own mark — the proof that this is a
- * working economy and not a pitch. "What it solves" follows for the visitor
- * who needs to know what this is for before they act. Longer explanation
- * (steps, comparison) still lives on /how-it-works and /discover.
+ * The fold is the promise and the one action that delivers it (claim your pay
+ * link). Under it, what people have actually listed, from Discover. Then the
+ * Cat's door, where a visitor's own sentence gets one real answer before any
+ * account. "What it solves" follows for the visitor who needs to know what
+ * this is for, and ends on the one start action. The studio's own products
+ * used to stand here as the proof; they are on /ecosystem, and the longer
+ * explanation (steps, comparison) is on /how-it-works.
  */
 export default function HomePublic() {
   return (
     <div className="min-h-screen">
       <HeroSection />
-      <StudioSection />
+      <MakersSection />
+      <FirstAnswerSection />
       <ProblemsSection />
     </div>
   );

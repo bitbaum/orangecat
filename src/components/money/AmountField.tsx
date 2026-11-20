@@ -54,6 +54,12 @@ interface AmountFieldProps {
   presetsBtc?: readonly number[];
   label?: string;
   autoFocus?: boolean;
+  /**
+   * What is typed, in the currency it is typed in — null while entering in BTC.
+   * For a screen that keeps the ask in that currency (a request for CHF 20 stays
+   * CHF 20); the BTC in onChange is only what it is worth now.
+   */
+  onEntry?: (entry: { amount: number; currency: CurrencyCode } | null) => void;
 }
 
 export function AmountField({
@@ -64,6 +70,7 @@ export function AmountField({
   presetsBtc,
   label = 'Amount',
   autoFocus = false,
+  onEntry,
 }: AmountFieldProps) {
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -120,6 +127,19 @@ export function AmountField({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unit]);
 
+  // Every path that changes the number — typing, a suggestion, a value from
+  // outside, a unit switch — lands in `draft`, so the entry is read from there.
+  const onEntryRef = useRef(onEntry);
+  onEntryRef.current = onEntry;
+  useEffect(() => {
+    const typed = parseFloat(draft);
+    onEntryRef.current?.(
+      !inBtc && Number.isFinite(typed) && typed > 0
+        ? { amount: typed, currency: displayCurrency }
+        : null
+    );
+  }, [draft, inBtc, displayCurrency]);
+
   const handleDraft = (raw: string) => {
     const next = sanitize(raw);
     setDraft(next);
@@ -134,6 +154,7 @@ export function AmountField({
     emit(btc);
   };
 
+  // The same bounds every committing button gates on (isAmountInRange).
   const tooSmall = value > 0 && value < minBtc;
   const tooLarge = value > maxBtc;
   const secondary = inBtc
@@ -164,7 +185,10 @@ export function AmountField({
         onClick={() => inputRef.current?.focus()}
         className={cn(
           'cursor-text rounded-xl border bg-surface-base px-4 pb-4 pt-6 text-center transition-colors',
-          'focus-within:border-interactive',
+          // The plate is the focus indicator, at AA strength; the digits
+          // inside it draw no ring of their own (globals.css rings every
+          // :focus-visible, and a rectangle around the figure is noise).
+          'focus-within:border-interactive focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background',
           tooSmall || tooLarge ? 'border-status-negative' : 'border-subtle'
         )}
       >
@@ -192,8 +216,8 @@ export function AmountField({
             // the figure and its symbol centred as a single group.
             style={{ width: `${Math.max(draft.length, 1)}ch` }}
             className={cn(
-              'oc-figure-input min-w-[1ch] max-w-full bg-transparent p-0 font-heading font-semibold tabular-nums tracking-display text-fg-primary outline-none',
-              'placeholder:text-fg-muted',
+              'oc-figure-input min-w-[1ch] max-w-full bg-transparent p-0 font-heading font-semibold tabular-nums tracking-display text-fg-primary outline-none focus-visible:ring-0 focus-visible:ring-offset-0',
+              'placeholder:text-fg-tertiary',
               figureSize
             )}
           />

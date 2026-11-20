@@ -12,7 +12,29 @@ import {
 } from '@/types/wallet';
 import { WALLET_VISIBILITY_LEVELS } from '@/config/wallet-visibility';
 import { TIP_MAX_BTC, TIP_MIN_BTC } from '@/config/tips';
-import { lightningAddressSchema, optionalText, webUrl, publicBitcoinAddress } from './base';
+import { GUEST_ORDER_NOTE_MAX } from '@/config/orders';
+import { GUEST_NAME_MAX } from '@/domain/events/tickets';
+import {
+  lightningAddressSchema,
+  optionalText,
+  optionalUrl,
+  webUrl,
+  publicBitcoinAddress,
+  positiveNumber,
+  wholeNumber,
+  percentage,
+} from './base';
+
+/**
+ * A price kept in BTC. Typed in a fiat currency and converted, a very small
+ * amount rounds to 0.00000000 BTC: positive on the client, stored as nothing.
+ */
+const storedBtcAmount = z
+  .number()
+  .positive()
+  .refine(n => Number(n.toFixed(8)) > 0, {
+    message: 'This amount is too small to keep in Bitcoin. The smallest is 0.00000001 BTC.',
+  });
 
 /**
  * Collateral item for loans.
@@ -49,27 +71,28 @@ export const assetSchema = z.object({
   type: z.enum(ASSET_TYPES.map(t => t.value) as [string, ...string[]]),
   description: optionalText(2000),
   location: optionalText(200),
-  estimated_value: z.number().positive().optional().nullable(),
+  estimated_value: positiveNumber().optional().nullable(),
   currency: z.enum(CURRENCY_CODES).optional(),
   documents: z.array(webUrl()).optional().nullable().default([]),
+  cover_image_url: optionalUrl(),
 
   // Sale options
   is_for_sale: z.boolean().optional().default(false),
-  sale_price_btc: z.number().positive().optional().nullable(),
+  sale_price_btc: storedBtcAmount.optional().nullable(),
 
   // Rental options
   is_for_rent: z.boolean().optional().default(false),
-  rental_price_btc: z.number().positive().optional().nullable(),
+  rental_price_btc: storedBtcAmount.optional().nullable(),
   rental_period_type: z
     .enum(RENTAL_PERIODS.map(r => r.value) as [string, ...string[]])
     .optional()
     .default('daily'),
-  min_rental_period: z.number().int().positive().optional().default(1),
-  max_rental_period: z.number().int().positive().optional().nullable(),
+  min_rental_period: wholeNumber({ min: 1 }).optional().default(1),
+  max_rental_period: wholeNumber({ min: 1 }).optional().nullable(),
 
   // Deposit
   requires_deposit: z.boolean().optional().default(false),
-  deposit_amount_btc: z.number().positive().optional().nullable(),
+  deposit_amount_btc: storedBtcAmount.optional().nullable(),
 
   // Visibility
   show_on_profile: z.boolean().optional().default(true),
@@ -103,9 +126,14 @@ export const loanSchema = z.object({
   // this is what retired the description-padding workaround in the API client.
   description: z.string().max(1000, 'Description must be at most 1000 characters').optional(),
   loan_category_id: optionalText(),
-  original_amount: z.number().positive('Amount must be greater than 0'),
-  remaining_balance: z.number().positive('Balance must be greater than 0'),
-  interest_rate: z.number().min(0).max(100).optional().nullable(),
+  cover_image_url: optionalUrl(),
+  original_amount: z
+    .number({ error: 'Enter the loan amount' })
+    .positive('Amount must be greater than 0'),
+  // Asked only when refinancing; a new loan owes its full amount, which the
+  // domain fills in (src/domain/loans/service.ts).
+  remaining_balance: z.number().positive('Balance must be greater than 0').optional().nullable(),
+  interest_rate: percentage().optional().nullable(),
   monthly_payment: z.number().min(0).optional().nullable(),
   currency: z.enum(CURRENCY_CODES).optional(),
 
@@ -137,7 +165,7 @@ export const loanSchema = z.object({
 
   // Fields specific to existing loans (refinancing)
   current_lender: optionalText(100),
-  current_interest_rate: z.number().min(0).max(100).optional().nullable(),
+  current_interest_rate: percentage().optional().nullable(),
   desired_rate: z.number().min(0).max(100).optional().nullable(),
 
   // Collateral (array of collateral items)
@@ -173,6 +201,7 @@ export const investmentSchema = z
       .optional()
       .nullable(),
     terms: optionalText(5000),
+    thumbnail_url: optionalUrl(),
     is_public: z.boolean().optional().default(false),
     bitcoin_address: publicBitcoinAddress(),
     lightning_address: lightningAddressSchema,
@@ -367,6 +396,25 @@ export const publicSupportCreateSchema = z.object({
     .number()
     .min(TIP_MIN_BTC, `Minimum support amount is ${TIP_MIN_BTC} BTC`)
     .max(TIP_MAX_BTC, `Maximum support amount is ${TIP_MAX_BTC} BTC`),
+});
+
+/** POST /api/v1/payments/public/purchase — a fixed-price purchase without an account. */
+export const publicPurchaseCreateSchema = z.object({
+  entity_type: z.enum(ENTITY_TYPES, {
+    error: () => 'Invalid entity type',
+  }),
+  entity_id: z.string().guid('entity_id must be a valid UUID'),
+  // The price is never taken from the caller: the server reads the listing's.
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Tell the seller your name')
+    .max(GUEST_NAME_MAX, `Keep the name under ${GUEST_NAME_MAX} characters`),
+  note: z
+    .string()
+    .trim()
+    .max(GUEST_ORDER_NOTE_MAX, `Keep the note under ${GUEST_ORDER_NOTE_MAX} characters`)
+    .nullish(),
 });
 
 export const publicPaymentActionSchema = z.object({

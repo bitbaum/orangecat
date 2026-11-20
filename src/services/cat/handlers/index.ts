@@ -10,11 +10,18 @@ import { socialHandlers } from './social';
 import { interestHandlers } from './interests';
 import { siteBuildHandlers } from './site-build';
 import { lokiTaskHandlers } from './loki-task';
+import { lokiAskHandlers } from './loki-ask';
+import { connectorHandlers } from './connectors';
+import { plannerHandlers } from './planner';
+import { lokiSessionsHandlers } from './loki-sessions';
+import { lokiFindingHandlers } from './loki-findings';
 import { promotionHandlers } from './promotion';
 import { civicSplitHandlers } from './civic-split';
 import type { ActionHandler } from './types';
+import { investorRoomHandlers } from './investor-room';
 
 export const ACTION_HANDLERS: Partial<Record<string, ActionHandler>> = {
+  ...investorRoomHandlers,
   ...socialHandlers,
   ...interestHandlers,
   ...entityHandlers,
@@ -27,6 +34,11 @@ export const ACTION_HANDLERS: Partial<Record<string, ActionHandler>> = {
   ...governanceHandlers,
   ...siteBuildHandlers,
   ...lokiTaskHandlers,
+  ...lokiAskHandlers,
+  ...lokiSessionsHandlers,
+  ...connectorHandlers,
+  ...plannerHandlers,
+  ...lokiFindingHandlers,
   ...promotionHandlers,
   ...civicSplitHandlers,
 };

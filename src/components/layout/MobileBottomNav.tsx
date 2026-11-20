@@ -1,18 +1,20 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
+import { useShellPathname } from '@/hooks/useShellPathname';
 import { useBottomNavScroll } from '@/hooks/useHeaderScroll';
-import { useComposer } from '@/contexts/ComposerContext';
 import { cn } from '@/lib/utils';
-import { getRouteChrome, getRouteSurface, ROUTES } from '@/config/routes';
-import { getContextualCreateAction } from '@/lib/navigation/contextual-create';
+import { getRouteChrome, getShellSurface } from '@/config/routes';
+import { getContextualCreateType } from '@/lib/navigation/contextual-create';
 import { isNavHrefActive } from '@/lib/navigation/isActive';
 import { mobileTabBar, mobileTabBarAnonymous } from '@/config/navigation';
 import { MobileCreateSheet } from '@/components/create/MobileCreateSheet';
+import { NotificationBadge } from '@/components/ui/NotificationBadge';
 import { Z_INDEX } from '@/constants/z-index';
 import { useSoftKeyboard } from '@/hooks/useSoftKeyboard';
+import { useUnreadCount } from '@/stores/messaging';
 
 // The nav is position:fixed to the bottom, so while the soft keyboard is up
 // it sits right where the field being typed into scrolls to. It hides then —
@@ -20,15 +22,18 @@ import { useSoftKeyboard } from '@/hooks/useSoftKeyboard';
 // Android.
 
 const MobileBottomNav = React.memo(function MobileBottomNav() {
-  const pathname = usePathname();
+  const pathname = useShellPathname();
   const router = useRouter();
   const { user, hydrated } = useAuth();
   const { isCompact } = useBottomNavScroll();
-  const { openComposer } = useComposer();
   const [showCreateSheet, setShowCreateSheet] = useState(false);
   const createTriggerRef = useRef<HTMLButtonElement>(null);
   // Shared with the floating Cat button: both step aside while typing.
   const keyboardOpen = useSoftKeyboard();
+  // Same number the header and sidebar badges show. Below md the header's
+  // Messages button is hidden in favour of this tab, so this is the only place
+  // a phone shows it.
+  const unreadMessages = useUnreadCount();
 
   // Don't render until auth is hydrated to prevent layout shift
   if (!hydrated) {
@@ -42,7 +47,7 @@ const MobileBottomNav = React.memo(function MobileBottomNav() {
 
   // SSOT: bottom nav appears wherever the desktop sidebar would (every
   // in-app surface). Mirrors AppShell's `isAppSurface` rule.
-  if (getRouteSurface(pathname) !== 'app') {
+  if (getShellSurface(pathname, !!user) !== 'app') {
     return null;
   }
 
@@ -56,8 +61,8 @@ const MobileBottomNav = React.memo(function MobileBottomNav() {
     return null;
   }
 
-  // Get contextual create action for the "+" button
-  const createAction = getContextualCreateAction(pathname);
+  // The kind this page is about goes first inside the Create sheet.
+  const suggestedCreateType = getContextualCreateType(pathname);
 
   // Authenticated users ALWAYS see the same 5 items for consistency
   // Non-authenticated users see simplified nav
@@ -66,30 +71,28 @@ const MobileBottomNav = React.memo(function MobileBottomNav() {
   // Active state uses isNavHrefActive — the same SSOT as sidebar + desktop
   // header nav, so a route reads as "active" identically across all three
   // chrome surfaces.
-  const isActiveHref = (href: string) => isNavHrefActive(pathname, href);
+  const isActiveHref = (href: string, activeFor?: readonly string[]) =>
+    isNavHrefActive(pathname, href, activeFor);
 
   // SSOT: the slot list lives in src/config/navigation.ts alongside the sidebar,
   // so "what deserves a thumb" is one decision in one file rather than a second
   // list here that quietly drifts from the rest of the chrome.
   const navItems = isAuthenticated ? mobileTabBar : mobileTabBarAnonymous;
 
-  const handleCreate = () => {
-    if (createAction.type === 'post') {
-      openComposer();
-      router.push(`${ROUTES.TIMELINE}?compose=true`);
-    } else if (createAction.type === 'entity') {
-      router.push(createAction.href);
-    } else {
-      setShowCreateSheet(true);
-    }
-  };
+  // One name, one behaviour, on every page: the plus opens the sheet.
+  const handleCreate = () => setShowCreateSheet(true);
 
   return (
     <>
       <div
         data-fc-avoid=""
+        // Named so a chat that owns the phone can ask it to step aside
+        // (globals.css, "A chat that owns the phone").
+        data-app-mobile-nav=""
         className={cn(
-          'md:hidden fixed bottom-0 left-0 right-0 border-t border-default',
+          // app-mobile-nav: globals.css keeps keyboard focus scrolled clear of
+          // this bar while it is on the page (scroll-padding-bottom).
+          'app-mobile-nav md:hidden fixed bottom-0 left-0 right-0 border-t border-default',
           'transition-all duration-300 ease-in-out',
           // OPAQUE, always. `bg-surface-page/95` let page content read through
           // the nav on a light background; primary navigation has to be a
@@ -125,8 +128,15 @@ const MobileBottomNav = React.memo(function MobileBottomNav() {
             const Icon = item.icon;
             // Profile collapsed /profile + /profiles; nothing in the bar needs
             // that special case now, so every slot uses the shared active test.
-            const isActive = isActiveHref(item.href);
-            const label = item.opensCreate ? createAction.label : item.name;
+            const isActive = isActiveHref(item.href, item.activeFor);
+            // The slot keeps its name wherever you are; only where Create
+            // leads is contextual. It read "Post" on Messages, a second name
+            // for the same button.
+            const label = item.name;
+            const count = item.counter === 'messages' ? unreadMessages : 0;
+            // Worded like the header's Messages button, so a screen reader
+            // hears the count from either.
+            const accessibleName = count > 0 ? `${label} (${count} unread)` : label;
 
             return (
               <button
@@ -145,13 +155,13 @@ const MobileBottomNav = React.memo(function MobileBottomNav() {
                   'transition-all duration-200',
                   'touch-manipulation select-none',
                   '-webkit-tap-highlight-color-transparent',
-                  'active:scale-95 active:bg-surface-raised dark:active:bg-surface-raised',
+                  'active:scale-95 active:bg-surface-overlay',
                   isActive && 'text-fg-primary',
                   !isActive && 'text-fg-secondary',
                   item.primary && 'relative',
                   isCompact ? 'min-h-12 gap-0.5' : 'min-h-14 gap-1'
                 )}
-                aria-label={label}
+                aria-label={accessibleName}
                 aria-current={isActive ? 'page' : undefined}
                 type="button"
               >
@@ -159,7 +169,7 @@ const MobileBottomNav = React.memo(function MobileBottomNav() {
                   // LABELLED, like every other slot. It rendered as a bare
                   // black circle holding a QR glyph — no text, its only
                   // accessible name on the aria-label — so the most prominent
-                  // control in the bar was the one nobody could name. "Receive"
+                  // control in the bar was the one nobody could name. "Money"
                   // is not guessable from a QR icon.
                   <>
                     <div
@@ -183,9 +193,17 @@ const MobileBottomNav = React.memo(function MobileBottomNav() {
                         strokeWidth={2}
                       />
                     </div>
+                    {/* The circle is lifted out of flow, so this stands in for
+                        the icon every other slot stacks above its label. With
+                        the label pushed to the bottom instead (`mt-auto`) it
+                        sat 6px below its neighbours (production, 2026-11-12). */}
+                    <span
+                      className={cn('shrink-0', isCompact ? 'h-5 w-5' : 'h-6 w-6')}
+                      aria-hidden="true"
+                    />
                     <span
                       className={cn(
-                        'mt-auto font-medium leading-tight transition-all duration-300',
+                        'font-medium leading-tight transition-all duration-300',
                         isCompact ? 'text-2xs' : 'text-xs',
                         isActive ? 'font-semibold text-fg-primary' : 'text-fg-secondary'
                       )}
@@ -195,14 +213,23 @@ const MobileBottomNav = React.memo(function MobileBottomNav() {
                   </>
                 ) : (
                   <>
-                    <Icon
-                      className={cn(
-                        'transition-all duration-300',
-                        isCompact ? 'w-5 h-5' : 'w-6 h-6',
-                        isActive && 'fill-current scale-110'
-                      )}
-                      strokeWidth={isActive ? 2.5 : 2}
-                    />
+                    <span className="relative inline-flex">
+                      <Icon
+                        className={cn(
+                          'transition-all duration-300',
+                          isCompact ? 'w-5 h-5' : 'w-6 h-6',
+                          // Never `fill-current`: these are stroke icons, and a
+                          // fill in the stroke's colour swallows every inner
+                          // line. The active Explore tab showed a blank white
+                          // disc instead of a compass (production, 2026-11-12).
+                          isActive && 'scale-110'
+                        )}
+                        strokeWidth={isActive ? 2.5 : 2}
+                      />
+                      {/* The header's badge, centred on the icon's corner as it
+                          is there. */}
+                      <NotificationBadge count={count} className="-right-2 -top-2" />
+                    </span>
                     <span
                       className={cn(
                         'font-medium transition-all duration-300 leading-tight',
@@ -225,6 +252,7 @@ const MobileBottomNav = React.memo(function MobileBottomNav() {
         isOpen={showCreateSheet}
         onClose={() => setShowCreateSheet(false)}
         returnFocusRef={createTriggerRef}
+        suggestedType={suggestedCreateType}
       />
     </>
   );

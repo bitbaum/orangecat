@@ -84,9 +84,12 @@ describe('sendTaskToLoki', () => {
     });
     expect(sent).toEqual({
       actorId: ACTOR,
+      issuedAt: sent.issuedAt,
       task: 'make prompts postable',
       projects: ['orangecat', 'loki'],
     });
+    // Signed and dated, so Loki can refuse a captured request replayed later.
+    expect(Math.abs(Date.now() - Date.parse(String(sent.issuedAt)))).toBeLessThan(60_000);
     expect(out.ok).toBe(true);
     if (out.ok) {
       expect(out.summary).toContain('SENT to orangecat, loki');
@@ -99,6 +102,75 @@ describe('sendTaskToLoki', () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('<html>', { status: 200 }));
     const out = await sendTaskToLoki({ actorId: ACTOR, task: 'x', projects: ['loki'] });
     expect(out.ok).toBe(false);
+  });
+});
+
+describe('the run a task opened', () => {
+  it('carries the builder to Loki and the runId back, in the summary and the thread line', async () => {
+    let sent: Record<string, unknown> = {};
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      sent = JSON.parse(String((init as RequestInit).body));
+      return jsonResponse(200, {
+        ok: true,
+        results: [
+          {
+            project: 'orangecat',
+            ok: true,
+            mode: 'queued',
+            runId: '11111111-1111-4111-8111-111111111111',
+            statusUrl: 'javascript:alert(1)',
+          },
+        ],
+      });
+    });
+    const res = await lokiTaskHandlers.send_task_to_loki({} as AnySupabaseClient, 'user-1', ACTOR, {
+      task: 'git status',
+      projects: ['orangecat'],
+      builder: 'cloud',
+      queue_if_busy: true,
+      fresh_session: true,
+    });
+    expect(sent.separateSession).toBe(true);
+    expect(sent.builderChannel).toBe('cloud');
+    expect(sent.queueIfBusy).toBe(true);
+    expect(res.success).toBe(true);
+    const data = res.data as { displayMessage: string; results: Array<Record<string, unknown>> };
+    expect(data.displayMessage).toContain('Run orangecat: 11111111-1111-4111-8111-111111111111');
+    expect(data.displayMessage).not.toContain('loki_run_status');
+    expect(data.results[0].runId).toBe('11111111-1111-4111-8111-111111111111');
+    expect(data.results[0].statusUrl).toBeUndefined();
+  });
+
+  it('sends no builder unless one of the two real ones is named', async () => {
+    let sent: Record<string, unknown> = {};
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      sent = JSON.parse(String((init as RequestInit).body));
+      return jsonResponse(200, { ok: true, results: [{ project: 'loki', ok: true }] });
+    });
+    await lokiTaskHandlers.send_task_to_loki({} as AnySupabaseClient, 'user-1', ACTOR, {
+      task: 'x',
+      projects: ['loki'],
+      builder: 'the moon',
+    });
+    expect('builderChannel' in sent).toBe(false);
+    expect('queueIfBusy' in sent).toBe(false);
+    expect('separateSession' in sent).toBe(false);
+  });
+
+  it("relays Loki's sentence when a project is busy, and sends nothing", async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      jsonResponse(409, {
+        ok: false,
+        detail: 'orangecat is already working on a run. Nothing was sent.',
+        busy: ['orangecat'],
+      })
+    );
+    const res = await lokiTaskHandlers.send_task_to_loki({} as AnySupabaseClient, 'user-1', ACTOR, {
+      task: 'x',
+      projects: ['orangecat'],
+    });
+    expect(res.success).toBe(false);
+    expect(res.error).toContain('already working on a run');
   });
 });
 

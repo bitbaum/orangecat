@@ -2,6 +2,10 @@
  * What a companion remembers about YOU.
  *
  * GET    /api/ai-assistants/[id]/memories            — list, newest first
+ *
+ * Adding and correcting a memory embed its words, so they live at
+ * ./write (POST, PATCH): no GET may import what can reach a model
+ * (__tests__/unit/ci/no-background-ai).
  * DELETE /api/ai-assistants/[id]/memories?id=<uuid>  — forget one
  * DELETE /api/ai-assistants/[id]/memories?all=true   — forget everything
  *
@@ -31,7 +35,7 @@ interface RouteContext {
 
 export const GET = withAuth(async (request: AuthenticatedRequest, context: RouteContext) => {
   const { id: assistantId } = await context.params;
-  const idError = getValidationError(validateUUID(assistantId, 'companion ID'));
+  const idError = getValidationError(validateUUID(assistantId, 'bot ID'));
   if (idError) {
     return idError;
   }
@@ -47,7 +51,7 @@ export const GET = withAuth(async (request: AuthenticatedRequest, context: Route
 
 export const DELETE = withAuth(async (request: AuthenticatedRequest, context: RouteContext) => {
   const { id: assistantId } = await context.params;
-  const idError = getValidationError(validateUUID(assistantId, 'companion ID'));
+  const idError = getValidationError(validateUUID(assistantId, 'bot ID'));
   if (idError) {
     return idError;
   }

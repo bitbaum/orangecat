@@ -12,6 +12,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { API_ROUTES } from '@/config/api-routes';
 import { logger } from '@/utils/logger';
+import type { PendingAction } from '@/components/ai-chat/usePendingActions';
+import type { ChatImage } from '@/services/cat/chat-images';
+import { readChosenModel } from './talk/chosen-model';
 
 export interface TalkMessage {
   id: string;
@@ -66,6 +69,11 @@ export function useCompanionTalk(assistantId: string) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [creditsNeeded, setCreditsNeeded] = useState<CreditsNeeded | null>(null);
+  /** The day's free messages are spent: the way forward is the person's own key. */
+  const [limitReached, setLimitReached] = useState(false);
+  const [poolDown, setPoolDown] = useState(false);
+  /** What the companion proposed to set in motion, waiting for the person's tap. */
+  const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
 
   const loadThread = useCallback(
     async (threadId: string) => {
@@ -125,10 +133,13 @@ export function useCompanionTalk(assistantId: string) {
     return json.data.id;
   }, [assistantId, activeId]);
 
-  const send = useCallback(
-    async (content: string) => {
+  /** The bot's answer when the message was delivered; null when it was not. */
+  const deliver = useCallback(
+    async (content: string, images?: ChatImage[]): Promise<string | null> => {
       setError(null);
       setCreditsNeeded(null);
+      setLimitReached(false);
+      setPoolDown(false);
       const optimistic: TalkMessage = {
         id: `temp-${Date.now()}`,
         role: 'user',
@@ -139,17 +150,26 @@ export function useCompanionTalk(assistantId: string) {
       setSending(true);
       try {
         const threadId = await ensureThread();
+        const chosenModel = readChosenModel(assistantId);
         const res = await fetch(
           API_ROUTES.AI_ASSISTANTS.CONVERSATION_MESSAGES(assistantId, threadId),
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ content }),
+            body: JSON.stringify({
+              content,
+              images,
+              // The model chosen for this bot on this device, if any (ModelRow).
+              ...(chosenModel ? { model: chosenModel } : {}),
+            }),
           }
         );
         const json = (await res.json()) as ApiEnvelope<{
           userMessage: TalkMessage;
           assistantMessage: TalkMessage;
+          pendingAction?: PendingAction;
+          /** Hands the bot ran on its own this turn; their lines are in the thread. */
+          steps?: number;
         }>;
         if (res.status === 402) {
           const d = (json.error?.details ?? {}) as {
@@ -158,7 +178,21 @@ export function useCompanionTalk(assistantId: string) {
           };
           setCreditsNeeded({ balance: d.currentBalance ?? 0, required: d.requiredAmount ?? 0 });
           setMessages(prev => prev.filter(m => m.id !== optimistic.id));
-          return;
+          return null;
+        }
+        if (res.status === 429) {
+          // Seen live (2026-10-31): the eleventh message of the day came back
+          // as "That did not go through. Try again.", which is not true and
+          // leads nowhere. The server says what happened; show that, and the
+          // way out.
+          setLimitReached(true);
+        }
+        // The shared pool could not answer (seen live 2026-11-12, for hours):
+        // "Try again" leads nowhere then. The server's line names the way out.
+        const pool = (json.error?.details ?? {}) as { sharedPool?: boolean; message?: string };
+        if (res.status === 502 && pool.sharedPool && pool.message) {
+          setPoolDown(true);
+          throw new Error(pool.message);
         }
         if (!res.ok || !json.data) {
           throw new Error(json.error?.message || 'Failed to send message');
@@ -168,22 +202,78 @@ export function useCompanionTalk(assistantId: string) {
           json.data!.userMessage,
           json.data!.assistantMessage,
         ]);
+        if (json.data.pendingAction) {
+          setPendingAction(json.data.pendingAction);
+        }
+        if (json.data.steps) {
+          // The bot worked through steps of its own: each is a stored line.
+          // Re-read the thread so they show in order; if that fails, the
+          // first and last lines above are still true.
+          await loadThread(threadId).catch(err =>
+            logger.error('Thread re-read after steps failed', err, 'useCompanionTalk')
+          );
+        }
+        return json.data.assistantMessage.content ?? '';
       } catch (err) {
         logger.error('Companion send failed', err, 'useCompanionTalk');
         setMessages(prev => prev.filter(m => m.id !== optimistic.id));
         setError(err instanceof Error ? err.message : 'Something went wrong.');
+        return null;
       } finally {
         setSending(false);
       }
     },
-    [assistantId, ensureThread]
+    [assistantId, ensureThread, loadThread]
   );
+
+  /** True when the message was delivered; false leaves the words in the box. */
+  const send = useCallback(
+    async (content: string, images?: ChatImage[]): Promise<boolean> =>
+      (await deliver(content, images)) !== null,
+    [deliver]
+  );
+
+  /**
+   * A spoken turn (voice mode): the same send, answered with the bot's words
+   * to read aloud. Rejects when nothing came back, so the call ends and says
+   * so; the reason is already on the chat underneath (error, pool, credits).
+   */
+  const ask = useCallback(
+    async (content: string): Promise<string> => {
+      const answer = await deliver(content);
+      if (answer === null) {
+        throw new Error('no answer');
+      }
+      return answer;
+    },
+    [deliver]
+  );
+
+  /**
+   * A card ran: the server wrote its outcome into the thread (outcomes.ts).
+   * Re-read the thread so the line shows where it was asked for, and drop
+   * the card. If the re-read fails the card's own outcome line stays.
+   */
+  const showOutcome = useCallback(async () => {
+    if (!activeId) {
+      return;
+    }
+    try {
+      await loadThread(activeId);
+      setPendingAction(null);
+    } catch (err) {
+      logger.warn('thread did not refresh after a card ran', err, 'useCompanionTalk');
+    }
+  }, [activeId, loadThread]);
 
   const startNewThread = useCallback(() => {
     setActiveId(null);
     setMessages([]);
     setError(null);
     setCreditsNeeded(null);
+    setLimitReached(false);
+    setPoolDown(false);
+    setPendingAction(null);
   }, []);
 
   return {
@@ -194,7 +284,14 @@ export function useCompanionTalk(assistantId: string) {
     sending,
     error,
     creditsNeeded,
+    limitReached,
+    poolDown,
+    pendingAction,
+    /** The card is answered or dismissed; the chat shows no card. */
+    clearPendingAction: () => setPendingAction(null),
+    showOutcome,
     send,
+    ask,
     loadThread,
     startNewThread,
   };

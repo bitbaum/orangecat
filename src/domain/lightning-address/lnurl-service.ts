@@ -16,7 +16,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { DATABASE_TABLES } from '@/config/database-tables';
-import { resolveHistoricalUsername } from './username-history';
+import { HandleLookupError, resolveHistoricalUsername } from './username-history';
 import { resolveUserWallet } from '@/domain/payments/walletResolutionService';
 import type { ResolvedWallet } from '@/domain/payments/types';
 
@@ -28,13 +28,19 @@ export interface LnurlRecipient {
   userId: string;
   username: string;
   displayName: string;
+  /** Shown on the pay page so the payer sees the face, not just a name. */
+  avatarUrl: string | null;
 }
 
 function admin(): SupabaseClient {
   return getAdminClient() as unknown as SupabaseClient;
 }
 
-/** Resolve a username (case-insensitive) to its owner, or null if unknown. */
+/**
+ * Resolve a username (case-insensitive) to its owner, or null if unknown.
+ * Throws HandleLookupError when the lookup could not be made: null means the
+ * database answered and nobody has, or had, the name.
+ */
 export async function resolveLnurlRecipient(username: string): Promise<LnurlRecipient | null> {
   const handle = username.trim();
   if (!handle) {
@@ -46,18 +52,27 @@ export async function resolveLnurlRecipient(username: string): Promise<LnurlReci
   // every newly minted handle is shaped `user_<hex>`, an ilike lookup for
   // `user_823e4d9d2714` would also match `userX823e4d9d2714`. This lookup
   // decides which wallet a payment settles into; it cannot be approximate.
-  const { data } = await admin()
+  const { data, error } = await admin()
     .from(DATABASE_TABLES.PROFILES)
-    .select('id, username, display_name:name')
+    .select('id, username, display_name:name, avatar_url')
     .eq('username_lower', handle.toLowerCase())
     .maybeSingle();
+  if (error) {
+    throw new HandleLookupError(error.message);
+  }
 
-  const row = data as { id?: string; username?: string; display_name?: string } | null;
+  const row = data as {
+    id?: string;
+    username?: string;
+    display_name?: string;
+    avatar_url?: string | null;
+  } | null;
   if (row?.id && row.username) {
     return {
       userId: row.id,
       username: row.username,
       displayName: row.display_name || row.username,
+      avatarUrl: row.avatar_url ?? null,
     };
   }
 
@@ -68,13 +83,21 @@ export async function resolveLnurlRecipient(username: string): Promise<LnurlReci
   if (!historicalId) {
     return null;
   }
-  const { data: current } = await admin()
+  const { data: current, error: currentError } = await admin()
     .from(DATABASE_TABLES.PROFILES)
-    .select('id, username, display_name:name')
+    .select('id, username, display_name:name, avatar_url')
     .eq('id', historicalId)
     .maybeSingle();
+  if (currentError) {
+    throw new HandleLookupError(currentError.message);
+  }
 
-  const owner = current as { id?: string; username?: string; display_name?: string } | null;
+  const owner = current as {
+    id?: string;
+    username?: string;
+    display_name?: string;
+    avatar_url?: string | null;
+  } | null;
   if (!owner?.id || !owner.username) {
     return null;
   }
@@ -82,6 +105,7 @@ export async function resolveLnurlRecipient(username: string): Promise<LnurlReci
     userId: owner.id,
     username: owner.username,
     displayName: owner.display_name || owner.username,
+    avatarUrl: owner.avatar_url ?? null,
   };
 }
 

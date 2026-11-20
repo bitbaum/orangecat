@@ -1,0 +1,112 @@
+{
+  "scope": "Cat grounding and investor-room actions, plus the fleet-review repair of provider routing, completion readiness, permission decisions and recovery. Domain permission and action ownership rules remain local to OrangeCat. Temporary-chat privacy is propagated through the existing tool loop; product memory-write policy stays local. Article writing reuses the existing Markdown editor and writing API backed by the platform model service; one draft-scoped controller owns generation and revision. Article generation and editing consume the verified WritingKit release; the bootstrap runtime copy is retired.",
+  "blocks": {
+    "chat": {
+      "package": "@bitbaum/chatkit",
+      "bindings": [
+        {
+          "file": "src/components/ai-chat/ModernChatPanel/index.tsx",
+          "symbols": ["ChatApp"]
+        }
+      ],
+      "notes": "Retain the shared chat surface and transport contracts. Investor-room routes and per-user project context are product domain policy."
+    },
+    "deck": {
+      "package": "@bitbaum/deckkit",
+      "bindings": [
+        {
+          "file": "src/services/cat/handlers/investor-room.ts",
+          "symbols": ["generateDeck"]
+        }
+      ],
+      "notes": "Chat uses the same generator and ownership-checked deck persistence as the room UI. Product records remain canonical in Loki; the OrangeCat profile and room render them without storing copies."
+    },
+    "grounding": {
+      "package": "@bitbaum/ai-kit",
+      "bindings": [
+        {
+          "file": "src/services/cat/grounding.ts",
+          "symbols": ["verifyAnswer", "buildRepairPrompt"]
+        },
+        {
+          "file": "src/services/cat/chat-prepare.ts",
+          "symbols": ["buildAssistantRules"]
+        },
+        {
+          "file": "src/services/cat/chat-orchestrator.ts",
+          "symbols": ["classifyAnswerPrefix"]
+        },
+        {
+          "file": "src/services/ai/platform-providers.ts",
+          "symbols": ["usableChain", "linkSeesImages"]
+        },
+        {
+          "file": "src/services/cat/completion-health.ts",
+          "symbols": ["createHealthTracker"]
+        }
+      ],
+      "notes": "Reuse packaged verification. The application supplies its verified navigation evidence and protects links to fetched project rooms during repair."
+    },
+    "writing": {
+      "package": "@bitbaum/writingkit",
+      "bindings": [
+        {
+          "file": "src/components/articles/useArticleAi.ts",
+          "symbols": ["WritingSession"]
+        }
+      ],
+      "notes": "WritingKit owns operation/revision safety. OrangeCat owns fields, selection, Undo, device/account draft storage, writing context and publishing. ai-kit and the existing article APIs still own model/HTTP execution."
+    },
+    "payments": {
+      "package": "@bitbaum/paykit",
+      "bindings": [
+        {
+          "file": "src/lib/wallets/pastedHandle.ts",
+          "symbols": ["paykitNormalizePastedHandle"]
+        },
+        {
+          "file": "src/types/wallet.ts",
+          "symbols": ["classifyPaste"]
+        }
+      ]
+    },
+    "messenger": {
+      "package": "@bitbaum/chatkit",
+      "bindings": [
+        {
+          "file": "src/components/messaging/MessagesScreen.tsx",
+          "symbols": ["Messenger"]
+        },
+        {
+          "file": "src/features/messaging/messenger-transport.ts",
+          "symbols": ["mentionMatcher", "reviveConversation", "reviveMessage"]
+        },
+        {
+          "file": "src/features/messaging/server/attachments.ts",
+          "symbols": ["checkAttachment"]
+        }
+      ],
+      "notes": "Direct messages are the packaged Messenger: list, thread, box, files and the agent mark are the package's. OrangeCat owns the transport (its routes and realtime channels), attachment storage (a private bucket behind signed URLs), the Cat as the agent, sending as a group, and the @mention menu."
+    },
+    "account-menu": {
+      "package": "@bitbaum/accountkit",
+      "bindings": [
+        {
+          "file": "src/components/layout/AccountMenuControl.tsx",
+          "symbols": ["AccountMenu"]
+        }
+      ],
+      "notes": "The header's account menu is the package's: layout, keyboard handling, sign-out and switch-account failure states. OrangeCat supplies the person, the places, the identities (ADR-0014) and what a tap does. Accounts themselves stay on Supabase auth; ./auth is not adopted."
+    },
+    "share": {
+      "package": "@bitbaum/bip-kit",
+      "bindings": [
+        {
+          "file": "src/components/sharing/ShareRow.tsx",
+          "symbols": ["ShareRow"]
+        }
+      ],
+      "notes": "Every share surface (wall posts, articles, profiles, projects, entities, blog posts) is bip-kit's ShareRow: order, services, restricted-audience behaviour and layout are the package's. OrangeCat supplies the URL, the words, the cross-post (repost in place, sign-up, /share) and the token mapping in src/lib/longform/longform.css."
+    }
+  }
+}

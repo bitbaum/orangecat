@@ -10,6 +10,7 @@
  * Created: 2026-01-22
  */
 
+import { countCalls } from './usage-events';
 import { PROVIDER_BASE_URLS } from '@/config/ai-provider-runtime';
 import {
   recordGroqRateLimitHeaders,
@@ -141,6 +142,7 @@ export class GroqService {
   ) {
     this.apiKey = apiKey;
     this.isByok = options.isByok || false;
+    countCalls(this, { provider: 'groq', byok: this.isByok, defaultModel: DEFAULT_GROQ_MODEL });
   }
 
   /**
@@ -376,11 +378,7 @@ export class GroqService {
         if (!this.isByok) {
           recordGroqRefusal(model, error.error?.message ?? null, retryAfterSeconds(response));
         }
-        throw new GroqAPIError(
-          error.error?.message || 'Rate limit exceeded',
-          'rate_limit',
-          429
-        );
+        throw new GroqAPIError(error.error?.message || 'Rate limit exceeded', 'rate_limit', 429);
       }
       // Size, not speed: the request is bigger than one minute's budget. It
       // is never fixed by waiting, so it must not read as a rate limit.

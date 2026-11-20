@@ -11,14 +11,21 @@
  * Cache 1h at the edge so the social previewer can hit us hard at
  * share-time without overloading the DB.
  *
+ * A name with no profile gets the plain brand card. It used to get a card
+ * built from the URL itself, so any made-up text ("Satoshi Nakamoto -
+ * official") rendered as an OrangeCat profile on an orangecat.ch image.
+ *
  * Created: 2026-06-03
  */
 
 import { ImageResponse } from 'next/og';
 import { createServerClient } from '@/lib/supabase/server';
 import { DATABASE_TABLES } from '@/config/database-tables';
-import { APP_NAME, APP_KICKER } from '@/config/brand';
+import { APP_NAME, APP_KICKER, SITE_URL } from '@/config/brand';
+import { CAT_AVATAR_SRC, isCatUsername } from '@/config/cat-identity';
 import { OG_SIZE, OG_COLOR, Avatar, BrandFooter } from '@/lib/og/branding';
+import { brandOnlyCard } from '@/lib/og/project-card';
+import { shareLine } from '@/lib/og/share-line';
 
 // Must be a string literal — Next.js static-analyzes `runtime` at build
 // time and cannot resolve imported identifiers.
@@ -46,16 +53,17 @@ export async function GET(_req: Request, { params }: RouteContext) {
     .eq('username', username)
     .maybeSingle();
 
-  const profile = (data as ProfileRow | null) ?? {
-    name: username,
-    username,
-    bio: null,
-    avatar_url: null,
-  };
+  const profile = data as ProfileRow | null;
+  if (!profile) {
+    return brandOnlyCard();
+  }
 
   const displayName = profile.name || profile.username || username;
+  // The Cat's one face (config/cat-identity.ts), not the "C" a picture-less
+  // profile gets.
+  const catFace = isCatUsername(profile.username) ? `${SITE_URL}${CAT_AVATAR_SRC}` : null;
   const handle = profile.username ? `@${profile.username}` : '';
-  const bio = (profile.bio ?? '').trim().slice(0, 180);
+  const bio = shareLine(profile.bio);
 
   return new ImageResponse(
     <div
@@ -71,7 +79,7 @@ export async function GET(_req: Request, { params }: RouteContext) {
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 40, flex: 1 }}>
-        <Avatar src={profile.avatar_url} fallback={displayName} />
+        <Avatar src={catFace ?? profile.avatar_url} fallback={displayName} />
         <div style={{ display: 'flex', flexDirection: 'column', flex: 1, gap: 12 }}>
           <span
             style={{

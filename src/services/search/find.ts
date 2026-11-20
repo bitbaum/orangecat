@@ -61,7 +61,7 @@ const MAX_CORRECTIONS = 24;
 const cachedWordCounts = unstable_cache(
   async (): Promise<Array<[string, number]>> => {
     const counts = new Map<string, number>();
-    for (const text of await publicSearchText(createPublicClient(), { throwOnError: true })) {
+    for (const text of await publicSearchText(createPublicClient(), { strict: true })) {
       for (const word of words(text)) {
         counts.set(word, (counts.get(word) ?? 0) + 1);
       }
@@ -118,7 +118,7 @@ export async function findPublic(
   // decides, and the best answer may sit just past a tight limit.
   const page = await searchPublic(createPublicClient(), {
     query: typed,
-    throwOnError: true,
+    strict: true,
     types,
     perType,
     terms,

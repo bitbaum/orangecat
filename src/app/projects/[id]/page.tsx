@@ -1,3 +1,4 @@
+import { metaDescription } from '@/lib/og/share-line';
 import type { ProjectFull } from './projectFull';
 import { Metadata } from 'next';
 import { createServerClient } from '@/lib/supabase/server';
@@ -9,7 +10,6 @@ import {
   resolveActorUserId,
   usernameOf,
 } from '@/domain/profileClaims/unclaimed';
-import { getEntityStewardUserId } from '@/domain/profileClaims/stewardship';
 import { getLokiProjectLink } from '@/services/loki/project-link';
 import { getStudioProject } from '@/services/loki/studio-project';
 import { buildProjectStructuredData } from './structuredData';
@@ -17,16 +17,18 @@ import { SetUpBy } from '@/components/claim/SetUpBy';
 import { ROUTES } from '@/config/routes';
 import { PublicEntityOwnerBar } from '@/components/public/PublicEntityOwnerBar';
 import { RoomOwnerAction } from '@/components/room/RoomOwnerAction';
-import { ENTITY_REGISTRY } from '@/config/entity-registry';
+import { ProjectProductRecord } from './product-record';
+import { canManageProject } from '@/domain/projects/manage-access';
 import { isProjectPubliclyVisible } from '@/config/project-statuses';
 import { DATABASE_TABLES } from '@/config/database-tables';
-import { getTableName } from '@/config/entity-registry';
+import { ENTITY_REGISTRY, getTableName } from '@/config/entity-registry';
 import { safeJsonLdString } from '@/lib/seo/structured-data';
 import { APP_NAME, SITE_URL } from '@/config/brand';
 import { resolveSellerReceiveInfo } from '@/domain/payments';
 import { getEntityFundingStats } from '@/services/wallets/funding-stats';
 import { getEntityOpenLedgerWalletId } from '@/services/wallets/entityOpenLedger';
 import { computeAmountRaised } from '@/lib/projectGoal';
+import { notFoundTitle } from '@/config/not-found';
 
 const ProjectPageClient = dynamic(() => import('@/components/project/ProjectPageClient'), {
   loading: () => (
@@ -79,7 +81,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const project = projectData as ProjectMeta | null;
   if (!project) {
     return {
-      title: 'Project Not Found',
+      title: notFoundTitle('project'),
       description: 'The project you are looking for does not exist.',
     };
   }
@@ -97,17 +99,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       creatorProfile = profileData as ProfileSnippet;
     }
   }
-
-  // Calculate progress for description
   const progress = project.goal_amount
     ? Math.round((Number(project.raised_amount || 0) / Number(project.goal_amount)) * 100)
     : 0;
 
   const creatorName = creatorProfile?.name || creatorProfile?.username || 'Creator';
   const title = project.title;
-  const description =
+  const description = metaDescription(
     project.description ||
-    `Support ${project.title} on ${APP_NAME}. ${progress > 0 ? `${progress}% funded. ` : ''}Community-funded project by ${creatorName}.`;
+      `Support ${project.title} on ${APP_NAME}. ${progress > 0 ? `${progress}% funded. ` : ''}Community-funded project by ${creatorName}.`
+  );
   // The project's own share card — never the creator's avatar (see the route).
   const image = `${SITE_URL}/api/og/project/${id}`;
   const url = `${SITE_URL}${ROUTES.PROJECTS.VIEW(id)}`;
@@ -222,11 +223,14 @@ export default async function PublicProjectPage({ params }: PageProps) {
   const {
     data: { user: viewer },
   } = await supabase.auth.getUser();
-  const isOwner = !!viewer && !!ownerUserId && viewer.id === ownerUserId;
-  // The steward of an unclaimed page manages it until the claim (ADR-0005 D5).
-  const isSteward =
-    !!viewer && !!unclaimedOwner && (await getEntityStewardUserId('project', id)) === viewer.id;
-  const canManage = isOwner || isSteward;
+  const canManage = await canManageProject({
+    projectId: id,
+    actorId: project.actor_id,
+    viewerId: viewer?.id ?? null,
+    ownerUserId,
+    unclaimed: !!unclaimedOwner,
+    supabase,
+  });
   const isOwnerPreview = !isProjectPubliclyVisible(project.status);
 
   // Does this project have a public build record in Loki? Resolved here rather
@@ -242,11 +246,6 @@ export default async function PublicProjectPage({ params }: PageProps) {
   const openLedgerWalletId = await getEntityOpenLedgerWalletId('project', id);
 
   // Generate JSON-LD structured data for SEO
-  const creatorName = profile?.name || profile?.username || 'Creator';
-  const _progress = project.goal_amount
-    ? Math.round((Number(settledRaised) / Number(project.goal_amount)) * 100)
-    : 0;
-
   const structuredData = buildProjectStructuredData({
     id,
     title: project.title,
@@ -255,7 +254,7 @@ export default async function PublicProjectPage({ params }: PageProps) {
     currency: project.currency,
     bitcoinAddress: project.bitcoin_address,
     settledRaised: settledRaised === null ? null : Number(settledRaised),
-    creatorName,
+    creatorName: profile?.name || profile?.username || 'Creator',
     creatorUsername: profile?.username ?? null,
   });
 
@@ -293,6 +292,7 @@ export default async function PublicProjectPage({ params }: PageProps) {
         canManage={canManage}
         lokiBuild={lokiBuild}
         studio={studio}
+        productRecord={<ProjectProductRecord projectId={id} />}
         openLedgerWalletId={openLedgerWalletId}
       />
     </>

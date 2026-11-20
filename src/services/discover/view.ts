@@ -56,6 +56,8 @@ export type DiscoverView =
       hits: PublicHit[];
       total: number;
       hasMore: boolean;
+      /** When the kind has nothing public: what was just listed, so the page is never empty. */
+      fallback: PublicHit[];
     }
   | {
       mode: 'search';
@@ -109,9 +111,23 @@ export function buildShelf(hits: PublicHit[], counts: TypeCounts) {
   };
 }
 
-const cachedCounts = unstable_cache(() => countPublic(getAdminClient()), ['discover-counts'], {
-  revalidate: 120,
-});
+// strict: a failed read throws instead of being cached for two minutes as
+// zero. The listings themselves go to discover/error.tsx (Try again); the
+// counts only decorate the chips, so a failed count is caught below and the
+// page draws without numbers rather than not at all.
+const cachedCountsStrict = unstable_cache(
+  () => countPublic(getAdminClient(), { strict: true }),
+  ['discover-counts'],
+  { revalidate: 120 }
+);
+
+async function cachedCounts(): Promise<TypeCounts> {
+  try {
+    return await cachedCountsStrict();
+  } catch {
+    return {};
+  }
+}
 
 const cachedShelfHits = unstable_cache(
   async () =>
@@ -119,11 +135,26 @@ const cachedShelfHits = unstable_cache(
       await searchPublic(getAdminClient(), {
         perType: DISCOVER_RAIL_SIZE,
         limit: DISCOVER_RAIL_SIZE * DISCOVER_ORDER.length,
+        strict: true,
       })
     ).hits,
   ['discover-shelf'],
   { revalidate: 120 }
 );
+
+/**
+ * Discover's "Just listed", for a page that is not Discover (the home page
+ * shows it as proof that people make things here). The same cached rows, so
+ * the two can never disagree, and the same fixture filters. A failed read is
+ * an empty list: that page leaves the row out rather than failing with it.
+ */
+export async function loadJustListed(): Promise<PublicHit[]> {
+  try {
+    return buildShelf(await cachedShelfHits(), {}).fresh;
+  } catch {
+    return [];
+  }
+}
 
 export async function loadDiscoverView({ q, type, page }: DiscoverParams): Promise<DiscoverView> {
   const shown = DISCOVER_PAGE_SIZE * page;
@@ -151,9 +182,13 @@ export async function loadDiscoverView({ q, type, page }: DiscoverParams): Promi
   if (type) {
     const [counts, { hits, total }] = await Promise.all([
       cachedCounts(),
-      searchPublic(getAdminClient(), { types: [type], limit: shown }),
+      searchPublic(getAdminClient(), { types: [type], limit: shown, strict: true }),
     ]);
-    return { mode: 'browse', counts, type, hits, total, hasMore: total > hits.length };
+    const fallback = hits.length === 0 ? buildShelf(await cachedShelfHits(), {}).fresh : [];
+    // More exist only past the rows this page asked for. Comparing with the
+    // hits kept would offer "Show more" for ever whenever a row is dropped
+    // after the query: the next page asks again and drops the same row.
+    return { mode: 'browse', counts, type, hits, total, hasMore: total > shown, fallback };
   }
 
   const [counts, hits] = await Promise.all([cachedCounts(), cachedShelfHits()]);

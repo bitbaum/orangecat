@@ -7,7 +7,21 @@
  * - On-chain: BIP21 URI
  */
 
-import { NWCClient } from '@/lib/nostr/nwc';
+import { NWCClient, parseNWCUri } from '@/lib/nostr/nwc';
+
+/** How long an invoice request waits for the wallet's relay. */
+export const NWC_INVOICE_TIMEOUT_MS = 12_000;
+
+function nwcLud16(uri: string | null | undefined): string | null {
+  if (!uri) {
+    return null;
+  }
+  try {
+    return parseNWCUri(uri).lud16 ?? null;
+  } catch {
+    return null;
+  }
+}
 import { materializeOnchainAddress } from './onchainAddressMaterialization';
 import type { PaymentMethod, ResolvedWallet } from './types';
 import { logger } from '@/utils/logger';
@@ -76,7 +90,10 @@ async function mintInvoice(
         //
         // A rail that cannot mint an invoice is not a receiving rail. Fall
         // through to one that is, rather than failing the payment.
-        if (!wallet.lightning_address) {
+        // The connection string often names its own lightning address
+        // (`lud16`), so a wallet saved without one still has somewhere to fall.
+        const fallbackAddress = wallet.lightning_address || nwcLud16(wallet.nwc_uri);
+        if (!fallbackAddress) {
           throw error;
         }
         logger.warn(
@@ -84,11 +101,7 @@ async function mintInvoice(
           { walletId: wallet.wallet_id, error }
         );
         return {
-          ...(await generateLightningAddressInvoice(
-            wallet.lightning_address,
-            amountBtc,
-            description
-          )),
+          ...(await generateLightningAddressInvoice(fallbackAddress, amountBtc, description)),
           method: 'lightning_address',
         };
       }
@@ -128,7 +141,10 @@ async function generateNWCInvoice(
   amountBtc: number,
   description: string
 ): Promise<RailInvoice> {
-  const client = new NWCClient(nwcUri);
+  // Minting runs inside the payer's HTTP request: give the relay a bounded
+  // time, leaving room for the lightning-address fallback before the proxy
+  // times out.
+  const client = new NWCClient(nwcUri, { timeoutMs: NWC_INVOICE_TIMEOUT_MS });
   // NWC protocol uses sats
   const amountSats = bitcoinToSats(amountBtc);
 
@@ -202,7 +218,13 @@ async function generateLightningAddressInvoice(
   const callbackUrl = new URL(meta.callback);
   callbackUrl.searchParams.set('amount', amountMsats.toString());
   if (description) {
-    callbackUrl.searchParams.set('comment', description);
+    // LUD-12: the provider says how long a comment it takes and refuses a
+    // longer one. A request's note can make the description long.
+    const commentMax = Number(meta.commentAllowed);
+    callbackUrl.searchParams.set(
+      'comment',
+      commentMax > 0 ? description.slice(0, commentMax) : description
+    );
   }
 
   const invoiceResponse = await fetch(callbackUrl.toString());
@@ -235,6 +257,19 @@ async function generateLightningAddressInvoice(
 }
 
 /**
+ * BIP21 format: bitcoin:<address>?amount=<btc>&label=<description>. Exported so
+ * an open on-chain request can be shown again exactly as it was minted.
+ */
+export function onchainPaymentUri(address: string, amountBtc: number, description: string): string {
+  const params = new URLSearchParams();
+  params.set('amount', amountBtc.toFixed(8));
+  if (description) {
+    params.set('label', description);
+  }
+  return `bitcoin:${address}?${params.toString()}`;
+}
+
+/**
  * On-chain: Generate BIP21 URI for QR code
  */
 async function generateOnchainInvoice(
@@ -242,14 +277,7 @@ async function generateOnchainInvoice(
   amountBtc: number,
   description: string
 ): Promise<RailInvoice> {
-  // BIP21 format: bitcoin:<address>?amount=<btc>&label=<description>
-  const params = new URLSearchParams();
-  params.set('amount', amountBtc.toFixed(8));
-  if (description) {
-    params.set('label', description);
-  }
-
-  const bip21Uri = `bitcoin:${address}?${params.toString()}`;
+  const bip21Uri = onchainPaymentUri(address, amountBtc, description);
 
   return {
     bolt11: null,

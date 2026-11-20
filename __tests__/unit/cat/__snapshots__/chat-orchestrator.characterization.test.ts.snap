@@ -23,7 +23,7 @@ exports[`streaming > error copy: rate limit, platform 1`] = `
 {
   "data": {
     "code": "AI_RATE_LIMITED",
-    "error": "Free AI capacity is maxed out right now. Try again in a minute — or add your own free Groq key in Settings → AI for capacity that’s all yours.",
+    "error": "The shared AI provider is rate-limiting requests. Try again later, or add your own provider key in Settings → AI.",
   },
   "event": "error",
 }
@@ -63,7 +63,7 @@ exports[`streaming > error copy: whole chain failed, BYOK 1`] = `
 {
   "data": {
     "code": "ALL_PROVIDERS_DOWN",
-    "error": "None of your providers could answer just now. Check your keys in Settings → AI, then try again.",
+    "error": "OpenRouter is having trouble right now (it answered with an error). Try again in a minute, or pick another model.",
   },
   "event": "error",
 }

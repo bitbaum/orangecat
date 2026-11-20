@@ -12,6 +12,12 @@ export interface CompanionPromptParts {
   definition: string | null | undefined;
   /** Memories recalled for this (companion, person) pair, most relevant first. */
   memories: string[];
+  /** What the companion may set in motion for its owner (hands.ts), if anything. */
+  hands?: string;
+  /** The owner's own rules and time zone (rules.ts), on the owner's turn only. */
+  rules?: string;
+  /** What was read for this very message before the bot answers (connectors/pre-read.ts). */
+  readNow?: string;
 }
 
 /**
@@ -21,19 +27,30 @@ export interface CompanionPromptParts {
 export function buildCompanionSystemPrompt({
   definition,
   memories,
+  hands,
+  rules,
+  readNow,
 }: CompanionPromptParts): string | undefined {
   const base = definition?.trim() ?? '';
   const facts = memories.map(m => m.trim()).filter(Boolean);
-  if (!base && facts.length === 0) {
-    return undefined;
+  const parts: string[] = base ? [base] : [];
+  if (facts.length > 0) {
+    parts.push(
+      [
+        MEMORY_SECTION_HEADING,
+        'Use these naturally when they matter; never recite them as a list, and never claim to remember something that is not here.',
+        ...facts.map(f => `- ${f}`),
+      ].join('\n')
+    );
   }
-  if (facts.length === 0) {
-    return base;
+  if (hands?.trim()) {
+    parts.push(hands.trim());
   }
-  const section = [
-    MEMORY_SECTION_HEADING,
-    'Use these naturally when they matter; never recite them as a list, and never claim to remember something that is not here.',
-    ...facts.map(f => `- ${f}`),
-  ].join('\n');
-  return base ? `${base}\n\n${section}` : section;
+  if (rules?.trim()) {
+    parts.push(rules.trim());
+  }
+  if (readNow?.trim()) {
+    parts.push(readNow.trim());
+  }
+  return parts.length > 0 ? parts.join('\n\n') : undefined;
 }

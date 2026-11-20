@@ -2,7 +2,7 @@
 
 **Purpose**: Design system compliance and UX patterns for OrangeCat
 
-**Last Updated**: 2026-10-19
+**Last Updated**: 2026-11-12
 
 ---
 
@@ -27,7 +27,9 @@ root `CLAUDE.md` for the migration direction.
 
 **Semantic tier (use in new code)**:
 
-- Text: `text-fg-primary` / `text-fg-secondary` / `text-fg-tertiary` / `text-fg-muted` / `text-fg-inverted`
+- Text: `text-fg-primary` / `text-fg-secondary` / `text-fg-tertiary` are all copy, each 4.5:1 on every surface.
+  `text-fg-muted` is for dots and hairlines, never words. Ink on a fill: `text-fg-inverted` on ink and on the
+  positive and negative fills, `text-warning-foreground` on the warning fill, `text-on-public` on `bg-surface-public`
 - Surfaces: `bg-surface-page` / `bg-surface-base` / `bg-surface-raised` / `bg-surface-overlay` (also `-modal`, `-drawer`, `-public`)
 - Accent: `bg-accent-warm` (`--accent-primary` → `--bitcoin-orange`, `#f7931a`), hover `bg-accent-warm-hover`;
   text on it is `text-on-accent` (`text-white` on the accent fails AA)
@@ -37,6 +39,9 @@ root `CLAUDE.md` for the migration direction.
 **One orange**: the accent and Bitcoin orange are the same colour (root `CLAUDE.md` → "One orange").
 `bg-bitcoinOrange` / `text-bitcoinOrange` say _Bitcoin_ (balances, Lightning, icons);
 `bg-accent-warm` says _the action that brings someone in_. Nothing else is orange.
+Bitcoin orange as _words_ (a BTC amount, a "Primary" chip) is `text-bitcoin-text`
+(`--bitcoin-orange-text`): `#f7931a` is ~2.1:1 on light surfaces, so light text takes
+a darker orange and dark keeps the true one. `text-bitcoinOrange` is for icons and glyphs.
 There is no `bitcoin-orange` utility class — `text-bitcoin-orange` renders nothing.
 
 **Legacy tier (still in use, migrate as touched)**:
@@ -50,7 +55,7 @@ There is no `bitcoin-orange` utility class — `text-bitcoin-orange` renders not
 
 ### Typography
 
-**Font families** (self-hosted in `src/fonts/`, wired in `src/app/layout.tsx`):
+**Font families** (shipped by `@bitbaum/design-tokens`, loaded by the generated `src/app/fonts.ts`, wired in `src/app/layout.tsx`):
 
 - `font-sans` — Inter (body, the default)
 - `font-heading` — Space Grotesk (display / headings)

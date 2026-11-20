@@ -75,7 +75,7 @@ export default function ImageUploadPanel({ onPick }: { onPick: (image: StockImag
       className={cn(
         'flex cursor-pointer flex-col items-center gap-2 rounded-md border border-dashed py-8 text-center transition-colors',
         dragActive
-          ? 'border-accent-warm bg-surface-raised/60'
+          ? 'border-fg-primary bg-surface-raised/60'
           : 'border-default hover:border-interactive hover:bg-surface-raised/40',
         (busy || !user?.id) && 'pointer-events-none opacity-60'
       )}
@@ -99,7 +99,7 @@ export default function ImageUploadPanel({ onPick }: { onPick: (image: StockImag
       <span className="text-sm font-medium text-fg-primary">
         {busy ? 'Uploading…' : 'Choose a photo'}
       </span>
-      <span className="text-2xs text-fg-tertiary">
+      <span className="text-xs text-fg-secondary">
         Click, drag & drop, or paste · large photos are resized automatically
       </span>
       {error && <p className="px-4 text-xs text-status-negative">{error}</p>}

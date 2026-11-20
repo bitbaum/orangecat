@@ -22,7 +22,10 @@ import { AddWalletNudge } from '@/components/money/AddWalletNudge';
 import { AmountField } from '@/components/money/AmountField';
 import { OtherWaysToPay } from '@/components/payment/OtherWaysToPay';
 import { PayFlow } from '@/components/payment/PayFlow';
+import { Button } from '@/components/ui/Button';
 import { parsePayPrefill, PAY_COPY, PAY_MAX_BTC, PAY_MIN_BTC } from '@/config/pay';
+import { ROUTES } from '@/config/routes';
+import { useAuth } from '@/hooks/useAuth';
 import type { PublicPaymentMethod } from '@/domain/payments/paymentMethodsService';
 
 interface PayPageClientProps {
@@ -36,6 +39,8 @@ interface PayPageClientProps {
   methods: PublicPaymentMethod[];
   /** The link came from a request that already has its payment. */
   requestPaid?: boolean;
+  /** An open request asked in a currency, worth this much Bitcoin today. Beats the link's number. */
+  requestAmountBtc?: number | null;
 }
 
 export function PayPageClient({
@@ -45,10 +50,12 @@ export function PayPageClient({
   canReceive,
   methods,
   requestPaid = false,
+  requestAmountBtc = null,
 }: PayPageClientProps) {
   const searchParams = useSearchParams();
+  const { user } = useAuth();
   const prefill = useMemo(() => parsePayPrefill(searchParams), [searchParams]);
-  const [amountBtc, setAmountBtc] = useState(prefill.amountBtc ?? 0);
+  const [amountBtc, setAmountBtc] = useState(requestAmountBtc ?? prefill.amountBtc ?? 0);
 
   const noteSlot = prefill.note ? (
     <p className="rounded-md border border-subtle bg-surface-raised/40 px-3 py-2 text-center text-sm text-fg-secondary">
@@ -65,6 +72,18 @@ export function PayPageClient({
 
   // Nothing to pay with, anywhere: say why, and let the payer ask them.
   if (!canReceive && methods.length === 0) {
+    // Unless the visitor is the owner: the way forward is to add a wallet, not
+    // to message themselves about it.
+    if (user?.id === recipientId) {
+      return (
+        <div className="rounded-md border border-subtle bg-surface-raised/40 px-4 py-5 text-center text-sm text-fg-secondary">
+          <p>{PAY_COPY.ownerNoWallet}</p>
+          <div className="flex justify-center">
+            <Button href={ROUTES.RECEIVE}>{PAY_COPY.ownerAddWallet}</Button>
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="rounded-md border border-subtle bg-surface-raised/40 px-4 py-5 text-center text-sm text-fg-secondary">
         <p>{PAY_COPY.noWallet(recipientName)}</p>
@@ -121,11 +140,15 @@ export function PayPageClient({
         username={username}
         recipientName={recipientName}
         initialCanReceive={canReceive}
-        initialAmountBtc={prefill.amountBtc ?? 0}
+        // The same number as the rest of the page: an open ask made in a
+        // currency is worth today's Bitcoin, not the Bitcoin frozen into a link
+        // that may be days old. Paying the old figure left the request unpaid.
+        initialAmountBtc={requestAmountBtc ?? prefill.amountBtc ?? 0}
         requestId={prefill.requestId}
         onAmountChange={setAmountBtc}
         words={PAY_COPY}
         noteSlot={noteSlot}
+        receiptNote={prefill.note}
         beforeActionSlot={amountErrorSlot}
       />
       {otherWays}

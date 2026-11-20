@@ -1,3 +1,9 @@
+// The platform's daily cap on paid vendor calls needs a database; this test
+// is about the response boundary, so the reservation always succeeds.
+vi.mock('@/services/ai/vendor-spend-cap', async importOriginal => {
+  const real = await importOriginal<typeof import('@/services/ai/vendor-spend-cap')>();
+  return { ...real, reservePlatformCall: vi.fn(async () => undefined) };
+});
 import { embedTexts, EMBEDDINGS_DIM } from '@/services/ai/embeddings';
 vi.mock('@/utils/logger', () => ({ logger: { warn: vi.fn() } }));
 afterEach(() => {

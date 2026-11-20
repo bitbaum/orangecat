@@ -5,8 +5,13 @@ import {
   safeImageUrl,
   searchPublic,
   toPublicHit,
+  PublicSearchError,
 } from '@/services/search/public-search';
-import { EXACT_FIXTURE_USERNAMES, FIXTURE_TITLE_LIKE_PATTERNS } from '@/config/public-directory';
+import {
+  EXACT_FIXTURE_USERNAMES,
+  FIXTURE_GROUP_NAME_PATTERNS,
+  FIXTURE_TITLE_LIKE_PATTERNS,
+} from '@/config/public-directory';
 
 const row = (over: Record<string, unknown> = {}) => ({
   entity_type: 'product',
@@ -40,6 +45,8 @@ describe('searchPublic', () => {
     });
     expect(FIXTURE_RPC_ARGS.p_exclude_title_like).toEqual([...FIXTURE_TITLE_LIKE_PATTERNS]);
     expect(FIXTURE_RPC_ARGS.p_exclude_handles).toEqual([...EXACT_FIXTURE_USERNAMES]);
+    // Group fixtures are filtered in SQL too, so the count and total agree with the rows.
+    expect(FIXTURE_RPC_ARGS.p_exclude_group_names).toEqual([...FIXTURE_GROUP_NAME_PATTERNS]);
     expect(page.total).toBe(7);
     expect(page.hits[0]).toMatchObject({ type: 'product', amount: 80 });
     expect(page.hits[0].href).toMatch(/\/p1$/);
@@ -66,6 +73,13 @@ describe('searchPublic', () => {
     expect(await searchPublic({ rpc: throwing } as never)).toEqual({ hits: [], total: 0 });
   });
 
+  it('keeps the link but drops the "@" line for a minted handle', () => {
+    const hit = toPublicHit(
+      row({ entity_type: 'profile', title: 'Ada', path_key: 'user_3a43c48d5102' })
+    );
+    expect(hit).toMatchObject({ href: '/profiles/user_3a43c48d5102', handle: null });
+  });
+
   it('maps a group by its slug and an unpriceable amount to null', () => {
     expect(
       toPublicHit(row({ entity_type: 'group', path_key: 'bitbaum', amount: null }))
@@ -86,6 +100,6 @@ describe('safeImageUrl', () => {
 it('lets interactive callers distinguish unavailable search from zero matches', async () => {
   const rpc = vi.fn().mockResolvedValue({ data: null, error: { message: 'unavailable' } });
   await expect(
-    searchPublic({ rpc } as never, { query: 'cato', throwOnError: true })
-  ).rejects.toThrow('unavailable');
+    searchPublic({ rpc } as never, { query: 'cato', strict: true })
+  ).rejects.toThrow(PublicSearchError);
 });

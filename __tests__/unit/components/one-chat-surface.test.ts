@@ -11,13 +11,12 @@ import { join } from 'node:path';
  * every Cat-specific control behind an optional prop. Two pairs were deleted.
  *
  * A fourth is cheap to add and invisible in review, so the rule is a test: if
- * a file renders its own chat textarea or its own message-turn layout, it has
- * to be the shared one. Reuse ChatInput / MessageBubble and pass only what you
- * need — that is what their `variant` and optional props are for.
+ * a file renders its own chat textarea it has to be the shared one, and no
+ * file lays out a message turn at all — the turns are @bitbaum/chatkit's
+ * (`ChatApp` for the Cat, `ChatMessage` for a companion room).
  */
 
 const SHARED_COMPOSER = 'src/components/ai-chat/ModernChatPanel/components/ChatInput.tsx';
-const SHARED_BUBBLE = 'src/components/ai-chat/ModernChatPanel/components/MessageBubble.tsx';
 
 /**
  * Enter-to-send textareas that are deliberately NOT the chat composer. Each
@@ -27,10 +26,7 @@ const SHARED_BUBBLE = 'src/components/ai-chat/ModernChatPanel/components/Message
 const NOT_A_CONVERSATION: Record<string, string> = {
   'src/components/create/AIFillPanel.tsx':
     'one-shot prompt that fills a form — no turns, no history, no reply',
-  'src/components/messaging/MessageView/MessageItem.tsx':
-    'human-to-human DM with delivery and read receipts, on threadkit — a different job from an AI turn',
   'src/components/timeline/RepostModal.tsx': 'post composer, not a conversation',
-  'src/components/timeline/ShareModal.tsx': 'post composer, not a conversation',
   'src/components/raise/NeedStep.tsx':
     'one-shot "what do you need?" prompt that returns a priced plan — no turns, no history, no reply',
 };
@@ -78,11 +74,8 @@ describe('one chat surface', () => {
     }
   });
 
-  it('has exactly one message renderer: no second turn layout', () => {
+  it("has no message renderer of its own: the turns are chatkit's", () => {
     const offenders = components.filter(path => {
-      if (path === SHARED_BUBBLE) {
-        return false;
-      }
       const src = readFileSync(path, 'utf8');
       // Branching a turn's layout on who spoke is what a message renderer does.
       return /role\s*===\s*'user'/.test(src) && /className=/.test(src);
@@ -100,16 +93,42 @@ describe('one chat surface', () => {
     expect(composer).not.toMatch(/<textarea/);
   });
 
-  it('keeps the shared pair reusable — Cat-only controls stay optional', () => {
-    const composer = readFileSync(SHARED_COMPOSER, 'utf8');
-    for (const prop of ['onStop', 'onClearChat', 'selectedModel', 'onModelSelect', 'placeholder']) {
-      expect(composer, `${prop} must stay optional or the composer stops being shareable`).toMatch(
-        new RegExp(`${prop}\\?:`)
-      );
-    }
-    const bubble = readFileSync(SHARED_BUBBLE, 'utf8');
-    for (const prop of ['onActionClick', 'onQuickReply']) {
-      expect(bubble).toMatch(new RegExp(`${prop}\\?:`));
-    }
+  it('has one microphone: every chat voice option is CHAT_VOICE', () => {
+    // The Cat said `prefer: 'server'` and the bot chats said nothing, so the
+    // bots got Android's recogniser and stopped at the first pause; speaking
+    // to Causius was cut off after a second or two (2026-11-01). A voice
+    // option written inline is how that happened.
+    const offenders = components.filter(path => {
+      const src = readFileSync(path, 'utf8');
+      return /\bvoice(=\{\{|:\s*\{)/.test(src);
+    });
+    expect(offenders, `Use CHAT_VOICE from @/hooks/useDictation:\n${offenders.join('\n')}`).toEqual(
+      []
+    );
+  });
+
+  it("Messages is chatkit's Messenger, not a messenger assembled here", () => {
+    // Direct messages were ~8,700 lines of this app's own list, thread, bubble
+    // and composer; the Cat's answer in a conversation between two people
+    // looked like the other person's, and nothing built here could be fixed
+    // for the next product (owner, 2026-11-12). The screen is the package's.
+    const screen = readFileSync('src/components/messaging/MessagesScreen.tsx', 'utf8');
+    expect(screen).toMatch(
+      /import \{[^}]*\bMessenger\b[^}]*\} from '@bitbaum\/chatkit\/messenger'/
+    );
+    expect(screen).toMatch(/<Messenger\b/);
+    expect(screen).not.toMatch(/<textarea/);
+    const own = components.filter(
+      path =>
+        path.startsWith('src/components/messaging/') &&
+        !/(MessagesScreen|MessageActorSelector)\.tsx$/.test(path)
+    );
+    expect(own, `Messaging UI belongs in @bitbaum/chatkit:\n${own.join('\n')}`).toEqual([]);
+  });
+
+  it("the Cat chat is chatkit's ChatApp, not an app assembled here", () => {
+    const panel = readFileSync('src/components/ai-chat/ModernChatPanel/index.tsx', 'utf8');
+    expect(panel).toMatch(/import \{[^}]*\bChatApp\b[^}]*\} from '@bitbaum\/chatkit\/react'/);
+    expect(panel).toMatch(/<ChatApp\b/);
   });
 });

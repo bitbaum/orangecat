@@ -12,7 +12,6 @@ vi.mock('@/hooks/useRecommendations', () => ({
     isLoading: false,
     error: null,
     profileCompletion: 50,
-    taskCompletion: 50,
     tasks: Array.from({ length: 6 }, (_, i) => ({
       id: `setup-${i}`,
       title: `Profile task ${i}`,
@@ -53,7 +52,7 @@ it('does not greet a guest by a generated identifier', () => {
   render(
     <DashboardHeader profile={{ username: 'user_d35e21b04b6b' }} waiting={0} totalDrafts={0} />
   );
-  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Welcome back$/);
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Welcome$/);
 });
 
 it('keeps a chosen display name even while the handle is generated', () => {

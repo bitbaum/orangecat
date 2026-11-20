@@ -19,6 +19,9 @@ export const DATABASE_TABLES = {
   // Social
   PROFILES: 'profiles',
   PROFILE_CLAIMS: 'profile_claims',
+  IDENTITY_LINKS: 'identity_links',
+  IDENTITY_WORKSHOPS: 'identity_workshops',
+  IDENTITY_HANDOVERS: 'identity_handovers',
   PROFILE_USERNAME_HISTORY: 'profile_username_history',
   FOLLOWS: 'follows',
   ACTORS: 'actors',
@@ -123,6 +126,12 @@ export const DATABASE_TABLES = {
 
   // Task Management
   TASKS: 'tasks',
+  /** A person's own calendar: entries they, their Cat or a bot wrote. */
+  CALENDAR_ENTRIES: 'calendar_entries',
+  /** Other calendars a person linked by their private iCal address. */
+  CALENDAR_FEEDS: 'calendar_feeds',
+  /** The secret behind a person's own calendar as an iCal feed. */
+  CALENDAR_SHARE_TOKENS: 'calendar_share_tokens',
   TASK_COMPLETIONS: 'task_completions',
   TASK_ATTENTION_FLAGS: 'task_attention_flags',
   TASK_REQUESTS: 'task_requests',
@@ -169,6 +178,12 @@ export const DATABASE_TABLES = {
   CAT_MEMORIES: 'cat_memories',
   CAT_FORGOTTEN_FACTS: 'cat_forgotten_facts',
   COMPANION_MEMORIES: 'companion_memories',
+  COMPANION_ROOMS: 'companion_rooms',
+  /** A bot that writes first: one routine per bot per person (companion_routines migration). */
+  COMPANION_ROUTINES: 'companion_routines',
+  COMPANION_HAND_GRANTS: 'companion_hand_grants',
+  COMPANION_ROOM_MEMBERS: 'companion_room_members',
+  COMPANION_ROOM_MESSAGES: 'companion_room_messages',
   CAT_WATCHES: 'cat_watches',
   CAT_INTERESTS: 'cat_interests',
   USER_ECONOMIC_PROFILE: 'user_economic_profile',
@@ -187,6 +202,17 @@ export const DATABASE_TABLES = {
 
   // Messaging Views
   MESSAGE_DETAILS: 'message_details',
+  /** Files sent with direct messages (service role only; see features/messaging/server/attachments.ts). */
+  MESSAGE_ATTACHMENTS: 'message_attachments',
+  MESSAGE_RECEIPT_MARKS: 'message_receipt_marks',
+  MESSAGE_HIDDEN: 'message_hidden',
+  MESSAGE_EDITS: 'message_edits',
+  /** One emoji per person per message (service role only; see features/messaging/server/extras.ts). */
+  MESSAGE_REACTIONS: 'message_reactions',
+  /** Which account speaks for which companion in Messages (service role only; ADR-0015). */
+  COMPANION_SEATS: 'companion_seats',
+  /** Which entities the Cat or a bot made, and which bot (service role only; services/provenance). */
+  ENTITY_PROVENANCE: 'entity_provenance',
   CONVERSATION_DETAILS: 'conversation_details',
 
   // Entity Tables (for direct access when not using entity-registry)
@@ -252,6 +278,8 @@ export const STORAGE_BUCKETS = {
   PROJECT_MEDIA: 'project-media',
   PROOFS: 'proofs',
   DOCUMENTS: 'documents',
+  /** Private. Files on direct messages; only signed URLs the server issues reach it. */
+  MESSAGE_ATTACHMENTS: 'message-attachments',
 } as const;
 
 /**

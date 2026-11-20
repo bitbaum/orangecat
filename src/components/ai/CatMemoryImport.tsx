@@ -15,6 +15,7 @@ import { toast } from 'sonner';
 import Button from '@/components/ui/Button';
 import { logger } from '@/utils/logger';
 import { API_ROUTES } from '@/config/api-routes';
+import { apiErrorMessage } from '@/lib/api/errorMessage';
 import { MEMORY_IMPORT_PROMPT } from '@/config/cat-memory-import';
 
 interface CatMemoryImportProps {
@@ -57,7 +58,7 @@ export function CatMemoryImport({ onImported }: CatMemoryImportProps) {
       });
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.success) {
-        throw new Error(json?.error ?? 'Import failed');
+        throw new Error(apiErrorMessage(json, 'Import failed'));
       }
       const {
         total = 0,
@@ -177,11 +178,11 @@ export function CatMemoryImport({ onImported }: CatMemoryImportProps) {
               disabled={isImporting}
               rows={6}
               placeholder="Paste everything your other AI exported…"
-              className="mt-2 w-full resize-y rounded-md border border-subtle bg-surface-page p-3 text-sm text-fg-primary placeholder:text-fg-tertiary focus:outline-none focus:ring-2 focus:ring-accent-warm disabled:opacity-60"
+              className="mt-2 w-full resize-y rounded-md border border-subtle bg-surface-page p-3 text-sm text-fg-primary placeholder:text-fg-tertiary focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-60"
             />
             <div className="mt-3 flex items-center justify-end">
               <Button
-                variant="accent"
+                variant="primary"
                 onClick={handleImport}
                 disabled={isImporting || !text.trim()}
                 className="h-11 gap-2 px-4 text-sm"

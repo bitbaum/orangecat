@@ -12,6 +12,7 @@ import InviteBanner from './components/InviteBanner';
 import PeopleTabBar from './components/PeopleTabBar';
 import PersonCard from './components/PersonCard';
 import { usePeopleConnections } from './components/usePeopleConnections';
+import { useEveryoneSearch } from './components/useEveryoneSearch';
 import { ROUTES } from '@/config/routes';
 
 export default function PeoplePage() {
@@ -26,11 +27,16 @@ export default function PeoplePage() {
     followers,
     allUsers,
     isLoading,
+    loadError,
+    reload,
     followingLoading,
     handleFollow,
     handleUnfollow,
     isFollowing,
   } = usePeopleConnections(user?.id, hydrated);
+  // Everyone is searched on the server; the two follow lists are complete
+  // in the browser and filter there.
+  const everyone = useEveryoneSearch(activeTab === 'all' ? searchTerm : '');
 
   // Redirect if not authenticated
   useEffect(() => {
@@ -48,11 +54,15 @@ export default function PeoplePage() {
   }
 
   const connections = (
-    activeTab === 'following' ? following : activeTab === 'followers' ? followers : allUsers
+    activeTab === 'following'
+      ? following
+      : activeTab === 'followers'
+        ? followers
+        : (everyone.results ?? allUsers)
   )
     .filter(conn => (activeTab === 'all' ? conn.profile.id !== user.id : true))
     .filter(conn => {
-      if (!searchTerm.trim()) {
+      if (!searchTerm.trim() || activeTab === 'all') {
         return true;
       }
       const q = searchTerm.trim().toLowerCase();
@@ -69,12 +79,18 @@ export default function PeoplePage() {
       ? "You haven't connected with anyone yet. Start building your Bitcoin network!"
       : activeTab === 'followers'
         ? 'No one has connected with you yet. Share your profile to get started!'
-        : 'No users found yet.';
+        : searchTerm.trim()
+          ? everyone.searching
+            ? 'Searching…'
+            : `Nobody found for "${searchTerm.trim()}".`
+          : 'No users found yet.';
 
+  // The page's one primary action, in the header only: it used to appear in
+  // the header, the invite card and the empty state at once.
   const discoverButton = (
-    <Button href={`${ROUTES.DISCOVER}?section=people`}>
+    <Button href={ROUTES.DISCOVER_TYPE('people')} variant="primary">
       <Search className="w-4 h-4 mr-2" />
-      Discover People
+      Discover people
     </Button>
   );
 
@@ -104,13 +120,17 @@ export default function PeoplePage() {
         onSearchChange={setSearchTerm}
       />
 
-      {connections.length === 0 ? (
-        <EmptyState
-          icon={Users}
-          title="No connections yet"
-          description={emptyMessage}
-          action={discoverButton}
-        />
+      {loadError ? (
+        <div className="space-y-3 rounded-lg border border-default bg-surface-base p-4">
+          <p role="status" className="mb-0 text-sm text-fg-secondary">
+            People could not be loaded.
+          </p>
+          <Button variant="outline" size="sm" onClick={reload}>
+            Try again
+          </Button>
+        </div>
+      ) : connections.length === 0 ? (
+        <EmptyState icon={Users} title="No connections yet" description={emptyMessage} />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {connections.map(connection => (
