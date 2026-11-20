@@ -23,13 +23,14 @@ import {
 import { suggestImageQueries } from '@/services/images/image-suggest';
 import { ImageSearchUnavailableError, searchOpenverse } from '@/services/images/openverse';
 import type { StockImage } from '@/services/images/types';
+import { apiInvalidInput, promptText } from '@/lib/api/ai-input';
 import { logger } from '@/utils/logger';
 
 const bodySchema = z.object({
-  title: z.string().trim().max(300).optional(),
+  title: promptText(1000).optional(),
   body: z.string().trim().max(100_000).optional(),
   /** Explicit search term — skips AI query suggestion. */
-  query: z.string().trim().max(IMAGE_SEARCH_QUERY_MAX).optional(),
+  query: promptText(IMAGE_SEARCH_QUERY_MAX).optional(),
 });
 
 /** How many AI-suggested queries to actually search, and the total image cap. */
@@ -44,9 +45,10 @@ export const POST = withAuth(async (request: AuthenticatedRequest) => {
       return createRateLimitResponse(rl) as NextResponse;
     }
 
-    const parsed = bodySchema.safeParse(await (request as NextRequest).json().catch(() => ({})));
+    const raw: unknown = await (request as NextRequest).json().catch(() => ({}));
+    const parsed = bodySchema.safeParse(raw);
     if (!parsed.success) {
-      return apiBadRequest('Invalid request', parsed.error.flatten());
+      return apiInvalidInput(parsed.error, raw, { query: 'The search term' });
     }
     const { title, body, query } = parsed.data;
 

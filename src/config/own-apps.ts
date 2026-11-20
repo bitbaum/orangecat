@@ -1,9 +1,16 @@
 /**
  * OrangeCat's separate apps: one entry per app, the single source for its
  * name, mark, sections and install manifest. Which paths belong to which app
- * is ownAppIdFor (config/routes.ts). The shell (AppShell) gives a route that
- * belongs to an app the app's own bar (OwnAppBar) instead of the site's
- * chrome; each app's layout takes its metadata from ownAppMetadata, and
+ * is ownAppIdFor (config/routes.ts).
+ *
+ * Each app is BOTH a part of OrangeCat and an app of its own (owner,
+ * 2026-11-16: "by all means let's have a separate app, but people should be
+ * able to view it in OrangeCat"). Opened from OrangeCat — a link, the
+ * sidebar, a typed /messages — its pages wear OrangeCat's chrome like any
+ * other page. Only a window launched as the installed app (its manifest's
+ * start_url carries OWN_APP_LAUNCH_PARAM, remembered for that window by
+ * useLaunchedOwnApp) gets the app's own bar (OwnAppBar) instead. Each app's
+ * layout takes its metadata from ownAppMetadata, and
  * scripts/generate-own-app-assets.mjs writes its manifest and icons.
  */
 
@@ -72,6 +79,19 @@ export const OWN_APPS: Record<OwnAppId, OwnApp> = {
     categories: ['social', 'communication'],
   },
 };
+
+/**
+ * The query parameter the installed app opens with (`/messages?app=messages`).
+ * It is what tells a window it is the separate app and not an OrangeCat tab:
+ * display-mode alone cannot, because OrangeCat itself installs standalone too.
+ */
+export const OWN_APP_LAUNCH_PARAM = 'app';
+
+/** Where the installed app opens: its start page, marked as the app. */
+export const ownAppLaunchUrl = (app: OwnApp) => `${app.startUrl}?${OWN_APP_LAUNCH_PARAM}=${app.id}`;
+
+export const isOwnAppId = (value: string | null | undefined): value is OwnAppId =>
+  !!value && Object.prototype.hasOwnProperty.call(OWN_APPS, value);
 
 /** Where each app's install manifest is served from. */
 export const ownAppManifestPath = (id: OwnAppId) => `/${id}.webmanifest`;

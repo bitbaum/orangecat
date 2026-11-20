@@ -56,6 +56,7 @@ export const COMPANION_HANDS: readonly string[] = [
   'gmail_read',
   'calendar_read',
   'calendar_add',
+  'calendar_move',
   'calendar_remove',
   'tasks_read',
   'create_task',
