@@ -8,14 +8,16 @@ import { cn } from '@/lib/utils';
 import { ARTICLE_COPY, ARTICLE_LIMITS } from '@/config/articles';
 import MarkdownToolbar from '@/components/articles/MarkdownToolbar';
 import type { useMarkdownTextarea } from '@/components/articles/useMarkdownTextarea';
+import ArticlePile from '@/components/articles/ArticlePile';
 import ArticleWritingTools from '@/components/articles/ArticleWritingTools';
 import CoverImageUpload from '@/components/articles/CoverImageUpload';
 import ImageSuggestPicker from '@/components/images/ImageSuggestPicker';
 import type { StockImage } from '@/services/images/types';
 
 /**
- * The writing surface leads with title and body. Optional metadata and AI
- * tools stay available without pushing the first paragraph off the phone.
+ * AI-first: an empty article leads with "Write with Cat" (throw everything in,
+ * Cat writes it); title and body follow for typing it yourself. Optional
+ * metadata and AI tools stay available below.
  */
 export default function ComposerEditor({
   title,
@@ -58,8 +60,22 @@ export default function ComposerEditor({
   onPickImage: (img: StockImage) => void;
   onBodyKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
 }) {
+  const empty = !title.trim() && !body.trim();
   return (
     <div className="space-y-4">
+      {empty && !publishing && (
+        <ArticlePile
+          userId={userId}
+          onComposed={article => {
+            setTitle(article.title);
+            setBody(article.body);
+            if (article.excerpt) {
+              setExcerpt(article.excerpt);
+            }
+            onApplied();
+          }}
+        />
+      )}
       <Input
         value={title}
         onChange={e => setTitle(e.target.value)}

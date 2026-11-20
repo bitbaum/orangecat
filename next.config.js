@@ -104,6 +104,13 @@ const nextConfig = {
   // Redirects for common auth URLs
   async redirects() {
     return [
+      // Short addresses people type for their own lists (QA 2026-11-19:
+      // /calendar was "This page isn't here" while the calendar lives in the
+      // dashboard). Not permanent: these may become their own apps' homes.
+      { source: '/calendar', destination: '/dashboard/calendar', permanent: false },
+      { source: '/todo', destination: '/dashboard/tasks', permanent: false },
+      { source: '/to-do', destination: '/dashboard/tasks', permanent: false },
+      { source: '/tasks', destination: '/dashboard/tasks', permanent: false },
       // Auth redirects - common patterns to canonical /auth page
       {
         source: '/login',

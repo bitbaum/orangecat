@@ -17,6 +17,7 @@ import { Textarea } from '@/components/ui/Textarea';
 import { PeoplePicker } from '@/components/money/PeoplePicker';
 import { usePeopleFinder } from '@/hooks/usePeopleFinder';
 import type { FoundPerson } from '@/domain/people/rankPeople';
+import { OwnBotsRow, SEND_TO_COPY, type SendableTask } from '@/components/planner/SendToOwnBots';
 
 // ==================== Complete Modal ====================
 
@@ -139,6 +140,10 @@ interface RequestModalProps {
   actionLoading: boolean;
   onClose: () => void;
   onRequest: (userId: string, message: string) => Promise<boolean>;
+  /** The task, when it is the viewer's own: then the Cat and their own bots are offered too. */
+  ownTask?: SendableTask | null;
+  /** Called after a bot took the task, so the page can show who has it. */
+  onHandedOver?: () => void;
 }
 
 /**
@@ -148,7 +153,13 @@ interface RequestModalProps {
  * notified every account on the platform. A request now goes to a person
  * picked from your circle or found by name.
  */
-export function RequestModal({ actionLoading, onClose, onRequest }: RequestModalProps) {
+export function RequestModal({
+  actionLoading,
+  onClose,
+  onRequest,
+  ownTask,
+  onHandedOver,
+}: RequestModalProps) {
   const [query, setQuery] = useState('');
   const [person, setPerson] = useState<FoundPerson | null>(null);
   const [message, setMessage] = useState('');
@@ -169,8 +180,11 @@ export function RequestModal({ actionLoading, onClose, onRequest }: RequestModal
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent className="max-w-md">
-        <DialogTitle>Ask someone to do this</DialogTitle>
+        <DialogTitle>{ownTask ? SEND_TO_COPY.title : 'Ask someone to do this'}</DialogTitle>
         <div className="space-y-4">
+          {ownTask && !person && (
+            <OwnBotsRow task={ownTask} query={query} onHandedOver={onHandedOver} />
+          )}
           {person ? (
             <div className="flex min-h-14 items-center justify-between gap-3 rounded-lg border border-subtle bg-surface-base px-3 py-2">
               <span className="min-w-0">
@@ -190,7 +204,7 @@ export function RequestModal({ actionLoading, onClose, onRequest }: RequestModal
           ) : (
             <div className="space-y-2">
               <Input
-                label="Who should do it?"
+                label={ownTask ? SEND_TO_COPY.peopleLabel : 'Who should do it?'}
                 value={query}
                 onChange={e => setQuery(e.target.value)}
                 placeholder="Name or @handle"
