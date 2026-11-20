@@ -41,7 +41,12 @@ import { getLocalRuntime, parseLocalModelId } from '@/config/local-ai';
 import type { CatReference } from '@/config/cat-prompts';
 import { runLocalTurn } from '@/services/ai/local-turn';
 import { labelForTool } from '@/lib/chat/tool-labels';
-import { catAnswer, type CatTurnExtras, type FallbackNotice } from '@/lib/chat/cat-messages';
+import {
+  catAnswer,
+  catStreamingText,
+  type CatTurnExtras,
+  type FallbackNotice,
+} from '@/lib/chat/cat-messages';
 import { composeMessage, fromComposer, imagesOf, type ChatAttachment } from '../attachments';
 import type { CatAction, ExecActionResult, PrefillProposal, ToolCallEvent } from '../types';
 
@@ -253,7 +258,13 @@ export function useCatTransport({
 
     let text = '';
     let toolCalls: ToolCallEvent[] = [];
-    const show = () => turn.update({ text, steps: toolCalls.length ? stepsOf(toolCalls) : [] });
+    // Card fences (```action) become cards when the turn lands; while it is
+    // still arriving they must not show as JSON.
+    const show = () =>
+      turn.update({
+        text: catStreamingText(text),
+        steps: toolCalls.length ? stepsOf(toolCalls) : [],
+      });
 
     try {
       const attachments = toCatAttachments(turn.attachments, now.takeReferences());

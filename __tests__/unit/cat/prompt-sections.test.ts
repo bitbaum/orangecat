@@ -110,6 +110,21 @@ describe('selection is worth doing', () => {
     expect(selectPromptSections('hi')).not.toContain('Pricing Guidance');
   });
 
+  // Dogfooded 2026-11-20: "set this up for … Kelly … but from my account"
+  // must load the section, with or without the word "friend".
+  it('loads the someone-else section for a named person or "from my account"', () => {
+    const section = 'Setting Up for Someone Else';
+    for (const ask of [
+      "Let's set this up for Kelly Goy",
+      'can we do it from my account?',
+      'put it under my name for now',
+      'set it up for my client',
+    ]) {
+      expect(selectPromptSections(ask)).toContain(section);
+    }
+    expect(selectPromptSections('set it up for me')).not.toContain(section);
+  });
+
   it('selects the end-to-end setup only when the person asks for the whole thing', () => {
     const setup = 'Setting Someone Up End to End';
     for (const ask of [
