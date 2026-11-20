@@ -247,8 +247,8 @@ describe('divisor', () => {
     expect(modelProblems({ ...SPLIT, schemaVersion: 1 })).toEqual([
       'component "local" has a divisor, which needs schemaVersion 2',
     ]);
-    expect(modelProblems({ ...SPLIT, schemaVersion: 7 as 6 })).toEqual([
-      'schemaVersion 7 is not supported',
+    expect(modelProblems({ ...SPLIT, schemaVersion: 8 as 7 })).toEqual([
+      'schemaVersion 8 is not supported',
     ]);
     expect(referencedLevels(SPLIT)).toEqual(['realm', 'shire', 'guild', 'temple']);
   });
@@ -379,6 +379,121 @@ describe('limits on a share of the base', () => {
       'the limit on limit names unknown component "nowhere"',
     ]);
     expect(modelRefs(LIMITED).at(-1)).toEqual({ level: 'realm', metric: 'limit' });
+  });
+});
+
+describe('indexes, rebates and floors', () => {
+  // Valais's communal tariff around CHF 60,000–80,000 (LF art. 178): the
+  // average rate rises from 8 % to 8.8 %; income rounded down to CHF 100.
+  const AVERAGE: Tariff = {
+    kind: 'average',
+    currency: 'CHF',
+    rounding: { base: 100 },
+    points: [
+      { from: 0, rate: 0.08 },
+      { from: 60_000, rate: 0.08 },
+      { from: 80_000, rate: 0.088 },
+    ],
+  };
+  const INDEXED: TaxModel = {
+    schemaVersion: 7,
+    base: 'income',
+    inputs: ['income'],
+    variants: ['alone', 'together'],
+    components: [
+      {
+        key: 'local',
+        tariff: { level: 'realm', metric: 'tariff.basic' },
+        index: { level: 'shire', metric: 'index', optional: true },
+        multipliers: [{ level: 'shire', metric: 'multiplier' }],
+        rebate: {
+          share: { level: 'realm', metric: 'rebate.share', optional: true },
+          minimum: { level: 'realm', metric: 'rebate.minimum', optional: true },
+          maximum: { level: 'realm', metric: 'rebate.maximum', optional: true },
+        },
+        floor: { level: 'realm', metric: 'floor', optional: true },
+      },
+    ],
+  };
+  const flat = (rate: number): Tariff => ({ kind: 'flat', currency: 'CHF', rate });
+  const together = [
+    { level: 'realm', metric: 'rebate.share', variant: 'together', value: 0.35 },
+    { level: 'realm', metric: 'rebate.minimum', variant: 'together', value: 680 },
+    { level: 'realm', metric: 'rebate.maximum', variant: 'together', value: 4_900 },
+  ];
+  const at = (income: number, facts: Fact[], variant = 'together', model = INDEXED) =>
+    evaluate(model, facts, { values: { income }, variant });
+
+  it('reads the tariff at the base divided by the index and multiplies the amount back', () => {
+    // The canton's worked example: CHF 89,567 at 125 % (÷ 1.10 ÷ 1.10 ÷ 1.05)
+    // and a coefficient of 1.20 gives CHF 9,040.60; the canton drops centimes
+    // after each step, which the calculator does not.
+    const facts: Fact[] = [
+      { level: 'realm', metric: 'tariff.basic', value: AVERAGE },
+      { level: 'shire', metric: 'index', value: 1.1 * 1.1 * 1.05 },
+      { level: 'shire', metric: 'multiplier', value: 1.2 },
+    ];
+    const estimate = at(89_567, facts, 'alone');
+    expect(estimate.components[0]!.tariffAmount).toBeCloseTo(7_533.85, 0);
+    expect(estimate.total).toBeCloseTo(9_040.6, 0);
+    // A missing optional index indexes nothing.
+    expect(at(89_567, facts.slice(0, 1).concat(facts[2]!), 'alone').total).toBeCloseTo(
+      89_500 * 0.088 * 1.2
+    );
+    expect(() => at(1, [...facts.slice(0, 1), { ...facts[1]!, value: 0.9 }], 'alone')).toThrow(
+      /index must be at least 1/
+    );
+  });
+
+  it('takes a share off after the multipliers, within its minimum and maximum, never below 0', () => {
+    const facts = (rate: number): Fact[] => [
+      { level: 'realm', metric: 'tariff.basic', value: flat(rate) },
+      { level: 'shire', metric: 'multiplier', value: 1 },
+      ...together,
+    ];
+    // 35 % of 3,000 is 1,050.
+    expect(at(30_000, facts(0.1)).total).toBeCloseTo(1_950);
+    // 35 % of 1,000 is below the minimum of 680.
+    expect(at(10_000, facts(0.1)).total).toBeCloseTo(320);
+    // 35 % of 20,000 is above the maximum of 4,900.
+    expect(at(200_000, facts(0.1)).total).toBeCloseTo(15_100);
+    // The minimum takes everything, and no more.
+    expect(at(5_000, facts(0.1)).total).toBe(0);
+    // Without the share (a single person here), nothing is taken off.
+    expect(at(30_000, facts(0.1), 'alone').total).toBeCloseTo(3_000);
+    expect(() => at(1, [...facts(0.1).slice(0, 2), { ...together[0]!, value: 1.5 }])).toThrow(
+      /rebate share is in \[0, 1\]/
+    );
+  });
+
+  it('raises the amount to the floor after the rebate, even on no income', () => {
+    const facts: Fact[] = [
+      { level: 'realm', metric: 'tariff.basic', value: flat(0.1) },
+      { level: 'shire', metric: 'multiplier', value: 1 },
+      { level: 'realm', metric: 'floor', value: 10 },
+      ...together,
+    ];
+    expect(at(5_000, facts).total).toBe(10);
+    expect(at(0, facts, 'alone').total).toBe(10);
+    expect(at(30_000, facts).total).toBeCloseTo(1_950);
+  });
+
+  it('needs schemaVersion 7, and counts each fact it reads', () => {
+    expect(modelProblems(INDEXED)).toEqual([]);
+    expect(modelProblems({ ...INDEXED, schemaVersion: 6 })).toEqual([
+      'component "local" has an index, which needs schemaVersion 7',
+      'component "local" has a rebate, which needs schemaVersion 7',
+      'component "local" has a floor, which needs schemaVersion 7',
+    ]);
+    expect(componentRefs(INDEXED.components[0]!).map(r => r.metric)).toEqual([
+      'tariff.basic',
+      'index',
+      'multiplier',
+      'rebate.share',
+      'rebate.minimum',
+      'rebate.maximum',
+      'floor',
+    ]);
   });
 });
 

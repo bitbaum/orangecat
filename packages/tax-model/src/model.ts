@@ -16,13 +16,13 @@
 /**
  * 2 adds a component's `divisor`; 3 adds the `stepped` and `average` tariffs;
  * 4 adds a tariff's `rounding` and a multiplier's `reducedBy`; 5 adds the
- * `logarithmic` tariff and a tariff's `minimum`; 6 adds the model's `limits`.
- * A model says
+ * `logarithmic` tariff and a tariff's `minimum`; 6 adds the model's `limits`;
+ * 7 adds a component's `index`, `rebate` and `floor`. A model says
  * which version it needs, so an evaluator that predates a feature refuses the
  * model instead of ignoring it.
  */
-export const TAX_MODEL_SCHEMA_VERSION = 6;
-const SUPPORTED_SCHEMA_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6];
+export const TAX_MODEL_SCHEMA_VERSION = 7;
+const SUPPORTED_SCHEMA_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6, 7];
 
 /** Where a component reads a number: the fact a level publishes under a metric key. */
 export interface FactRef {
@@ -59,6 +59,33 @@ export interface LimitRef extends FactRef {
   optional?: boolean;
 }
 
+export interface IndexRef extends FactRef {
+  /** When the fact is missing, index nothing instead of making the estimate incomplete. */
+  optional?: boolean;
+}
+
+export interface RebateRef extends FactRef {
+  /** When the fact is missing, leave it out instead of making the estimate incomplete. */
+  optional?: boolean;
+}
+
+export interface FloorRef extends FactRef {
+  /** When the fact is missing, raise nothing instead of making the estimate incomplete. */
+  optional?: boolean;
+}
+
+/**
+ * A share of a component's amount taken off after its multipliers (in [0, 1]),
+ * at least `minimum` and at most `maximum` (in the tariff's currency), and
+ * never below 0: a rebate for couples, read per variant. Without the share
+ * nothing is taken off. Needs `schemaVersion` 7.
+ */
+export interface Rebate {
+  share: RebateRef;
+  minimum?: RebateRef;
+  maximum?: RebateRef;
+}
+
 /**
  * The listed components together may not exceed a share of the base (a
  * fact, in (0, 1]); above it, each is reduced in proportion to its amount.
@@ -81,16 +108,29 @@ export interface TaxComponent {
    */
   divisor?: DivisorRef;
   /**
+   * The tariff's amounts apply to a base raised by this fact (a tariff
+   * indexed to prices by a factor published apart from it): the tariff reads
+   * the base, after any rounding and divisor, divided by it, and the amount is
+   * multiplied by it again. At least 1. Needs `schemaVersion` 7.
+   */
+  index?: IndexRef;
+  /**
    * Summed, then applied to the tariff amount. Absent: the tariff amount is
    * the tax.
    */
   multipliers?: readonly MultiplierRef[];
+  rebate?: Rebate;
+  /**
+   * After any rebate, the amount is at least this fact, in the tariff's
+   * currency, even on no income: a minimum tax. Needs `schemaVersion` 7.
+   */
+  floor?: FloorRef;
   /** A boolean input that must be true for this component to apply at all. */
   when?: string;
 }
 
 export interface TaxModel {
-  schemaVersion: 1 | 2 | 3 | 4 | 5 | 6;
+  schemaVersion: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   /** The input the tariffs are applied to. Must be listed in `inputs`. */
   base: string;
   /** Every input the model reads: the base amount and any boolean conditions. */
@@ -196,17 +236,25 @@ export interface Fact {
   variant?: string;
   /**
    * A tariff for a component's `tariff`, a fraction (1.19 = 119%) for a
-   * multiplier, a number of at least 1 for a divisor.
+   * multiplier, a number of at least 1 for a divisor or an index, a share or
+   * an amount for a rebate, an amount for a floor.
    */
   value: Tariff | number;
 }
 
-/** Every fact a component reads: its tariff, its divisor, then its multipliers and their reductions. */
+/**
+ * Every fact a component reads: its tariff, divisor and index, then its
+ * multipliers and their reductions, then its rebate and floor.
+ */
 export function componentRefs(component: TaxComponent): FactRef[] {
+  const { rebate } = component;
   return [
     component.tariff,
     ...(component.divisor ? [component.divisor] : []),
+    ...(component.index ? [component.index] : []),
     ...(component.multipliers ?? []).flatMap(m => (m.reducedBy ? [m, m.reducedBy] : [m])),
+    ...(rebate ? [rebate.share, rebate.minimum, rebate.maximum].filter(r => r !== undefined) : []),
+    ...(component.floor ? [component.floor] : []),
   ];
 }
 
@@ -246,6 +294,15 @@ export function modelProblems(model: TaxModel): string[] {
       problems.push(
         `component "${component.key}" has a reduced multiplier, which needs schemaVersion 4`
       );
+    }
+    for (const [feature, named] of [
+      ['index', 'an index'],
+      ['rebate', 'a rebate'],
+      ['floor', 'a floor'],
+    ] as const) {
+      if (component[feature] !== undefined && model.schemaVersion < 7) {
+        problems.push(`component "${component.key}" has ${named}, which needs schemaVersion 7`);
+      }
     }
     const conditions = [component.when, ...(component.multipliers ?? []).map(m => m.when)];
     for (const condition of conditions) {
