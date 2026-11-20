@@ -221,6 +221,7 @@ export const API_ROUTES = {
       TOPICS: '/api/ai/writing/topics',
       DRAFT: '/api/ai/writing/draft',
       REVISE: '/api/ai/writing/revise',
+      COMPOSE: '/api/ai/writing/compose',
     },
   },
   AUTH: {
@@ -370,6 +371,8 @@ export const API_ROUTES = {
     HANDOVER: (id: string) => `/api/identities/${id}/handover`,
     /** Accept a hand-over link. No session needed: the link is the credential. */
     HANDOVER_ACCEPT: '/api/identities/handover/accept',
+    /** GET: the caller's Workshop, if they have one. POST: open it (made the first time). */
+    WORKSHOP: '/api/identities/workshop',
   },
   WAITLIST: '/api/waitlist',
   AI_ASSISTANTS: {
