@@ -14,7 +14,11 @@ interface OnboardingOffersProps {
   onChat: () => void;
 }
 
-/** The offerings Cat proposed from the bio. One click creates each one. */
+/**
+ * The offerings Cat proposed from the bio. Each opens its create form with
+ * Cat's description filled in; the person fills in the rest and saves it.
+ * Nothing is created until they do.
+ */
 export function OnboardingOffers({ offers, health, isRedirecting, onChat }: OnboardingOffersProps) {
   if (offers.length === 0) {
     return (
@@ -64,13 +68,15 @@ export function OnboardingOffers({ offers, health, isRedirecting, onChat }: Onbo
             {offer.rationale && <p className="mb-4 text-xs text-fg-tertiary">{offer.rationale}</p>}
             <Button
               href={href}
-              variant="accent"
+              // In-app actions are primary, and one per screen: the first
+              // offer's; the others are there to compare, so outline.
+              variant={i === 0 ? 'primary' : 'outline'}
               size="sm"
               className="w-full sm:w-auto"
               data-testid="offer-create"
             >
               <Plus className="mr-2 h-4 w-4" />
-              Create this
+              Fill in the rest
               <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
           </div>

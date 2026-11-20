@@ -93,9 +93,34 @@ export const LOKI_ENDPOINTS = {
   projectLink: '/api/orangecat/project-link',
   /** "What is happening to this person's projects?" — signed, per actor (Cat). */
   actorStatus: '/api/orangecat/actor-status',
+  /** "What are this person's agent sessions doing, and what did they say?" — signed, per actor. */
+  sessions: '/api/orangecat/sessions',
+  /** File a finding into a project's feedback inbox, or read where one is — signed, per actor. */
+  feedback: '/api/orangecat/feedback',
+  /** Walk a live site in Loki's browser: per page, what is wrong — signed, per actor. */
+  siteWalk: '/api/orangecat/site-walk',
+  /** One step in a bot's own browser: open, click, type, look — signed, per actor and bot. */
+  browser: '/api/orangecat/browser',
+  /** The person's keys held on Loki: list, switch on for bots, answer on one — signed, per actor. */
+  model: '/api/orangecat/model',
   /** Every studio project: identity, roadmap, changelog, links — public, cached 5 min. */
   fleetMap: '/api/fleet/map',
 } as const;
+
+/**
+ * Loki PAGES the Cat sends a person to. Loki owns "what the day holds"
+ * (ECOSYSTEM_PILLARS below), so the Cat links there rather than keeping a
+ * second day of its own.
+ */
+export const LOKI_PAGES = {
+  /** The day: greeting, what needs you, calendar, habits, commitments. */
+  today: '/today',
+} as const;
+
+/** An absolute Loki page URL, off the configured Loki origin. */
+export function lokiPageUrl(path: (typeof LOKI_PAGES)[keyof typeof LOKI_PAGES]): string {
+  return new URL(path, ECOSYSTEM.loki.siteUrl).toString();
+}
 
 export const ECOSYSTEM_LINKS = {
   mao: ECOSYSTEM.orangeCat.profileUrl,

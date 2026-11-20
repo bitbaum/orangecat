@@ -2,16 +2,19 @@
  * DELETE USER API
  *
  * POST /api/delete-user — permanently deletes the authenticated user's account.
- * Called by Settings → Delete account (API_ROUTES.DELETE_USER). The endpoint
- * was declared and wired into the UI but never implemented — the button 404'd.
+ * Called by Settings → Delete account (API_ROUTES.DELETE_USER).
  *
- * Deletes the auth user via the GoTrue admin API (service role). Owned rows
- * keyed to the user id (profile, actors, entities) either cascade via FK or
- * remain orphaned-but-inaccessible; the account itself can no longer sign in.
+ * Connected apps are revoked first (the oauth_* rows do not cascade from
+ * auth.users), for every identity the account holds and for the account. Then
+ * deleteAccount() removes the identities and the account in ONE transaction
+ * (delete_account, migration 20261112203000): their pages go, records shared
+ * with other people stay with them, groups are handed on. If it fails, nothing
+ * was removed, and the response says so.
  */
 
 import {
   apiSuccess,
+  apiConflict,
   apiInternalError,
   apiRateLimited,
   handleApiError,
@@ -20,6 +23,9 @@ import { withAuth, type AuthenticatedRequest } from '@/lib/api/withAuth';
 import { rateLimitWriteAsync, retryAfterSeconds } from '@/lib/rate-limit';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { revokeAllConnectedApps } from '@/services/auth/connectedApps';
+import { ACCOUNT_DELETION_COPY } from '@/config/account-deletion';
+import { deleteAccount } from '@/domain/actors/deleteAccount';
+import { heldIdentityIds } from '@/domain/identities/service';
 import { logger } from '@/utils/logger';
 
 export const POST = withAuth(async (request: AuthenticatedRequest) => {
@@ -33,14 +39,24 @@ export const POST = withAuth(async (request: AuthenticatedRequest) => {
 
     const admin = getAdminClient();
 
-    // The oauth_* rows do not cascade from auth.users. Revoke first, so no app
-    // that signed in as this person keeps a session after the person is gone.
+    // Identities this account holds go with it (ADR-0014): nothing but this
+    // account can ever enter them. Revoke so no app that signed in as any of
+    // them keeps a session once they are gone.
+    for (const identityId of await heldIdentityIds(admin, user.id)) {
+      await revokeAllConnectedApps(identityId, { forgetConsents: true });
+    }
     await revokeAllConnectedApps(user.id, { forgetConsents: true });
 
-    const { error } = await admin.auth.admin.deleteUser(user.id);
-    if (error) {
-      logger.error('Account deletion failed', { userId: user.id, error: error.message }, 'Auth');
-      return apiInternalError('Failed to delete account. Please try again.');
+    const result = await deleteAccount(admin, user.id);
+    if (!result.ok) {
+      logger.error(
+        'Account deletion failed; nothing was removed',
+        { userId: user.id, reason: result.reason, error: result.message },
+        'Auth'
+      );
+      return result.reason === 'unshipped_orders'
+        ? apiConflict(ACCOUNT_DELETION_COPY.unshippedOrders)
+        : apiInternalError(ACCOUNT_DELETION_COPY.notDeleted);
     }
 
     logger.info('Account deleted', { userId: user.id }, 'Auth');

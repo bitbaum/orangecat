@@ -5,14 +5,19 @@ import { ArrowLeft, Clock, Lock, Users } from 'lucide-react';
 import { getArticleBySlug, isCurrentUserArticleAuthor } from '@/services/articles/get-article';
 import { ARTICLE_COPY, deriveExcerpt } from '@/config/articles';
 import { ROUTES } from '@/config/routes';
+import { metaDescription } from '@/lib/og/share-line';
 import { JsonLdScript } from '@/lib/seo/structured-data';
 import { APP_NAME, SITE_URL } from '@/config/brand';
-import { Toc, ReadingProgress } from 'bip-kit/react';
-import 'bip-kit/styles.css';
+import { Toc, ReadingProgress } from '@bitbaum/bip-kit/react';
+import '@bitbaum/bip-kit/styles.css';
 import '@/lib/longform/longform.css';
 import { parseLongform } from '@/lib/longform/parse';
 import LongformBody from '@/lib/longform/LongformBody';
-import ShareButton from './ShareButton';
+import { ShareRow } from '@/components/sharing/ShareRow';
+import { xPostText } from '@/lib/og/share-line';
+import { shareIntentUrl } from '@/config/share';
+import { getTipReceiveInfo } from '@/domain/tips/tip-service';
+import { createServerClient } from '@/lib/supabase/server';
 import TipButton from '@/components/tips/TipButton';
 import ArticleOwnerActions from './ArticleOwnerActions';
 import ArticleDiscussion from './ArticleDiscussion';
@@ -39,36 +44,44 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 
   const isIndexable = article.visibility === 'public';
-  // Author-supplied cover wins; otherwise the generated share card. Non-public
-  // articles get no image URL at all — the OG route 404s for them anyway, and
-  // metadata for a private draft should leak nothing.
+  const canonical = `${SITE_URL}/articles/${article.slug}`;
+  if (!isIndexable) {
+    // A followers-only or private article: its words never go into a tag that
+    // travels with the link. An unfurler fetches signed out and gets a 404
+    // anyway; this keeps the author's own session from leaking them either.
+    return {
+      title: `Article on ${APP_NAME}`,
+      robots: { index: false, follow: false },
+    };
+  }
+
+  // Author-supplied cover wins; otherwise the generated share card.
   const ogImage = article.coverImage
     ? article.coverImage
-    : isIndexable
-      ? `${SITE_URL}/api/og/article/${encodeURIComponent(article.slug)}`
-      : undefined;
+    : `${SITE_URL}/api/og/article/${encodeURIComponent(article.slug)}`;
+  const description = metaDescription(article.excerpt);
 
   return {
     title: article.title,
-    description: article.excerpt,
-    robots: isIndexable ? undefined : { index: false, follow: false },
+    description,
     // Slugs are user-authored (title + random suffix) and duplicate-prone —
     // pin the canonical URL so near-duplicate titles don't split ranking.
-    alternates: { canonical: `${SITE_URL}/articles/${article.slug}` },
+    alternates: { canonical },
     openGraph: {
       title: article.title,
-      description: article.excerpt,
+      description,
       type: 'article',
+      siteName: APP_NAME,
       publishedTime: article.publishedAt,
       authors: [article.author.name],
-      images: ogImage ? [ogImage] : undefined,
-      url: `${SITE_URL}/articles/${article.slug}`,
+      images: [ogImage],
+      url: canonical,
     },
     twitter: {
-      card: ogImage ? 'summary_large_image' : 'summary',
+      card: 'summary_large_image',
       title: article.title,
-      description: article.excerpt,
-      images: ogImage ? [ogImage] : undefined,
+      description,
+      images: [ogImage],
     },
   };
 }
@@ -87,6 +100,16 @@ export default async function ArticlePage({ params }: PageProps) {
   const { blocks, toc } = parseLongform(article.body);
 
   const isOwner = await isCurrentUserArticleAuthor(article.authorProfileId);
+
+  // Offer Tip only to an author who can receive it. Asked inside the dialog,
+  // the answer came after the dialog had promised "straight to their wallet".
+  const canTip = article.author.username
+    ? ((
+        await getTipReceiveInfo(await createServerClient(), article.author.username, {
+          notifyDeadEnd: false,
+        }).catch(() => null)
+      )?.canReceive ?? false)
+    : false;
 
   // An excerpt the author did not write is the opening paragraph again; shown
   // above the body it reads as a duplicate. Feeds and metadata still use it.
@@ -131,7 +154,7 @@ export default async function ArticlePage({ params }: PageProps) {
           )}
 
           <header className="mb-10">
-            <h1 className="text-4xl font-semibold leading-[1.15] tracking-display text-fg-primary sm:text-5xl">
+            <h1 className="font-heading text-4xl font-semibold leading-[1.15] tracking-display text-fg-primary sm:text-5xl">
               {article.title}
             </h1>
             {showExcerpt && (
@@ -186,7 +209,7 @@ export default async function ArticlePage({ params }: PageProps) {
               the article column; it hides itself under 3 headings, so short
               pieces render a clean single column. */}
           <div className="xl:relative">
-            <div className="[&>.bp-article>*:first-child]:mt-0">
+            <div className="[&_.bp-article]:px-0 [&>.bp-article>*:first-child]:mt-0">
               <LongformBody blocks={blocks} />
             </div>
             <aside className="hidden xl:absolute xl:left-full xl:top-0 xl:ml-12 xl:block xl:h-full xl:w-[240px]">
@@ -219,16 +242,30 @@ export default async function ArticlePage({ params }: PageProps) {
                 </span>
               </Link>
               <div className="flex flex-wrap items-center gap-2">
-                {article.author.username && (
+                {canTip && article.author.username && (
                   <TipButton
                     username={article.author.username}
                     recipientName={article.author.name}
                   />
                 )}
                 {isOwner && <ArticleOwnerActions articleId={article.id} slug={article.slug} />}
-                <ShareButton title={article.title} url={shareUrl} />
               </div>
             </div>
+
+            <ShareRow
+              className="mt-6"
+              labels={{ landmark: 'Share this article' }}
+              url={shareUrl}
+              title={article.title}
+              text={xPostText(article.title, article.excerpt)}
+              summary={article.excerpt}
+              audience={article.visibility === 'public' ? 'public' : 'restricted'}
+              crossPost={{
+                label: `Post on ${APP_NAME}`,
+                href: shareIntentUrl(SITE_URL, { url: shareUrl, title: article.title }),
+                newTab: false,
+              }}
+            />
 
             <div className="mt-8 flex flex-col items-start gap-3 rounded-md border border-subtle bg-surface-raised/25 px-5 py-5 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-sm text-fg-secondary">
@@ -244,7 +281,11 @@ export default async function ArticlePage({ params }: PageProps) {
           </footer>
 
           {article.visibility === 'public' && (
-            <ArticleDiscussion articleId={article.id} authorName={article.author.name} />
+            <ArticleDiscussion
+              articleId={article.id}
+              authorName={article.author.name}
+              articlePath={ROUTES.ARTICLE(article.slug)}
+            />
           )}
         </article>
       </div>

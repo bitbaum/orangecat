@@ -13,8 +13,9 @@
  * Created: 2026-02-25
  */
 
-import { useState, useRef, useEffect } from 'react';
+import { useId } from 'react';
 import { useRouter } from 'next/navigation';
+import { useDismissableMenu } from '@/hooks/useDismissableMenu';
 import Image from 'next/image';
 import Link from 'next/link';
 import { publicProfilePath } from '@/config/public-profile-path';
@@ -27,6 +28,10 @@ import type { Profile } from '@/types/database';
 import { ROUTES } from '@/config/routes';
 import { cn } from '@/lib/utils';
 import { CollapsedSwitcher } from './CollapsedSwitcher';
+import { ENTITY_REGISTRY } from '@/config/entity-registry';
+
+const ORGS = ENTITY_REGISTRY.group.namePlural;
+const START_ORG = `Start an ${ENTITY_REGISTRY.group.name.toLowerCase()}`;
 
 interface ContextSwitcherProps {
   profile: Profile;
@@ -46,23 +51,14 @@ export function ContextSwitcher({
   const { context, userGroups, loadingGroups, switchToIndividual, switchToGroup, isGroupContext } =
     useNavigationContext();
 
-  const [isOpen, setIsOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-
-  // Close dropdown on outside click
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    function handleClickOutside(event: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setIsOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [isOpen]);
+  const {
+    isOpen,
+    setIsOpen,
+    rootRef: dropdownRef,
+    triggerRef,
+    onBlur: closeOnFocusLeave,
+  } = useDismissableMenu();
+  const panelId = useId();
 
   const handleSwitchToIndividual = () => {
     switchToIndividual();
@@ -113,7 +109,11 @@ export function ContextSwitcher({
   }
 
   return (
-    <div ref={dropdownRef} className={cn('relative px-2 py-3 border-b border-subtle', className)}>
+    <div
+      ref={dropdownRef}
+      className={cn('relative px-2 py-3 border-b border-subtle', className)}
+      onBlur={closeOnFocusLeave}
+    >
       {/* Trigger. The avatar + name open what people expect them to: your own
           public profile (or the group's page). The chevron alone opens the
           context switcher — before, the whole row only toggled the menu and
@@ -121,7 +121,7 @@ export function ContextSwitcher({
       <div className="flex w-full items-center gap-1 rounded-md">
         <Link
           href={selfHref}
-          className="flex min-w-0 flex-1 items-center gap-3 rounded-md p-2 transition-colors hover:bg-surface-raised"
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-md p-2 transition-colors hover:bg-surface-overlay"
           aria-label={isGroupContext ? `Open ${displayName}` : 'View your profile'}
         >
           <div className="relative flex-shrink-0">
@@ -162,10 +162,12 @@ export function ContextSwitcher({
         </Link>
         <button
           type="button"
+          ref={triggerRef}
           onClick={() => setIsOpen(!isOpen)}
           aria-label="Switch context"
           aria-expanded={isOpen}
-          className="flex-shrink-0 rounded-md p-2 transition-colors hover:bg-surface-raised"
+          aria-controls={panelId}
+          className="flex min-h-11 min-w-11 flex-shrink-0 items-center justify-center rounded-md transition-colors hover:bg-surface-overlay"
         >
           <ChevronDown
             className={cn('w-4 h-4 text-fg-tertiary transition-transform', isOpen && 'rotate-180')}
@@ -175,12 +177,15 @@ export function ContextSwitcher({
 
       {/* Dropdown */}
       {isOpen && (
-        <div className="absolute left-2 right-2 top-full z-50 mt-1 max-h-80 overflow-y-auto rounded-md border border-subtle bg-surface-modal py-1 shadow-sm">
+        <div
+          id={panelId}
+          className="absolute left-2 right-2 top-full z-50 mt-1 max-h-80 overflow-y-auto rounded-md border border-subtle bg-surface-modal py-1 shadow-sm"
+        >
           {profile.username && (
             <Link
               href={publicProfilePath(profile.username)}
               onClick={() => setIsOpen(false)}
-              className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-surface-raised transition-colors"
+              className="w-full flex min-h-11 items-center gap-3 px-3 py-2 text-left hover:bg-surface-overlay transition-colors"
             >
               <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md bg-surface-raised">
                 <User className="w-4 h-4 text-fg-secondary" />
@@ -193,7 +198,7 @@ export function ContextSwitcher({
           <button
             onClick={handleSwitchToIndividual}
             className={cn(
-              'w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-surface-raised transition-colors',
+              'w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-surface-overlay transition-colors',
               !isGroupContext && 'bg-surface-raised'
             )}
           >
@@ -225,27 +230,26 @@ export function ContextSwitcher({
             {!isGroupContext && <div className="h-2 w-2 flex-shrink-0 rounded-sm bg-fg-primary" />}
           </button>
 
-          {/* Groups section */}
           {(userGroups.length > 0 || loadingGroups) && (
             <>
               <div className="border-t border-subtle my-1" />
               <div className="px-3 py-1.5">
                 <p className="text-xs font-medium text-fg-tertiary uppercase tracking-wider">
-                  Groups
+                  {ORGS}
                 </p>
               </div>
             </>
           )}
 
           {loadingGroups ? (
-            <div className="px-3 py-2 text-xs text-fg-tertiary">Loading groups...</div>
+            <div className="px-3 py-2 text-xs text-fg-tertiary">Loading…</div>
           ) : (
             userGroups.map(group => (
               <button
                 key={group.id}
                 onClick={() => handleSwitchToGroup(group)}
                 className={cn(
-                  'w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-surface-raised transition-colors',
+                  'w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-surface-overlay transition-colors',
                   isGroupContext && context.group?.id === group.id && 'bg-surface-raised'
                 )}
               >
@@ -276,19 +280,18 @@ export function ContextSwitcher({
             ))
           )}
 
-          {/* Create group option */}
           <div className="border-t border-subtle my-1" />
           <button
             onClick={() => {
               setIsOpen(false);
               router.push(`${ROUTES.DASHBOARD.GROUPS}/create`);
             }}
-            className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-surface-raised transition-colors"
+            className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-surface-overlay transition-colors"
           >
             <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md bg-surface-raised">
               <Plus className="w-4 h-4 text-fg-secondary" />
             </div>
-            <p className="text-sm text-fg-secondary">Create a group</p>
+            <p className="text-sm text-fg-secondary">{START_ORG}</p>
           </button>
         </div>
       )}

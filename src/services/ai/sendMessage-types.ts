@@ -29,6 +29,8 @@ export interface SendMessageResult {
   assistantMessage: Record<string, unknown>;
   /** What the companion proposed to set in motion, waiting for the person's tap (hands.ts). */
   pendingAction?: PendingAction;
+  /** How many hands the bot ran on its own this turn; their lines are in the thread. */
+  steps?: number;
   usage: {
     inputTokens: number;
     outputTokens: number;
@@ -55,5 +57,11 @@ export type SendMessageError =
       requiredAmount: number;
       shortfall: number;
     }
-  | { code: 'AI_ERROR'; message: string }
+  | {
+      code: 'AI_ERROR';
+      message: string;
+      /** The shared pool could not answer (not the person's own key): their
+       *  own key is the way out, and the chat offers it. */
+      sharedPool?: boolean;
+    }
   | { code: 'DB_ERROR'; message: string };

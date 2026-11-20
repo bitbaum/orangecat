@@ -9,6 +9,7 @@ import { ROUTES } from '@/config/routes';
 import WalletPayPanel from '@/components/wallets/WalletPayPanel';
 import WalletLedger from '@/components/wallets/WalletLedger';
 import { readPublicLedger } from '@/services/wallets/publicLedger';
+import { notFoundTitle } from '@/config/not-found';
 
 /**
  * The ledger reads the chain, so the page is regenerated at most every five
@@ -51,7 +52,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { id } = await params;
   const wallet = await readPublicWallet(id);
   if (!wallet) {
-    return { title: 'Wallet Not Found' };
+    return { title: notFoundTitle('wallet') };
   }
   const owner = await ownerOf(wallet.profile_id);
   const who = owner?.name || owner?.username;
@@ -103,7 +104,7 @@ export default async function WalletPage({ params }: PageProps) {
   const ledger = await readPublicLedger(wallet.id);
 
   return (
-    <main className="mx-auto max-w-2xl px-4 sm:px-6 py-10">
+    <div className="mx-auto max-w-2xl px-4 sm:px-6 py-10">
       {owner?.username && (
         <Link
           href={ROUTES.PROFILES.VIEW(owner.username)}
@@ -148,6 +149,6 @@ export default async function WalletPage({ params }: PageProps) {
       <p className="text-xs text-fg-tertiary mt-6 text-center">
         Payments go straight to this person’s own wallet. OrangeCat never holds funds.
       </p>
-    </main>
+    </div>
   );
 }

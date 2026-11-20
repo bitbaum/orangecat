@@ -1546,7 +1546,10 @@ export type Database = {
           id: string;
           is_active: boolean;
           joined_at: string;
+          last_delivered_at: string | null;
           last_read_at: string;
+          muted: boolean;
+          pinned_at: string | null;
           role: string;
           user_id: string;
         };
@@ -1555,7 +1558,10 @@ export type Database = {
           id?: string;
           is_active?: boolean;
           joined_at?: string;
+          last_delivered_at?: string | null;
           last_read_at?: string;
+          muted?: boolean;
+          pinned_at?: string | null;
           role?: string;
           user_id: string;
         };
@@ -1564,7 +1570,10 @@ export type Database = {
           id?: string;
           is_active?: boolean;
           joined_at?: string;
+          last_delivered_at?: string | null;
           last_read_at?: string;
+          muted?: boolean;
+          pinned_at?: string | null;
           role?: string;
           user_id?: string;
         };
@@ -2303,6 +2312,7 @@ export type Database = {
       };
       group_wallets: {
         Row: {
+          balance_updated_at: string | null;
           bitcoin_address: string | null;
           created_at: string | null;
           created_by: string | null;
@@ -2318,6 +2328,7 @@ export type Database = {
           updated_at: string | null;
         };
         Insert: {
+          balance_updated_at?: string | null;
           bitcoin_address?: string | null;
           created_at?: string | null;
           created_by?: string | null;
@@ -2333,6 +2344,7 @@ export type Database = {
           updated_at?: string | null;
         };
         Update: {
+          balance_updated_at?: string | null;
           bitcoin_address?: string | null;
           created_at?: string | null;
           created_by?: string | null;
@@ -3366,7 +3378,8 @@ export type Database = {
       orders: {
         Row: {
           amount_btc: number;
-          buyer_id: string;
+          booking_id: string | null;
+          buyer_id: string | null;
           buyer_note: string | null;
           created_at: string | null;
           entity_id: string;
@@ -3384,7 +3397,8 @@ export type Database = {
         };
         Insert: {
           amount_btc: number;
-          buyer_id: string;
+          booking_id?: string | null;
+          buyer_id?: string | null;
           buyer_note?: string | null;
           created_at?: string | null;
           entity_id: string;
@@ -3402,7 +3416,8 @@ export type Database = {
         };
         Update: {
           amount_btc?: number;
-          buyer_id?: string;
+          booking_id?: string | null;
+          buyer_id?: string | null;
           buyer_note?: string | null;
           created_at?: string | null;
           entity_id?: string;

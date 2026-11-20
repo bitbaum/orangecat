@@ -1,7 +1,7 @@
 {
-  "name": "OrangeCat — Your AI economic agent",
+  "name": "OrangeCat — Turn who you are into income",
   "short_name": "OrangeCat",
-  "description": "Fund, lend, invest, and coordinate with any identity. Cat is your private AI agent for practical economic next steps.",
+  "description": "Turn who you are into income. Make something, share one link, and get paid in Bitcoin, straight to your own wallet. 0% platform fee.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0a0a0a",
@@ -37,6 +37,12 @@
     }
   ],
   "shortcuts": [
+    {
+      "name": "Your bots",
+      "short_name": "Bots",
+      "description": "Talk to your bots, and see what they are doing for you",
+      "url": "/companions/talk"
+    },
     {
       "name": "Create",
       "short_name": "Create",

@@ -4,6 +4,7 @@ import PublicEntityDetailPage, {
   fetchEntityForMetadata,
 } from '@/components/public/PublicEntityDetailPage';
 import { aiAssistantDetailConfig } from '@/components/public/detail-configs/ai-assistant';
+import { notFoundTitle } from '@/config/not-found';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -11,16 +12,15 @@ interface PageProps {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params;
-  const entity = await fetchEntityForMetadata('ai_assistant', id, 'title, description, avatar_url');
+  const entity = await fetchEntityForMetadata('ai_assistant', id, 'title, description');
   if (!entity) {
-    return { title: 'AI Assistant Not Found' };
+    return { title: notFoundTitle('ai_assistant') };
   }
   return generateEntityMetadata({
     type: 'ai_assistant',
     id,
     title: entity.title,
     description: entity.description,
-    imageUrl: entity.avatar_url,
   });
 }
 

@@ -15,7 +15,8 @@
  */
 
 import { TIP_MAX_BTC, TIP_MIN_BTC } from './tips';
-import { SITE_URL } from './brand';
+import { PAY_STATE_WORDS } from './pay-words';
+import { APP_DOMAIN, SITE_URL } from './brand';
 
 export const PAY_MIN_BTC = TIP_MIN_BTC;
 export const PAY_MAX_BTC = TIP_MAX_BTC;
@@ -107,36 +108,34 @@ export function parsePayPrefill(params: { get(name: string): string | null }): P
   return prefill;
 }
 
+/** The stand-in for a name in "orangecat.ch/pay/your-name", wherever that is written. */
+export const PAY_LINK_PLACEHOLDER = 'your-name';
+
+/** A pay link as people read it, without the scheme: "orangecat.ch/pay/<name>". */
+export function payLinkDisplay(name: string): string {
+  return `${APP_DOMAIN}/pay/${name}`;
+}
+
 export const PAY_COPY = {
   title: (name: string) => `Pay ${name}`,
   subtitle: 'Bitcoin, straight to their wallet.',
   requestedFor: (note: string) => `For: ${note}`,
   noWallet: (name: string) =>
     `${name} hasn't added a Bitcoin wallet yet, so a payment has nowhere to land. Nothing was charged.`,
+  /** The same page, opened by its owner: where they add the wallet (/receive), not a message to themselves. */
+  ownerNoWallet:
+    'This is your pay page. Nobody can pay you here yet. Add a wallet and payments land in it.',
+  ownerAddWallet: 'Add a wallet',
   notFound: "We couldn't find that OrangeCat account.",
-  /** Honesty line — the whole point of the alias is that we never hold funds. */
-  disclaimer: 'Paid directly to them. OrangeCat takes 0% and never touches your funds.',
+  /** The states' words (honesty line, waiting, paid, expired, wallet): src/config/pay-words.ts. */
+  ...PAY_STATE_WORDS,
   openInWallet: 'Open in wallet',
   shareTitle: 'Get paid',
   shareHint: 'Send this link and they can pay you from any Bitcoin wallet.',
   copyLink: 'Copy link',
   copiedLink: 'Link copied',
-  generate: 'Show the code',
-  generating: 'Preparing…',
-  scan: 'Waiting for the payment…',
-  again: 'Change amount',
-  paidTitle: 'Paid',
-  paidBody: (name: string) => `Paid straight to ${name}'s wallet.`,
-  expiredTitle: 'This code expired',
-  expiredBody: 'Nothing was sent. You can make another.',
-  /** For a payer who is signed in with a wallet connected: pay without leaving. */
-  payFromWallet: 'Pay from my wallet',
-  payFromWalletNote: "They'll see it was you.",
-  payingFromWallet: 'Paying from your wallet…',
-  confirming: 'Paid. Confirming…',
-  /** The wallet said no: the code is still there, so there is no dead end. */
-  walletDeclined: (reason: string) =>
-    `Your wallet couldn't pay this: ${reason} You can pay the code below from another wallet.`,
+  /** The one action when no wallet is in hand: the verb and the figure. */
+  payAmount: (amount: string) => `Pay ${amount}`,
   /** A request that already has its payment: say so instead of offering to pay it again. */
   requestPaidTitle: 'This request is already paid',
   requestPaidBody: (name: string) => `${name} has been paid for it. Nothing more to send.`,
@@ -172,13 +171,14 @@ export function renamedPayHref(
 /** Copy for /pay — one explanation, not a second product. */
 export const PAY_LANDING_COPY = {
   title: 'Get paid',
-  subtitle:
-    'Your page is orangecat.ch/pay/your-name. The money goes to the wallet you connected. OrangeCat does not hold it.',
+  subtitle: `Your page is ${payLinkDisplay(PAY_LINK_PLACEHOLDER)}. The money goes to the wallet you connected. OrangeCat does not hold it.`,
   points: [
     {
-      title: 'One door',
+      // The address needs a wallet that takes Lightning; the link does not
+      // (/.well-known/lnurlp refuses an on-chain-only wallet).
+      title: 'Two ways in',
       description:
-        'The link and your-name@orangecat.ch are the same door. A chat gets the link. A wallet app gets the address.',
+        'A chat gets the link, and it pays whichever wallet you connect. A wallet app gets your-name@orangecat.ch, which works once that wallet takes Lightning.',
     },
     {
       title: 'The payer needs a Bitcoin wallet',

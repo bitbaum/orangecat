@@ -37,6 +37,7 @@ import { STATUS } from '@/config/database-constants';
 import type { GroupMember, GroupRole } from '@/types/group';
 import { getInitial } from '@/utils/string';
 import { InviteMemberDialog } from './InviteMemberDialog';
+import { GroupJoinButton } from './GroupJoinButton';
 import groupsService from '@/services/groups';
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
@@ -54,34 +55,23 @@ interface GroupMembersProps {
   groupId: string;
   groupSlug: string;
   members: MemberWithProfile[];
+  /** Anyone may join without an invitation (services/groups/utils/joining.ts). */
+  openToJoin: boolean;
   onUpdate?: () => void;
 }
 
-export function GroupMembers({ groupId, groupSlug, members, onUpdate }: GroupMembersProps) {
-  const { user } = useAuth();
-  const [joining, setJoining] = useState(false);
+export function GroupMembers({
+  groupId,
+  groupSlug,
+  members,
+  openToJoin,
+  onUpdate,
+}: GroupMembersProps) {
+  const { user, hydrated } = useAuth();
   const [leaving, setLeaving] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [busyMemberId, setBusyMemberId] = useState<string | null>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
-
-  const handleJoin = async () => {
-    try {
-      setJoining(true);
-      const result = await groupsService.joinGroup(groupId);
-      if (result.success) {
-        toast.success('Successfully joined group!');
-        onUpdate?.();
-      } else {
-        toast.error(apiErrorMessage(result, 'Failed to join group'));
-      }
-    } catch (error) {
-      logger.error('Failed to join group:', error);
-      toast.error('Failed to join group');
-    } finally {
-      setJoining(false);
-    }
-  };
 
   const handleLeave = async () => {
     try {
@@ -175,14 +165,19 @@ export function GroupMembers({ groupId, groupSlug, members, onUpdate }: GroupMem
 
   return (
     <div className="space-y-4">
-      {/* Join Button (if not member) */}
-      {!isMember && (
+      {/* Join is offered only where it can succeed. Signed out, the way in is
+          to sign in and come back to this group. */}
+      {!isMember && openToJoin && hydrated && (
         <Card>
           <CardContent className="pt-6">
-            <Button onClick={handleJoin} disabled={joining} className="w-full">
-              <UserPlus className="h-4 w-4 mr-2" />
-              {joining ? 'Joining...' : 'Join Group'}
-            </Button>
+            <GroupJoinButton
+              groupId={groupId}
+              groupSlug={groupSlug}
+              openToJoin={openToJoin}
+              isMember={isMember}
+              onJoined={onUpdate}
+              className="w-full"
+            />
           </CardContent>
         </Card>
       )}

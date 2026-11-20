@@ -9,6 +9,7 @@
  */
 
 import { complete, linkId, usableChain, ChainExhaustedError, type Link } from '@bitbaum/ai-kit';
+import { AI_APP } from '@/services/ai/usage-events';
 import { logger } from '@/utils/logger';
 import { servingChain } from '@/services/cat/provider-catalog';
 
@@ -131,7 +132,11 @@ export interface PlatformJsonOpts {
  */
 function resolveChain(prompt = ''): { chain: Link[]; env: Record<string, string> } {
   const chain = usableChain(servingChain(prompt || undefined));
-  const env: Record<string, string> = {};
+  // The usage log names the app from this env, and finds its directory in it.
+  const env: Record<string, string> = {
+    AI_APP_ID: process.env.AI_APP_ID?.trim() || AI_APP,
+    ...(process.env.AI_USAGE_DIR ? { AI_USAGE_DIR: process.env.AI_USAGE_DIR } : {}),
+  };
   for (const link of chain) {
     const key = process.env[link.provider.keyEnv]?.trim();
     if (key) {
@@ -295,6 +300,48 @@ export function parseJsonLoose<T = unknown>(raw: string | null): T | null {
         /* fall through */
       }
     }
+    return null;
+  }
+}
+
+/**
+ * Say in one sentence what a picture shows, through the same serving chain.
+ * ai-kit routes a message carrying an image to links that can see it (and
+ * throws `NoVisionLinkError` before any request when none can), so this needs
+ * no vision list of its own. Null when no model could look.
+ */
+export async function describePlatformImage(
+  src: string,
+  opts: { timeoutMs?: number } = {}
+): Promise<string | null> {
+  const { chain, env } = resolveChain();
+  if (chain.length === 0) {
+    return null;
+  }
+  try {
+    const result = await complete({
+      chain,
+      env,
+      temperature: 0.2,
+      maxTokens: 120,
+      ...(opts.timeoutMs ? { timeoutMs: opts.timeoutMs } : {}),
+      messages: [
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'text',
+              text: 'In one plain sentence, say what this picture shows, for a caption. No preamble.',
+            },
+            { type: 'image_url', image_url: { url: src, detail: 'low' } },
+          ],
+        },
+      ],
+    });
+    const text = served(result)?.trim();
+    return text ? text.slice(0, 300) : null;
+  } catch (err) {
+    logger.warn('platform-llm: could not describe image', { error: String(err) }, 'PlatformLLM');
     return null;
   }
 }

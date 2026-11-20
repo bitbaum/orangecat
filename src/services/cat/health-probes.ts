@@ -11,12 +11,15 @@
  * result is safe to surface to an authenticated user (and to the model).
  */
 
+import { reservePlatformCall } from '@/services/ai/vendor-spend-cap';
 import { PROVIDER_BASE_URLS } from '@/config/ai-provider-runtime';
 import { configuredFreeVendors, vendorModel } from '@/config/free-vendors';
 import { DEFAULT_FREE_MODEL_ID } from '@/config/ai-models';
 import { promptFitsGroqOnDemand, PLATFORM_GROQ_MODEL } from '@/services/ai/groq';
+import { getGroqDailyPoolReturnsAt } from '@/services/ai/groq-capacity';
 import { checkModelRot, type SupersededPin } from './provider-catalog';
 import { webSearch, describeAttempts } from '@bitbaum/ai-kit/web';
+import { catSearchProviders } from './web-research';
 import { buildCatSystemPrompt } from './system-prompt';
 import { sanitizeApiKeyChecked } from '@/lib/api-key';
 
@@ -117,6 +120,8 @@ async function probeProvider(
   }
   const { clean, hadJunk } = sanitizeApiKeyChecked(raw);
   try {
+    // A probe on a paid platform key is a call like any other.
+    await reservePlatformCall(clean);
     const res = await fetch(endpoint, {
       method: 'POST',
       headers: { Authorization: `Bearer ${clean}`, 'Content-Type': 'application/json' },
@@ -256,7 +261,10 @@ export function groqCanServeCatPrompt(): boolean {
  * happens to have results — conflating those would page an operator every time
  * an engine had an off day, and a sensor that cries wolf gets muted.
  */
-async function probeWeb(): Promise<WebProbeResult> {
+/** The backends that answer without a key: a last resort, not search. */
+const KEYLESS = new Set(['wikipedia', 'gdelt']);
+
+export async function probeWeb(): Promise<WebProbeResult> {
   const configured = Boolean(
     process.env.SEARXNG_URL || process.env.BRAVE_SEARCH_API_KEY || process.env.TAVILY_API_KEY
   );
@@ -269,12 +277,28 @@ async function probeWeb(): Promise<WebProbeResult> {
     };
   }
   try {
-    const outcome = await webSearch('orangecat', { limit: 1, timeoutMs: 6_000 });
+    const outcome = await webSearch(
+      'orangecat',
+      { limit: 1, timeoutMs: 6_000 },
+      { providers: catSearchProviders() }
+    );
     if (outcome.status === 'could_not_look') {
       return {
         configured: true,
         reachable: false,
         detail: `No search backend answered — ${describeAttempts(outcome.attempts)}.`,
+      };
+    }
+    // Only a keyless fallback answering is not search working: Wikipedia
+    // and GDELT have no prices, news pages or fee tables, and the Cat then
+    // says "I couldn't reach the search backends" (dogfooded 2026-11-15,
+    // while this probe said "Search is working (wikipedia)"). Say which
+    // configured backend failed, and why.
+    if (outcome.status === 'found' && KEYLESS.has(outcome.provider)) {
+      return {
+        configured: true,
+        reachable: false,
+        detail: `Only the keyless fallback (${outcome.provider}) answered; the configured search failed — ${describeAttempts(outcome.attempts)}.`,
       };
     }
     return {
@@ -347,7 +371,13 @@ export async function runCatHealthProbes(): Promise<CatHealthReport> {
   const missingGroqModels = byProvider('groq');
   const supersededModels = rot.superseded;
   // Groq being up is not the same as Groq being usable for Cat.
-  const groqUsable = groq.class === 'ok' && groqCanServeCatPrompt();
+  // Nor is it usable once its shared daily pool is spent: the probe is a few
+  // tokens and still fits, while every real message is refused. Production,
+  // 2026-11-11: "Cat is healthy" on a morning when no message was answered.
+  const groqPoolSpent = getGroqDailyPoolReturnsAt() !== null;
+  const groqUsable = groq.class === 'ok' && groqCanServeCatPrompt() && !groqPoolSpent;
+  const groqWhyNot =
+    groq.class !== 'ok' ? groq.class : groqPoolSpent ? 'daily pool spent' : 'prompt too large';
   const drift =
     (missingFreeModels && missingFreeModels.length > 0
       ? ` ⚠️ Registry free models no longer on OpenRouter: ${missingFreeModels.join(', ')} — update src/config/ai-models.ts.`
@@ -362,9 +392,11 @@ export async function runCatHealthProbes(): Promise<CatHealthReport> {
           .join(', ')}.`
       : '');
   const oversized =
-    groq.class === 'ok' && !groqUsable
-      ? ` ⚠️ ${groq.provider} is up but cannot serve Cat: the prompt exceeds its per-minute token limit, so every real message falls through to ${openrouter.provider}.`
-      : '';
+    groq.class === 'ok' && groqPoolSpent
+      ? ` ⚠️ ${groq.provider} is up but its shared daily pool is spent, so real messages are refused until it refills.`
+      : groq.class === 'ok' && !groqUsable
+        ? ` ⚠️ ${groq.provider} is up but cannot serve Cat: the prompt exceeds its per-minute token limit, so every real message falls through to ${openrouter.provider}.`
+        : '';
 
   // Named separately from the model summary because it is a different
   // question with a different fix: a user reads "Cat is healthy" and assumes
@@ -387,8 +419,8 @@ export async function runCatHealthProbes(): Promise<CatHealthReport> {
       (groqUsable
         ? `Cat is healthy: ${groq.provider} probe returned OK.`
         : openrouter.class === 'ok'
-          ? `Primary (${groq.provider}) cannot serve Cat (${groq.class === 'ok' ? 'prompt too large' : groq.class}); fallback (${openrouter.provider}) is healthy.`
-          : `Cat cannot answer: groq=${groq.class === 'ok' ? 'prompt too large' : groq.class}, openrouter=${openrouter.class}.`) +
+          ? `Primary (${groq.provider}) cannot serve Cat (${groqWhyNot}); fallback (${openrouter.provider}) is healthy.`
+          : `Cat cannot answer: groq=${groqWhyNot}, openrouter=${openrouter.class}.`) +
       oversized +
       drift +
       webNote,

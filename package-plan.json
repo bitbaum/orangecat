@@ -56,6 +56,57 @@
         }
       ],
       "notes": "WritingKit owns operation/revision safety. OrangeCat owns fields, selection, Undo, device/account draft storage, writing context and publishing. ai-kit and the existing article APIs still own model/HTTP execution."
+    },
+    "payments": {
+      "package": "@bitbaum/paykit",
+      "bindings": [
+        {
+          "file": "src/lib/wallets/pastedHandle.ts",
+          "symbols": ["paykitNormalizePastedHandle"]
+        },
+        {
+          "file": "src/types/wallet.ts",
+          "symbols": ["classifyPaste"]
+        }
+      ]
+    },
+    "messenger": {
+      "package": "@bitbaum/chatkit",
+      "bindings": [
+        {
+          "file": "src/components/messaging/MessagesScreen.tsx",
+          "symbols": ["Messenger"]
+        },
+        {
+          "file": "src/features/messaging/messenger-transport.ts",
+          "symbols": ["mentionMatcher", "reviveConversation", "reviveMessage"]
+        },
+        {
+          "file": "src/features/messaging/server/attachments.ts",
+          "symbols": ["checkAttachment"]
+        }
+      ],
+      "notes": "Direct messages are the packaged Messenger: list, thread, box, files and the agent mark are the package's. OrangeCat owns the transport (its routes and realtime channels), attachment storage (a private bucket behind signed URLs), the Cat as the agent, sending as a group, and the @mention menu."
+    },
+    "account-menu": {
+      "package": "@bitbaum/accountkit",
+      "bindings": [
+        {
+          "file": "src/components/layout/AccountMenuControl.tsx",
+          "symbols": ["AccountMenu"]
+        }
+      ],
+      "notes": "The header's account menu is the package's: layout, keyboard handling, sign-out and switch-account failure states. OrangeCat supplies the person, the places, the identities (ADR-0014) and what a tap does. Accounts themselves stay on Supabase auth; ./auth is not adopted."
+    },
+    "share": {
+      "package": "@bitbaum/bip-kit",
+      "bindings": [
+        {
+          "file": "src/components/sharing/ShareRow.tsx",
+          "symbols": ["ShareRow"]
+        }
+      ],
+      "notes": "Every share surface (wall posts, articles, profiles, projects, entities, blog posts) is bip-kit's ShareRow: order, services, restricted-audience behaviour and layout are the package's. OrangeCat supplies the URL, the words, the cross-post (repost in place, sign-up, /share) and the token mapping in src/lib/longform/longform.css."
     }
   }
 }

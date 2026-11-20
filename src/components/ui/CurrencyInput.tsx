@@ -10,14 +10,22 @@ import { useCurrencyInput } from './useCurrencyInput';
 
 interface CurrencyInputProps {
   value: number | null;
+  /** The currency `value` is stored in. */
   currency: Currency;
+  /** The currency the amount is typed and shown in, when not the stored one. */
+  entryCurrency?: Currency;
   onChange: (amount: number | null) => void;
   onCurrencyChange?: (currency: Currency) => void;
   defaultCurrency?: Currency;
   userCurrency?: Currency;
   label?: string;
+  /** The currency switch's accessible name, e.g. "Price currency". Without
+   *  one a screen reader announces only "CHF, combo box". */
+  currencyLabel?: string;
   placeholder?: string;
   error?: string;
+  /** The owner shows the message itself; this only marks the field invalid. */
+  invalid?: boolean;
   hint?: string;
   disabled?: boolean;
   showBreakdown?: boolean;
@@ -40,11 +48,13 @@ interface CurrencyInputProps {
 export function CurrencyInput({
   value,
   currency: propCurrency,
+  entryCurrency,
   onChange,
   onCurrencyChange,
   defaultCurrency = PLATFORM_DEFAULT_CURRENCY,
   userCurrency,
   label,
+  currencyLabel,
   placeholder,
   error,
   hint,
@@ -55,6 +65,7 @@ export function CurrencyInput({
   onFocus,
   onBlur,
   id,
+  invalid = false,
 }: CurrencyInputProps) {
   const {
     inputCurrency,
@@ -70,7 +81,8 @@ export function CurrencyInput({
     onCurrencyChange,
     defaultCurrency,
     userCurrency,
-    showBreakdown
+    showBreakdown,
+    entryCurrency
   );
 
   return (
@@ -93,11 +105,13 @@ export function CurrencyInput({
             onBlur={() => handleBlur(onBlur)}
             placeholder={placeholder || '0.00'}
             disabled={disabled}
-            className={`rounded-r-none ${error ? 'border-destructive' : ''}`}
+            aria-invalid={invalid || Boolean(error) || undefined}
+            className={`rounded-r-none ${error || invalid ? 'border-destructive' : ''}`}
           />
 
           {allowCurrencySwitch ? (
             <select
+              aria-label={currencyLabel ?? (label ? `${label} currency` : 'Currency')}
               value={inputCurrency}
               onChange={e => handleCurrencyChange(e.target.value as Currency)}
               disabled={disabled}

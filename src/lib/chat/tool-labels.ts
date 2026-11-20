@@ -55,6 +55,7 @@ export const VERB_FORMS: Record<string, { gerund: string; past: string }> = {
   decline: { gerund: 'Declining', past: 'Declined' },
   draft: { gerund: 'Drafting', past: 'Drafted' },
   edit: { gerund: 'Editing', past: 'Edited' },
+  file: { gerund: 'Filing', past: 'Filed' },
   generate: { gerund: 'Generating', past: 'Generated' },
   read: { gerund: 'Reading', past: 'Read' },
   switch: { gerund: 'Switching', past: 'Switched' },
@@ -64,6 +65,7 @@ export const VERB_FORMS: Record<string, { gerund: string; past: string }> = {
   fund: { gerund: 'Funding', past: 'Funded' },
   invite: { gerund: 'Inviting', past: 'Invited' },
   like: { gerund: 'Liking', past: 'Liked' },
+  move: { gerund: 'Moving', past: 'Moved' },
   mark: { gerund: 'Marking', past: 'Marked' },
   post: { gerund: 'Posting', past: 'Posted' },
   propose: { gerund: 'Proposing', past: 'Proposed' },
@@ -79,6 +81,8 @@ export const VERB_FORMS: Record<string, { gerund: string; past: string }> = {
   unfollow: { gerund: 'Unfollowing', past: 'Unfollowed' },
   update: { gerund: 'Updating', past: 'Updated' },
   watch: { gerund: 'Watching', past: 'Watched' },
+  use: { gerund: 'Using', past: 'Used' },
+  walk: { gerund: 'Walking', past: 'Walked' },
 };
 
 /**

@@ -4,11 +4,11 @@
  * answer with `cross-origin-resource-policy: same-origin`, so a browser on
  * orangecat.ch may not load the picture from them directly (measured
  * 2026-10-30: a broken image in the list). The response is checked to be an
- * SVG; when it is not (down, redirected to a page, missing) the companion
- * face the product's name picks is served instead.
+ * SVG; when it is not (down, redirected to a page, missing) the disc the
+ * product's name draws is served instead.
  */
 
-import { faceForName, faceSvg } from '@/config/companion-avatars';
+import { botFaceSvg } from '@/config/companion-avatars';
 import { fleetBotMarkUrl, isFleetBotSlug } from '@/config/fleet-bots';
 import { fleetBot } from '@/services/companions/rooms/fleet';
 
@@ -37,8 +37,8 @@ export async function GET(_request: Request, context: RouteContext) {
   }
   const bot = await fleetBot(slug);
   const fallback = () => {
-    const { shape, hue } = faceForName(bot?.name ?? slug);
-    return svgResponse(faceSvg(shape, hue), 300);
+    const name = bot?.name ?? slug;
+    return svgResponse(botFaceSvg(name, { name }), 300);
   };
   if (!bot) {
     return fallback();

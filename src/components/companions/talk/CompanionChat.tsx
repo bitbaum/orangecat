@@ -14,14 +14,21 @@ import { ENTITY_REGISTRY } from '@/config/entity-registry';
 import { ROUTES } from '@/config/routes';
 import Button from '@/components/ui/Button';
 import { useDisplayCurrency } from '@/hooks/useDisplayCurrency';
+import { VoiceMode } from '@bitbaum/chatkit/react';
+import { CHAT_VOICE } from '@/hooks/useDictation';
 import { visibleReply } from '@/services/companions/memory-lines';
 import type { CompanionRow } from '@/services/companions/talk-home';
 import { useCompanionTalk } from '../useCompanionTalk';
 import { DoItCard } from './DoItCard';
+import { useSuggestionChips } from './SuggestionChips';
 import { RoutineRow } from './RoutineRow';
+import { AbilitiesRow } from './AbilitiesRow';
+import { ModelRow } from './ModelRow';
+import { RulesRow } from './RulesRow';
 import { outgoing, shownUserTurn } from './attachments';
 import { ChatFrame } from './ChatFrame';
 import { Face } from './CompanionFace';
+import { BotPictureRow } from './BotPictureRow';
 import { DetailRow, TalkDetailsSheet } from './TalkDetailsSheet';
 import { whenLabel } from './format';
 
@@ -37,8 +44,13 @@ export function CompanionChat({
   onActivity: () => void;
 }) {
   const talk = useCompanionTalk(id);
+  // A failed send whose server line carries the way out (the day's free
+  // messages spent, or the shared pool down): shown as written, with the key.
+  const wayOut = talk.limitReached || talk.poolDown;
   const { formatAmountBtc } = useDisplayCurrency();
   const [details, setDetails] = useState(false);
+  const [talking, setTalking] = useState(false);
+  const chips = useSuggestionChips(row?.mine ? id : null);
   const copy = COMPANION_COPY.talk;
   const name = row?.title ?? '…';
 
@@ -58,9 +70,10 @@ export function CompanionChat({
     <>
       <ChatFrame
         title={name}
-        face={<Face name={name} avatarUrl={row?.avatarUrl} size={32} />}
+        face={<Face name={name} avatarUrl={row?.avatarUrl} size={32} working={talk.sending} />}
         onBack={onBack}
         onDetails={() => setDetails(true)}
+        onTalk={() => setTalking(true)}
         placeholder={copy.companion.placeholder(name)}
         messages={messages}
         live={talk.sending ? { status: copy.companion.working(name) } : null}
@@ -78,13 +91,14 @@ export function CompanionChat({
             return ok;
           });
         }}
+        chips={fresh ? undefined : chips}
         starters={fresh ? copy.starters.firstOptions : undefined}
         startersTitle={
           <div className="flex flex-col gap-1">
             {fresh && (
               <p className="mb-0 text-base text-fg-primary">{copy.starters.firstQuestion}</p>
             )}
-            <p className="mb-0 text-xs text-fg-muted">{COMPANION_COPY.disclosure(name)}</p>
+            <p className="mb-0 text-xs text-fg-tertiary">{COMPANION_COPY.disclosure(name)}</p>
           </div>
         }
         aboveComposer={
@@ -113,12 +127,10 @@ export function CompanionChat({
             )}
             {talk.error && (
               <div className="mb-2 rounded-2xl border border-subtle bg-surface-raised p-3 text-sm">
-                <p
-                  className={`mb-0 ${talk.limitReached ? 'text-fg-primary' : 'text-status-negative'}`}
-                >
-                  {talk.limitReached ? talk.error : COMPANION_COPY.room.sendFailed}
+                <p className={`mb-0 ${wayOut ? 'text-fg-primary' : 'text-status-negative'}`}>
+                  {wayOut ? talk.error : COMPANION_COPY.room.sendFailed}
                 </p>
-                {talk.limitReached && (
+                {wayOut && (
                   <Button href={ROUTES.SETTINGS_AI} variant="primary" size="sm" className="mt-2">
                     {COMPANION_COPY.room.liftLimit}
                   </Button>
@@ -127,6 +139,15 @@ export function CompanionChat({
             )}
           </>
         }
+      />
+      <VoiceMode
+        open={talking}
+        onClose={() => setTalking(false)}
+        name={name}
+        dictation={CHAT_VOICE}
+        // The same send as typing: the turn is in the thread, with its cards
+        // and steps. What is read aloud is what the thread shows.
+        onTurn={async said => visibleReply(await talk.ask(said))}
       />
       <TalkDetailsSheet
         open={details}
@@ -140,12 +161,27 @@ export function CompanionChat({
           <DetailRow href={`${ROUTES.AI_ASSISTANTS.VIEW(id)}/memory`}>
             {copy.companion.memory(name)}
           </DetailRow>
+          <DetailRow href={`${ROUTES.AI_ASSISTANTS.VIEW(id)}/library`}>
+            {COMPANION_COPY.library.row}
+          </DetailRow>
           {row?.mine && (
             <DetailRow href={`${ENTITY_REGISTRY['ai_assistant'].createPath}?edit=${id}`}>
               {copy.companion.edit}
             </DetailRow>
           )}
+          {row?.mine && (
+            <BotPictureRow
+              key={row.avatarUrl ?? 'own'}
+              id={id}
+              name={name}
+              avatarUrl={row.avatarUrl}
+              onSaved={onActivity}
+            />
+          )}
           {row?.mine && <RoutineRow assistantId={id} />}
+          {row?.mine && <AbilitiesRow assistantId={id} />}
+          <ModelRow assistantId={id} />
+          {row?.mine && <RulesRow />}
           <DetailRow
             onClick={() => {
               talk.startNewThread();

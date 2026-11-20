@@ -110,6 +110,21 @@ describe('selection is worth doing', () => {
     expect(selectPromptSections('hi')).not.toContain('Pricing Guidance');
   });
 
+  // Dogfooded 2026-11-20: "set this up for … Kelly … but from my account"
+  // must load the section, with or without the word "friend".
+  it('loads the someone-else section for a named person or "from my account"', () => {
+    const section = 'Setting Up for Someone Else';
+    for (const ask of [
+      "Let's set this up for Kelly Goy",
+      'can we do it from my account?',
+      'put it under my name for now',
+      'set it up for my client',
+    ]) {
+      expect(selectPromptSections(ask)).toContain(section);
+    }
+    expect(selectPromptSections('set it up for me')).not.toContain(section);
+  });
+
   it('selects the end-to-end setup only when the person asks for the whole thing', () => {
     const setup = 'Setting Someone Up End to End';
     for (const ask of [
@@ -237,7 +252,63 @@ describe('selection is worth doing', () => {
     // decks) add real action IDs and parameters to the prose catalog. Their
     // descriptions are compact; detailed field schemas stay in tool parameters.
     // Keep them discoverable rather than dropping capabilities on a regex miss.
-    expect(remaining).toBeLessThanOrEqual(6_400);
+    //
+    // Raised 6,400 -> 6,680 for steering Loki sessions: `loki_sessions` (what
+    // every agent session is doing, and with a project what its agent last
+    // said) and `loki_run_status` (one run on its way to live), plus the
+    // `builder` and `queue_if_busy` parameters on send_task_to_loki. ~260
+    // characters: two one-clause descriptions and four parameter names. A bot that can send
+    // a task but not read the answer reports nothing; the state, track and
+    // transcript are Loki's own (services/loki/sessions.ts), never prose here.
+    //
+    // Raised 6,680 -> 6,930 for findings: `file_loki_finding` (a defect a bot
+    // found on a live app goes into that project's feedback inbox in Loki,
+    // the same inbox and contract a QA seat files into) and
+    // `loki_finding_status`. ~245 characters: two one-clause descriptions and
+    // five parameter names. Loki resolves the project, the seat and the
+    // replay rule; none of it is prose here.
+    //
+    // Raised 6,930 -> 7,080 for `project_status` (every Loki project of the
+    // person in one read: its work, latest run and PR, inbox, and whether
+    // its live site answers now) and `fresh_session` on send_task_to_loki (a
+    // one-off question gets its own session instead of being folded into
+    // the open run). ~150 characters: one clause and two parameter names.
+    // The three sources and the live check are code
+    // (services/loki/project-status.ts), not prose here.
+    //
+    // Raised 7,080 -> 7,230 for `walk_site` (a QA bot opens up to three live
+    // pages in Loki's browser at phone size and is told what is wrong on
+    // each: Cat Bot's headless-browser testing, docs/PARITY.md step 1). ~150
+    // characters: one clause and two parameter names. What a page fails on
+    // is Loki's code (its lib/site-walk), never prose here.
+    //
+    // Raised 7,230 -> 7,440 for `use_browser` (a bot's own browser, one step
+    // at a time: open, click, type, press, scroll, back, look, close;
+    // docs/PARITY.md step 2). ~205 characters: one clause and eight short
+    // parameter names, because each step names what it needs. What a page
+    // shows, and what a bot may never type, are Loki's code, not prose here.
+    //
+    // Raised 7,440 -> 7,790 for `github_read`, `gmail_read` and
+    // `calendar_read` (the first connectors: a person's connected GitHub,
+    // mail and calendar, read on request; docs/PARITY.md, Connectors). ~350
+    // characters for three actions: one clause each and seven short
+    // parameter names. What a read returns, how much of it, and what is
+    // said when the account is not connected are code
+    // (services/connectors), not prose here.
+    //
+    // Raised 7,790 -> 8,110 for the person's own planner: `calendar_add`,
+    // `calendar_remove` and `tasks_read`, and `calendar_read` now reading
+    // their own calendar and what falls due, not Google alone
+    // (services/planner). ~320 characters: one clause each and six short
+    // parameter names. How a time is read in the person's zone, what an
+    // agenda lists and who wrote an entry are code, not prose here.
+    //
+    // Raised 8,110 -> 8,230 for `calendar_move` (owner, 2026-11-16: "reschedule
+    // to 7pm" was answered "Done" and nothing moved; there was no hand that
+    // moves an entry). ~120 characters: one clause and three short parameter
+    // names. Keeping the length and reading the time in the person's zone are
+    // code (services/planner/calendar-move.ts), not prose here.
+    expect(remaining).toBeLessThanOrEqual(8_230);
   });
 
   it('selects by default now, and still sends everything when told to', async () => {

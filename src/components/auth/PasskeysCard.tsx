@@ -181,7 +181,7 @@ export function PasskeysCard() {
             className="h-11 flex-1"
           />
           <div className="flex gap-2">
-            <Button type="submit" variant="accent" disabled={busy === 'add'} className="h-11">
+            <Button type="submit" variant="primary" disabled={busy === 'add'} className="h-11">
               {busy === 'add' ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Create passkey'}
             </Button>
             <Button
@@ -207,7 +207,7 @@ export function PasskeysCard() {
       {error && (
         <div className="oc-error-surface flex items-center gap-2 rounded-lg p-3">
           <AlertCircle className="h-4 w-4 shrink-0 text-status-negative" />
-          <p className="text-sm text-status-negative/80">{error}</p>
+          <p className="text-sm text-status-negative">{error}</p>
         </div>
       )}
     </div>

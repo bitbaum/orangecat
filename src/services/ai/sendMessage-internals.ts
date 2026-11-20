@@ -16,10 +16,32 @@ import { logger } from '@/utils/logger';
 import { createOpenRouterServiceWithByok, type OpenRouterMessage } from './openrouter';
 import { DEFAULT_FREE_MODEL_ID, getModelMetadata } from '@/config/ai-models';
 import { createAutoRouter } from '@/services/ai/auto-router';
-import { completeOnPlatform, PlatformChainExhausted } from '@/services/ai/platform-providers';
+import {
+  completeOnPlatform,
+  NoModelSeesImages,
+  PlatformChainExhausted,
+} from '@/services/ai/platform-providers';
+import {
+  BOT_TURN_LOG_SOURCE,
+  SHARED_POOL_DOWN_MESSAGE,
+  chainFailureSummary,
+} from '@/services/ai/chain-failure-summary';
+import { directKeyService } from './own-key-service';
+import type { CatAction } from '@/config/cat-actions';
+import { replyOnOwnKey } from './direct-reply';
+import { chosenModel } from './own-models';
+import type { OwnKey } from './own-key';
 import type { AiService } from './types';
 import type { AssistantRecord, SendMessageError } from './sendMessage-types';
 import type { Proposal } from '@/services/companions/hands';
+import { GROQ_CHAT_MAX_TOKENS } from '@/services/ai/groq-models';
+import {
+  CONTINUE_INSTRUCTION,
+  closeCutOff,
+  joinContinuation,
+  replyTokenCap,
+  wasCutOff,
+} from './reply-continuation';
 
 export async function verifyConversation(
   supabase: SupabaseClient,
@@ -149,6 +171,16 @@ export interface GeneratedReply {
   modelLabel: string;
 }
 
+/** What a turn on the person's own key says when that key's provider fails. */
+function ownKeyError(aiError: unknown): SendMessageError {
+  return isAiRateLimitError(aiError)
+    ? { code: 'RATE_LIMITED', message: 'Your own API key is rate-limited. Try again shortly.' }
+    : {
+        code: 'AI_ERROR',
+        message: aiError instanceof Error ? aiError.message : 'AI service error',
+      };
+}
+
 const RATE_LIMITED_MESSAGE =
   'The free AI tier is busy right now. Try again shortly, or add your own API key in Settings → AI for unlimited use.';
 
@@ -179,11 +211,21 @@ export async function generateReply(params: {
   content: string;
   /** Photos on this turn; they ride the last user message as image parts. */
   images?: ChatImage[];
+  /** The bot's owner is the one talking: room for a long answer (reply-continuation.ts). */
+  ownerTurn?: boolean;
+  /** The person's own key from a provider other than OpenRouter (own-key.ts). */
+  directKey?: OwnKey | null;
+  /**
+   * The hands as functions, and the prompt written for a model that is given
+   * them that way. Used only on the person's own key, for a model whose
+   * profile takes native tools (config/model-profiles.ts).
+   */
+  native?: { actions: readonly CatAction[]; systemPrompt: string | null };
 }): Promise<GeneratedReply | { error: SendMessageError }> {
   const { assistant, systemPrompt, history, content } = params;
   const messages = withImages(buildMessageHistory(history, content), params.images);
   const temperature = assistant.temperature ?? 0.7;
-  const maxTokens = assistant.max_tokens_per_response || undefined;
+  const maxTokens = replyTokenCap(assistant.max_tokens_per_response, params.ownerTurn === true);
 
   if (params.hasByok && params.userKey) {
     const model = selectByokModel(params.requestedModel, assistant, history, content);
@@ -198,54 +240,170 @@ export async function generateReply(params: {
         temperature,
         maxTokens,
       });
+      const whole = await finishCutOffReply(
+        result,
+        more =>
+          service.chatCompletion({
+            model,
+            messages: more as unknown as OpenRouterMessage[],
+            systemPrompt: systemPrompt || undefined,
+            temperature,
+            maxTokens,
+          }),
+        messages
+      );
       return {
-        response: { ...result, costBtc: result.costBtc ?? 0 },
+        response: { ...whole, costBtc: whole.costBtc ?? 0 },
         chatService: service as unknown as AiService,
         modelLabel: getModelMetadata(model)?.name || model,
       };
     } catch (aiError: unknown) {
       logger.error('AI API error (own key)', aiError, 'AIMessagesService');
+      return { error: ownKeyError(aiError) };
+    }
+  }
+
+  const direct = params.directKey ? directKeyService(params.directKey) : null;
+  if (direct) {
+    try {
+      const { whole, model } = await replyOnOwnKey({
+        service: direct.service,
+        provider: params.directKey?.provider ?? '',
+        model: chosenModel(params.requestedModel, direct.model),
+        systemPrompt,
+        messages,
+        temperature,
+        maxTokens,
+        native: params.native,
+        finish: finishCutOffReply,
+      });
       return {
-        error: isAiRateLimitError(aiError)
-          ? {
-              code: 'RATE_LIMITED',
-              message: 'Your own API key is rate-limited. Try again shortly.',
-            }
-          : {
-              code: 'AI_ERROR',
-              message: aiError instanceof Error ? aiError.message : 'AI service error',
-            },
+        response: { ...whole, costBtc: whole.costBtc ?? 0 },
+        chatService: direct.service,
+        // A key on Loki with nothing chosen here: the name is the one Loki answered on.
+        modelLabel: getModelMetadata(model)?.name || model || whole.model,
       };
+    } catch (aiError: unknown) {
+      logger.error('AI API error (own key)', aiError, 'AIMessagesService');
+      return { error: ownKeyError(aiError) };
     }
   }
 
   try {
-    const { result, provider } = await completeOnPlatform(content, {
+    // Groq's per-minute budget counts the reserved output, so its cap stays
+    // where the chain was measured to fit; every other link gets the full room.
+    const capFor = (providerId: string) =>
+      providerId === 'groq' && maxTokens ? Math.min(maxTokens, GROQ_CHAT_MAX_TOKENS) : maxTokens;
+    const { result: first, provider } = await completeOnPlatform(content, {
       systemPrompt,
       messages,
       temperature,
       maxTokens,
+      maxTokensFor: capFor,
     });
+    const result = await finishCutOffReply(
+      first,
+      more =>
+        provider.aiService.chatCompletion({
+          model: provider.defaultModel,
+          messages: systemPrompt ? [{ role: 'system', content: systemPrompt }, ...more] : more,
+          temperature,
+          maxTokens: capFor(provider.providerId),
+        }),
+      messages
+    );
     return {
       response: { ...result, costBtc: 0 },
       chatService: provider.aiService,
       modelLabel: getModelMetadata(provider.defaultModel)?.name || provider.defaultModel,
     };
   } catch (aiError: unknown) {
+    if (aiError instanceof NoModelSeesImages) {
+      return {
+        error: {
+          code: 'AI_ERROR',
+          message:
+            'The free models cannot see photos right now. Describe it in words, or add your own key for a model that can see in Settings → AI.',
+          sharedPool: true,
+        },
+      };
+    }
     if (aiError instanceof PlatformChainExhausted && aiError.failures.length === 0) {
       return { error: { code: 'SERVICE_UNAVAILABLE' } };
     }
     logger.error('AI API error (platform chain exhausted)', aiError, 'AIMessagesService');
+    // Which link failed how, as provider and HTTP status only: what
+    // scripts/diagnose-cat-logs.mjs may print in a public run log. On
+    // 2026-11-12 every bot send failed for hours and that summary read
+    // "0 failures", because it counted the Cat's turns and nothing else.
+    if (aiError instanceof PlatformChainExhausted) {
+      logger.warn(
+        'bot turn: no link of the shared pool answered',
+        { links: chainFailureSummary(aiError.failures) },
+        BOT_TURN_LOG_SOURCE
+      );
+    }
     const rationed = aiError instanceof PlatformChainExhausted && aiError.allRateLimited;
     return {
       error: rationed
         ? { code: 'RATE_LIMITED', message: RATE_LIMITED_MESSAGE }
-        : {
-            code: 'AI_ERROR',
-            message: 'The AI service could not answer just now. Try again shortly.',
-          },
+        : { code: 'AI_ERROR', message: SHARED_POOL_DOWN_MESSAGE, sharedPool: true },
     };
   }
+}
+
+type Completion = Awaited<ReturnType<AiService['chatCompletion']>>;
+
+/**
+ * A reply the output cap cut is continued once on the model that wrote it,
+ * and the halves joined; one that is still cut ends at its last finished
+ * sentence with the way to get the rest (reply-continuation.ts). A failed
+ * continuation never fails the turn: the first half is closed the same way.
+ */
+export async function finishCutOffReply<M extends { role: string; content: unknown }>(
+  first: Completion,
+  complete: (
+    messages: Array<M | { role: 'assistant' | 'user'; content: string }>
+  ) => Promise<Completion>,
+  messages: M[]
+): Promise<Completion> {
+  if (!wasCutOff(first.finishReason) || !first.content.trim()) {
+    return first;
+  }
+  let rest: Completion | null = null;
+  try {
+    rest = await complete([
+      ...messages,
+      { role: 'assistant', content: first.content },
+      { role: 'user', content: CONTINUE_INSTRUCTION },
+    ]);
+  } catch (error) {
+    logger.warn('reply continuation failed', { error }, 'AIMessagesService');
+  }
+  if (!rest || !rest.content.trim()) {
+    return { ...first, content: closeCutOff(first.content), finishReason: 'length' };
+  }
+  const joined = joinContinuation(first.content, rest.content);
+  const stillCut = wasCutOff(rest.finishReason);
+  logger.info(
+    'reply continued after the output cap',
+    {
+      model: first.model,
+      firstTokens: first.outputTokens,
+      restTokens: rest.outputTokens,
+      stillCut,
+    },
+    'AIMessagesService'
+  );
+  return {
+    ...first,
+    content: stillCut ? closeCutOff(joined) : joined,
+    inputTokens: first.inputTokens + rest.inputTokens,
+    outputTokens: first.outputTokens + rest.outputTokens,
+    totalTokens: first.totalTokens + rest.totalTokens,
+    costBtc: (first.costBtc ?? 0) + (rest.costBtc ?? 0),
+    finishReason: stillCut ? 'length' : 'stop',
+  };
 }
 
 /** Detect provider rate-limit errors (OpenRouter 429 / Groq TPM) across error shapes. */

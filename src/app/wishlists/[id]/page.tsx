@@ -10,6 +10,7 @@ import {
   WISHLIST_ITEM_COLUMNS,
   type WishlistDetailItem,
 } from '@/components/public/detail-configs/wishlist';
+import { notFoundTitle } from '@/config/not-found';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -17,15 +18,13 @@ interface PageProps {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params;
-  const wishlist = await fetchEntityForMetadata(
-    'wishlist',
-    id,
-    'title, description, cover_image_url',
-    { column: 'is_active', value: true }
-  );
+  const wishlist = await fetchEntityForMetadata('wishlist', id, 'title, description', {
+    column: 'is_active',
+    value: true,
+  });
   if (!wishlist) {
     return {
-      title: 'Wishlist Not Found',
+      title: notFoundTitle('wishlist'),
       description: 'The wishlist you are looking for does not exist.',
     };
   }
@@ -34,7 +33,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     id,
     title: wishlist.title,
     description: wishlist.description,
-    imageUrl: wishlist.cover_image_url,
   });
 }
 

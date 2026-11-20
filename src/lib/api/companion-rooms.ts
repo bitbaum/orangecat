@@ -7,6 +7,7 @@
 import { CHAT_IMAGE_MAX_COUNT, chatImageSchema } from '@/services/cat/chat-images';
 import { z } from 'zod';
 import type { NextResponse } from 'next/server';
+import { pictureChoiceSchema } from '@/lib/companions/picture';
 import { isFleetBotSlug } from '@/config/fleet-bots';
 import { AI_MESSAGE_MAX_CHARS } from '@/lib/validation/ai';
 import {
@@ -34,13 +35,21 @@ export const newRoomSchema = z.object({
   title: z.string().trim().max(ROOM_TITLE_MAX).optional().nullable(),
   members: z
     .array(roomMemberSchema)
-    .min(MIN_ROOM_MEMBERS, `A group chat needs at least ${MIN_ROOM_MEMBERS} companions`)
-    .max(MAX_ROOM_MEMBERS, `A group chat holds at most ${MAX_ROOM_MEMBERS} companions`),
+    .min(MIN_ROOM_MEMBERS, `A group chat needs at least ${MIN_ROOM_MEMBERS} bots`)
+    .max(MAX_ROOM_MEMBERS, `A group chat holds at most ${MAX_ROOM_MEMBERS} bots`),
 });
 
-export const renameRoomSchema = z.object({
-  title: z.string().trim().min(1).max(ROOM_TITLE_MAX),
-});
+/**
+ * What a room's owner may change: its name, its face, or both. The face is
+ * a disc, an upload or a made picture (lib/companions/picture.ts; the server
+ * writes the URL), or null to wear the members' faces again.
+ */
+export const updateRoomSchema = z
+  .object({
+    title: z.string().trim().min(1).max(ROOM_TITLE_MAX).optional(),
+    face: pictureChoiceSchema.nullable().optional(),
+  })
+  .refine(v => v.title !== undefined || v.face !== undefined, 'Nothing to change');
 
 export const roundStateSchema = z.object({
   queue: z.array(z.string()).max(MAX_BOT_TURNS),

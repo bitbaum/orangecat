@@ -34,7 +34,10 @@ interface ProfilesResponse {
   data?: MentionCandidateProfile[];
 }
 
-async function fetchProfiles(search: string, signal: AbortSignal): Promise<MentionCandidateProfile[]> {
+async function fetchProfiles(
+  search: string,
+  signal: AbortSignal
+): Promise<MentionCandidateProfile[]> {
   const url = `/api/profiles?limit=${FETCH_LIMIT}&search=${encodeURIComponent(search)}`;
   const response = await fetch(url, { signal, credentials: 'same-origin' });
   if (!response.ok) {
@@ -84,6 +87,22 @@ interface UseMentionAutocompleteOptions {
   surface: CaretSurface;
   /** Suppress the menu entirely, e.g. while the composer is submitting. */
   disabled?: boolean;
+  /**
+   * Bots that may be called in, for what was typed: the person's own first,
+   * then other people's public ones. The Messenger passes it; a post does not.
+   */
+  bots?: (
+    query: string,
+    signal: AbortSignal
+  ) => Promise<{ own: MentionSuggestion[]; shared: MentionSuggestion[] }>;
+  /**
+   * Who may be named here, in place of searching everyone: the members of a
+   * conversation. A private conversation is not a place where naming someone
+   * outside it does anything, so the Messenger offers its members only.
+   */
+  members?: (query: string) => MentionSuggestion[];
+  /** A suggestion was picked (the Messenger remembers which bot a handle meant). */
+  onPick?: (suggestion: MentionSuggestion) => void;
 }
 
 export interface MentionAutocomplete {
@@ -106,12 +125,25 @@ export interface MentionAutocomplete {
 export function useMentionAutocomplete({
   surface,
   disabled = false,
+  bots,
+  members,
+  onPick,
 }: UseMentionAutocompleteOptions): MentionAutocomplete {
   const [query, setQuery] = useState<string | null>(null);
   const [start, setStart] = useState(0);
   const [caret, setCaret] = useState(0);
   const [people, setPeople] = useState<MentionCandidateProfile[]>([]);
   const [cat, setCat] = useState<MentionCandidateProfile | null>(null);
+  const [botRows, setBotRows] = useState<{ own: MentionSuggestion[]; shared: MentionSuggestion[] }>(
+    { own: [], shared: [] }
+  );
+  const botsRef = useRef(bots);
+  botsRef.current = bots;
+  const onPickRef = useRef(onPick);
+  onPickRef.current = onPick;
+  const membersRef = useRef(members);
+  membersRef.current = members;
+  const searchesPeople = !members;
   const [activeIndex, setActiveIndex] = useState(0);
   // Escape closes the menu for the handle you are on; typing a different one
   // must bring it back, so remember WHICH mention was dismissed, not just that
@@ -165,10 +197,18 @@ export function useMentionAutocomplete({
     }
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      fetchProfiles(query, controller.signal)
-        .then(setPeople)
+      if (searchesPeople) {
+        fetchProfiles(query, controller.signal)
+          .then(setPeople)
+          .catch(() => {
+            /* aborted or offline: keep whatever is on screen rather than flashing empty */
+          });
+      }
+      botsRef
+        .current?.(query, controller.signal)
+        .then(setBotRows)
         .catch(() => {
-          /* aborted or offline: keep whatever is on screen rather than flashing empty */
+          /* a list of bots that cannot be read is not a reason to find nobody */
         });
     }, DEBOUNCE_MS);
 
@@ -176,12 +216,36 @@ export function useMentionAutocomplete({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query]);
+  }, [query, searchesPeople]);
 
-  const items = useMemo(
-    () => (query === null ? [] : rankMentionSuggestions(query, people, cat)),
-    [query, people, cat]
-  );
+  const items = useMemo(() => {
+    if (query === null) {
+      return [];
+    }
+    const ranked = rankMentionSuggestions(query, searchesPeople ? people : [], cat);
+    const catRow = ranked.filter(item => item.isCat);
+    const others = ranked.filter(item => !item.isCat);
+    const here = membersRef.current?.(query) ?? [];
+    if (here.length === 0 && botRows.own.length === 0 && botRows.shared.length === 0) {
+      return ranked;
+    }
+    // Who is here first, then the Cat, then the person's own bots, then
+    // people (when this place searches them), then other people's public
+    // bots. Each once: a bot already here is not offered again to call in.
+    const seen = new Set<string>();
+    const once = (item: MentionSuggestion) => {
+      const key = item.username.toLowerCase();
+      if (seen.has(key) || seen.has(item.id)) {
+        return false;
+      }
+      seen.add(key);
+      seen.add(item.id);
+      return true;
+    };
+    return [...here, ...catRow, ...botRows.own, ...others, ...botRows.shared]
+      .filter(once)
+      .slice(0, MENTION_SUGGESTION_LIMIT + 2);
+  }, [query, people, cat, botRows, searchesPeople]);
 
   // A shorter list must not leave the highlight pointing past the end.
   useEffect(() => {
@@ -199,6 +263,7 @@ export function useMentionAutocomplete({
       // The trailing space both ends the mention and puts the caret where the
       // next word goes, so choosing from the menu never needs a second keystroke.
       surfaceRef.current.replaceRange(start, caret, `@${suggestion.username} `);
+      onPickRef.current?.(suggestion);
       setQuery(null);
       setActiveIndex(0);
     },

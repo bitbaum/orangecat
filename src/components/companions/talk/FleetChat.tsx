@@ -10,7 +10,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { COMPANION_COPY } from '@/config/companions';
-import { FLEET_BOTS } from '@/config/fleet-bots';
+import { FLEET_BOTS, fleetBotVisitUrl } from '@/config/fleet-bots';
 import type { FleetBot } from '@/services/companions/rooms/fleet';
 import { fleetAttach, outgoing, shownTurn } from './attachments';
 import { ChatFrame } from './ChatFrame';
@@ -35,6 +35,7 @@ export function FleetChat({
   const name = bot?.name ?? slug;
   const host = bot ? new URL(bot.url).host : '';
   const opening = FLEET_BOTS[slug]?.opening;
+  const visit = bot ? fleetBotVisitUrl(bot.url, slug) : null;
 
   const last = talk.messages.filter(m => !m.failed).at(-1)?.content ?? null;
   useEffect(() => {
@@ -62,9 +63,9 @@ export function FleetChat({
             {(opening?.line || bot?.job) && (
               <p className="mb-0 text-base text-fg-primary">{opening?.line ?? bot?.job}</p>
             )}
-            {bot && (
+            {visit && (
               <a
-                href={bot.url}
+                href={visit}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex min-h-[44px] items-center gap-1 text-base text-fg-primary underline underline-offset-4"
@@ -75,7 +76,26 @@ export function FleetChat({
             )}
           </div>
         }
-        footnote={host ? copy.fleetLine(host) : copy.fleetUnreachable}
+        // The product's name stays a link for the whole chat: the opening's
+        // "Open" scrolls away with the first answer.
+        footnote={
+          visit ? (
+            <>
+              {copy.fleetFrom}{' '}
+              <a
+                href={visit}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-2"
+              >
+                {host}
+              </a>{' '}
+              · {copy.fleetSaved}
+            </>
+          ) : (
+            copy.fleetUnreachable
+          )
+        }
       />
       <TalkDetailsSheet
         open={details}
@@ -85,7 +105,7 @@ export function FleetChat({
         lines={[bot?.what, host ? copy.fleetLine(host) : copy.fleetUnreachable]}
       >
         <div className="flex flex-col">
-          {bot && <DetailRow href={bot.url}>{copy.fleet.open(name)}</DetailRow>}
+          {visit && <DetailRow href={visit}>{copy.fleet.open(name)}</DetailRow>}
           <DetailRow
             onClick={() => {
               talk.clear();

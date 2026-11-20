@@ -25,12 +25,12 @@ import { ENTITY_REGISTRY } from '@/config/entity-registry';
 const fieldGroups: FieldGroup[] = [
   {
     id: 'label',
-    title: 'Group Type',
+    title: `${ENTITY_REGISTRY.group.name} Type`,
     description: "Labels influence defaults but don't restrict capabilities",
     fields: [
       {
         name: 'label',
-        label: 'Group Label',
+        label: `${ENTITY_REGISTRY.group.name} Label`,
         type: 'select',
         required: true,
         options: getGroupLabelsArray().map(label => ({
@@ -48,7 +48,7 @@ const fieldGroups: FieldGroup[] = [
     fields: [
       {
         name: 'name',
-        label: 'Group Name',
+        label: `${ENTITY_REGISTRY.group.name} Name`,
         type: 'text',
         placeholder: 'e.g., Bitcoin Investment Club, Ossetia Network State',
         required: true,
@@ -157,15 +157,17 @@ const defaultValues: CreateGroupSchemaType = {
 
 export const groupConfig = createEntityConfig<CreateGroupSchemaType>({
   entityType: 'group',
-  name: 'Group',
-  namePlural: 'Groups',
+  // The registry's names, so the chooser, the list and this form agree
+  // ("Organization"); the form used to say "Create Group".
+  name: ENTITY_REGISTRY['group'].name,
+  namePlural: ENTITY_REGISTRY['group'].namePlural,
   icon: Users,
   colorTheme: 'tiffany',
   backUrl: ENTITY_REGISTRY['group'].basePath,
   successUrl: `${ENTITY_REGISTRY['group'].publicBasePath}/[slug]`,
-  pageTitle: 'Create Group',
-  pageDescription: 'Start a new group, circle, or organization',
-  formTitle: 'Create New Group',
+  pageTitle: `Create ${ENTITY_REGISTRY['group'].name}`,
+  pageDescription: ENTITY_REGISTRY['group'].plain.what,
+  formTitle: `${ENTITY_REGISTRY.group.name} Details`,
   formDescription:
     "Choose a label and configure your group. Labels influence defaults but don't restrict capabilities.",
   fieldGroups,

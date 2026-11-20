@@ -10,6 +10,8 @@
  *     awareness — just different inference hardware.
  */
 
+import { plannerZone } from '@/services/planner/zone';
+import { todayLine } from './today-line';
 import {
   buildCatSystemPrompt,
   buildStandingInstructionsBlock,
@@ -39,6 +41,8 @@ import type { AnySupabaseClient } from '@/lib/supabase/types';
 
 export interface CatChatPrepareOpts {
   message: string;
+  /** The zone the browser reports; the person's own setting wins (planner/zone). */
+  timeZone?: string | null;
   requestedConversationId?: string;
   preferredCurrency?: string;
   locale?: string;
@@ -141,19 +145,20 @@ export async function prepareCatChat(
   userId: string,
   opts: CatChatPrepareOpts
 ): Promise<PreparedCatChat> {
-  const { message, requestedConversationId, ...hints } = opts;
+  const { message, requestedConversationId, timeZone, ...hints } = opts;
 
   // Memory recall (an embedding round-trip + pgvector query) is INDEPENDENT
   // of the context fetch, so run all three concurrently — recall just has to
   // beat the (already parallel) context fetchers. Recall is best-effort: []
   // if memory is unavailable.
-  const [userContext, memories, customInstructions, proactivity] = await Promise.all([
+  const [userContext, memories, customInstructions, proactivity, zone] = await Promise.all([
     fetchFullContextForCat(supabase, userId, hints),
     recallMemories(supabase, userId, message),
     getCustomInstructions(supabase, userId),
     // One indexed lookup on a row we are already reading for this user. It
     // rides the same Promise.all rather than adding a round-trip to the turn.
     proactivityEnabled(supabase, userId),
+    plannerZone(supabase, userId, timeZone).catch(() => null),
   ]);
   userContext.memories = memories;
   const contextString = buildFullContextString(userContext);
@@ -216,7 +221,7 @@ export async function prepareCatChat(
     // writes 2–4 of them, best first, in the same turn. In the base, not the
     // few-shot block, so a tight budget never drops the thing that makes the
     // chat usable with a thumb.
-    base: `${buildCatSystemPrompt({ actionsVia: opts.actionsVia, turnDescriptor, proactivity })}\n\n${RICH_ANSWERS_INSTRUCTION}\n\nCreative work: /studio turns a feeling into an instrumental sketch, lyrics, poetry, fiction, visual direction or a film treatment. Images use the person's own provider key. It does not yet generate vocal recordings or rendered films. Offer this link when relevant; never invent playable song URLs.\n\n${REPLIES_INSTRUCTION}`,
+    base: `${todayLine(new Date(), zone)}\n\n${buildCatSystemPrompt({ actionsVia: opts.actionsVia, turnDescriptor, proactivity })}\n\n${RICH_ANSWERS_INSTRUCTION}\n\nCreative work: /studio turns a feeling into an instrumental sketch, lyrics, poetry, fiction, visual direction or a film treatment. Images use the person's own provider key. It does not yet generate vocal recordings or rendered films. Offer this link when relevant; never invent playable song URLs.\n\n${REPLIES_INSTRUCTION}`,
     standingInstructions: buildStandingInstructionsBlock(customInstructions),
     userContext: contextString,
     groundingRules,

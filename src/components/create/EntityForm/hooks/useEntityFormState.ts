@@ -1,7 +1,10 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import type { FormState, AIGeneratedFields, FieldConfidence, EntityConfig } from '../../types';
 import { useEntityFormDraft } from './useEntityFormDraft';
+import { convertFormAmounts, NO_RATE_FOR_SWITCH } from './convertFormAmounts';
+import { currencyFieldIssue } from './currencyFieldIssue';
 import { slugify } from '@/utils/string';
+import { scrollBehavior } from '@/lib/scroll-behavior';
 
 interface UseEntityFormStateOptions<T extends Record<string, unknown>> {
   config: EntityConfig<T>;
@@ -60,10 +63,9 @@ export function useEntityFormState<T extends Record<string, unknown>>({
       const previousBaseline = baselineRef.current;
       baselineRef.current = data;
 
-      // New initial values on create are a template pick (the wizard keeps the
-      // form mounted behind its template step). They used to replace the whole
-      // form, so Previous → pick a template wiped everything typed, without a
-      // word. A template now fills only what the person has not touched. On
+      // New initial values on create are a template pick ("Start from a
+      // template" opens over a form that is already mounted). They used to
+      // replace the whole form, which wiped everything typed, without a word. A template now fills only what the person has not touched. On
       // edit, new initial values are the loaded entity: those replace.
       if (mode === 'create' && prev.isDirty) {
         const merged = { ...data } as Record<string, unknown>;
@@ -96,30 +98,42 @@ export function useEntityFormState<T extends Record<string, unknown>>({
 
   const handleFieldChange = useCallback(
     (field: keyof T, value: unknown) => {
+      const fields = config.fieldGroups.flatMap(g => g.fields ?? []);
       // Mode-toggle fields declare clearOnChange: reset the listed siblings so a
       // value entered under the previous mode never rides along invisibly.
-      const fieldConfig = config.fieldGroups
-        .flatMap(g => g.fields ?? [])
-        .find(f => f.name === field);
+      const fieldConfig = fields.find(f => f.name === field);
 
       // Built from `prev`, not from the render's snapshot: several changes in
       // one tick (picking a wallet sets _wallet_id, bitcoin_address and
       // lightning_address) each started from the same stale data, and only
       // the last one survived.
       setFormState(prev => {
-        const updatedData = { ...prev.data, [field]: value };
+        // A new currency converts every amount held in the old one, from
+        // whichever control changed it. See convertFormAmounts.
+        let converted: Record<string, number> = {};
+        if (field === 'currency') {
+          const result = convertFormAmounts(prev.data, fields, prev.data.currency, value);
+          if (!result.ok) {
+            const errors = { ...prev.errors };
+            for (const name of result.fields) {
+              errors[name] = NO_RATE_FOR_SWITCH;
+            }
+            return { ...prev, errors };
+          }
+          converted = result.amounts;
+        }
+        const updatedData = { ...prev.data, ...converted, [field]: value };
         if (field === 'name' && config.type === 'group') {
           (updatedData as Record<string, unknown>).slug = slugify(value as string);
         }
         for (const sibling of fieldConfig?.clearOnChange ?? []) {
           (updatedData as Record<string, unknown>)[sibling] = null;
         }
-        return {
-          ...prev,
-          data: updatedData,
-          errors: { ...prev.errors, [field as string]: '' },
-          isDirty: true,
-        };
+        const errors = { ...prev.errors, [field as string]: '' };
+        for (const name of Object.keys(converted)) {
+          errors[name] = '';
+        }
+        return { ...prev, data: updatedData, errors, isDirty: true };
       });
 
       setAiGeneratedFields(prev => {
@@ -173,7 +187,7 @@ export function useEntityFormState<T extends Record<string, unknown>>({
       setFormState(prev => ({ ...prev, data: { ...prev.data, ...patch } as T, isDirty: true }));
       // Highlight only what the AI actually wrote.
       setAiGeneratedFields({ fields: new Set<string>(applied), confidence });
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: scrollBehavior() });
     },
     []
   );
@@ -188,24 +202,32 @@ export function useEntityFormState<T extends Record<string, unknown>>({
 
   const validateField = useCallback(
     (fieldName: string) => {
-      if (!config.validationSchema) {
-        return;
-      }
-      const result = config.validationSchema.safeParse({
-        ...config.defaultValues,
-        ...formState.data,
-      });
-      if (!result.success) {
-        const fieldError = result.error.issues.find(e => e.path[0] === fieldName);
+      const showError = (message: string) =>
+        setFormState(prev => ({
+          ...prev,
+          errors: { ...prev.errors, [fieldName]: message },
+        }));
+      if (config.validationSchema) {
+        const result = config.validationSchema.safeParse({
+          ...config.defaultValues,
+          ...formState.data,
+        });
+        const fieldError = result.success
+          ? undefined
+          : result.error.issues.find(e => e.path[0] === fieldName);
         if (fieldError) {
-          setFormState(prev => ({
-            ...prev,
-            errors: { ...prev.errors, [fieldName]: fieldError.message },
-          }));
+          showError(fieldError.message);
+          return;
         }
       }
+      const field = config.fieldGroups.flatMap(g => g.fields ?? []).find(f => f.name === fieldName);
+      const data = formState.data as Record<string, unknown>;
+      const moneyIssue = field && currencyFieldIssue(field, data[fieldName], data.currency);
+      if (moneyIssue) {
+        showError(moneyIssue);
+      }
     },
-    [config.validationSchema, config.defaultValues, formState.data]
+    [config.validationSchema, config.defaultValues, config.fieldGroups, formState.data]
   );
 
   return {

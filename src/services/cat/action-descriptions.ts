@@ -36,6 +36,62 @@ export function generateActionDescription(
       return `Save the edited investor deck for project ${parameters.project_id}`;
     case 'ask_loki':
       return `Ask Loki: “${parameters.question ?? ''}”`;
+    case 'loki_sessions':
+      return parameters.project
+        ? `Read what the agent on ${parameters.project} is doing in Loki, and what it last said`
+        : 'Read what your Loki sessions are doing';
+    case 'file_loki_finding':
+      return `File this finding in ${parameters.project}'s feedback inbox in Loki: “${String(parameters.finding ?? '').slice(0, 300)}”`;
+    case 'use_browser': {
+      const step = String(parameters.do ?? '');
+      if (step === 'open') {
+        return `Open ${String(parameters.url ?? '').slice(0, 300)} in the bot's own browser`;
+      }
+      if (step === 'type') {
+        return `Type “${String(parameters.text ?? '').slice(0, 200)}” in the bot's browser${parameters.submit ? ' and press Enter' : ''}`;
+      }
+      if (step === 'click') {
+        return `Click ${parameters.label ? `“${String(parameters.label).slice(0, 80)}”` : `element ${parameters.n ?? ''}`} in the bot's browser`;
+      }
+      return `In the bot's browser: ${step}${parameters.key ? ` ${parameters.key}` : ''}`;
+    }
+    case 'walk_site':
+      return `Open ${String(parameters.urls ?? '').slice(0, 300)} in Loki's browser at phone size and report what is wrong`;
+    case 'loki_finding_status':
+      return `Read where Loki report ${String(parameters.report_id ?? '').slice(0, 8)} is`;
+    case 'project_status':
+      return parameters.project
+        ? `Read how ${parameters.project} is doing: its work, latest run, and whether its live site answers`
+        : 'Read how all your projects are doing, and whether each live site answers';
+    case 'github_read': {
+      const repo = parameters.repo ? ` in ${String(parameters.repo).slice(0, 100)}` : '';
+      return parameters.what === 'file'
+        ? `Read ${String(parameters.path ?? 'the top folder').slice(0, 200)}${repo} on your GitHub`
+        : `Read your GitHub ${String(parameters.what ?? 'repos').slice(0, 20)}${repo}`;
+    }
+    case 'gmail_read':
+      return parameters.message_id
+        ? 'Read one message in your Gmail'
+        : `Search your Gmail for "${String(parameters.query ?? 'this week’s inbox').slice(0, 200)}"`;
+    case 'calendar_read':
+      return `Read your calendar for the next ${Number(parameters.days) > 0 ? Math.min(Number(parameters.days), 62) : 7} days`;
+    case 'calendar_add':
+      return `Put "${String(parameters.title ?? '').slice(0, 120)}" in your calendar for ${String(parameters.start ?? 'a time to be set').slice(0, 40)}`;
+    case 'calendar_move':
+      return `Move a calendar entry to ${String(parameters.start ?? 'a new time').slice(0, 40)}`;
+    case 'calendar_remove':
+      return 'Take an entry out of your calendar';
+    case 'tasks_read':
+      return 'Read what is open on your to-do list';
+    case 'loki_run_status':
+      return `Read where Loki run ${String(parameters.run_id ?? '').slice(0, 8)} is`;
+    case 'send_task_to_loki': {
+      const projects = Array.isArray(parameters.projects)
+        ? parameters.projects.join(', ')
+        : String(parameters.projects ?? '');
+      const where = parameters.builder === 'cloud' ? ' on the cloud runner' : '';
+      return `Send this task to the agents on ${projects} in Loki${where}: “${String(parameters.task ?? '').slice(0, 300)}”`;
+    }
     case 'send_to_loki':
       return `Create a Loki handoff link for "${parameters.title ?? parameters.entity_id}" (valid 10 minutes) so AI agents can build it`;
     case 'create_investment': {
