@@ -185,6 +185,8 @@ export const DATABASE_TABLES = {
   COMPANION_ROOM_MEMBERS: 'companion_room_members',
   COMPANION_ROOM_MESSAGES: 'companion_room_messages',
   CAT_WATCHES: 'cat_watches',
+  /** What the Cat does on its own each day at the person's time (cat_routines migration). */
+  CAT_ROUTINES: 'cat_routines',
   CAT_INTERESTS: 'cat_interests',
   USER_ECONOMIC_PROFILE: 'user_economic_profile',
   USER_ECONOMIC_PROFILE_PUBLIC: 'user_economic_profile_public',

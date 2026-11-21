@@ -21,6 +21,7 @@
 
 import { asksBtcPrice, readBtcPrice } from './btc-price';
 import { calculate } from './calc';
+import { asksWeather, placeFromZone, readWeather } from './weather';
 import { dayLabel, formatTime } from '@bitbaum/whenkit';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { APP_LOCALE } from '@/utils/locale';
@@ -140,7 +141,7 @@ export function calendarAnswerNote(zone: string | null | undefined): string {
 }
 
 /** Their own things, safe to show back without a model; mail is not. */
-const OWN = new Set(['calendar_read', 'tasks_read', 'calc', 'btc_price']);
+const OWN = new Set(['calendar_read', 'tasks_read', 'calc', 'btc_price', 'weather']);
 
 /**
  * A read as the person should see it: ids gone, "2026-11-20 17:00" as
@@ -205,7 +206,9 @@ export async function preReadForTurn(
   // the bitcoin price comes from OrangeCat's rate source, not memory.
   const sum = calculate(message);
   const price = asksBtcPrice(message);
-  if (!intent && !sum && !price) {
+  // The weather comes from a forecast read now (weather.ts), not memory.
+  const weather = asksWeather(message);
+  if (!intent && !sum && !price && !weather) {
     return null;
   }
   const hands = opts.hands ?? READS;
@@ -266,6 +269,17 @@ export async function preReadForTurn(
         title: 'The bitcoin price, read just now',
         text,
         ok: !text.startsWith('The live bitcoin rate could not be read'),
+        outside: false,
+      }))
+    );
+  }
+  if (weather) {
+    jobs.push(
+      readWeather(weather.place ?? placeFromZone(opts.zone)).then(read => ({
+        handId: 'weather',
+        title: 'The weather, read just now',
+        text: read.text,
+        ok: read.ok,
         outside: false,
       }))
     );
