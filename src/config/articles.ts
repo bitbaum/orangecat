@@ -46,6 +46,9 @@ export const ARTICLE_COPY = {
     coverLabel: 'Cover image URL (optional)',
     publish: 'Publish',
     publishing: 'Publishing…',
+    /** "Only me" publishes nothing: the button must not say Publish. */
+    savePrivately: 'Save for me only',
+    savingPrivately: 'Saving…',
     cancel: 'Cancel',
     /** "Also post on" — the walls of the writer's own projects. */
     projects: {
