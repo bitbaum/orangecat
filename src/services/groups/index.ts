@@ -20,15 +20,22 @@ class GroupsService {
     return import('./queries/groups').then(m => m.getGroup(identifier, bySlug, client));
   }
 
+  // `client` is the caller's signed-in client. A server route MUST pass it: without
+  // one the mutation falls back to the browser client, which on the server has no
+  // session, so every update and delete answered "Authentication required".
   async updateGroup(
     groupId: string,
-    input: Parameters<typeof import('./mutations/groups').updateGroup>[1]
+    input: Parameters<typeof import('./mutations/groups').updateGroup>[1],
+    client?: Parameters<typeof import('./mutations/groups').updateGroup>[2]
   ) {
-    return import('./mutations/groups').then(m => m.updateGroup(groupId, input));
+    return import('./mutations/groups').then(m => m.updateGroup(groupId, input, client));
   }
 
-  async deleteGroup(groupId: string) {
-    return import('./mutations/groups').then(m => m.deleteGroup(groupId));
+  async deleteGroup(
+    groupId: string,
+    client?: Parameters<typeof import('./mutations/groups').deleteGroup>[1]
+  ) {
+    return import('./mutations/groups').then(m => m.deleteGroup(groupId, client));
   }
 
   async getUserGroups(
