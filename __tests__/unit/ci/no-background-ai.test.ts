@@ -40,6 +40,9 @@
  *     the time they chose, and only on the person's OWN key: the runner skips
  *     a due routine when there is none (services/companions/routines.ts,
  *     `skipReason`), so the platform's free keys are never spent on it.
+ *     The Cat's own routines run on the same tick and the same rule: the
+ *     answer is worked out in code, and a model is asked only on the
+ *     owner's own key (services/cat/routine-runner.ts, `skipReason`).
  * Each is named here with the marker its source must keep, so the exception
  * stays one line and cannot drift into a timer that spends unasked.
  */
@@ -284,6 +287,7 @@ describe('no timer spends a key', () => {
     }
     // The routine runner spends nothing without the person's own key.
     expect(read('src/services/companions/routines.ts')).toContain('skipReason(hasOwnKey)');
+    expect(read('src/services/cat/routine-runner.ts')).toContain('skipReason(own.hasByok)');
   });
 
   it('no timer this repo installs runs a script that calls a model', () => {
