@@ -308,7 +308,16 @@ describe('selection is worth doing', () => {
     // moves an entry). ~120 characters: one clause and three short parameter
     // names. Keeping the length and reading the time in the person's zone are
     // code (services/planner/calendar-move.ts), not prose here.
-    expect(remaining).toBeLessThanOrEqual(8_230);
+    //
+    // Raised 8,230 -> 8,565 for routines: `routine_add`, `routine_list` and
+    // `routine_remove` (live, 2026-11-15, "Every morning at 8, send me the
+    // weather in Zurich" became a proposed PROJECT, because the Cat had no
+    // recurring action), plus the "Not for repeats: routine_add" pointer on
+    // create_project the disambiguation test requires. ~335 characters: one
+    // clause each and four short parameter names. Reading the schedule, the
+    // zone, the once-a-day rule and the routine ask itself are code
+    // (services/cat/routine-schedule.ts, turn/in-code.ts), not prose here.
+    expect(remaining).toBeLessThanOrEqual(8_565);
   });
 
   it('selects by default now, and still sends everything when told to', async () => {
