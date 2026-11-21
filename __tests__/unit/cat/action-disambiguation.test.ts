@@ -61,6 +61,14 @@ const CONFUSABLE: ConfusablePair[] = [
     shadowedBy: 'send_task_to_loki',
     consequence: "a question becomes a coding task dispatched to the person's projects",
   },
+  {
+    // Live, 2026-11-15: "Every morning at 8, send me the weather in Zurich."
+    // had the Cat propose a PROJECT called "Daily Zu…", because there was no
+    // recurring action and create_project was the nearest verb.
+    action: 'routine_add',
+    shadowedBy: 'create_project',
+    consequence: 'a daily instruction becomes a public funding project nobody asked for',
+  },
 ];
 
 describe('confusable Cat verbs stay disambiguated', () => {
