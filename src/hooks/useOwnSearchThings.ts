@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useAuth } from '@/hooks/useAuth';
+import { useAuthStore } from '@/stores/auth';
 import { API_ROUTES } from '@/config/api-routes';
 import type { Thing } from '@/domain/things/service';
 const EMPTY: Thing[] = [];
@@ -7,8 +7,9 @@ const EMPTY: Thing[] = [];
 /** An account switch changes the query immediately; old private names never
  * become another account's search suggestions, even before effects run. */
 export function useOwnSearchThings(open: boolean) {
-  const { user } = useAuth();
-  const ownerId = user?.id;
+  // Only the id: useAuth() subscribes to the whole store and the router, and
+  // the palette reads auth through selectors (see CommandPalette's signedIn).
+  const ownerId = useAuthStore(state => state.user?.id);
   const active = open && Boolean(ownerId);
   const query = useQuery({
     queryKey: ['own-search-things', ownerId],

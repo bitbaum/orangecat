@@ -5,8 +5,9 @@ import type { ReactNode } from 'react';
 import { useGlobalSearch } from '@/hooks/useGlobalSearch';
 import { useOwnSearchThings } from '@/hooks/useOwnSearchThings';
 const auth = vi.hoisted(() => ({ userId: 'a' as string | null }));
-vi.mock('@/hooks/useAuth', () => ({
-  useAuth: () => ({ user: auth.userId ? { id: auth.userId } : null }),
+vi.mock('@/stores/auth', () => ({
+  useAuthStore: (select: (s: { user: { id: string } | null }) => unknown) =>
+    select({ user: auth.userId ? { id: auth.userId } : null }),
 }));
 const clients: QueryClient[] = [];
 function wrapper() {
