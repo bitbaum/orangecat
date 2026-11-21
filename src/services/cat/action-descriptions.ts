@@ -83,6 +83,14 @@ export function generateActionDescription(
       return 'Take an entry out of your calendar';
     case 'tasks_read':
       return 'Read what is open on your to-do list';
+    case 'routine_add': {
+      const days = String(parameters.days ?? 'every day').slice(0, 40);
+      return `Every time (${days}, at ${String(parameters.time ?? 'a time to be set').slice(0, 10)} your time): "${String(parameters.instruction ?? '').slice(0, 200)}", sent to you in Messages`;
+    }
+    case 'routine_list':
+      return 'Read your routines';
+    case 'routine_remove':
+      return 'Stop one of your routines';
     case 'loki_run_status':
       return `Read where Loki run ${String(parameters.run_id ?? '').slice(0, 8)} is`;
     case 'send_task_to_loki': {
