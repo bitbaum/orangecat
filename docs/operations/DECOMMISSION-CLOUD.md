@@ -7,7 +7,7 @@ Supabase on Hetzner (`https://supabase.orangecat.ch`) the only database.
 
 - `.env.local` repointed to `supabase.orangecat.ch` (cloud + Vercel/Turbo cruft dropped; backup in `.env-backups/`)
 - `next.config.js` image host = self-host only (cloud host removed)
-- `.claude/CLAUDE.md` + `.claude/rules/domain-specific.md` rewritten: self-host is SSOT, **do not use the Supabase MCP** (it only reaches the managed cloud)
+- `.claude/CLAUDE.md` + the domain rules file (since folded into `AGENTS.md`) rewritten: self-host is SSOT, **do not use the Supabase MCP** (it only reaches the managed cloud)
 - Active docs under `docs/` updated; `docs/archive/**` left as history
 
 **What remains is the founder's to run** (this agent has no SSH to the box and
