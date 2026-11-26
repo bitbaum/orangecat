@@ -39,6 +39,16 @@ export interface SignedPostOptions {
 
 const DEFAULT_TIMEOUT_MS = 12_000;
 
+/**
+ * `sha256=<hex>` over the exact body string, with the shared rail secret.
+ * The one place this rail's signature is computed: postSignedToLoki signs
+ * with it, and the receiver of Loki's own calls (signed-inbound.ts) checks
+ * `x-loki-signature` against it, so the two directions cannot drift apart.
+ */
+export function signLokiRailBody(body: string, secret: string): string {
+  return 'sha256=' + createHmac('sha256', secret).update(body).digest('hex');
+}
+
 /** True when the shared rail is armed. Both ends stay inert without it. */
 export function lokiRailConfigured(secret = process.env.ORANGECAT_WEBHOOK_SECRET): boolean {
   return Boolean(secret && secret.length >= 32);
@@ -64,11 +74,7 @@ export async function postSignedToLoki(
 
   // Serialised once; signed and sent as the same bytes. See the header.
   const body = JSON.stringify(payload);
-  const signature =
-    'sha256=' +
-    createHmac('sha256', secret as string)
-      .update(body)
-      .digest('hex');
+  const signature = signLokiRailBody(body, secret as string);
   const doFetch = opts.fetchImpl ?? fetch;
 
   try {

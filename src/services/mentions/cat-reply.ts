@@ -24,6 +24,7 @@ import {
 } from '@/features/messaging/server/attachment-media';
 import { excerpt, replyOf } from '@/features/messaging/server/extras';
 import { writeMessage } from '@/features/messaging/server/write-message';
+import { sendCatReplyToTelegram, telegramMarkOf } from '@/services/loki/telegram-reply';
 import { logger } from '@/utils/logger';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -223,6 +224,12 @@ export async function replyToConversationMention(
     // with one person there is nobody else it could have answered for.
     metadata: direct ? { is_cat_reply: true } : { is_cat_reply: true, requested_by: requesterId },
   });
+  // Asked from the person's Telegram (through Loki): the answer goes back
+  // there too. Best-effort — the answer above is already theirs in Messages.
+  const mark = telegramMarkOf(asked?.metadata);
+  if (mark) {
+    await sendCatReplyToTelegram({ mark, conversationId, text: reply });
+  }
   return true;
 }
 
