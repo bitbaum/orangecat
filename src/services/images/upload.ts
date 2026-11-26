@@ -12,6 +12,7 @@
 import supabase from '@/lib/supabase/browser';
 import { logger } from '@/utils/logger';
 import { STORAGE_BUCKETS } from '@/config/database-tables';
+import { publicUrlAfterUpload } from '@/lib/media/after-upload';
 import type { FileUploadResult } from '@/types/storage';
 
 const BUCKET = STORAGE_BUCKETS.BANNERS;
@@ -93,8 +94,7 @@ export async function shrinkToFit(
 }
 
 export type PreparedImage =
-  | { ok: true; payload: Blob; contentType: string; ext: string }
-  | { ok: false; error: string };
+  { ok: true; payload: Blob; contentType: string; ext: string } | { ok: false; error: string };
 
 /**
  * The ONE rule for turning a picked image into something a bucket will accept:
@@ -166,10 +166,7 @@ export async function uploadUserImage(
       return { success: false, error: error.message || 'Upload failed. Please try again.' };
     }
 
-    const {
-      data: { publicUrl },
-    } = supabase.storage.from(BUCKET).getPublicUrl(fileName);
-    return { success: true, url: publicUrl };
+    return { success: true, url: await publicUrlAfterUpload(supabase, BUCKET, fileName) };
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Upload failed. Please try again.';
     logger.error('Error uploading image', { message, prefix }, 'Images');

@@ -8,6 +8,13 @@ import { ENTITY_REGISTRY } from '@/config/entity-registry';
 export const API_ROUTES = {
   /** Browser-side crash reports (see lib/errors/report-client-error). */
   CLIENT_ERRORS: '/api/client-errors',
+  /** Public pictures on the public media bucket (src/lib/media). */
+  MEDIA: {
+    /** POST {bucket, path}: copy a just-uploaded public picture there. */
+    MIRROR: '/api/media/mirror',
+    /** GET with the image optimizer's query: redirect to R2, or to the optimizer. */
+    OBJECT: '/api/media/object',
+  },
   /** OrangeCat's MCP server — AI apps connect here (see services/mcp). */
   MCP: '/api/mcp',
   CAT: {
