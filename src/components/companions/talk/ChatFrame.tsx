@@ -23,6 +23,7 @@ import '@bitbaum/chatkit/styles.css';
 import { ChatStarters } from '@bitbaum/chatkit/react';
 import { COMPANION_COPY } from '@/config/companions';
 import { CHAT_VOICE } from '@/hooks/useDictation';
+import { useListenSpeaker } from '@/hooks/useListenSpeaker';
 import { ATTACHMENT_UNSUPPORTED_COPY } from '@/components/ai-chat/ModernChatPanel/attachments';
 import { COMPANION_ATTACH } from './attachments';
 import { SuggestionChips, type SuggestionChip } from './SuggestionChips';
@@ -75,6 +76,7 @@ export function ChatFrame({
 }) {
   const copy = COMPANION_COPY.talk;
   const composer = useRef<ComposerHandle>(null);
+  const speaker = useListenSpeaker();
   return (
     <ChatScreen
       fill="parent"
@@ -145,6 +147,7 @@ export function ChatFrame({
         onRetry={onRetry}
         onReply={text => void onSend(text, [])}
         showSpeakers={showSpeakers}
+        speaker={speaker}
         share={false}
         empty={
           // chatkit renders the empty slot outside its padded scroller, so it

@@ -77,10 +77,12 @@ export function generateActionDescription(
       return `Read your calendar for the next ${Number(parameters.days) > 0 ? Math.min(Number(parameters.days), 62) : 7} days`;
     case 'calendar_add':
       return `Put "${String(parameters.title ?? '').slice(0, 120)}" in your calendar for ${String(parameters.start ?? 'a time to be set').slice(0, 40)}`;
-    case 'calendar_move':
-      return `Move a calendar entry to ${String(parameters.start ?? 'a new time').slice(0, 40)}`;
     case 'calendar_remove':
       return 'Take an entry out of your calendar';
+    case 'calendar_move':
+      return parameters.start
+        ? `Move an entry in your calendar to ${String(parameters.start).slice(0, 40)}`
+        : 'Change an entry in your calendar';
     case 'tasks_read':
       return 'Read what is open on your to-do list';
     case 'routine_add': {

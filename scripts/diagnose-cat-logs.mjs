@@ -102,7 +102,11 @@ export function summarizeCatJournal(input) {
     counts.set(key, (counts.get(key) ?? 0) + 1);
     const step = Object.hasOwn(CAT_STEPS, row.message) ? CAT_STEPS[row.message] : 'other';
     const provider = label(row.data?.from?.provider ?? row.data?.provider);
-    const errName = label(error?.name);
+    // The class name, and the provider's own kind where it set one (invalid_model, rate_limit).
+    const errName =
+      error?.type && LABEL.test(error.type)
+        ? `${label(error?.name)}/${error.type}`
+        : label(error?.name);
     const own =
       row.data?.hasByok === true ? 'own_key' : row.data?.hasByok === false ? 'platform' : 'unknown';
     const stepKey = [step, provider, errName, own, status ?? 'unknown'].join(':');

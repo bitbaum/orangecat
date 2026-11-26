@@ -66,6 +66,8 @@ interface OpenRouterResponse {
 }
 
 interface OpenRouterStreamChunk {
+  /** A refusal sent inside the stream after a 200 (rate limit, provider error). */
+  error?: { code?: number | string; message?: string; metadata?: unknown };
   id: string;
   model: string;
   choices: Array<{
@@ -316,25 +318,38 @@ export class OpenRouterService {
               return;
             }
 
+            let parsed: OpenRouterStreamChunk;
             try {
-              const parsed: OpenRouterStreamChunk = JSON.parse(data);
-              const content = parsed.choices?.[0]?.delta?.content || '';
-
-              // Capture usage from final chunk
-              if (parsed.usage) {
-                usage = {
-                  inputTokens: parsed.usage.prompt_tokens,
-                  outputTokens: parsed.usage.completion_tokens,
-                  totalTokens: parsed.usage.total_tokens,
-                  costBtc: toBtcFromOpenRouterUsage(parsed.usage, this.btcPriceUsd),
-                };
-              }
-
-              if (content) {
-                yield { content, done: false };
-              }
+              parsed = JSON.parse(data);
             } catch {
               // Skip malformed JSON chunks
+              continue;
+            }
+            // OpenRouter can refuse after the 200, inside the stream. Skipping
+            // that chunk made a rate limit look like an empty answer, and the
+            // chain could not tell a limit from a fault (live, 2026-11-15).
+            if (parsed.error) {
+              const code = Number(parsed.error.code);
+              throw new OpenRouterAPIError(
+                parsed.error.message || 'Provider error inside the stream',
+                code === 429 ? 'rate_limit' : 'stream_error',
+                Number.isInteger(code) && code >= 400 && code <= 599 ? code : undefined
+              );
+            }
+            const content = parsed.choices?.[0]?.delta?.content || '';
+
+            // Capture usage from final chunk
+            if (parsed.usage) {
+              usage = {
+                inputTokens: parsed.usage.prompt_tokens,
+                outputTokens: parsed.usage.completion_tokens,
+                totalTokens: parsed.usage.total_tokens,
+                costBtc: toBtcFromOpenRouterUsage(parsed.usage, this.btcPriceUsd),
+              };
+            }
+
+            if (content) {
+              yield { content, done: false };
             }
           }
         }
