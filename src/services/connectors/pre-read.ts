@@ -275,7 +275,7 @@ export async function preReadForTurn(
   }
   if (weather) {
     jobs.push(
-      readWeather(weather.place ?? placeFromZone(opts.zone)).then(read => ({
+      readWeather(weather.place ?? placeFromZone(opts.zone), fetch, opts.zone ?? null).then(read => ({
         handId: 'weather',
         title: 'The weather, read just now',
         text: read.text,
