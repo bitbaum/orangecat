@@ -275,6 +275,8 @@ export const API_ROUTES = {
   },
   INTEGRATIONS: {
     LOKI_BUILD_INTENTS: '/api/integrations/loki/build-intents',
+    /** Loki hands over a message from the person's linked Telegram chat — signed. */
+    LOKI_TELEGRAM_INBOUND: '/api/integrations/loki/telegram-inbound',
     /** DELETE disconnects GitHub from Cat. */
     GITHUB: '/api/integrations/github',
     /** GET (full-page) starts the GitHub App authorisation. */
