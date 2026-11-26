@@ -12,6 +12,17 @@ import { Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@/utils/logger';
 
+/** A failed check means "no", logged, never a failed page. */
+async function canCreateProposalsIn(groupId: string, userId: string): Promise<boolean> {
+  try {
+    const { checkGroupPermission } = await import('@/services/groups/permissions');
+    return await checkGroupPermission(groupId, userId, 'canCreateProposals');
+  } catch (err) {
+    logger.error('Failed to check permissions:', err);
+    return false;
+  }
+}
+
 export function useGroupDetail(groupSlug: string) {
   const { user, hydrated } = useAuth();
   const [group, setGroup] = useState<Group | null>(null);
@@ -75,40 +86,24 @@ export function useGroupDetail(groupSlug: string) {
         return;
       }
 
-      const membersResult = await groupsService.getGroupMembers(groupResult.group.id);
+      // Members, wallets and the proposal permission do not depend on each
+      // other, so they are asked for at once. One after another they were ~12
+      // browser round trips and the page sat blank for ~2 s on 2026-11-21.
+      const [membersResult, walletsResult, canCreate] = await Promise.all([
+        groupsService.getGroupMembers(groupResult.group.id),
+        groupsService.getGroupWallets(groupResult.group.id),
+        user ? canCreateProposalsIn(groupResult.group.id, user.id) : Promise.resolve(false),
+      ]);
       if (superseded()) {
         return;
       }
       if (membersResult.success) {
         setMembers((membersResult.members || []) as unknown as GroupMember[]);
       }
-
-      const walletsResult = await groupsService.getGroupWallets(groupResult.group.id);
-      if (superseded()) {
-        return;
-      }
       if (walletsResult.success) {
         setWallets(walletsResult.wallets || []);
       }
-
-      if (user) {
-        try {
-          const { checkGroupPermission } = await import('@/services/groups/permissions');
-          const canCreate = await checkGroupPermission(
-            groupResult.group.id,
-            user.id,
-            'canCreateProposals'
-          );
-          const canVotePerm = await checkGroupPermission(groupResult.group.id, user.id, 'canVote');
-          if (superseded()) {
-            return;
-          }
-          setCanCreateProposal(canCreate);
-          void canVotePerm;
-        } catch (err) {
-          logger.error('Failed to check permissions:', err);
-        }
-      }
+      setCanCreateProposal(canCreate);
     } catch (err) {
       if (superseded()) {
         return;
