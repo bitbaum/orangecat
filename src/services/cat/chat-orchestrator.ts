@@ -50,6 +50,7 @@ import { markLinkDown } from '@/services/ai/link-health';
 import { getGroqDailyPoolReturnsAt, isGroqDailyPoolSpent } from '@/services/ai/groq-capacity';
 import { EmptyCompletion, hasUsableContent } from '@/services/cat/empty-completion';
 import { promptFitsGroqOnDemand, GROQ_CHAT_MAX_TOKENS } from '@/services/ai/groq';
+import { fitToolResults } from '@/services/cat/fit-tool-results';
 import { getGroqTpmLimit, recordOpenRouterRateLimit } from '@/services/ai/groq-capacity';
 import { CHAT_IMAGE_MAX_COUNT, chatImageSchema, withImages } from '@/services/cat/chat-images';
 import { storeChatImages } from '@/services/cat/chat-image-store';
@@ -134,7 +135,12 @@ function overflowsPlatformGroq(
   if (isGroqDailyPoolSpent(model)) {
     return true;
   }
-  return !promptFitsGroqOnDemand(messages, model);
+  return !promptFitsGroqOnDemand(fitForGroq(messages, model), model);
+}
+
+/** The turn's tool results cut down until the prompt fits this Groq model (fit-tool-results.ts). */
+function fitForGroq(messages: ToolAugmentedMessage[], model: string): ToolAugmentedMessage[] {
+  return fitToolResults(messages, m => promptFitsGroqOnDemand(m, model));
 }
 
 /**
@@ -873,11 +879,16 @@ function markFailedLink(isPlatform: boolean, provider: string, model: string, er
  */
 function messagesFor(
   turn: CatTurn,
-  link: { provider: string; hasByok: boolean },
+  link: { provider: string; hasByok: boolean; modelToUse?: string },
   messages: ToolAugmentedMessage[]
 ): ToolAugmentedMessage[] {
   const whole = turn.prepared.wholeSystemPrompt;
   const first = messages[0];
+  if (link.provider === 'groq' && !link.hasByok && link.modelToUse) {
+    // The free Groq link keeps the shrunk prompt, and the turn's page reads
+    // are cut to fit rather than the link being skipped.
+    return fitForGroq(messages, link.modelToUse);
+  }
   if (!whole || (link.provider === 'groq' && !link.hasByok) || first?.role !== 'system') {
     return messages;
   }
@@ -912,7 +923,7 @@ async function walkStreamingChain(
         turn,
         out,
         state,
-        messagesFor(turn, { provider, hasByok }, messages),
+        messagesFor(turn, { provider, hasByok, modelToUse }, messages),
         webEvidence
       );
     } catch (err) {
@@ -1258,7 +1269,10 @@ async function walkCompletionChain(
     try {
       result = await aiService.chatCompletion({
         model: modelToUse,
-        messages: withImages(messagesFor(turn, { provider, hasByok }, messages), images),
+        messages: withImages(
+          messagesFor(turn, { provider, hasByok, modelToUse }, messages),
+          images
+        ),
         temperature: 0.7,
       });
       // `while (!result && ...)` below treats any object as an answer, so an

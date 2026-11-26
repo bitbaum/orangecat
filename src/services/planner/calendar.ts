@@ -141,7 +141,10 @@ export async function addCalendarEntry(
   };
 }
 
-/** Take an own entry out. An id that is not this person's entry removes nothing. */
+/**
+ * Take an own entry out. An id that is not this person's entry removes nothing.
+ * Moving or changing one is calendar-move.ts (`calendar_move`).
+ */
 export async function removeCalendarEntry(
   supabase: AnySupabaseClient,
   userId: string,

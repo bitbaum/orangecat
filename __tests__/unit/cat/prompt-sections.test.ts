@@ -309,7 +309,12 @@ describe('selection is worth doing', () => {
     // names. Keeping the length and reading the time in the person's zone are
     // code (services/planner/calendar-move.ts), not prose here.
     //
-    // Raised 8,230 -> 8,565 for routines: `routine_add`, `routine_list` and
+    // Raised 8,230 -> 8,280 (~45 characters) for `calendar_move` changing an entry, not only
+    // moving it: two more parameter names (title, location) and an entry found
+    // by its title. Which entries are theirs to move, and where one from a
+    // linked calendar, Google, a booking or an event is changed, are code
+    // (services/planner/calendar-move.ts), not prose here.
+    // Then +335 (8,280 -> 8,615) for routines: `routine_add`, `routine_list` and
     // `routine_remove` (live, 2026-11-15, "Every morning at 8, send me the
     // weather in Zurich" became a proposed PROJECT, because the Cat had no
     // recurring action), plus the "Not for repeats: routine_add" pointer on
@@ -317,7 +322,7 @@ describe('selection is worth doing', () => {
     // clause each and four short parameter names. Reading the schedule, the
     // zone, the once-a-day rule and the routine ask itself are code
     // (services/cat/routine-schedule.ts, turn/in-code.ts), not prose here.
-    expect(remaining).toBeLessThanOrEqual(8_565);
+    expect(remaining).toBeLessThanOrEqual(8_615);
   });
 
   it('selects by default now, and still sends everything when told to', async () => {
