@@ -20,6 +20,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import supabaseBrowser from '@/lib/supabase/browser';
 import { DATABASE_TABLES, STORAGE_BUCKETS } from '@/config/database-tables';
+import { storagePublicUrl } from '@/lib/media/public-url';
 import Image from 'next/image';
 
 interface MediaItem {
@@ -82,12 +83,10 @@ export default function ProjectMediaGallery({
   }, [projectId]);
 
   const publicUrls = useMemo(() => {
-    return media.map(m => {
-      const { data } = supabaseBrowser.storage
-        .from(STORAGE_BUCKETS.PROJECT_MEDIA)
-        .getPublicUrl(m.storage_path);
-      return { ...m, url: data.publicUrl as string };
-    });
+    return media.map(m => ({
+      ...m,
+      url: storagePublicUrl(supabaseBrowser, STORAGE_BUCKETS.PROJECT_MEDIA, m.storage_path),
+    }));
   }, [media]);
 
   const openLightbox = (index: number) => {

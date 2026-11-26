@@ -10,6 +10,13 @@ try {
   console.log('Bundle analyzer not available, skipping...');
 }
 
+// The public media bucket's address (docs/operations/STORAGE_R2_BACKEND.md).
+// Read at BUILD time: it switches next/image's loader, and is passed on as
+// NEXT_PUBLIC_MEDIA_PUBLIC_BASE so the addresses the code hands out always
+// match the loader that draws them (src/lib/media/public-url.ts).
+const mediaPublicBaseRaw = (process.env.MEDIA_PUBLIC_BASE || '').trim().replace(/\/+$/, '');
+const mediaPublicBase = mediaPublicBaseRaw.startsWith('https://') ? mediaPublicBaseRaw : '';
+
 const nextConfig = {
   // ESLint is a devDependency — lint in CI, skip during the build
   eslint: {
@@ -58,8 +65,15 @@ const nextConfig = {
     'ical.js',
   ],
 
+  // Read by src/lib/media/image-loader.ts in the browser bundle.
+  env: { NEXT_PUBLIC_MEDIA_PUBLIC_BASE: mediaPublicBase },
+
   // Image optimization
   images: {
+    // With the public media bucket configured, pictures on it are drawn from
+    // R2 as they are and public Supabase pictures are sent there once copied;
+    // the box no longer resizes or caches them. Unset: Next's own loader.
+    ...(mediaPublicBase ? { loader: 'custom', loaderFile: './src/lib/media/image-loader.ts' } : {}),
     remotePatterns: [
       {
         protocol: 'https',
