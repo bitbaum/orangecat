@@ -1,74 +1,68 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { FormField } from '@/components/create/FormField';
 import { AIFillPanel } from '@/components/create/AIFillPanel';
 
-// Voice input is env-gated behind FEATURES.voiceInput, evaluated at module-load
-// time — mock the flag ON so the voice path is exercised regardless of the
-// deployment default.
+// Voice in the AI fill panel is env-gated behind FEATURES.voiceInput,
+// evaluated at module-load time — mock the flag ON so the voice path is
+// exercised regardless of the deployment default.
 vi.mock('@/config/features', () => ({ FEATURES: { voiceInput: true } }));
 
-vi.mock('@/components/ui/DictationButton', () => ({
-  __esModule: true,
-  DictationButton: ({
-    onTranscript,
-    ariaLabel,
-  }: {
-    onTranscript: (t: string) => void;
-    ariaLabel?: string;
-  }) => (
-    <button onClick={() => onTranscript('voice-data')} aria-label={ariaLabel ?? 'Dictate'}>
-      Voice
-    </button>
-  ),
-  default: () => null,
-}));
-
 /**
- * Voice lives in the AI entry, not on individual fields.
- *
- * The mic used to render beside every text input and textarea, which put a
- * microphone icon on half the form and made voice look like a property of
- * inputs rather than a way to talk to the AI (founder: "mic logos on all
- * fields? this is crazy. just put it where ai entry is"). There is one AI
- * entry per form and exactly one mic, inside it.
+ * Anywhere a person types words there is a microphone (fleet AGENTS.md, "The
+ * experience belongs to the package"). The microphone is chatkit's, inside the
+ * box (DictationField), not a separate button beside it: a text area carries
+ * one, a one-line field for a name or a number does not.
  */
+const mics = () => screen.queryAllByRole('button', { name: /dictat|speak|microphone|voice/i });
+
 describe('voice placement', () => {
-  it('renders NO mic on individual form fields', () => {
-    for (const type of ['textarea', 'text'] as const) {
-      const { unmount } = render(
-        <FormField
-          config={{ name: 'description', label: 'Description', type } as any}
-          value={''}
-          error={undefined}
-          onChange={() => {}}
-          onFocus={() => {}}
-          disabled={false}
-        />
-      );
-      expect(screen.queryByRole('button', { name: /voice|dictate/i })).toBeNull();
-      unmount();
-    }
+  it('a text-area form field is a DictationField with its one microphone', () => {
+    const { container } = render(
+      <FormField
+        config={{ name: 'description', label: 'Description', type: 'textarea' } as any}
+        value={''}
+        error={undefined}
+        onChange={() => {}}
+        onFocus={() => {}}
+        disabled={false}
+      />
+    );
+    expect(container.querySelector('.ck-field-wrap')).not.toBeNull();
+    expect(screen.getByRole('textbox', { name: /Description/ })).toBeInTheDocument();
   });
 
-  it('renders ONE mic in the AI fill panel, appending to the description', () => {
-    const onDescriptionChange = vi.fn();
+  it('a one-line text field has no microphone', () => {
     render(
+      <FormField
+        config={{ name: 'title', label: 'Title', type: 'text' } as any}
+        value={''}
+        error={undefined}
+        onChange={() => {}}
+        onFocus={() => {}}
+        disabled={false}
+      />
+    );
+    expect(mics()).toHaveLength(0);
+  });
+
+  it('the AI fill panel is one DictationField and draws no mic of its own', () => {
+    const { container } = render(
       <AIFillPanel
         description="sell my bike"
-        onDescriptionChange={onDescriptionChange}
+        onDescriptionChange={() => {}}
         examples={[]}
         onSubmit={() => {}}
         busy={false}
         disabled={false}
       />
     );
-
-    const mics = screen.getAllByRole('button', { name: /dictate/i });
-    expect(mics).toHaveLength(1);
-
-    fireEvent.click(mics[0]);
-    expect(onDescriptionChange).toHaveBeenCalledWith('sell my bike voice-data');
+    expect(container.querySelectorAll('.ck-field-wrap')).toHaveLength(1);
+    expect(screen.getByRole('textbox', { name: /what you want to create/i })).toHaveValue(
+      'sell my bike'
+    );
+    // Any microphone present lives inside chatkit's field, not beside it.
+    for (const mic of mics()) expect(mic.closest('.ck-field-wrap')).not.toBeNull();
   });
 });

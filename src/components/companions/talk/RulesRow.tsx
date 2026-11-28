@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { API_ROUTES } from '@/config/api-routes';
 import { COMPANION_COPY } from '@/config/companions';
 import Button from '@/components/ui/Button';
+import { Textarea } from '@/components/ui/Textarea';
 import { logger } from '@/utils/logger';
 import { DetailRow } from './TalkDetailsSheet';
 
@@ -83,17 +84,14 @@ export function RulesRow() {
       {open && (
         <div className="flex flex-col gap-3 px-4 pb-3">
           <p className="mb-0 text-sm text-fg-secondary">{copy.intro}</p>
-          <label className="flex flex-col gap-1 text-sm text-fg-secondary">
-            <span>{copy.label}</span>
-            <textarea
-              value={rules}
-              onChange={e => setRules(e.target.value)}
-              maxLength={2000}
-              rows={5}
-              placeholder={copy.placeholder}
-              className="w-full rounded-xl border border-subtle bg-surface-raised p-3 text-base text-fg-primary"
-            />
-          </label>
+          <Textarea
+            label={copy.label}
+            value={rules}
+            onValueChange={setRules}
+            maxLength={2000}
+            rows={5}
+            placeholder={copy.placeholder}
+          />
           <label className="flex flex-col gap-1 text-sm text-fg-secondary">
             <span>{copy.zone}</span>
             <select

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Calendar, Clock, User, CheckCircle, XCircle, AlertCircle, Loader2 } from 'lucide-react';
 import Button from '@/components/ui/Button';
+import { Textarea } from '@/components/ui/Textarea';
 import { cn } from '@/lib/utils';
 import { STATUS } from '@/config/database-constants';
 import {
@@ -243,14 +244,12 @@ export default function BookingCard({
               {reasonDialog?.action === 'reject' ? 'Reject booking' : 'Cancel booking'}
             </DialogTitle>
           </DialogHeader>
-          <textarea
-            className="w-full px-3 py-2 border border-strong rounded-lg resize-none text-sm bg-surface-page text-fg-primary focus:ring-2 focus:ring-ring focus:border-interactive"
+          <Textarea
+            aria-label="Reason (optional)"
             rows={3}
             placeholder="Reason (optional)"
             value={reasonDialog?.reason ?? ''}
-            onChange={e =>
-              setReasonDialog(prev => (prev ? { ...prev, reason: e.target.value } : null))
-            }
+            onValueChange={reason => setReasonDialog(prev => (prev ? { ...prev, reason } : null))}
           />
           <DialogFooter className="gap-2 sm:gap-0">
             <Button variant="outline" onClick={() => setReasonDialog(null)}>

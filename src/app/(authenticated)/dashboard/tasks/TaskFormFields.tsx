@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react';
 import Button from '@/components/ui/Button';
+import { Textarea } from '@/components/ui/Textarea';
 import { Save } from 'lucide-react';
 import {
   TASK_TYPES,
@@ -11,6 +12,7 @@ import {
 } from '@/config/tasks';
 import { AI_ASSIST_FORMS } from '@/config/ai-assist-forms';
 import { AIPrefillBar } from '@/components/create/AIPrefillBar';
+import type { DictationFieldEvent } from '@bitbaum/chatkit/react';
 import type { TaskFormData } from './task-form-types';
 
 interface TaskFormFieldsProps {
@@ -67,6 +69,11 @@ export function TaskFormFields({
   showTaskTypeHint = false,
   submitLabel = 'Save',
 }: TaskFormFieldsProps) {
+  // The task hooks read only target.name / target.value, which the dictation
+  // field's event carries.
+  const onTextChange = (event: DictationFieldEvent) =>
+    onChange(event as React.ChangeEvent<HTMLTextAreaElement>);
+
   // The AI only sees (and reports on) the fields it is declared to write to.
   const aiExistingData = useMemo(
     () =>
@@ -205,31 +212,25 @@ export function TaskFormFields({
         <FieldError message={errors.estimated_minutes} />
       </div>
 
-      <div>
-        <label className="block text-sm font-medium text-fg-primary mb-1">Description</label>
-        <textarea
-          name="description"
-          value={formData.description}
-          onChange={onChange}
-          rows={3}
-          placeholder="What needs to be done for this task?"
-          className={fieldClass(!!errors.description)}
-        />
-        <FieldError message={errors.description} />
-      </div>
+      <Textarea
+        label="Description"
+        name="description"
+        value={formData.description}
+        onChange={onTextChange}
+        rows={3}
+        placeholder="What needs to be done for this task?"
+        error={errors.description}
+      />
 
-      <div>
-        <label className="block text-sm font-medium text-fg-primary mb-1">Instructions</label>
-        <textarea
-          name="instructions"
-          value={formData.instructions}
-          onChange={onChange}
-          rows={4}
-          placeholder="Step-by-step instructions (optional)"
-          className={fieldClass(!!errors.instructions)}
-        />
-        <FieldError message={errors.instructions} />
-      </div>
+      <Textarea
+        label="Instructions"
+        name="instructions"
+        value={formData.instructions}
+        onChange={onTextChange}
+        rows={4}
+        placeholder="Step-by-step instructions (optional)"
+        error={errors.instructions}
+      />
 
       <div>
         <label className="block text-sm font-medium text-fg-primary mb-1">Tags</label>

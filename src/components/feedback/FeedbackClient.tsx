@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Send, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Textarea } from '@/components/ui/Textarea';
-import { DictationButton } from '@/components/ui/DictationButton';
 import Input from '@/components/ui/Input';
 import { PageHeading } from '@/components/layout/PageHeading';
 import { API_ROUTES } from '@/config/api-routes';
@@ -32,7 +31,7 @@ export function FeedbackClient() {
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | HTMLInputElement>(null);
   // A report that arrives written (an error's "Report this" carries the
   // failure in ?message=) lands in the box, so Send is one tap. Read on the
   // client after mount: this page is static and useSearchParams would make
@@ -148,11 +147,8 @@ export function FeedbackClient() {
             placeholder="e.g. How do I get paid without a bank account? — or: the signup button is broken on my phone"
             value={message}
             onChange={e => setMessage(e.target.value)}
-            onKeyDown={e => {
-              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-                e.currentTarget.form?.requestSubmit();
-              }
-            }}
+            // Cmd/Ctrl+Enter sends (chatkit's submit keys: never mid-take).
+            onSubmit={() => textareaRef.current?.form?.requestSubmit()}
             rows={4}
             maxLength={MAX_MESSAGE_CHARS}
             required
@@ -178,11 +174,6 @@ export function FeedbackClient() {
 
           <div className="flex items-center justify-between gap-4">
             <span className="flex items-center gap-2 text-xs text-fg-secondary">
-              <DictationButton
-                ariaLabel="Say it instead"
-                disabled={isSubmitting}
-                onTranscript={t => setMessage(prev => (prev ? `${prev} ${t}` : t))}
-              />
               {message.length}/{MAX_MESSAGE_CHARS}
             </span>
             <Button

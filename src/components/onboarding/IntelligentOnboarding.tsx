@@ -13,7 +13,7 @@ import { OnboardingOffers } from '@/components/onboarding/OnboardingOffers';
 import { OnboardingPay } from '@/components/onboarding/OnboardingPay';
 import Input from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/Textarea';
-import { DictationButton } from '@/components/ui/DictationButton';
+import { CHAT_VOICE } from '@/hooks/useDictation';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { ProfileService } from '@/services/profile';
@@ -217,38 +217,17 @@ export default function IntelligentOnboarding() {
               required
             />
 
-            <label htmlFor={descriptionId} className="block text-sm font-medium text-fg-primary">
-              Who are you? What do you do?
-            </label>
-
-            <div className="flex items-start gap-2">
-              {/* Textarea wraps itself in a block div; without flex-1 here
-                  that div shrink-wrapped to the browser's 20 columns and the
-                  field was 241px wide in a 462px column. */}
-              <div className="min-w-0 flex-1">
-                <Textarea
-                  id={descriptionId}
-                  data-testid="onboarding-description"
-                  placeholder="e.g. Senior product designer, 10 years, ex-fintech. I also restore vintage bikes on weekends…"
-                  value={description}
-                  onChange={e => setDescription(e.target.value)}
-                  rows={4}
-                  className="w-full resize-none"
-                  onKeyDown={e => {
-                    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-                      void handleSeeOffers();
-                    }
-                  }}
-                />
-              </div>
-              {FEATURES.voiceInput && (
-                <DictationButton
-                  ariaLabel="Voice input"
-                  size="sm"
-                  onTranscript={t => setDescription(prev => (prev ? prev + ' ' : '') + t)}
-                />
-              )}
-            </div>
+            <Textarea
+              id={descriptionId}
+              label="Who are you? What do you do?"
+              data-testid="onboarding-description"
+              placeholder="e.g. Senior product designer, 10 years, ex-fintech. I also restore vintage bikes on weekends…"
+              value={description}
+              onValueChange={setDescription}
+              rows={4}
+              onSubmit={() => void handleSeeOffers()}
+              voice={FEATURES.voiceInput ? CHAT_VOICE : false}
+            />
 
             <OnboardingExamples onPick={setDescription} />
 

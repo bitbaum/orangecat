@@ -117,8 +117,11 @@ describe('onboarding says what it does', () => {
   it('gives the description field the column, not the browser default width', () => {
     render(<IntelligentOnboarding />);
     const field = screen.getByRole('textbox', { name: 'Who are you? What do you do?' });
-    // Textarea's own wrapper div, then the flex child that must grow.
-    expect(field.parentElement?.parentElement?.className).toMatch(/\bflex-1\b/);
+    // The field is chatkit's DictationField (block-level, its microphone
+    // inside), no longer squeezed into a row beside a separate mic button.
+    const wrap = field.closest('.ck-field-wrap');
+    expect(wrap).not.toBeNull();
+    expect(wrap?.parentElement?.className ?? '').not.toMatch(/\bflex\b/);
   });
 
   it('does not promise that Cat sets offers up or creates them in one click', async () => {

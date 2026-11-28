@@ -1877,6 +1877,9 @@ body:has(.oc-messages) {
 .oc-raise-box {
   transition: box-shadow 0.2s ease;
 }
+.oc-raise-box .ck-field {
+  border-radius: 1.5rem;
+}
 .oc-raise-box:focus-within {
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-primary) 18%, transparent);
 }
@@ -2002,6 +2005,14 @@ body:has(.oc-messages) {
 /* In-app actions are monochrome; orange is Bitcoin's. Send, the voice
    button and the Messenger's own primary buttons were the package's orange. */
 .ck-msgr {
+  --ck-accent: hsl(var(--text-primary));
+  --ck-on-accent: hsl(var(--text-inverted));
+}
+
+/* Every text box (Textarea → chatkit's DictationField). UNLAYERED, like
+   .oc-chat-app: chatkit's stylesheet is unlayered. In-app actions are ink;
+   orange is Bitcoin's. */
+.oc-field {
   --ck-accent: hsl(var(--text-primary));
   --ck-on-accent: hsl(var(--text-inverted));
 }
