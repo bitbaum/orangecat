@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Check, Copy, FileDown } from 'lucide-react';
 import { Markdown } from '@bitbaum/chatkit/react';
 import Button from '@/components/ui/Button';
+import { Textarea } from '@/components/ui/Textarea';
 import { CREATIVE_FORMS, type CreativeForm } from '@/domain/creative/brief';
 import {
   studioFileName,
@@ -15,7 +16,6 @@ import { IMAGE_PROMPT_LIMITS } from '@/config/images';
 import { ROUTES } from '@/config/routes';
 import { MusicPlayer } from './MusicPlayer';
 import { SaveToThings } from './SaveToThings';
-import { STUDIO_INPUT_CLASS } from './StudioComposer';
 import type { CreativeStudioState } from './useCreativeStudio';
 
 function downloadText(name: string, text: string) {
@@ -59,17 +59,14 @@ export function WorkView({ studio, work }: { studio: CreativeStudioState; work: 
       {work.draft.score && <MusicPlayer draft={work.draft} />}
       {work.form === 'image' && (
         <div className="mt-5 space-y-3">
-          <label className="block font-medium">
-            Image prompt
-            <textarea
-              className={STUDIO_INPUT_CLASS}
-              rows={4}
-              maxLength={IMAGE_PROMPT_LIMITS.max}
-              value={imagePrompt}
-              onChange={e => setImagePrompt(e.target.value)}
-              disabled={busy}
-            />
-          </label>
+          <Textarea
+            label="Image prompt"
+            rows={4}
+            maxLength={IMAGE_PROMPT_LIMITS.max}
+            value={imagePrompt}
+            onValueChange={setImagePrompt}
+            disabled={busy}
+          />
           <Button
             type="button"
             variant="outline"
@@ -122,18 +119,15 @@ export function WorkView({ studio, work }: { studio: CreativeStudioState; work: 
       </div>
       <SaveToThings work={work} onSaved={id => studio.markSaved(work.id, id)} />
       <div className="mt-6 border-t border-default pt-5">
-        <label className="block font-medium">
-          What would you change?
-          <textarea
-            className={STUDIO_INPUT_CLASS}
-            rows={2}
-            maxLength={1000}
-            value={revision}
-            onChange={e => setRevision(e.target.value)}
-            placeholder="Less polished. More like a memory. Leave the ending open."
-            disabled={busy}
-          />
-        </label>
+        <Textarea
+          label="What would you change?"
+          rows={2}
+          maxLength={1000}
+          value={revision}
+          onValueChange={setRevision}
+          placeholder="Less polished. More like a memory. Leave the ending open."
+          disabled={busy}
+        />
         <Button
           type="button"
           className="mt-3"

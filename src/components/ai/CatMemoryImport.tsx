@@ -13,6 +13,7 @@ import { useCallback, useState } from 'react';
 import { ArrowDownToLine, Copy, Check, Loader2, ChevronDown, ChevronUp } from 'lucide-react';
 import { toast } from 'sonner';
 import Button from '@/components/ui/Button';
+import { Textarea } from '@/components/ui/Textarea';
 import { logger } from '@/utils/logger';
 import { API_ROUTES } from '@/config/api-routes';
 import { apiErrorMessage } from '@/lib/api/errorMessage';
@@ -168,17 +169,14 @@ export function CatMemoryImport({ onImported }: CatMemoryImportProps) {
 
           {/* Step 2 — paste the result */}
           <div className="rounded-md border border-subtle bg-surface-raised/30 p-3">
-            <label htmlFor="memory-import" className="text-sm font-medium text-fg-primary">
-              2 · Paste the result here
-            </label>
-            <textarea
+            <Textarea
               id="memory-import"
+              label="2 · Paste the result here"
               value={text}
-              onChange={e => setText(e.target.value)}
+              onValueChange={setText}
               disabled={isImporting}
               rows={6}
               placeholder="Paste everything your other AI exported…"
-              className="mt-2 w-full resize-y rounded-md border border-subtle bg-surface-page p-3 text-sm text-fg-primary placeholder:text-fg-tertiary focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-60"
             />
             <div className="mt-3 flex items-center justify-end">
               <Button

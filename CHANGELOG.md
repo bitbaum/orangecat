@@ -74,6 +74,7 @@ to the map, sub-bullets stay here for the human reader.
 - **Booking a service shows only the times that are free.** Pick a day and you see the start times the provider really has open, in their time zone; a full day says so. Before, every time inside opening hours was shown and a taken one was corrected after you tapped it.
 - **Sign-in keeps what you type, however early you start.** On a slow connection the email and password typed before the page had finished loading were wiped, and the form answered "Enter your email address." They are now kept.
 - **Hand a task to a bot from the calendar too.** A task shown on a day in your calendar offers your bots, the same as on the to-do list; what the bot reports shows on the list.
+- **You can say it instead of typing it, in every text box.** Every box where you write more than a word — a profile bio, a project or product description, feedback, a review, a booking note, a task, a staff note — now has the same microphone as Messages, inside the box. Press it, speak, and your words are added to what is there; nothing is sent until you press it. The separate microphone buttons that sat beside a few boxes (feedback, /raise, /studio, onboarding, "Fill form") are gone: the one in the box replaces them. One-line fields for names, emails, amounts and searches are unchanged.
 
 ## 2026-11-14
 
