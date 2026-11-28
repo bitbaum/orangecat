@@ -39,7 +39,7 @@ headers: {
 
 - [Public API Conventions](CONVENTIONS.md) - Versioning, error codes, idempotency, rate limits
 - Route tree and contract: `src/app/api/v1/README.md`
-- [Buying on OrangeCat as a machine](../../api/AGENTS.md) - Paying entities over HTTP
+- [Buying on OrangeCat as a machine](../../../src/app/api/v1/README.md#buying-on-orangecat-as-a-machine) - Paying entities over HTTP
 - [Response Standards](response-standards.md) - The `{ success, data }` envelope
 
 ### **🤖 AI Chat**

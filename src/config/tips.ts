@@ -28,7 +28,7 @@ export const TIP_COPY = {
   // One pay machine, one set of state words: src/config/pay-words.ts.
   ...PAY_STATE_WORDS,
   // "Support", the word the profile and every page use for this act. "Tip"
-  // reads as optional small change (.claude/rules/domain-specific.md).
+  // reads as optional small change (AGENTS.md, "Words").
   button: 'Support',
   title: (name: string) => `Support ${name}`,
   subtitle: 'Bitcoin, straight to their wallet.',

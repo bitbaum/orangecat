@@ -121,11 +121,11 @@ pnpm run verify
 
 `verify` is the ONE gate. `scripts/verify.mjs` is the list of what it runs
 (type-check, lint, `audit:routes`, `test:unit` and the `check:*` guards, in
-parallel lanes) — read it there rather than a copy. CI
-(`.github/workflows/ci.yml`, `build-and-smoke` job) calls `pnpm run verify`
-verbatim, so green locally ⇒ green CI. Add or remove a check in the `verify` script only — never re-list checks
-inline in the workflow. (E2E/Playwright is a separate post-build gate; it needs a
-running server + secrets and is not part of `verify`.)
+parallel lanes) — read it there rather than a copy. The forge merge check
+(`forge/verify`) runs this same `verify` on the PR's merge result, so green
+locally ⇒ green check. Add or remove a check in the `verify` script only.
+(E2E/Playwright is a separate gate; it needs a running server + secrets and is
+not part of `verify`.)
 
 ## Database & migrations
 
@@ -161,14 +161,15 @@ running server + secrets and is not part of `verify`.)
 
 ## Deploy path
 
-Nobody merges by hand: a green, non-draft PR is squash-merged by
-`.github/workflows/auto-merge.yml` (the fleet sweep in `bitbaum/fleet`,
-`scripts/ci/auto-merge-sweep.sh`). Then `main` → CI (`ci.yml`) must go green →
-its `post-main` job dispatches CD (`cd.yml`), which ships the exact CI-built
-standalone artifact to `bitbaum` via `scripts/deploy-selfhost.sh` (atomic swap +
-rollback; pending `supabase/migrations/*.sql` are applied on the way). CD stays a
-no-op if the `SELFHOST_SSH_KEY` secret is missing. No Vercel. Hold work back
-with a draft PR or a `hold` label.
+Nobody merges by hand. A green, non-draft PR is squash-merged by the forge
+merge check (`forge/verify`), and `bitbaum/forge-ops` on Gitea deploys `main`.
+How both work is in fleet `AGENTS.md`, "Where the code lives". Read it there.
+The deploy itself is `scripts/deploy-selfhost.sh`: atomic swap, boot test and
+rollback, with pending `supabase/migrations/*.sql` applied on the way. GitHub
+Actions has run nothing in the org since 2026-11-15, so nothing in
+`.github/workflows/` tests, merges, deploys or alerts. Do not wait on a
+workflow or fix one to unblock a change. Hold work back with a draft PR or a
+`hold` label.
 
 Finished work ships without asking: the owner checks results on the live site
 and does not read GitHub. When asked work is done and verified, open a non-draft
@@ -186,38 +187,94 @@ never have to find a page you already know the address of. Take the path from
 which page it is on and link that. This holds for every message, not only the
 last one: a status update that names a page links it too.
 
-**Two hand-offs keep the chain alive; never remove either.** Both exist because
-the sweep falls back to `GITHUB_TOKEN` when `FLEET_PAT` is absent, and a
-`GITHUB_TOKEN` push triggers no workflow:
-
-1. The CI re-arm (`rearm_workflows: 'ci.yml'` in `auto-merge.yml`) dispatches CI
-   on `main` after a merge; the sweep also reconciles deployment
-   (`deploy_workflow: cd.yml`), dispatching CD when `main`'s tip differs from the
-   last successful run.
-2. The `post-main` job in `ci.yml` files or closes the red-main issue
-   (`scripts/ci/main-red-alert.sh`) and dispatches CD with this run's id and SHA
-   (`scripts/ci/arm-cd.sh`), failing if no CD run appears — because a
-   `GITHUB_TOKEN`-created run fires no `workflow_run` either.
-
-Drop either and CI is green while nothing deploys: on 2026-08-04 that stranded
-14 verified commits for eight hours.
-
 ## Core conventions (don't fight these)
 
 - **Entity registry is SSOT**: `src/config/entity-registry.ts`. Never hardcode
   table names, API paths, or entity labels — read them from the registry
-  (`ENTITY_REGISTRY[type].tableName`, `.basePath`). A new entity is a registry
-  entry, a schema in `src/lib/validation/`, and a migration file.
+  (`ENTITY_REGISTRY[type].tableName`, `.basePath`; `getTableName(type)`,
+  `getApiEndpoint(type)`). A new entity is a registry entry (with its
+  `wallet: { holds, why }`), a schema in `src/lib/validation/<domain>.ts`
+  re-exported from `src/lib/validation/index.ts`, a form config
+  `src/config/entity-configs/<type>-config.ts` registered in `get-config.ts`,
+  and a migration file.
 - **Actor ownership**: everything is owned by an actor (users and groups both
-  have one); query by `actor_id`, never `user_id` directly.
-- **Bitcoin**: store amounts as BTC in `NUMERIC(18,8)` (never integer sats).
-  Display via the `useDisplayCurrency()` hook (CHF default) — never bypass it.
+  have one). Take an entity's owner column from `getUserIdField(type)` (most
+  are `actor_id`; wallets use `profile_id`, groups `created_by`), never assume
+  `user_id`. A user's actor is `getUserActorId(supabase, userId)`
+  (`src/domain/actors`); never inline an `actors` query — one user can have
+  several rows.
+- **Bitcoin**: wallet and payment amounts are BTC in `NUMERIC(18,8)` (never
+  integer sats). A fixed-price entity's price is in its own `currency` (default
+  CHF), in the column the registry names as `priceColumn`. Display through
+  `useDisplayCurrency()`: `formatAmountBtc` for BTC, `formatPrice(amount,
+currency)` for prices, `formatSats` only for values already in sats. There is
+  no `formatAmount`.
+- **Non-custodial**: the recipient's own wallet mints the invoice (NWC
+  `make_invoice` or their Lightning-address provider); OrangeCat never holds
+  funds. Payments: `src/domain/payments/`; `<username>@orangecat.ch`:
+  `src/domain/lightning-address/`; NWC: `src/lib/nostr/nwc.ts`; BOLT11:
+  `src/lib/bitcoin/bolt11.ts`.
+- **Entity statuses differ by type**: transitions are `ENTITY_STATUS_TRANSITIONS`
+  and "live" is `LIVE_ENTITY_STATUSES` (`src/config/entity-status.ts`).
 - **API routes are thin**: authenticate, validate, delegate to a domain service
-  in `src/domain/`, answer through `src/lib/api/standardResponse.ts`.
+  in `src/domain/` (exported functions, not classes; entity services wrap
+  `src/domain/base/entityService.ts`), answer through
+  `src/lib/api/standardResponse.ts`.
 - **Design tokens**: CSS custom properties in `src/app/globals.css` are the only
   SSOT for color/radius/shadow. No hardcoded hex in components or Tailwind config.
 - **Layering**: `config/` (what exists) → `domain/` (business logic, no HTTP/UI)
   → `app/api/` (thin HTTP) → `components/` (UI) → `hooks/` (data fetching).
+
+## API routes
+
+- Entity routes come from the factories in `src/lib/api/`, not by hand:
+  `createEntityListHandler`, `createEntityPostHandler`,
+  `createEntityCrudHandlers({ entityType, schema, buildUpdatePayload })`
+  (GET/PUT/DELETE for `[id]`), `createEntityGetByIdHandler`. Actor-owned
+  entities set `ownershipField: 'actor_id', useActorOwnership: true`.
+- Auth: wrap the handler in `withAuth` / `withOptionalAuth`
+  (`@/lib/api/withAuth`); they put `user` and `supabase` on the request. Rate
+  limits and body validation: `compose(withRequestId(), withRateLimit('read' |
+'write'), withZodBody(schema))`. Limiters live only in `src/lib/rate-limit.ts`
+  (`@bitbaum/limitkit`).
+- Answer with `apiSuccess(data, { page, limit, total, cache })`,
+  `apiError(message, code, status)`, `apiValidationError(message, details)`
+  (422); end a catch with `handleApiError(error)`, which already maps ZodError
+  and the Supabase codes. Cache by preset (`CACHE_PRESETS`,
+  `src/lib/api/cache-policy.ts`), not by seconds.
+- `await createServerClient()` (`@/lib/supabase/server`). `createAdminClient()`
+  bypasses RLS: a route that uses it checks ownership itself.
+- No literal `/api/…` outside `src/config/**`, `src/app/api/**`, middleware and
+  tests (ESLint): use `API_ROUTES` (`src/config/api-routes.ts`) or
+  `PUBLIC_API_BASE` for v1.
+- Search goes through `src/services/search/find.ts` (`search_public`
+  candidates, `@bitbaum/searchkit` ranking); never a second search query.
+- Log with `logger` (`@/utils/logger`); ESLint allows only `console.warn` and
+  `console.error`.
+- After a migration has deployed, regenerate `src/types/database.generated.ts`
+  with `OC_BOX=ubuntu@167.233.22.31 pnpm run gen:types`; never hand-edit it.
+
+## Code gates (in `verify`, all ratchets: lower, never raise)
+
+- `check:sizes` (`scripts/check-file-sizes.js`): `src/app/**/route.ts` ≤ 150
+  lines, other `.tsx` ≤ 300, `.ts` in `src/services/` or `src/domain/` ≤ 500.
+  Split the file; never add to `EXCEPTIONS`, and remove an entry once its file
+  is under the limit.
+- `check:duplication` (jscpd over `src/`): extract a shared helper instead of
+  copying; lower `BASELINE_PERCENT` when you reduce duplication.
+- ESLint: `@typescript-eslint/no-explicit-any` is an error (an escape hatch
+  carries an `eslint-disable` with its reason); `max-lines-per-function` sits
+  just above the longest function — lower it when you split one.
+- `.husky/pre-push` runs type-check, `check:sizes`, `audit:routes` and
+  `test:unit`; nothing wires `.claude/hooks/*` into a session. Neither is
+  the gate: `pnpm run verify` is.
+
+## Words
+
+A payment to a person or entity is "Support", "Fund" or "Back" — never
+"Donate", "Tip", "Crowdfunding" or "crypto". "Donation" is only the literal
+donation to OrangeCat on `/support`. Pay-state words are shared from
+`src/config/pay-words.ts`.
 
 ## Design system
 
@@ -252,6 +309,17 @@ both themes (`bg-surface-public`) takes `text-on-public`, never
 resting alpha on `text-fg-secondary`, `text-fg-tertiary` or a status colour;
 `check:accent-ink` fails both, and the ink mistakes above.
 
+Orange as text is `text-bitcoin-text` (`#f7931a` fails contrast on light
+surfaces); `text-bitcoinOrange` is for icons only. Font sizes come from the
+scale (`text-post`, `text-figure`, …), never `text-[15px]` or an inline
+`fontSize` (`check:type-scale`). A compact `min-h-*` under 11 on a raw `<a>`,
+`<Link>`, `<button>` or `<summary>` is paired with `pointer-coarse:min-h-11`
+(`check:tap-targets`). Use `Button` (`isLoading` for busy, `href` for a link;
+no hand-rolled spinner), `EmptyState` for an empty list, `Skeleton` for
+loading, `UI_TOKENS.focus` (`src/config/design-system.ts`) for focus rings, and
+react-hook-form + `zodResolver` with `@/components/ui/form`. Individual vs
+group context is `useNavigationContext()`.
+
 Two global rules fight your classes: every `<p>` has a bottom margin (give
 stacked paragraphs `mb-0` and let the parent set the gap), and every text
 `<input>` is pinned to 16px so iOS does not zoom — a larger input uses
@@ -283,17 +351,16 @@ own),
 `BASE_URL=http://localhost:3020 pnpm run check:broken-words` (a word drawn
 across two lines on the landing page, the Cat chat and the money surface at
 320/390/1440, measured in Chromium; `E2E_USER_EMAIL` / `E2E_USER_PASSWORD` open
-the signed-in pages; CI runs it against the standalone build). Its job stops
-at 25 minutes: with 39 screens in place of 18 the step ran for 20 minutes
-without finishing (2026-11-12), so a page is added to it with that in mind.
+the signed-in pages). It is slow: with 39 screens it ran past 20 minutes
+(2026-11-12), so add a page to it with that in mind.
 
-Before a PR with a screen in it: open it at 390px (no sideways scroll, 44px
-targets, the committing action reachable), put it beside its siblings, read
-every label aloud, count the primary buttons (one), run the gates.
+Before a PR with a screen in it, do fleet `AGENTS.md`'s screen checks (390px,
+44px targets, beside its siblings) and run the gates above.
 
 ## Protected files (back up before touching)
 
 `.env.local`, `supabase/migrations/*`, `src/config/entity-registry.ts`.
+Back up `.env.local` with `node scripts/utils/env-manager.js backup`.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
