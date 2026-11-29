@@ -17,7 +17,7 @@ import { useId } from 'react';
 import { useRouter } from 'next/navigation';
 import { useDismissableMenu } from '@/hooks/useDismissableMenu';
 import Image from 'next/image';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { publicProfilePath } from '@/config/public-profile-path';
 import { ChevronDown, User, Users, Plus } from 'lucide-react';
 import { useNavigationContext } from '@/hooks/useNavigationContext';

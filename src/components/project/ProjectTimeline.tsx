@@ -7,7 +7,7 @@ import TimelineComposer from '@/components/timeline/TimelineComposer';
 import TimelineView from '@/components/timeline/TimelineView';
 import { Card, CardContent } from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { ROUTES } from '@/config/routes';
 
 interface ProjectTimelineProps {

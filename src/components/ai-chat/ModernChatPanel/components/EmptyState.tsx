@@ -20,7 +20,7 @@ import { BrandMarkIcon } from '@/components/shell/BrandMarkIcon';
  */
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { X } from 'lucide-react';
 import { CAT_AGENT, CAT_HUB_COPY } from '@/config/cat-hub';
 import { ROUTES } from '@/config/routes';

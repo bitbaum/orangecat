@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { ArrowUpRight } from 'lucide-react';
 import { ProjectMark } from '@/components/brand/ProjectMark';
 import { LAYER_LABELS, type FleetTile } from '@/components/ecosystem/studio-fleet';
