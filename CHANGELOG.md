@@ -9,6 +9,10 @@ reads, and [orangecat.ch/changelog](https://orangecat.ch/changelog) renders
 it from there. One `## YYYY-MM-DD` heading per day; bullets under it travel
 to the map, sub-bullets stay here for the human reader.
 
+## 2026-11-29
+
+- **Pages no longer load the pages they link to before you tap.** Opening the home page used to make 50 extra requests to the server for links that scrolled into view; a sister site built the same way stopped answering under a handful of readers for that reason. Following a link works as before.
+
 ## 2026-11-26
 
 - **The weather comes from MET Norway, free for OrangeCat to use.** The first source allowed free use only for non-commercial apps; MET Norway's forecasts are open data (credited under every answer), and places are found with OpenStreetMap. Today and tomorrow now follow your own time zone, and a temperature just below zero reads 0°C, not "-0°C".

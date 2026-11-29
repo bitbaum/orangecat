@@ -5,7 +5,7 @@ import Button from '@/components/ui/Button';
 import { Textarea } from '@/components/ui/Textarea';
 import { TimelineDisplayEvent } from '@/types/timeline';
 import AvatarLink from '@/components/ui/AvatarLink';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { formatRelativeTime } from '@/utils/dates';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { TIMELINE_CONTENT_LIMITS, TIMELINE_SURFACE } from '@/config/timeline';

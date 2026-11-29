@@ -18,7 +18,7 @@
  */
 
 import { useCallback, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { Check, ClipboardCopy, RefreshCw, XCircle } from 'lucide-react';
 import { LOCAL_RUNTIMES } from '@/config/local-ai';
 import { probeAllLocalRuntimes, type LocalRuntimeStatus } from '@/services/ai/local-runtime';

@@ -10,7 +10,7 @@
  */
 
 import { useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { useRouter } from 'next/navigation';
 import { ROUTES } from '@/config/routes';
 import { askCatOnOpen } from '@/lib/chat/cat-send-event';

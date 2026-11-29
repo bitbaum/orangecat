@@ -6,7 +6,7 @@
  * else about Cat lives on that page.
  */
 
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { ROUTES } from '@/config/routes';
 import { useRequireAuth } from '@/hooks/useAuth';
 import Loading from '@/components/Loading';

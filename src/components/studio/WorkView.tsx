@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { Check, Copy, FileDown } from 'lucide-react';
 import { Markdown } from '@bitbaum/chatkit/react';
 import Button from '@/components/ui/Button';

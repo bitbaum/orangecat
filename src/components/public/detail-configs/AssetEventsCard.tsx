@@ -7,7 +7,7 @@
  * square metres, so its page lists them. Server component — the asset page
  * renders on the server.
  */
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
 import { STATUS } from '@/config/database-constants';

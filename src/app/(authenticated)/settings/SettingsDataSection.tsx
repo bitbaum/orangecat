@@ -12,7 +12,7 @@
 import { useCallback, useState } from 'react';
 import { DatabaseBackup, Download, Loader2, MessageSquareX } from 'lucide-react';
 import { toast } from 'sonner';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import Button from '@/components/ui/Button';
 import { ROUTES } from '@/config/routes';
 import { logger } from '@/utils/logger';

@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { PenLine } from 'lucide-react';
 import ArticleList from '@/components/articles/ArticleList';
 import { ROUTES } from '@/config/routes';

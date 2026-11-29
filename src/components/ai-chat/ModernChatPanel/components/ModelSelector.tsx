@@ -21,7 +21,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { cn } from '@/lib/utils';
 import { getFreeModels } from '@/config/ai-models';
 import { ROUTES } from '@/config/routes';
