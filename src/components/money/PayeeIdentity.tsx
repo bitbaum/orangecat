@@ -7,7 +7,7 @@
  * person sharing the code should recognise exactly what the payer will see.
  */
 
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getInitial } from '@/utils/string';
 import { cn } from '@/lib/utils';

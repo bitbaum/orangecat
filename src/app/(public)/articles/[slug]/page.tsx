@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, Clock, Lock, Users } from 'lucide-react';
 import { getArticleBySlug, isCurrentUserArticleAuthor } from '@/services/articles/get-article';

@@ -8,7 +8,7 @@
  */
 
 import { useMemo, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { toast } from 'sonner';
 import { ArrowLeft, Play, Plus, Sparkles, X } from 'lucide-react';
 import {

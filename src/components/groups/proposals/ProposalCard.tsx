@@ -13,7 +13,7 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/Button';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { formatRelativeTime } from '@/utils/dates';
 import { Clock, CheckCircle2, XCircle } from 'lucide-react';
 import { getStatusBadge, getStatusIcon, getTypeLabel } from './utils';

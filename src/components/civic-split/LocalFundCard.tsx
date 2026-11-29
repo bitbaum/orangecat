@@ -7,7 +7,7 @@
  * declared — a fund for a place you have not named is nobody's.
  */
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { ArrowRight, PiggyBank } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/Card';
 import { LOCAL_FUND_COPY } from '@/config/civic-split';

@@ -1,5 +1,5 @@
 import { BrandMarkIcon } from '@/components/shell/BrandMarkIcon';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { Plus } from 'lucide-react';
 import { DiscoverChips, pluralLabel } from './DiscoverChips';
 import { DiscoverGrid, DiscoverRail } from './DiscoverRail';

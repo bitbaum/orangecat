@@ -8,7 +8,7 @@
  * changes their mind appears twice, in order.
  */
 
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/badge';
 import { createServerClient } from '@/lib/supabase/server';

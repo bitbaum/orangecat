@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { AlertTriangle } from 'lucide-react';
 import { CONTACT_EMAIL } from '@/config/brand';
 import { LEGAL_DRAFT_NOTICE, type LegalDocument } from '@/config/legal-content';

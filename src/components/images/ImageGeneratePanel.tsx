@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { Key, Loader2, Sparkles } from 'lucide-react';
 import { fetchImageGenCapability, generateImage } from '@/services/images/generate-client';
 import type { StockImage } from '@/services/images/types';

@@ -2,7 +2,7 @@
 
 import { Suspense, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import Loading from '@/components/Loading';
 import PostComposerMobile from '@/components/timeline/PostComposerMobile';
 import { useRequireAuth } from '@/hooks/useAuthRedirects';

@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { Bitcoin, Copy, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
 import { truncateAddress } from '@/utils/string';

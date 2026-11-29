@@ -2,7 +2,7 @@
 
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
 import { BrandMarkIcon } from '@/components/shell/BrandMarkIcon';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { ArrowLeft, Upload, PenLine, FileText, Sparkles } from 'lucide-react';
 import { ROUTES } from '@/config/routes';
 

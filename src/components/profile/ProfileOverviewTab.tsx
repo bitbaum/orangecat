@@ -2,7 +2,7 @@
 
 import type { ScalableProfile } from '@/services/profile/types';
 import { Card, CardHeader, CardContent } from '@/components/ui/Card';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { ChevronRight, Mail, Phone } from 'lucide-react';
 import { SocialLinksDisplay } from './SocialLinksDisplay';
 import { ProfileSupportSection } from './ProfileSupportSection';

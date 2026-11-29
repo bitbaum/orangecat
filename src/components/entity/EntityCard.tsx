@@ -1,7 +1,7 @@
 'use client';
 
 import type { EntityType } from '@/config/entity-registry';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { cn } from '@/lib/utils';
 import { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';

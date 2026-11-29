@@ -11,7 +11,7 @@
  */
 
 import { EntityCoverPlaceholder } from '@/components/entity/EntityCoverPlaceholder';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import Image from 'next/image';
 import { Bitcoin } from 'lucide-react';
 import Button from '@/components/ui/Button';

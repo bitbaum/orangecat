@@ -10,7 +10,7 @@
  */
 
 import { notFound } from 'next/navigation';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { Calendar, Clock, MapPin, Users, ArrowLeft } from 'lucide-react';
 import { createServerClient } from '@/lib/supabase/server';
 import { resolveGroupBySlug, checkGroupMember } from '@/domain/groups/helpers.server';

@@ -10,7 +10,7 @@
  */
 
 import { useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { Button } from '@/components/ui/Button';
 import { Progress } from '@/components/ui/progress';
 import type { RouteView } from '@/domain/money-routes/service';

@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { ChevronRight } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/Card';
 import type { LearningPath } from './config';

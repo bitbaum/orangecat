@@ -9,7 +9,7 @@
  * one is not.
  */
 
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { Gauge, ChevronRight } from 'lucide-react';
 import { useCatQuota } from '@/components/ai-chat/ModernChatPanel/hooks/useCatQuota';
 import { ROUTES } from '@/config/routes';

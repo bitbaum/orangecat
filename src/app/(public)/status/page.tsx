@@ -1,5 +1,5 @@
 import { CheckCircle, AlertTriangle, XCircle, Clock, CircleHelp } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { checkHealth } from '@/lib/health';
 import { PUBLIC_PAGE_WIDTH, PublicPageHeader } from '@/components/layout/PublicPageHeader';
 import { ROUTES } from '@/config/routes';

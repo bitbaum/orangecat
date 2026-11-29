@@ -16,7 +16,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/badge';
 import { Briefcase, MapPin, Clock, Building2, Loader2 } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { formatRelativeTime } from '@/utils/dates';
 import { API_ROUTES } from '@/config/api-routes';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';

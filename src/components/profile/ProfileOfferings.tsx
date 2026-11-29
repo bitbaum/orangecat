@@ -17,7 +17,7 @@
  */
 
 import { useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { Sparkles, Plus, MinusCircle, MessageCircle } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';

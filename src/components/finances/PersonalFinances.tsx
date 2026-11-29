@@ -3,7 +3,7 @@
  * Every number is in the person's currency; the tax block says "estimate" in
  * the same breath as its number and names its table and sources.
  */
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { ArrowRight } from 'lucide-react';
 import { CIVIC_LEVELS } from '@/config/civic-split';
 import { FINANCES_PAGE } from '@/config/finances';

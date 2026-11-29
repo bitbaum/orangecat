@@ -3,7 +3,7 @@
  * buildCapabilityMap() and nothing else, so a new registry type appears here
  * by declaring `plain` and an intent.
  */
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { ArrowRight } from 'lucide-react';
 import { buildCapabilityMap, type Capability } from '@/config/capability-map';
 import { cn } from '@/lib/utils';

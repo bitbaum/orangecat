@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { ArrowRight } from 'lucide-react';
 import { VoiceCreate } from '@/components/create/VoiceCreate';
 import { CreateOptionList } from '@/components/create/CreateOptionList';

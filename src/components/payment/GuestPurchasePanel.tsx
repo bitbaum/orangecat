@@ -15,7 +15,7 @@
  */
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { Bitcoin } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import Button from '@/components/ui/Button';

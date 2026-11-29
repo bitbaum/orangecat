@@ -17,7 +17,7 @@
 'use client';
 
 import { useState, useRef } from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import type { NavItem } from '@/hooks/useNavigation';
 import { navigationLabels } from '@/config/navigation';
 import { SIDEBAR_COLORS, SIDEBAR_SPACING } from '@/constants/sidebar';

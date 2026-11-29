@@ -1,7 +1,7 @@
 'use client';
 
 import { User, MapPin, Globe, Calendar, Mail, Info, Clock, Phone } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { Card, CardHeader, CardContent } from '@/components/ui/Card';
 import { SocialLinksDisplay } from './SocialLinksDisplay';
 import { SocialLink } from '@/types/social';

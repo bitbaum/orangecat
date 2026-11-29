@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { ScanCode } from '@/components/ui/ScanCode';
 import { Check, Copy, ExternalLink, Share2 } from 'lucide-react';
 import { SellerWalletBanner } from '@/components/payment/SellerWalletBanner';

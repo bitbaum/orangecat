@@ -3,7 +3,7 @@
  * component under the 300-line limit. Pure, prop-driven — no state or data
  * fetching; the parent owns visibility conditions.
  */
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { ArrowRight, HandHeart } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/Card';
 import ProfileProjectCard from './ProfileProjectCard';

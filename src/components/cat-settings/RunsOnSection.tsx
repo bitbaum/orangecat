@@ -8,7 +8,7 @@
  * cap), prepaid Cat Credits, your own key, your own machine.
  */
 
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { Bot, Check, Server, Terminal } from 'lucide-react';
 import { ROUTES } from '@/config/routes';
 import { CAT_FRONTIER_MODELS_OR } from '@/config/cat-plans';

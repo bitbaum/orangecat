@@ -12,7 +12,7 @@
  * Async server component: reads the viewer's own row under RLS.
  */
 
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { DoorOpen, Ticket } from 'lucide-react';
 import { SITE_URL } from '@/config/brand';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';

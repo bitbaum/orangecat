@@ -12,7 +12,7 @@
  * never complete.
  */
 
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { APP_NAME } from '@/config/brand';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
 import type { UnclaimedListing } from '@/domain/profileClaims/unclaimedListings';
