@@ -27,6 +27,20 @@ describe('ShareSliders', () => {
     expect(html.match(/type="range"/g)).toHaveLength(3);
   });
 
+  // QA 2026-11-19: at 390 the sliders were 8px tall and ended under the fixed
+  // bottom nav. Each is a 44px box, and scrolls into view above the nav.
+  it('gives each slider a 44px touch box that clears the bottom nav', () => {
+    const html = renderToString(
+      <ShareSliders shares={shares} onChange={() => {}} placeNames={{}} />
+    );
+    const ranges = html.match(/<input[^>]*type="range"[^>]*>/g) ?? [];
+    expect(ranges).toHaveLength(3);
+    for (const input of ranges) {
+      expect(input).toMatch(/class="[^"]*\bh-11\b/);
+      expect(input).toContain('scroll-mb-[calc(var(--mobile-nav-clearance)+1rem)]');
+    }
+  });
+
   it('the bar describes the whole split for a screen reader', () => {
     const html = renderToString(<SplitBar shares={shares} />);
     expect(html).toContain('Locality 60%, Region 30%, Nation 10%');
