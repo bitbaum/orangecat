@@ -61,10 +61,12 @@ export function ProfileProjectsSection({
   visibleProjects,
   totalProjects,
   projectsTabHref,
+  isOwnProfile = false,
 }: {
   visibleProjects: OverviewProject[];
   totalProjects: number;
   projectsTabHref: string;
+  isOwnProfile?: boolean;
 }) {
   const ProjectIcon = ENTITY_REGISTRY.project.icon;
   return (
@@ -88,6 +90,7 @@ export function ProfileProjectsSection({
         {visibleProjects.map(p => (
           <ProfileProjectCard
             key={p.id}
+            isOwner={isOwnProfile}
             project={{
               id: p.id,
               title: p.title,

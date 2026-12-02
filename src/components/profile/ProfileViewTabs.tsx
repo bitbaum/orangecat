@@ -2,7 +2,7 @@
 
 import { useState, ReactNode, useEffect, useRef, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, MoreHorizontal } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   DropdownMenu,
@@ -180,7 +180,7 @@ export default function ProfileViewTabs({
                 ref={isActive ? activeTabRef : null}
                 onClick={() => handleTabClick(tab.id)}
                 className={cn(
-                  'group inline-flex items-center justify-center sm:justify-start py-2.5 sm:py-3 lg:py-4 px-3 sm:px-1 md:px-2 border-b-2 font-medium text-sm sm:text-sm transition-colors whitespace-nowrap touch-manipulation min-h-11 flex-shrink-0',
+                  'group inline-flex items-center justify-center sm:justify-start py-2.5 sm:py-3 lg:py-4 px-2 sm:px-1 md:px-2 border-b-2 font-medium text-sm sm:text-sm transition-colors whitespace-nowrap touch-manipulation min-h-11 flex-shrink-0',
                   isActive
                     ? 'border-fg-primary text-fg-primary'
                     : 'border-transparent text-fg-secondary hover:text-fg-primary hover:border-strong dark:hover:border-default'
@@ -190,7 +190,9 @@ export default function ProfileViewTabs({
                 {tab.icon && (
                   <span
                     className={cn(
-                      'mr-1.5 sm:mr-2 transition-colors flex-shrink-0',
+                      // Words alone on a phone: the icons made the row wider
+                      // than the screen.
+                      'hidden sm:inline-flex mr-1.5 sm:mr-2 transition-colors flex-shrink-0',
                       isActive
                         ? 'text-fg-primary'
                         : 'text-fg-tertiary group-hover:text-fg-secondary dark:group-hover:text-fg-primary'
@@ -203,7 +205,7 @@ export default function ProfileViewTabs({
                 {tab.badge !== undefined && (
                   <span
                     className={cn(
-                      'ml-1.5 sm:ml-2 py-0.5 px-1.5 sm:px-2 rounded-full text-xs font-medium flex-shrink-0',
+                      'ml-1 sm:ml-2 py-0.5 px-1.5 sm:px-2 rounded-full text-xs font-medium flex-shrink-0',
                       isActive
                         ? 'bg-fg-primary text-fg-inverted'
                         : 'bg-surface-raised text-fg-secondary'
@@ -222,7 +224,7 @@ export default function ProfileViewTabs({
                 <button
                   ref={activeInOverflow ? activeTabRef : null}
                   className={cn(
-                    'group inline-flex items-center justify-center sm:justify-start py-2.5 sm:py-3 lg:py-4 px-3 sm:px-1 md:px-2 border-b-2 font-medium text-sm transition-colors whitespace-nowrap touch-manipulation min-h-11 flex-shrink-0 focus:outline-none',
+                    'group inline-flex items-center justify-center sm:justify-start py-2.5 sm:py-3 lg:py-4 px-2 sm:px-1 md:px-2 border-b-2 font-medium text-sm transition-colors whitespace-nowrap touch-manipulation min-h-11 min-w-11 flex-shrink-0 focus:outline-none',
                     activeInOverflow
                       ? 'border-fg-primary text-fg-primary'
                       : 'border-transparent text-fg-secondary hover:text-fg-primary hover:border-strong dark:hover:border-default'
@@ -230,8 +232,10 @@ export default function ProfileViewTabs({
                   aria-label="More profile tabs"
                   aria-current={activeInOverflow ? 'page' : undefined}
                 >
-                  <span className="truncate">More</span>
-                  <ChevronDown className="ml-1 h-4 w-4 flex-shrink-0" aria-hidden />
+                  {/* "…" on a phone, where four tabs and the word did not fit one row. */}
+                  <MoreHorizontal className="h-5 w-5 flex-shrink-0 sm:hidden" aria-hidden />
+                  <span className="hidden truncate sm:inline">More</span>
+                  <ChevronDown className="ml-1 hidden h-4 w-4 flex-shrink-0 sm:block" aria-hidden />
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-[10rem]">

@@ -364,6 +364,9 @@
      * is the safe value). 4.5rem left every sticky bar over the tabs. */
     --mobile-nav-height: 5.0625rem;
     --mobile-nav-clearance: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px));
+    /* The profile editor's Cancel / Save bar on a phone: 44px buttons + 12px
+     * above and below + 1px border. The form ends in a spacer this tall. */
+    --profile-save-bar-height: 4.3125rem;
   }
   .dark {
     --bitcoin-orange-text: var(--bitcoin-orange);

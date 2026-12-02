@@ -9,6 +9,12 @@ reads, and [orangecat.ch/changelog](https://orangecat.ch/changelog) renders
 it from there. One `## YYYY-MM-DD` heading per day; bullets under it travel
 to the map, sub-bullets stay here for the human reader.
 
+## 2026-12-02
+
+- **Your own page is one you can send.** You see "Share your page" instead of a Pay button aimed at yourself, and "Your pay link" instead of a card asking you to pay yourself. What you can offer is a short set of small tags with "+N more", listings are compact rows with their picture, the tabs fit on one line on a phone, and contact details hidden from visitors say "Only you see this".
+- **Edit profile reads clean.** The location reads "Zurich, Switzerland" and no longer runs under its pin, the group-name option says what it does, and the Save bar never covers what you are typing.
+- **In Messages, a photo always shows** — it no longer arrives as an empty row — **and the Cat answers each message once.**
+
 ## 2026-11-29
 
 - **Pages no longer load the pages they link to before you tap.** Opening the home page used to make 50 extra requests to the server for links that scrolled into view; a sister site built the same way stopped answering under a handful of readers for that reason. Following a link works as before.

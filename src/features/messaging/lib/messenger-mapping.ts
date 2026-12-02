@@ -91,6 +91,33 @@ export function toPaymentRequestCard(
   }
 }
 
+/** Message types written for a message that carries files (api-helpers.server.ts). */
+const FILE_MESSAGE_TYPES = new Set(['image', 'file']);
+
+/** How long after it is written a message's files may still be on their way. */
+export const FILES_LINKING_WINDOW_MS = 60_000;
+
+/**
+ * A message of files whose files are not on it yet.
+ *
+ * The server writes the message row and THEN links the uploads to it, so the
+ * realtime INSERT can arrive, and the thread be read, in between. Drawn then,
+ * the message is an empty row with a time and a tick (owner's phone,
+ * 2026-11-15), and nothing pushes it again: linking a file is not a change to
+ * the message. Such a message is not shown until its files are there; past the
+ * window it is shown as it is, so a file that never arrived cannot hide it.
+ */
+export function filesStillLinking(message: Message, now: number = Date.now()): boolean {
+  if (!FILE_MESSAGE_TYPES.has(message.message_type)) {
+    return false;
+  }
+  if (message.attachments && message.attachments.length > 0) {
+    return false;
+  }
+  const age = now - new Date(message.created_at).getTime();
+  return Number.isFinite(age) && age < FILES_LINKING_WINDOW_MS;
+}
+
 /** `viewerId` decides what a card offers; without it a card only informs. */
 export function toMessengerMessage(message: Message, viewerId?: string): MessengerMessageJson {
   if (message.is_deleted) {
