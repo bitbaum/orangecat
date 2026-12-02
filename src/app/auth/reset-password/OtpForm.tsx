@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { AlertCircle, Loader2 } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import supabase from '@/lib/supabase/browser';

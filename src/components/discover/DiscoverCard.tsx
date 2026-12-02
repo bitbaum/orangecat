@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { Highlight } from '@/components/search/Highlight';
 import { DiscoverCardMedia } from './DiscoverCardMedia';
 import { MoneyFigure } from '@/components/money/MoneyFigure';

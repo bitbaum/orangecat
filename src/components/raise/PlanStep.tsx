@@ -2,6 +2,7 @@
 
 import { ArrowLeft, Loader2, Send } from 'lucide-react';
 import { RAISE_LIMITS } from '@/config/raise';
+import { Textarea } from '@/components/ui/Textarea';
 import type { RaiseFlow } from '@/hooks/useRaiseFlow';
 import { CostLines } from './CostLines';
 import { RailPicker } from './RailPicker';
@@ -52,16 +53,13 @@ export function PlanStep({ flow }: { flow: RaiseFlow }) {
                 className="mt-1 block min-h-11 w-full rounded-xl border border-default bg-surface-base px-3 font-medium text-fg-primary focus:border-interactive focus:outline-none"
               />
             </label>
-            <label className="block">
-              <span className="text-xs text-fg-tertiary">Why it matters — in your words</span>
-              <textarea
-                value={plan.story}
-                maxLength={RAISE_LIMITS.storyMax}
-                rows={5}
-                onChange={e => flow.edit({ story: e.target.value })}
-                className="mt-1 block w-full rounded-xl border border-default bg-surface-base px-3 py-2.5 text-fg-primary focus:border-interactive focus:outline-none"
-              />
-            </label>
+            <Textarea
+              label="Why it matters — in your words"
+              value={plan.story}
+              maxLength={RAISE_LIMITS.storyMax}
+              rows={5}
+              onValueChange={story => flow.edit({ story })}
+            />
           </section>
         </div>
 

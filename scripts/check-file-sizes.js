@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * File-size gate — enforces the god-file limits from .claude/rules/code-quality.md.
+ * File-size gate — enforces the god-file limits (AGENTS.md, "Code gates").
  *
  * Categories (first match wins):
  *   - API routes  (src/app/** /route.ts)                 max 150 lines
@@ -11,7 +11,7 @@
  * The list only SHRINKS — when a listed file drops under its limit (or is
  * deleted), the stale entry FAILS the gate until removed. Never add new files.
  *
- * Run: node scripts/check-file-sizes.js   (wired into `npm run verify`)
+ * Run: node scripts/check-file-sizes.js   (wired into `pnpm run verify`)
  */
 
 const fs = require('fs');
@@ -34,7 +34,6 @@ const EXCEPTIONS = [
   'src/components/wallets/WalletManager/components/WalletForm.tsx',
   'src/app/(authenticated)/dashboard/bookings/[id]/page.tsx',
   'src/components/ai-chat/ModernChatPanel/components/PrefilledFormCard.tsx',
-  'src/app/groups/[slug]/settings/page.tsx',
   'src/components/groups/GroupMembers.tsx',
   'src/components/timeline/TimelineComposer.tsx',
   'src/app/profiles/[username]/page.tsx',
@@ -112,7 +111,7 @@ if (violations.length) {
     console.error(`  - ${v.rel} (${v.category}: ${v.lines} lines, limit ${v.limit})`);
   }
   console.error(
-    '\nSplit the file into cohesive modules (see .claude/rules/code-quality.md).' +
+    '\nSplit the file into cohesive modules (see AGENTS.md, "Code gates").' +
       '\nDo NOT add new entries to the exception list — it only shrinks.'
   );
 }

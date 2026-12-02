@@ -9,13 +9,30 @@ reads, and [orangecat.ch/changelog](https://orangecat.ch/changelog) renders
 it from there. One `## YYYY-MM-DD` heading per day; bullets under it travel
 to the map, sub-bullets stay here for the human reader.
 
+## 2026-11-29
+
+- **Pages no longer load the pages they link to before you tap.** Opening the home page used to make 50 extra requests to the server for links that scrolled into view; a sister site built the same way stopped answering under a handful of readers for that reason. Following a link works as before.
+
+## 2026-11-26
+
+- **The weather comes from MET Norway, free for OrangeCat to use.** The first source allowed free use only for non-commercial apps; MET Norway's forecasts are open data (credited under every answer), and places are found with OpenStreetMap. Today and tomorrow now follow your own time zone, and a temperature just below zero reads 0°C, not "-0°C".
+
+## 2026-11-24
+
+- **Talk to the Cat from Telegram.** If you linked Telegram in Loki (Settings → Notifications), what you write or send as a photo in that chat now arrives in your conversation with the Cat in Messages, and the Cat's answer comes back to the same Telegram chat with a button to the conversation. A message the Cat cannot take gets one line in Telegram saying why. A question you type in OrangeCat is still answered in OrangeCat only.
+
 ## 2026-11-19
 
+- **Your Cat can change an entry in your calendar, not only move it.** Besides a new time it can change the entry's length, title or place, and it finds an entry by its title. An entry from a linked calendar, Google, a booking or an event is not moved here: the Cat says where to change it instead.
 - **Claude can connect to Loki on its own.** Adding Loki (`https://loki.orangecat.ch/api/mcp`) as a custom connector in claude.ai with automatic registration used to stop with "registration with Loki's sign-in service failed", because OrangeCat refused the way claude.ai asks to sign in. It now accepts it and registers the app the same way as before: you always see the consent screen, the app is marked as not verified, and it gets no password of its own. Apps that sign in with their id in the request header are accepted too.
 
 ## 2026-11-15
 
 - **Your morning message gets you ready three days ahead.** "Your day" from the Cat, in Messages and on Telegram, now also names what is in your calendar three days from now ("Get ready: Hackathon · Wednesday") with a link. It opens your to-do list on that entry: tap "What should I prepare?" for the to-dos, keep them, and "Hand these to a bot" gives them all to one of your bots at once, each reporting back on its own task. A morning with nothing else on it still gets the message when something is coming. The to-dos are made only when you tap, never in the background. {#planner-prepare-unasked}
+- **Listen reads an answer aloud again.** The Listen button under a Cat answer, and under any bot's answer, relied only on your browser's own voice; in a browser with no voice installed the press did nothing and said nothing. Answers are now read by OrangeCat's own voice, and your browser's voice takes over when that one is unavailable. Answers in German are still read by your browser's voice.
+- **A web search no longer ends in "couldn't reach an AI model".** Asked for today's news, the Cat found six sources and then had no free model that would take a request that long. It now shortens the pages it read until the request fits, so you get an answer from the sources instead of an error.
+- **When a free model refuses, the Cat knows it was refused.** One provider sometimes says "too many requests" partway through its answer; the Cat used to read that as an empty reply. It now sees the refusal and moves on to the next model the right way, and the Cat's own diagnostics say which model refused and why.
+- **The Cat keeps a routine.** Say "Every morning at 8, send me the weather in Zurich" and the Cat offers to set it up as a routine, not a project; once you confirm, the answer arrives in your Messages with the Cat at that time in your time zone, every day, on weekdays or on the days you name. Ask "what routines do you run for me?" to see them and "stop the morning weather" to end one. The weather now comes from a forecast read just now, in chat as well. A routine that needs more than a forecast, the bitcoin price, a sum or your calendar runs on a model only with your own key.
 - **"Show text" under a voice message.** Tap it to read what was said instead of listening. The words are made once and kept, on your own Groq or OpenAI key if you saved one, otherwise from your daily free allowance; whoever taps after you reads the kept words at no cost.
 - **The Workshop: a room where all your names talk.** If you hold more than one name, "Writing as" above your messages now opens your Workshop: a private conversation whose only members are you and your names. Pick who speaks under the message box and write as that name: draft as your pen name, answer it as yourself. Nobody else can join it, and a name you hand over to someone leaves the room at once, so its new owner never reads it. {#messenger-workshop}
 - **When your own AI key fails, the Cat says why.** It used to say "check your keys" for every failure, even when the key was fine. It now names the provider and what happened: your key refused, the account out of credit, the request too long, the provider having trouble, or no answer in time.
@@ -62,6 +79,7 @@ to the map, sub-bullets stay here for the human reader.
 - **Booking a service shows only the times that are free.** Pick a day and you see the start times the provider really has open, in their time zone; a full day says so. Before, every time inside opening hours was shown and a taken one was corrected after you tapped it.
 - **Sign-in keeps what you type, however early you start.** On a slow connection the email and password typed before the page had finished loading were wiped, and the form answered "Enter your email address." They are now kept.
 - **Hand a task to a bot from the calendar too.** A task shown on a day in your calendar offers your bots, the same as on the to-do list; what the bot reports shows on the list.
+- **You can say it instead of typing it, in every text box.** Every box where you write more than a word — a profile bio, a project or product description, feedback, a review, a booking note, a task, a staff note — now has the same microphone as Messages, inside the box. Press it, speak, and your words are added to what is there; nothing is sent until you press it. The separate microphone buttons that sat beside a few boxes (feedback, /raise, /studio, onboarding, "Fill form") are gone: the one in the box replaces them. One-line fields for names, emails, amounts and searches are unchanged.
 
 ## 2026-11-14
 
@@ -241,6 +259,7 @@ to the map, sub-bullets stay here for the human reader.
 ## 2026-10-23
 
 - **Request validation uses patched parsers.** Updated runtime validation and compressed-body parsing dependencies to close denial-of-service advisories.
+- **Cat searches the same public directory as Discover.** Typo corrections and supported categories now carry through to Cat and the public search API. Semantic candidates use current public records; failed search offers Retry, and private suggestions clear when you change accounts.
 
 - **Pay from your own wallet in one tap.** If you are signed in with a wallet connected, a pay link now offers **Pay from my wallet**: it pays the invoice without leaving the page, and the receipt appears as before — the request turns Paid, and the person who was paid is told it was you by name. Paying from a wallet this way is the one case where they see who paid; scanning the code with any other wallet stays anonymous, and the page says so under the button. If your wallet says no, the code is still there to pay from another wallet. If it times out, the page keeps watching the same invoice and offers no second payment: Lightning has no cancel, so a retry could pay twice.
 - **Integrations load the right identities and recover from errors.** Acts as reads the actual API response, failed loads offer Retry, stale identities cannot create credentials, and each app stays locked during its own pending permission change. Creation forms expand on demand, with clear Read/Write choices and larger touch rows.

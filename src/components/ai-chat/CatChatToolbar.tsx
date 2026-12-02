@@ -14,7 +14,7 @@
  * reads as one header, not two toolbars stacked.
  */
 
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { House, Settings2 } from 'lucide-react';
 import { ROUTES } from '@/config/routes';
 import { LokiChip } from './LokiChip';

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { Key, Loader2, Sparkles } from 'lucide-react';
 import { fetchImageGenCapability, generateImage } from '@/services/images/generate-client';
 import type { StockImage } from '@/services/images/types';
@@ -9,6 +9,7 @@ import { ROUTES } from '@/config/routes';
 import { getAIProvider } from '@/data/aiProviders';
 import { IMAGE_PROVIDER_RUNTIME } from '@/config/ai-provider-runtime';
 import { IMAGE_PROMPT_LIMITS } from '@/config/images';
+import { Textarea } from '@/components/ui/Textarea';
 
 // Derived from the runtime SSOT — adding an image provider updates this copy.
 const IMAGE_PROVIDER_NAMES = Object.keys(IMAGE_PROVIDER_RUNTIME)
@@ -97,15 +98,14 @@ export default function ImageGeneratePanel({
 
   return (
     <div className="space-y-2">
-      <textarea
+      <Textarea
         value={prompt}
-        onChange={e => setPrompt(e.target.value)}
+        onValueChange={setPrompt}
         rows={3}
         maxLength={IMAGE_PROMPT_LIMITS.max}
         placeholder="Describe the image you want…"
         aria-label="Image prompt"
         disabled={busy}
-        className="w-full rounded-md border border-default bg-surface-page px-3 py-2 text-sm text-fg-primary placeholder:text-fg-tertiary focus:border-fg-primary focus:outline-none disabled:opacity-50"
       />
       <div className="flex items-center gap-2">
         <button

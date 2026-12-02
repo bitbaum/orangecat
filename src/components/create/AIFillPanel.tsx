@@ -3,8 +3,9 @@
 import { Sparkles, Loader2 } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import { AIAssistChip } from './AIAssistChip';
-import { DictationButton } from '@/components/ui/DictationButton';
+import { Textarea } from '@/components/ui/Textarea';
 import { FEATURES } from '@/config/features';
+import { CHAT_VOICE } from '@/hooks/useDictation';
 
 interface AIFillPanelProps {
   description: string;
@@ -19,12 +20,9 @@ interface AIFillPanelProps {
 /**
  * The empty-form surface: describe what you want, AI fills the fields.
  *
- * Speaking and typing are the same act here, so they share one control. The
- * mic used to sit beside every individual field, which put a microphone icon
- * on half the form and made voice look like a property of text inputs rather
- * than a way to talk to the AI. There is one AI entry point per form and the
- * mic belongs in it — same arrangement as the Cat composer (input above,
- * actions bottom-right), so the two read as the same tool.
+ * Speaking and typing are the same act here, so they share one control: the
+ * box is chatkit's DictationField (via Textarea), whose microphone appends to
+ * what is typed. Cmd/Ctrl+Enter fills the form (chatkit's submit keys).
  *
  * Mobile-first ordering — the textarea is the ask, examples are the shortcut
  * for anyone who does not want to compose from scratch, and the actions sit in
@@ -42,20 +40,15 @@ export function AIFillPanel({
 
   return (
     <div className="space-y-3">
-      <textarea
+      <Textarea
         value={description}
-        onChange={e => onDescriptionChange(e.target.value)}
-        onKeyDown={e => {
-          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-            e.preventDefault();
-            onSubmit();
-          }
-        }}
+        onValueChange={onDescriptionChange}
+        onSubmit={onSubmit}
         placeholder="Describe or dictate what you want to create — AI fills the form for you."
+        aria-label="What you want to create"
         disabled={isBlocked}
         rows={3}
-        // text-base on mobile: anything smaller makes iOS zoom in on focus
-        className="block w-full resize-none rounded-md border border-subtle bg-surface-page px-3 py-2 text-base placeholder:text-fg-tertiary focus:border-interactive focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50 sm:text-sm"
+        voice={FEATURES.voiceInput ? CHAT_VOICE : false}
       />
 
       {examples.length > 0 && !description && (
@@ -75,19 +68,9 @@ export function AIFillPanel({
         </div>
       )}
 
-      {/* One row, actions right: dictate into the same box you would type in,
-          then fill. Matches the Cat composer's mic-then-send ordering. */}
+      {/* The microphone is in the box (chatkit's DictationField); fill sits
+          on its own row, right, so the primary CTA is never a thumb-stretch. */}
       <div className="flex items-center justify-end gap-2">
-        {FEATURES.voiceInput && (
-          <DictationButton
-            size="sm"
-            disabled={isBlocked}
-            ariaLabel="Dictate what you want to create"
-            onTranscript={t =>
-              onDescriptionChange(description.trim().length ? `${description} ${t}` : t)
-            }
-          />
-        )}
         <Button
           type="button"
           size="lg"

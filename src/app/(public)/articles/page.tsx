@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import Button from '@/components/ui/Button';
 import { PenLine } from 'lucide-react';
 import { listPublishedArticles } from '@/services/articles/get-article';

@@ -12,7 +12,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useId } from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { ChevronDown, ExternalLink } from 'lucide-react';
 import { cn } from '@/lib/utils';
 

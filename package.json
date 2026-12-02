@@ -128,10 +128,11 @@
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^9.1.0",
+    "@aws-sdk/client-s3": "^3.1177.0",
     "@bitbaum/accountkit": "^0.32.1",
     "@bitbaum/ai-kit": "^1.31.0",
     "@bitbaum/bip-kit": "^0.10.0",
-    "@bitbaum/chatkit": "^0.44.1",
+    "@bitbaum/chatkit": "^0.45.0",
     "@bitbaum/collective-kinds": "workspace:*",
     "@bitbaum/deckkit": "workspace:*",
     "@bitbaum/design-tokens": "^1.7.1",

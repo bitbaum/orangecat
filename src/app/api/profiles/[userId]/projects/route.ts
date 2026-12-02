@@ -5,6 +5,7 @@ import { withOptionalAuth } from '@/lib/api/withAuth';
 import { getTableName } from '@/config/entity-registry';
 import { getOrCreateUserActor } from '@/services/actors/getOrCreateUserActor';
 import { STORAGE_BUCKETS } from '@/config/database-tables';
+import { storagePublicUrl } from '@/lib/media/public-url';
 import { ENTITY_STATUS } from '@/config/database-constants';
 import { enrichProjectsWithSettledFunding } from '@/services/wallets/project-funding';
 
@@ -99,12 +100,13 @@ export const GET = withOptionalAuth(async (request, context: RouteContext) => {
         const firstMedia = project.project_media.sort(
           (a: { position: number }, b: { position: number }) => a.position - b.position
         )[0];
-        const { data: urlData } = supabase.storage
-          .from(STORAGE_BUCKETS.PROJECT_MEDIA)
-          .getPublicUrl(firstMedia.storage_path);
         return {
           ...project,
-          thumbnail_url: urlData.publicUrl,
+          thumbnail_url: storagePublicUrl(
+            supabase,
+            STORAGE_BUCKETS.PROJECT_MEDIA,
+            firstMedia.storage_path
+          ),
           project_media: undefined, // Remove nested data
         };
       }
