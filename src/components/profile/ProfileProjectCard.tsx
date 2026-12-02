@@ -10,10 +10,8 @@
  * panel (#pay) so backing something is one tap from the listing.
  */
 
-import { EntityCoverPlaceholder } from '@/components/entity/EntityCoverPlaceholder';
 import Link from '@/components/ui/Link';
-import Image from 'next/image';
-import { Bitcoin } from 'lucide-react';
+import { Bitcoin, Pencil } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import { ROUTES } from '@/config/routes';
 import { CurrencyDisplay } from '@/components/ui/CurrencyDisplay';
@@ -22,6 +20,7 @@ import { PLATFORM_DEFAULT_CURRENCY } from '@/config/currencies';
 import { formatRelativeTimeCompact } from '@/utils/dates';
 import { getStatusInfo } from '@/config/status-config';
 import { PROJECT_STATUS } from '@/config/project-statuses';
+import { ProfileListingKind, ProfileListingThumb } from './ProfileListingThumb';
 
 /** Normalized shape — callers map their own row type (server Project / tab item) to this. */
 export interface ProfileProjectCardData {
@@ -41,7 +40,14 @@ export interface ProfileProjectCardData {
   createdAt: string;
 }
 
-export default function ProfileProjectCard({ project }: { project: ProfileProjectCardData }) {
+export default function ProfileProjectCard({
+  project,
+  isOwner = false,
+}: {
+  project: ProfileProjectCardData;
+  /** The owner looking at their own shelf: Edit, not "Support" aimed at themselves. */
+  isOwner?: boolean;
+}) {
   const currency = project.currency || PLATFORM_DEFAULT_CURRENCY;
   const balanceBTC = project.balanceBtc || 0;
   const goalAmount = project.goalAmount || 0;
@@ -59,42 +65,16 @@ export default function ProfileProjectCard({ project }: { project: ProfileProjec
   return (
     <div className="overflow-hidden rounded-lg border-2 border-default bg-surface-base transition-all duration-200 hover:border-strong hover:shadow-sm group">
       <Link href={viewHref} className="block">
-        <div className="flex flex-col sm:flex-row">
-          {/* Thumbnail */}
-          <div className="relative h-48 w-full flex-shrink-0 bg-surface-raised sm:h-auto sm:w-32">
-            {project.imageUrl ? (
-              <Image
-                src={project.imageUrl}
-                alt={project.title}
-                fill
-                unoptimized
-                className="object-cover transition-transform duration-300 group-hover:scale-105"
-              />
-            ) : (
-              // No picture yet: the kind's icon, the stand-in every list uses.
-              <EntityCoverPlaceholder type="project" />
-            )}
-            {project.category && (
-              <div className="absolute left-2 top-2">
-                <span className="rounded-md bg-surface-base/90 px-2 py-1 text-xs font-medium text-fg-primary backdrop-blur-sm">
-                  {project.category}
-                </span>
-              </div>
-            )}
-            {showStatusBadge && (
-              <div className="absolute right-2 top-2">
-                <span
-                  className={`rounded-md px-2 py-1 text-xs font-medium ${statusInfo.className}`}
-                >
-                  {statusInfo.label}
-                </span>
-              </div>
-            )}
-          </div>
+        <div className="flex flex-row">
+          <ProfileListingThumb src={project.imageUrl} title={project.title} type="project" />
 
           {/* Content */}
-          <div className="flex flex-1 flex-col p-4 sm:p-5">
+          <div className="flex min-w-0 flex-1 flex-col p-4 sm:p-5">
             <div className="flex-1">
+              <ProfileListingKind
+                category={project.category}
+                status={showStatusBadge ? statusInfo : null}
+              />
               <h4 className="mb-1.5 line-clamp-1 text-lg font-bold text-fg-primary">
                 {project.title}
               </h4>
@@ -139,7 +119,9 @@ export default function ProfileProjectCard({ project }: { project: ProfileProjec
             ) : (
               // Nothing raised yet reads as an invitation, not a verdict:
               // "No funds yet" in bold told a visitor the project was dead.
-              <p className="text-sm text-fg-secondary">Be the first to back this</p>
+              <p className="text-sm text-fg-secondary">
+                {isOwner ? 'No backers yet' : 'Be the first to back this'}
+              </p>
             )}
           </div>
         </div>
@@ -156,10 +138,22 @@ export default function ProfileProjectCard({ project }: { project: ProfileProjec
             </span>
           )}
         </div>
-        <Button href={`${viewHref}#pay`} size="sm" className="gap-1.5">
-          <Bitcoin className="h-4 w-4" />
-          Support
-        </Button>
+        {isOwner ? (
+          <Button
+            href={ROUTES.PROJECTS.EDIT(project.id)}
+            variant="outline"
+            size="sm"
+            className="gap-1.5"
+          >
+            <Pencil className="h-4 w-4" />
+            Edit
+          </Button>
+        ) : (
+          <Button href={`${viewHref}#pay`} size="sm" className="gap-1.5">
+            <Bitcoin className="h-4 w-4" />
+            Support
+          </Button>
+        )}
       </div>
     </div>
   );

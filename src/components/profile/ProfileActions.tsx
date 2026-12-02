@@ -27,7 +27,7 @@ interface ProfileActionsProps {
 // instead of collapsing to icons (Follow used to read as a bare "+").
 const ACTION = 'min-h-11 flex-1 sm:flex-none';
 
-/** Pay · Message · Follow (or Edit profile for the owner) · Share. */
+/** A visitor: Pay · Message · Follow · Share. The owner: Edit profile · Share your page. */
 export function ProfileActions({
   profile,
   isOwnProfile,
@@ -42,7 +42,7 @@ export function ProfileActions({
 }: ProfileActionsProps) {
   const displayName = profile.name || profile.username || 'User';
   // Pay only when a payment would land — the same check the pay flow runs.
-  const canReceive = useCanReceive(profile.username);
+  const canReceive = useCanReceive(isOwnProfile ? null : profile.username);
   // A direct message to the Cat's account is answered only when it tags @cat,
   // so "Message" on its profile opened a thread that stayed silent. Until a
   // one-to-one with a bot answers every message (ADR-0015 D3), it leads to the
@@ -55,7 +55,10 @@ export function ProfileActions({
 
   return (
     <div className={cn('flex items-center gap-2', className)}>
-      {profile.username && canReceive && (
+      {/* Pay is a visitor's action. On your own page it was an orange button
+          aimed at yourself; the owner shares the page instead (below), and the
+          pay link is in "Your pay link" on Overview. */}
+      {!isOwnProfile && profile.username && canReceive && (
         <Button href={ROUTES.PAY(profile.username)} variant="accent" size="sm" className={ACTION}>
           <Bitcoin className="mr-1.5 h-4 w-4" aria-hidden />
           Pay
@@ -93,17 +96,31 @@ export function ProfileActions({
         </>
       )}
 
-      <div className="relative" ref={shareButtonRef}>
-        <Button
-          onClick={onShareToggle}
-          variant="outline"
-          size="sm"
-          className="min-h-11 min-w-11"
-          aria-label={`Share ${displayName}'s profile`}
-          aria-expanded={showShare}
-        >
-          <Share2 className="h-4 w-4" aria-hidden />
-        </Button>
+      <div className={cn('relative', isOwnProfile && 'flex-1 sm:flex-none')} ref={shareButtonRef}>
+        {isOwnProfile ? (
+          // The owner's one primary action: send the page to someone.
+          <Button
+            onClick={onShareToggle}
+            variant="primary"
+            size="sm"
+            className="min-h-11 w-full sm:w-auto"
+            aria-expanded={showShare}
+          >
+            <Share2 className="mr-1.5 h-4 w-4" aria-hidden />
+            Share your page
+          </Button>
+        ) : (
+          <Button
+            onClick={onShareToggle}
+            variant="outline"
+            size="sm"
+            className="min-h-11 min-w-11"
+            aria-label={`Share ${displayName}'s profile`}
+            aria-expanded={showShare}
+          >
+            <Share2 className="h-4 w-4" aria-hidden />
+          </Button>
+        )}
         {showShare && (
           // A sheet pinned to the bottom on a phone, a dropdown under the
           // button from sm up. This used to be decided by reading
