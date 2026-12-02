@@ -142,8 +142,9 @@ export const entityCreateHandlers: Record<string, ActionHandler> = {
         : Number.isFinite(fixed) && fixed > 0
           ? { fixed_price: fixed }
           : {};
+    const given = (v: unknown) => v !== undefined && v !== null;
     const usedBtcParam =
-      params.hourly_rate_btc != null || params.fixed_price_btc != null || params.price_btc != null;
+      given(params.hourly_rate_btc) || given(params.fixed_price_btc) || given(params.price_btc);
     const currency = isCurrencyCode(params.currency)
       ? params.currency
       : usedBtcParam
