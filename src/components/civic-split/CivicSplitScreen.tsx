@@ -143,7 +143,13 @@ export function CivicSplitScreen() {
   }
 
   return (
-    <EntityListShell title={CIVIC_SPLIT_COPY.title} description={CIVIC_SPLIT_COPY.lede}>
+    <EntityListShell
+      title={CIVIC_SPLIT_COPY.title}
+      description={CIVIC_SPLIT_COPY.lede}
+      // The sliders and Declare button sit at the end of the page: on a phone
+      // they must clear the fixed bottom nav and the home indicator.
+      className="pb-[calc(var(--mobile-nav-clearance)+1.5rem)] md:pb-8"
+    >
       <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="space-y-6">
           <Card>

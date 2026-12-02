@@ -56,7 +56,10 @@ export default function ShareSliders({
         const id = `civic-share-${level.id}`;
         const name = placeNames[level.id]?.trim();
         return (
-          <div key={level.id} className="space-y-1.5">
+          <div
+            key={level.id}
+            className="space-y-1.5 scroll-mb-[calc(var(--mobile-nav-clearance)+1rem)]"
+          >
             <div className="flex items-baseline justify-between gap-3">
               <label htmlFor={id} className="flex items-center gap-2 text-sm text-fg-primary">
                 <span
@@ -79,7 +82,7 @@ export default function ShareSliders({
               value={shares[level.id]}
               disabled={disabled}
               onChange={e => onChange(rebalanceShares(shares, level.id, Number(e.target.value)))}
-              className="h-2 w-full cursor-pointer accent-fg-primary disabled:cursor-not-allowed disabled:opacity-50"
+              className="h-6 w-full cursor-pointer accent-fg-primary disabled:cursor-not-allowed disabled:opacity-50"
               aria-valuetext={`${shares[level.id]} percent to ${name || level.label}`}
             />
             <p className="text-xs text-fg-tertiary">{level.hint}</p>
