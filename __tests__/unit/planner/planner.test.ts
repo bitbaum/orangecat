@@ -18,7 +18,7 @@ import { moveCalendarEntry } from '@/services/planner/calendar-move';
 import { agendaForPage } from '@/services/planner/calendar-page';
 import { PLANNER_HANDS, isPlannerHand } from '@/services/planner/hands';
 import { dueInstant, openTasksText, taskListPage } from '@/services/planner/tasks';
-import { sectionOf } from '@/app/(authenticated)/dashboard/tasks/components/MyListView';
+import { sectionOf } from '@/app/(authenticated)/dashboard/tasks/components/my-list';
 
 /**
  * A person's own planner: their to-do list and their calendar, read and

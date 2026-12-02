@@ -66,7 +66,8 @@ A calendar, a to-do list, tasks that take more than a day, and the bots that do 
 - [x] Your OrangeCat calendar on your phone through a private subscribe link. {#planner-feed}
 - [x] Calendars linked from Google, Apple and Outlook, each shown by its own name ("Work", "Family") on the calendar and the to-do list. {#planner-linked}
 - [x] What is coming up in your calendar offers the to-dos that get you ready for it, each due before the day; a tap keeps them, and a kept one can be handed to a bot. {#planner-prepare}
-- [ ] The Cat offers those to-dos unasked for the big days ahead, in "Your day". {#planner-prepare-unasked}
+- [x] "Your day" names what is in your calendar three days ahead, with one link to get ready for it; the to-dos are made when you tap, never unasked, and kept ones go to a bot together. {#planner-prepare-unasked}
+- [ ] The to-dos written ahead on your own AI key, so the morning message already lists them (the platform's free keys are spent only when you ask). {#planner-prepare-own-key}
 - [x] A photo, a text file or a link on a to-do, through the same paperclip and microphone as Messages. {#planner-attachments}
 - [ ] PDFs and other documents on a to-do, and files on calendar entries. {#planner-attachments-documents}
 - [x] A to-do gets a time in one tap or one sentence: the next free slots before its deadline, from your calendar, and "hand to the Cat" beside them. {#planner-todo-to-time}

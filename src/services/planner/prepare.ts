@@ -12,23 +12,14 @@
 import { addDays } from '@bitbaum/whenkit';
 import { callPlatformJson, parseJsonLoose } from '@/services/cat/platform-llm';
 
-export const PREP_MAX = 4;
-const TITLE_MAX = 120;
+import {
+  PREP_MAX,
+  PREP_TITLE_MAX as TITLE_MAX,
+  type PrepEntry,
+  type PrepTodo,
+} from './prepare-shape';
 
-export interface PrepEntry {
-  title: string;
-  /** YYYY-MM-DD the entry falls on. */
-  day: string;
-  /** "09:00", "09:00 to 10:00", "All day". */
-  time?: string | null;
-  location?: string | null;
-}
-
-export interface PrepTodo {
-  title: string;
-  /** YYYY-MM-DD it is due: never before today, never after the entry's day. */
-  day: string;
-}
+export { PREP_MAX, type PrepEntry, type PrepTodo };
 
 const SYSTEM = [
   'You help a person get ready for something in their calendar.',
