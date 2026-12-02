@@ -66,8 +66,10 @@ describe('the sidebar after the fold', () => {
   // tile inside Create, the owner could not find it again after using it.
   // Still nine with To-do at the top (2026-11-19, the owner could not find
   // his list): the map, What you can do, moved to More to make room.
+  // Eleven with Bots and Settings (QA 2026-11-19): a new person found only the
+  // Cat, never their bots, and Settings lived behind the avatar alone.
   it('keeps the primary section short enough to read at a glance', () => {
-    expect(hrefs.length).toBeLessThanOrEqual(9);
+    expect(hrefs.length).toBeLessThanOrEqual(11);
   });
 
   it('no longer lists entity types one by one', () => {

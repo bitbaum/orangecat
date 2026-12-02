@@ -68,11 +68,17 @@ describe('the collapsed rail', () => {
 });
 
 describe('places under "you"', () => {
-  it('are in the account menu and not repeated in the sidebar', () => {
+  it('are in the account menu and not repeated in the sidebar, except Settings', () => {
+    // Settings is both: the avatar menu alone hid it from new people (QA
+    // 2026-11-19). It keeps one name and one icon in both places.
     const sidebarHrefs = new Set(allItems.map(i => i.href));
-    for (const place of accountNavItems) {
+    for (const place of accountNavItems.filter(i => i.href !== ROUTES.SETTINGS)) {
       expect(sidebarHrefs.has(place.href)).toBe(false);
     }
+    const inSidebar = allItems.find(i => i.href === ROUTES.SETTINGS);
+    const inMenu = accountNavItems.find(i => i.href === ROUTES.SETTINGS);
+    expect(inSidebar?.name).toBe(inMenu?.name);
+    expect(inSidebar?.icon).toBe(inMenu?.icon);
     expect(accountNavItems.map(i => i.href)).toEqual(
       expect.arrayContaining([ROUTES.SETTINGS, ROUTES.FAQ])
     );

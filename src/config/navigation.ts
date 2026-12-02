@@ -404,6 +404,14 @@ export const accountNavItems: NavigationItem[] = [
   },
 ];
 
+const botsRow: NavigationItem = {
+  name: COMPANION_COPY.talk.title,
+  href: ROUTES.AI_ASSISTANTS.TALK,
+  icon: ENTITY_REGISTRY['ai_assistant'].icon,
+  description: 'The Cat, the fleet’s specialists and your own bots, one list',
+  requiresAuth: true,
+};
+
 // Simplified main navigation - X/Twitter style
 const simplifiedSections: NavSection[] = [
   {
@@ -506,6 +514,23 @@ const simplifiedSections: NavSection[] = [
         requiresAuth: true,
         counter: 'messages',
       },
+      {
+        // The list of every bot: the Cat, the fleet's specialists and the
+        // ones a person built. It sat under "More", so a new person found
+        // only the Cat and never their bots (QA 2026-11-19). Top level, with
+        // the registry's own plural for its name.
+        ...botsRow,
+      },
+      {
+        // Settings were only in the account menu (the avatar), which a new
+        // person on a phone does not think to open. One row here, the same
+        // destination and name the account menu keeps for the palette.
+        name: 'Settings',
+        href: ROUTES.SETTINGS,
+        icon: Settings,
+        description: 'Preferences',
+        requiresAuth: true,
+      },
     ],
   },
   peopleSection,
@@ -521,13 +546,6 @@ const simplifiedSections: NavSection[] = [
     collapsible: true,
     requiresAuth: false,
     items: [
-      {
-        name: COMPANION_COPY.talk.title,
-        href: ROUTES.AI_ASSISTANTS.TALK,
-        icon: ENTITY_REGISTRY['ai_assistant'].icon,
-        description: 'The Cat, the fleet’s specialists and your own bots, one list',
-        requiresAuth: true,
-      },
       {
         name: 'About',
         href: ROUTES.ABOUT,
