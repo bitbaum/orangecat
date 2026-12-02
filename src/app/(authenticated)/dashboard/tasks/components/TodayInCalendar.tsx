@@ -17,6 +17,7 @@ import { ROUTES } from '@/config/routes';
 import { LinkedCalendars } from '@/components/planner/calendar/LinkedCalendars';
 import { dayChip } from '@/components/planner/days';
 import { PrepareFor } from '@/components/planner/PrepareFor';
+import { ReadyFromCat } from '@/components/planner/ReadyFromCat';
 import type { CalendarPage, CalendarPageRow } from '@/services/planner/calendar-page';
 import { APP_LOCALE } from '@/utils/locale';
 import { browserTimeZone } from '@/utils/timezone';
@@ -113,6 +114,7 @@ export function TodayInCalendar({
         </Link>
       </div>
       <LinkedCalendars />
+      <ReadyFromCat today={today} existing={taskTitles} onAdded={() => onTaskAdded?.()} />
       {rows.length === 0 ? (
         <p className="mb-0 px-1 text-sm text-fg-secondary">{TODAY_COPY.empty}</p>
       ) : (
