@@ -28,6 +28,8 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-11-15
 
+- **Articles get pictures and charts.** "Add a cover picture" sits right under the title: search free photos, generate one or upload your own. The cover is the article's hero, its card on the timeline and in the list, and its share image on X. A picture button puts photos in the text, credited, and an article with figures can carry a chart, drawn from a small table you write.
+- **The Cat helps you write, and you decide.** Ask it to suggest a title and summary, outline an idea, tighten, fix or make a passage clearer, or suggest a picture or a chart. Every answer is a suggestion with the changes marked; "Use this" or "Keep mine". A chart it proposes uses only the numbers you wrote.
 - **Listen reads an answer aloud again.** The Listen button under a Cat answer, and under any bot's answer, relied only on your browser's own voice; in a browser with no voice installed the press did nothing and said nothing. Answers are now read by OrangeCat's own voice, and your browser's voice takes over when that one is unavailable. Answers in German are still read by your browser's voice.
 - **A web search no longer ends in "couldn't reach an AI model".** Asked for today's news, the Cat found six sources and then had no free model that would take a request that long. It now shortens the pages it read until the request fits, so you get an answer from the sources instead of an error.
 - **When a free model refuses, the Cat knows it was refused.** One provider sometimes says "too many requests" partway through its answer; the Cat used to read that as an empty reply. It now sees the refusal and moves on to the next model the right way, and the Cat's own diagnostics say which model refused and why.
