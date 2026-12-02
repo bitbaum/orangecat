@@ -2,7 +2,8 @@
 
 import Link from '@/components/ui/Link';
 import { usePathname } from 'next/navigation';
-import { ReactNode, useEffect, useRef } from 'react';
+import { ReactNode, useEffect } from 'react';
+import { useScrollEdgeFades } from '@/hooks/useScrollEdgeFades';
 import { cn } from '@/lib/utils';
 import EntityListShell from '@/components/entity/EntityListShell';
 import {
@@ -23,7 +24,7 @@ import {
 export default function SettingsShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? '';
   const active = SETTINGS_SECTIONS.find(s => isSettingsSectionActive(s.href, pathname));
-  const railRef = useRef<HTMLUListElement>(null);
+  const { ref: railRef, onScroll, remeasure, left, right } = useScrollEdgeFades<HTMLUListElement>();
 
   // Bring the active tab into view. A scrollable rail that always starts at
   // its left edge can leave you on a section whose tab is off-screen, with
@@ -31,7 +32,8 @@ export default function SettingsShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     const current = railRef.current?.querySelector('[aria-current="page"]');
     current?.scrollIntoView({ block: 'nearest', inline: 'center' });
-  }, [pathname]);
+    remeasure();
+  }, [pathname, railRef, remeasure]);
 
   return (
     <EntityListShell title="Settings" description={active?.description}>
@@ -39,10 +41,19 @@ export default function SettingsShell({ children }: { children: ReactNode }) {
           native scrollbar must not paint a grey track across the middle of the
           UI (Android does, and it read as a rendering bug), and the fact that
           there is more to the right has to be visible as something other than
-          a word chopped in half — "Usage" rendered as "Us". A fade on the
-          trailing edge says "keep swiping"; a truncated word says "broken". */}
-      <nav aria-label="Settings sections" className="relative border-b border-subtle">
-        <ul ref={railRef} className="no-scrollbar -mb-px flex gap-1 overflow-x-auto pr-8">
+          a word chopped in half — "Usage" rendered as "Us". A fade on each edge
+          with more beyond it says "keep swiping"; a truncated word says
+          "broken". The fade goes when the edge is reached (QA 2026-11-19: tabs
+          read as clipped at 390 with a fade that never left). */}
+      <nav
+        aria-label="Settings sections"
+        className="relative min-w-0 max-w-full border-b border-subtle"
+      >
+        <ul
+          ref={railRef}
+          onScroll={onScroll}
+          className="no-scrollbar -mb-px flex gap-1 overflow-x-auto pr-8"
+        >
           {SETTINGS_SECTIONS.map(section => {
             const Icon = section.icon;
             const isActive = section === active;
@@ -65,10 +76,18 @@ export default function SettingsShell({ children }: { children: ReactNode }) {
             );
           })}
         </ul>
-        <div
-          className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-surface-page to-transparent"
-          aria-hidden
-        />
+        {left && (
+          <div
+            className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-surface-page to-transparent"
+            aria-hidden
+          />
+        )}
+        {right && (
+          <div
+            className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-surface-page to-transparent"
+            aria-hidden
+          />
+        )}
       </nav>
 
       {/* `min-h-11` on inline text links inside a wrapping row gave each link a

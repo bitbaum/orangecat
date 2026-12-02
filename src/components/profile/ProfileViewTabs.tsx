@@ -149,9 +149,9 @@ export default function ProfileViewTabs({
   const activeInOverflow = overflowTabs.some(tab => tab.id === activeTab);
 
   return (
-    <div className={cn('w-full', className)}>
+    <div className={cn('w-full min-w-0 max-w-full', className)}>
       {/* Tab Navigation - X/Twitter-style horizontal scroll on mobile, flex on desktop */}
-      <div className="border-b border-default mb-4 sm:mb-6 relative">
+      <div className="border-b border-default mb-4 sm:mb-6 relative min-w-0 max-w-full">
         {/* Fade affordances — shown on ALL viewports when the strip overflows, so
             it's clear there are more tabs to scroll to (many entity tabs overflow
             on desktop too, where the scrollbar is hidden). */}
@@ -164,7 +164,7 @@ export default function ProfileViewTabs({
         <nav
           ref={navRef}
           onScroll={updateScrollIndicators}
-          className="-mb-px flex space-x-0 sm:space-x-3 md:space-x-6 lg:space-x-8 overflow-x-auto scrollbar-hide motion-safe:scroll-smooth touch-pan-x"
+          className="-mb-px flex min-w-0 max-w-full space-x-0 sm:space-x-3 md:space-x-6 lg:space-x-8 overflow-x-auto scrollbar-hide motion-safe:scroll-smooth touch-pan-x"
           aria-label="Tabs"
           style={{
             WebkitOverflowScrolling: 'touch',
