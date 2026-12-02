@@ -5,7 +5,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { timelineService } from '@/services/timeline';
 import { TimelineDisplayEvent, TimelineFeedResponse } from '@/types/timeline';
 import { logger } from '@/utils/logger';
-import { filterOptimisticEvents } from '@/utils/timeline';
+import { dedupeEventsById, filterOptimisticEvents } from '@/utils/timeline';
 import { useInvalidateTimeline } from '@/hooks/useTimelineQuery';
 import { useSocialTimelineSearch } from './useSocialTimelineSearch';
 
@@ -59,12 +59,13 @@ export function useSocialTimeline({
       return null;
     }
     const filteredOptimistic = filterOptimisticEvents(optimisticEvents, timelineFeed.events);
+    const events = dedupeEventsById([...filteredOptimistic, ...timelineFeed.events]);
     return {
       ...timelineFeed,
-      events: [...filteredOptimistic, ...timelineFeed.events],
+      events,
       metadata: {
         ...timelineFeed.metadata,
-        totalEvents: filteredOptimistic.length + timelineFeed.events.length,
+        totalEvents: events.length,
       },
     };
   }, [timelineFeed, optimisticEvents]);
@@ -104,7 +105,7 @@ export function useSocialTimeline({
             if (!prev) {
               return feed;
             }
-            return { ...feed, events: [...prev.events, ...feed.events] };
+            return { ...feed, events: dedupeEventsById([...prev.events, ...feed.events]) };
           });
         }
       } catch (err) {

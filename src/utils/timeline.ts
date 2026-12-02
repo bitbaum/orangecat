@@ -10,6 +10,22 @@
 import type { TimelineDisplayEvent } from '@/types/timeline';
 
 /**
+ * Keep the first of each post id, in order. A feed is a list of posts, and a
+ * post appears once: paging by offset while a new post lands shifts a row onto
+ * the next page, and an optimistic post can sit beside its saved copy.
+ */
+export function dedupeEventsById<T extends { id: string }>(events: T[]): T[] {
+  const seen = new Set<string>();
+  return events.filter(event => {
+    if (seen.has(event.id)) {
+      return false;
+    }
+    seen.add(event.id);
+    return true;
+  });
+}
+
+/**
  * Merge optimistic events with real events, removing duplicates
  * Matches events by content and timestamp within a 5-second window
  *
