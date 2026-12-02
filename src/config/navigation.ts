@@ -506,14 +506,33 @@ const simplifiedSections: NavSection[] = [
         requiresAuth: true,
         counter: 'messages',
       },
+      {
+        // The bots list (the Cat, the fleet's specialists, your own): it sat
+        // under "More", collapsed, so a person who had made a bot could not
+        // find the list again. Moved here, not copied: one destination, one row.
+        name: COMPANION_COPY.talk.title,
+        href: ROUTES.AI_ASSISTANTS.TALK,
+        icon: ENTITY_REGISTRY['ai_assistant'].icon,
+        description: 'The Cat, the fleet’s specialists and your own bots, one list',
+        requiresAuth: true,
+      },
+      {
+        // Also in the account menu (accountNavItems), by the same name and
+        // icon. The owner asked for it one tap away on a phone's drawer too.
+        name: 'Settings',
+        href: ROUTES.SETTINGS,
+        icon: Settings,
+        description: 'Preferences',
+        requiresAuth: true,
+      },
     ],
   },
   peopleSection,
   moneyAndWorkSection,
   {
-    // Three rows, not ten: Profile, Settings and Help moved to the account
-    // menu; Timeline and Community to People; Finances and Deals to Money and
-    // work.
+    // Few rows, not ten: Profile and Help moved to the account menu (Settings
+    // is in both, by the owner's ask); Bots to the main list; Timeline and
+    // Community to People; Finances and Deals to Money and work.
     id: 'more',
     title: 'More',
     priority: 7,
@@ -521,13 +540,6 @@ const simplifiedSections: NavSection[] = [
     collapsible: true,
     requiresAuth: false,
     items: [
-      {
-        name: COMPANION_COPY.talk.title,
-        href: ROUTES.AI_ASSISTANTS.TALK,
-        icon: ENTITY_REGISTRY['ai_assistant'].icon,
-        description: 'The Cat, the fleet’s specialists and your own bots, one list',
-        requiresAuth: true,
-      },
       {
         name: 'About',
         href: ROUTES.ABOUT,
