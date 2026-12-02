@@ -10,10 +10,7 @@
  */
 
 const llm = vi.hoisted(() => ({ call: vi.fn() }));
-vi.mock('@/services/cat/platform-llm', () => ({
-  callPlatformJson: llm.call,
-  parseJsonLoose: (raw: string) => JSON.parse(raw),
-}));
+vi.mock('@/services/mentions/cat-think', () => ({ catThinks: llm.call }));
 const written = vi.hoisted(() => ({ write: vi.fn() }));
 vi.mock('@/features/messaging/server/write-message', () => ({ writeMessage: written.write }));
 
@@ -73,7 +70,7 @@ function admin(rows: Row[]) {
 }
 
 beforeEach(() => {
-  llm.call.mockReset().mockResolvedValue('{"reply":"Someone else is right."}');
+  llm.call.mockReset().mockResolvedValue({ reply: 'Someone else is right.' });
   written.write.mockReset().mockResolvedValue('m-reply');
 });
 
@@ -128,14 +125,14 @@ describe('one message, at most one Cat answer', () => {
       alreadyAnswered(admin(thread), {
         conversationId: 'c1',
         catId: 'cat-id',
-        messageId: 'q2',
+        sourceMessageId: 'q2',
       })
     ).resolves.toBe(false);
     await expect(
       alreadyAnswered(admin(thread), {
         conversationId: 'c1',
         catId: 'cat-id',
-        messageId: 'q1',
+        sourceMessageId: 'q1',
       })
     ).resolves.toBe(true);
   });
@@ -149,7 +146,7 @@ describe('one message, at most one Cat answer', () => {
       alreadyAnswered(admin(thread), {
         conversationId: 'c1',
         catId: 'cat-id',
-        messageId: 'q2',
+        sourceMessageId: 'q2',
       })
     ).resolves.toBe(true);
   });
@@ -159,7 +156,7 @@ describe('one message, at most one Cat answer', () => {
       alreadyAnswered(admin([...asked]), {
         conversationId: 'c1',
         catId: 'cat-id',
-        messageId: 'q1',
+        sourceMessageId: 'q1',
       })
     ).resolves.toBe(false);
   });
