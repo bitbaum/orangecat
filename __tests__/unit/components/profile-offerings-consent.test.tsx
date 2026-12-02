@@ -21,7 +21,8 @@ describe('offerings sharing decision', () => {
     vi.stubGlobal('fetch', fetcher);
     render(<OwnerProfileOfferings />);
     await screen.findByText('Your offerings are private');
-    expect(screen.getByText('Carpentry')).toBeTruthy();
+    // Once as a tag, once as a row of "Create a listing from a skill".
+    expect(screen.getAllByText('Carpentry')).toHaveLength(2);
     expect(fetcher).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: 'Make offerings public' }));
     await screen.findByText('Your offerings are public');

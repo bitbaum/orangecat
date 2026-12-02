@@ -36,6 +36,8 @@ import { logger } from '@/utils/logger';
 import { namedBots } from './lib/named-bots';
 import { newMessageSuggestions, recentPeople } from './lib/new-suggestions';
 import {
+  FILES_LINKING_WINDOW_MS,
+  filesStillLinking,
   toMessengerAttachment,
   toMessengerConversation,
   toMessengerMessage,
@@ -75,6 +77,8 @@ const BOT_TYPING_EVERY_MS = 4_000;
 const BOT_TYPING_FOR_MS = 60_000;
 /** After the Cat is tagged: when to look for its answer if no push arrives. */
 const CAT_CHECKS_MS = [4_000, 9_000, 16_000, 30_000, 55_000];
+/** A message whose files are still being linked: when to read it again. */
+const FILES_RECHECK_MS = 1_500;
 
 type Envelope<T> = { success?: boolean; data?: T; error?: unknown };
 
@@ -372,18 +376,39 @@ export function createMessengerTransport(options: MessengerTransportOptions): Me
         conversation: reviveConversation(toMessengerConversation(data.conversation)),
       });
     }
+    const now = Date.now();
+    const rows = data.messages ?? [];
     return {
-      messages: (data.messages ?? []).map(m => reviveMessage(toMessengerMessage(m, userId))),
+      messages: rows.map(m => reviveMessage(toMessengerMessage(m, userId))),
+      linking: new Set(rows.filter(m => filesStillLinking(m, now)).map(m => m.id)),
       before: data.pagination?.hasMore ? data.pagination.nextCursor : null,
     };
   };
+
+  /** Re-reads owed for messages whose files were not on them yet. */
+  const relooks = new Map<string, number>();
+  const MAX_RELOOKS = Math.ceil(FILES_LINKING_WINDOW_MS / FILES_RECHECK_MS);
 
   /** One message with its sender and files, as the API shapes it. */
   const pushLatest = async (conversationId: string) => {
     try {
       const page = await loadPage(conversationId);
       for (const message of page.messages) {
+        // Not yet: drawn now it would be an empty row that nothing redraws.
+        // The sender already holds it with its files from the send itself.
+        if (page.linking.has(message.id)) {
+          continue;
+        }
         emit({ type: 'message', message });
+      }
+      if (page.linking.size > 0) {
+        const tries = (relooks.get(conversationId) ?? 0) + 1;
+        if (tries <= MAX_RELOOKS) {
+          relooks.set(conversationId, tries);
+          setTimeout(() => void pushLatest(conversationId), FILES_RECHECK_MS);
+        }
+      } else {
+        relooks.delete(conversationId);
       }
       // A bot that has answered is no longer writing. Only the messages
       // after the viewer's own newest one count: an older answer of the same
@@ -416,8 +441,9 @@ export function createMessengerTransport(options: MessengerTransportOptions): Me
       return reviveConversation(toMessengerConversation(data.conversation));
     },
 
-    messages(conversationId, { before, signal }) {
-      return loadPage(conversationId, before, signal);
+    async messages(conversationId, { before, signal }) {
+      const page = await loadPage(conversationId, before, signal);
+      return { messages: page.messages, before: page.before };
     },
 
     async send(conversationId, draft) {

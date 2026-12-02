@@ -89,8 +89,7 @@ export function ProfileLocationSection({
               />
             </FormControl>
             <FormDescription className="text-xs text-fg-secondary">
-              Choose how this appears below: show real city, hide it, or use a custom group like
-              &quot;Moon&quot; or &quot;Hell&quot;.
+              Below, choose who sees it: your city, nobody, or a group name you share with others.
             </FormDescription>
             <FormMessage />
           </FormItem>
@@ -129,13 +128,13 @@ export function ProfileLocationSection({
               checked={locationMode === 'group'}
               onChange={() => setLocationMode('group')}
             />
-            Use custom group
+            Show a group name instead
           </label>
         </div>
         {locationMode === 'group' && (
           <div className="mt-2 flex items-center gap-2">
             <Input
-              placeholder="e.g., Hell, Moon, 69420"
+              placeholder="e.g. Night owls"
               value={locationGroupLabel}
               onChange={e => setLocationGroupLabel(e.target.value)}
               className="max-w-sm"
