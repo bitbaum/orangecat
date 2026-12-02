@@ -95,6 +95,9 @@ each one should show something the words would take a paragraph to say.
   suits; committed under the site's public images, with alt text.
 - Diagrams: ` ```mermaid ` renders on both sites (bip-kit `MermaidBlock`). On a
   phone a flowchart reads top-down (`TD`).
+- Charts: a piece with numbers draws them in a ` ```chart ` block (writingkit's
+  spec: JSON, or `title:` / `kind:` lines over a CSV table); OrangeCat draws it
+  with `@bitbaum/chartkit` (`src/lib/longform/DeepBlock.tsx`, `LongformChart`).
 - A lone YouTube/Vimeo URL on its own line embeds; nothing else is an iframe.
 
 ## 5. Before the PR

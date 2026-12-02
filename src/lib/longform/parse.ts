@@ -19,6 +19,23 @@
 import { extractToc, normalizeMarkdown, parseContentBlocks, readingTime } from '@bitbaum/bip-kit';
 import type { ContentBlock, TocEntry } from '@bitbaum/bip-kit';
 
+/**
+ * The fence language a ```chart block is carried under through bip-kit.
+ *
+ * bip-kit parses ```chart itself — and THROWS on a spec it does not accept,
+ * which is right for committed blog posts and wrong for an article a person
+ * typed: one stray line took the whole article page (and the composer
+ * preview) down. So before bip-kit sees it, the fence is renamed; bip-kit
+ * keeps it as an ordinary code block, and `toSegments` hands its text to
+ * writingkit's chart parser (problems in words) and chartkit's drawing — the
+ * fleet's one chart, not bip-kit's own SVG.
+ */
+export const CHART_CODE_LANG = 'oc-chart';
+
+export function protectChartFences(markdown: string): string {
+  return markdown.replace(/^([ \t]{0,3})(```|~~~)[ \t]*chart[ \t]*$/gm, `$1$2${CHART_CODE_LANG}`);
+}
+
 export interface ParsedLongform {
   blocks: ContentBlock[];
   toc: TocEntry[];
@@ -28,7 +45,7 @@ export interface ParsedLongform {
 
 /** Parse a long-form markdown body into bip-kit typed blocks + TOC. */
 export function parseLongform(markdown: string): ParsedLongform {
-  const blocks = parseContentBlocks(normalizeMarkdown(markdown));
+  const blocks = parseContentBlocks(normalizeMarkdown(protectChartFences(markdown)));
   return {
     blocks,
     toc: extractToc(blocks),
