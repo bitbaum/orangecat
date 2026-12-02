@@ -21,6 +21,7 @@ import type {
 } from '@/types/timeline';
 import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from './constants';
 import { buildDefaultFilters } from '@/services/timeline/formatters/filters';
+import { dedupeEventsById } from '@/utils/timeline';
 
 /**
  * The requested slice: page number, clamped page size, and the row offset.
@@ -43,6 +44,8 @@ export function feedResponse(
   total: number,
   filters?: Partial<TimelineFilters>
 ): TimelineFeedResponse {
+  // One row per post id, however the query joined own + followed + public.
+  events = dedupeEventsById(events);
   return {
     events,
     pagination: {
