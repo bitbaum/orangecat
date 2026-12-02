@@ -2,7 +2,7 @@
 
 import Link from '@/components/ui/Link';
 import { usePathname } from 'next/navigation';
-import { ReactNode, useEffect, useRef } from 'react';
+import { ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import EntityListShell from '@/components/entity/EntityListShell';
 import {
@@ -24,6 +24,20 @@ export default function SettingsShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? '';
   const active = SETTINGS_SECTIONS.find(s => isSettingsSectionActive(s.href, pathname));
   const railRef = useRef<HTMLUListElement>(null);
+  // The trailing fade says "swipe for more" only while there is more.
+  const [moreToRight, setMoreToRight] = useState(false);
+  const updateFade = useCallback(() => {
+    const rail = railRef.current;
+    if (rail) {
+      setMoreToRight(rail.scrollLeft + rail.clientWidth < rail.scrollWidth - 1);
+    }
+  }, []);
+
+  useEffect(() => {
+    updateFade();
+    window.addEventListener('resize', updateFade);
+    return () => window.removeEventListener('resize', updateFade);
+  }, [updateFade]);
 
   // Bring the active tab into view. A scrollable rail that always starts at
   // its left edge can leave you on a section whose tab is off-screen, with
@@ -31,7 +45,8 @@ export default function SettingsShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     const current = railRef.current?.querySelector('[aria-current="page"]');
     current?.scrollIntoView({ block: 'nearest', inline: 'center' });
-  }, [pathname]);
+    updateFade();
+  }, [pathname, updateFade]);
 
   return (
     <EntityListShell title="Settings" description={active?.description}>
@@ -41,8 +56,12 @@ export default function SettingsShell({ children }: { children: ReactNode }) {
           there is more to the right has to be visible as something other than
           a word chopped in half — "Usage" rendered as "Us". A fade on the
           trailing edge says "keep swiping"; a truncated word says "broken". */}
-      <nav aria-label="Settings sections" className="relative border-b border-subtle">
-        <ul ref={railRef} className="no-scrollbar -mb-px flex gap-1 overflow-x-auto pr-8">
+      <nav aria-label="Settings sections" className="relative min-w-0 border-b border-subtle">
+        <ul
+          ref={railRef}
+          onScroll={updateFade}
+          className="no-scrollbar -mb-px flex min-w-0 gap-1 overflow-x-auto pr-8"
+        >
           {SETTINGS_SECTIONS.map(section => {
             const Icon = section.icon;
             const isActive = section === active;
@@ -65,10 +84,12 @@ export default function SettingsShell({ children }: { children: ReactNode }) {
             );
           })}
         </ul>
-        <div
-          className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-surface-page to-transparent"
-          aria-hidden
-        />
+        {moreToRight && (
+          <div
+            className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-surface-page to-transparent"
+            aria-hidden
+          />
+        )}
       </nav>
 
       {/* `min-h-11` on inline text links inside a wrapping row gave each link a

@@ -55,7 +55,8 @@ export function SettingsEmailSection({
           value={email}
           onChange={onChange}
           icon={Mail}
-          className="max-w-md"
+          title={email}
+          className="w-full min-w-0 max-w-md truncate"
         />
         {hasEmail && (
           <div className="max-w-md rounded-md border border-subtle bg-surface-raised/30 p-4">
