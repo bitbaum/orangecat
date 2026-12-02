@@ -115,5 +115,15 @@ describe('codeRateLimitMessage', () => {
     expect(codeRateLimitMessage(45)).toContain('in a minute');
     expect(codeRateLimitMessage(600)).toContain('about 10 minutes');
     expect(codeRateLimitMessage(null)).toContain('a few minutes');
+    expect(codeRateLimitMessage(null)).not.toContain('around');
+  });
+
+  it('names the clock time to come back at when the wait is known', () => {
+    const now = new Date(2026, 11, 2, 14, 0, 0).getTime();
+    const expected = new Date(now + 600_000).toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    expect(codeRateLimitMessage(600, now)).toContain(`(around ${expected})`);
   });
 });

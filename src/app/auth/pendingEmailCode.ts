@@ -79,12 +79,22 @@ export function clearPendingEmailCode(): void {
  * What to say when the server answers 429, from its Retry-After seconds.
  * Names the wait, and points at the code the person may already hold.
  */
-export function codeRateLimitMessage(retryAfterSeconds: number | null): string {
+export function codeRateLimitMessage(
+  retryAfterSeconds: number | null,
+  now: number = Date.now()
+): string {
   const wait =
     retryAfterSeconds === null || !Number.isFinite(retryAfterSeconds) || retryAfterSeconds <= 0
       ? 'a few minutes'
       : retryAfterSeconds <= 90
         ? 'a minute'
         : `about ${Math.ceil(retryAfterSeconds / 60)} minutes`;
-  return `Too many codes asked for. You can ask for another in ${wait}. If a code already reached you, enter the newest one.`;
+  // The clock time too, so the person can leave for their mail app and know
+  // when to come back.
+  const known = retryAfterSeconds !== null && Number.isFinite(retryAfterSeconds);
+  const at =
+    known && retryAfterSeconds > 0
+      ? ` (around ${new Date(now + retryAfterSeconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`
+      : '';
+  return `Too many codes asked for. You can ask for another in ${wait}${at}. If a code already reached you, enter the newest one.`;
 }
