@@ -66,8 +66,11 @@ describe('the sidebar after the fold', () => {
   // tile inside Create, the owner could not find it again after using it.
   // Still nine with To-do at the top (2026-11-19, the owner could not find
   // his list): the map, What you can do, moved to More to make room.
+  // Eleven since Bots and Settings were added on the owner's ask (2026-12-02):
+  // the bots list was collapsed under More, and Settings was only in the
+  // avatar menu. Bots moved up from More, so no destination is listed twice.
   it('keeps the primary section short enough to read at a glance', () => {
-    expect(hrefs.length).toBeLessThanOrEqual(9);
+    expect(hrefs.length).toBeLessThanOrEqual(11);
   });
 
   it('no longer lists entity types one by one', () => {
