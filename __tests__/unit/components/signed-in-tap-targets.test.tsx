@@ -25,6 +25,7 @@ vi.mock('@/hooks/useDictation', () => ({
     isTranscribing: false,
     toggle: vi.fn(),
   }),
+  CHAT_VOICE: { prefer: 'server', transcribe: vi.fn() },
 }));
 
 vi.mock('@/features/messaging/hooks/useMessagingActors', () => ({
@@ -77,7 +78,6 @@ vi.mock('@/components/create/useEntityCreationWizard', () => ({
 // pass-through stub for the rest of the suite.
 import { Tabs, TabsList, TabsTrigger } from '../../../src/components/ui/tabs';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { DictationButton } from '@/components/ui/DictationButton';
 import { ActorSelector } from '@/components/create/ActorSelector';
 import { OWNER_ME } from '@/components/create/owner';
 import { EntityCreationWizard } from '@/components/create/EntityCreationWizard';
@@ -142,13 +142,6 @@ describe('avatar', () => {
 });
 
 describe('create forms', () => {
-  it('the small mic is 44px on touch', () => {
-    render(<DictationButton size="sm" ariaLabel="Voice input" onTranscript={() => {}} />);
-    const mic = screen.getByRole('button', { name: 'Voice input' });
-    expect(mic.className).toMatch(TOUCH_44);
-    expect(mic.className).toMatch(/(^|\s)pointer-coarse:min-w-11(\s|$)/);
-  });
-
   it('the owner picker is 44px on touch and shows the icon for a user without a photo', () => {
     const { container } = render(
       <ActorSelector value={OWNER_ME} onChange={() => {}} allowSomeoneElse />

@@ -6,7 +6,7 @@
  */
 
 import { Fragment } from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { ChevronRight, Compass, Home, type LucideIcon } from 'lucide-react';
 import { ROUTES } from '@/config/routes';
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { EntityCoverPlaceholder } from '@/components/entity/EntityCoverPlaceholder';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import Image from 'next/image';
 import { ArrowRight, Calendar, MapPin, Globe, Tag } from 'lucide-react';
 import type { ScalableProfile } from '@/services/profile/types';

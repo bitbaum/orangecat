@@ -23,7 +23,7 @@ import { API_ROUTES } from '@/config/api-routes';
 import { CAT_CREDITS_MARKUP_LABEL } from '@/config/cat-plans';
 import { COMMERCE_CLOSED } from '@/config/commerce';
 import { ROUTES } from '@/config/routes';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { TopUpDialog, type TopUpInvoiceView } from './TopUpDialog';
 import { FormattedDate } from '@/components/ui/FormattedDate';
 

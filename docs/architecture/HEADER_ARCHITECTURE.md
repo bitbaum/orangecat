@@ -710,7 +710,7 @@ const isAuth = useIsAuthRoute();
 - **Header Utilities**: `src/lib/ui/header-utils.ts`
 - **Navigation Config**: `src/config/navigation.ts`
 - **Engineering Principles**: `docs/development/ENGINEERING_PRINCIPLES.md`
-- **Best Practices**: `.claude/rules/`
+- **Agent rules**: `AGENTS.md`
 
 ---
 

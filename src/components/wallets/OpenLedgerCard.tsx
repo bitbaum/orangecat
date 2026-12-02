@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { ArrowRight, BookOpenCheck } from 'lucide-react';
 import { ROUTES } from '@/config/routes';
 

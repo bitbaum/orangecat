@@ -7,7 +7,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { toast } from 'sonner';
 import { CalendarDays, Circle, ListChecks } from 'lucide-react';
 import { DayStrip } from '@bitbaum/whenkit/react';

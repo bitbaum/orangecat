@@ -8,6 +8,13 @@ import { ENTITY_REGISTRY } from '@/config/entity-registry';
 export const API_ROUTES = {
   /** Browser-side crash reports (see lib/errors/report-client-error). */
   CLIENT_ERRORS: '/api/client-errors',
+  /** Public pictures on the public media bucket (src/lib/media). */
+  MEDIA: {
+    /** POST {bucket, path}: copy a just-uploaded public picture there. */
+    MIRROR: '/api/media/mirror',
+    /** GET with the image optimizer's query: redirect to R2, or to the optimizer. */
+    OBJECT: '/api/media/object',
+  },
   /** OrangeCat's MCP server — AI apps connect here (see services/mcp). */
   MCP: '/api/mcp',
   CAT: {
@@ -275,6 +282,8 @@ export const API_ROUTES = {
   },
   INTEGRATIONS: {
     LOKI_BUILD_INTENTS: '/api/integrations/loki/build-intents',
+    /** Loki hands over a message from the person's linked Telegram chat — signed. */
+    LOKI_TELEGRAM_INBOUND: '/api/integrations/loki/telegram-inbound',
     /** DELETE disconnects GitHub from Cat. */
     GITHUB: '/api/integrations/github',
     /** GET (full-page) starts the GitHub App authorisation. */

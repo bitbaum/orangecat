@@ -9,7 +9,7 @@
  * and saves the moment it changes; the profile editor links to it.
  */
 
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { ChevronRight } from 'lucide-react';
 import { ROUTES } from '@/config/routes';
 import { PROFILE_SECTIONS } from '../constants';

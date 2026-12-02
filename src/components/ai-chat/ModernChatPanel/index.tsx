@@ -28,7 +28,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import {
   ChatApp,
   type ChatAppHandle,
@@ -46,6 +46,7 @@ import { ENTITY_REGISTRY } from '@/config/entity-registry';
 import type { CatPageDescriptor } from '@/config/cat-page-context';
 import type { CatReference } from '@/config/cat-prompts';
 import { CHAT_VOICE } from '@/hooks/useDictation';
+import { useListenSpeaker } from '@/hooks/useListenSpeaker';
 import { cn } from '@/lib/utils';
 import { useSuggestions, usePendingActionsManager, useMemoryNotes } from './hooks';
 import { useCatTransport } from './hooks/useCatTransport';
@@ -205,6 +206,8 @@ export function ModernChatPanel({
   // (lib/chat/cat-send-event) — go through ChatApp's own send, so they take
   // exactly the path typing does (new chat, queue, Stop).
   const chatRef = useRef<ChatAppHandle>(null);
+  // Listen reads in the server voice, the browser's own as the fallback.
+  const listenSpeaker = useListenSpeaker();
   const setChatRef = useCallback(
     (h: ChatAppHandle | null) => {
       chatRef.current = h;
@@ -361,6 +364,7 @@ export function ModernChatPanel({
         thread={{
           renderLink: renderAnswerLink,
           share: { title: CAT_AGENT.name },
+          speaker: listenSpeaker,
           labels: { working: CAT_HUB_COPY.thinking },
           onFeedback: ({ conversationId: id, ...feedback }) => {
             if (id) {

@@ -4,6 +4,8 @@ import type { RefObject } from 'react';
 import { ImagePlus } from 'lucide-react';
 import Input from '@/components/ui/Input';
 import Textarea from '@/components/ui/Textarea';
+import { COMPONENT_STYLES } from '@/config/design-system';
+import { cn } from '@/lib/utils';
 import { ARTICLE_COPY, ARTICLE_LIMITS } from '@/config/articles';
 import MarkdownToolbar from '@/components/articles/MarkdownToolbar';
 import type { useMarkdownTextarea } from '@/components/articles/useMarkdownTextarea';
@@ -162,7 +164,14 @@ export default function ComposerEditor({
           onImage={() => setImagePicker(imagePicker === 'inline' ? null : 'inline')}
           onChart={onInsertChart}
         />
-        <Textarea
+        {/* The article body stays a plain markdown text area: the toolbar edits
+            it through bodyRef, and the article editor is @bitbaum/writingkit's
+            job (it brings its own microphone), not chatkit's DictationField. */}
+        <label htmlFor="article-body" className={COMPONENT_STYLES.field.label}>
+          Article body
+        </label>
+        <textarea
+          id="article-body"
           ref={bodyRef}
           value={body}
           onChange={e => setBody(e.target.value)}
@@ -170,9 +179,11 @@ export default function ComposerEditor({
           placeholder={ARTICLE_COPY.new.bodyPlaceholder}
           rows={6}
           maxLength={ARTICLE_LIMITS.body}
-          label="Article body"
           aria-label="Article body"
-          className="resize-none overflow-hidden rounded-t-none font-sans text-base leading-7"
+          className={cn(
+            COMPONENT_STYLES.field.control,
+            'flex min-h-20 resize-none overflow-hidden rounded-t-none px-3 py-2 font-sans text-base leading-7'
+          )}
         />
       </div>
       <details className="rounded-md border border-default px-3" open={!!excerpt}>

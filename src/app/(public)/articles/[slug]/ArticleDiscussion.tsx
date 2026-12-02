@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback } from 'react';
-import Link from 'next/link';
+import Link from '@/components/ui/Link';
 import { Loader2 } from 'lucide-react';
 import { PostCard } from '@/components/timeline/PostCard';
 import TimelineComposer from '@/components/timeline/TimelineComposer';

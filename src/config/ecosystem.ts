@@ -103,6 +103,8 @@ export const LOKI_ENDPOINTS = {
   browser: '/api/orangecat/browser',
   /** The person's keys held on Loki: list, switch on for bots, answer on one — signed, per actor. */
   model: '/api/orangecat/model',
+  /** The Cat's answer to a message that came from the person's Telegram — signed, per actor. */
+  telegramReply: '/api/orangecat/telegram-reply',
   /** Every studio project: identity, roadmap, changelog, links — public, cached 5 min. */
   fleetMap: '/api/fleet/map',
 } as const;
