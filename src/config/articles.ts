@@ -126,7 +126,12 @@ export function shortToken(length = 6): string {
  * paragraph, markdown stripped, clamped to the excerpt limit.
  */
 export function deriveExcerpt(body: string): string {
-  const firstBlock = body.split(/\n\s*\n/).find(b => b.trim().length > 0) ?? '';
+  // A fenced block (a chart, code) or a lone picture is not the opening line.
+  const prose = body.replace(/^(```|~~~)[^\n]*\n[\s\S]*?^\1[ \t]*$/gm, '');
+  const firstBlock =
+    prose
+      .split(/\n\s*\n/)
+      .find(b => b.trim().length > 0 && !/^\s*!\[[^\]]*\]\([^)]*\)\s*$/.test(b)) ?? '';
   const plain = firstBlock
     .replace(/[#>*_`~]/g, '')
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1') // links/images → text

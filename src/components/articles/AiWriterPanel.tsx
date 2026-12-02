@@ -27,14 +27,22 @@ export default function AiWriterPanel({
         placeholder="Describe your topic, angle or audience"
         rows={2}
       />
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-3 gap-2">
         <Button
           type="button"
           disabled={blocked}
           onClick={() => ai.writeDraft(prompt || title)}
           variant="secondary"
         >
-          Draft article
+          Write a draft
+        </Button>
+        <Button
+          type="button"
+          disabled={blocked}
+          onClick={() => ai.outline(prompt)}
+          variant="outline"
+        >
+          Outline it
         </Button>
         <Button
           type="button"
@@ -42,7 +50,7 @@ export default function AiWriterPanel({
           onClick={() => ai.suggestTopics(prompt.trim() || undefined)}
           variant="outline"
         >
-          Suggest topics
+          Find topics
         </Button>
       </div>
       {ai.topics.length > 0 && (

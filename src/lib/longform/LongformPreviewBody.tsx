@@ -5,7 +5,7 @@ import { ArticleBody } from '@bitbaum/bip-kit/react';
 import { MermaidBlock } from '@bitbaum/bip-kit/react/mermaid';
 import type { ContentBlock } from '@bitbaum/bip-kit';
 import { parseLongform } from './parse';
-import { toSegments } from './DeepBlock';
+import { LongformChart, toSegments } from './DeepBlock';
 
 /**
  * Client-side live preview for the composer: the SAME parse, the same
@@ -38,7 +38,12 @@ export default function LongformPreviewBody({ body }: { body: string }) {
   useEffect(() => {
     let live = true;
     const segments = toSegments(parseLongform(body).blocks);
-    void Promise.all(segments.map(segment => renderBlocks(segment.blocks))).then(nodes => {
+    // A chart is drawn by chartkit, not rendered through ArticleBody.
+    void Promise.all(
+      segments.map(segment =>
+        segment.kind === 'chart' ? Promise.resolve(null) : renderBlocks(segment.blocks)
+      )
+    ).then(nodes => {
       if (!live) {
         return;
       }
@@ -46,6 +51,8 @@ export default function LongformPreviewBody({ body }: { body: string }) {
         segments.map((segment, i) =>
           segment.kind === 'article' ? (
             <div key={i}>{nodes[i]}</div>
+          ) : segment.kind === 'chart' ? (
+            <LongformChart key={i} source={segment.source} showProblem />
           ) : (
             <div key={i} className="bp-article">
               <details className="bp-deep">

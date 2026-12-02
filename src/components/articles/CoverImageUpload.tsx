@@ -59,20 +59,21 @@ export default function CoverImageUpload({
       <div className="group relative overflow-hidden rounded-md border border-subtle">
         {/* eslint-disable-next-line @next/next/no-img-element -- value may be a user-pasted URL on any host (urlMode); next/image would throw for hosts outside images.remotePatterns */}
         <img src={value} alt="Cover preview" className="aspect-[2/1] w-full object-cover" />
-        <div className="absolute inset-0 flex items-center justify-center gap-2 bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
+        {/* Always visible on touch screens (no hover there); on hover or focus elsewhere. */}
+        <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-2 bg-black/40 p-2 transition-opacity sm:inset-0 sm:p-0 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
           <button
             type="button"
             disabled={disabled || uploading}
-            onClick={() => inputRef.current?.click()}
-            className="rounded-md bg-white/90 px-3 py-1.5 text-sm font-medium text-black hover:bg-white disabled:opacity-50"
+            onClick={() => (onSuggest ? onSuggest() : inputRef.current?.click())}
+            className="min-h-11 rounded-md bg-white/90 px-3 py-1.5 text-sm font-medium text-black hover:bg-white disabled:opacity-50"
           >
-            {uploading ? 'Uploading…' : 'Replace'}
+            {uploading ? 'Uploading…' : 'Change'}
           </button>
           <button
             type="button"
             disabled={disabled || uploading}
             onClick={() => onChange('')}
-            className="inline-flex items-center gap-1 rounded-md bg-white/90 px-3 py-1.5 text-sm font-medium text-black hover:bg-white disabled:opacity-50"
+            className="inline-flex min-h-11 items-center gap-1 rounded-md bg-white/90 px-3 py-1.5 text-sm font-medium text-black hover:bg-white disabled:opacity-50"
           >
             <X className="h-4 w-4" /> Remove
           </button>

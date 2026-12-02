@@ -55,10 +55,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     };
   }
 
-  // Author-supplied cover wins; otherwise the generated share card.
-  const ogImage = article.coverImage
-    ? article.coverImage
-    : `${SITE_URL}/api/og/article/${encodeURIComponent(article.slug)}`;
+  // Always the share card: it carries the title AND the cover (as its picture
+  // panel), sized 1200×630 for every unfurler. A raw cover was any size and
+  // said nothing about the piece.
+  const ogImage = `${SITE_URL}/api/og/article/${encodeURIComponent(article.slug)}`;
   const description = metaDescription(article.excerpt);
 
   return {

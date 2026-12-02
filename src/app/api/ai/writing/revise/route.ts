@@ -1,7 +1,8 @@
 /**
  * POST /api/ai/writing/revise — in-editor AI writing help: transform the
  * author's own article text (improve/continue/tighten/expand/grammar/tone),
- * seed an outline, suggest titles, or generate an excerpt. Thin wrapper over the
+ * seed an outline, suggest titles, generate an excerpt, both at once (headline),
+ * or plan a picture or chart (media). Thin wrapper over the
  * revise-engine; auth + write-tier rate limit. Never leaks engine internals.
  */
 
@@ -12,6 +13,7 @@ import { createRateLimitResponse, rateLimitWriteAsync } from '@/lib/rate-limit';
 import { apiBadRequest, apiError, apiInternalError, apiSuccess } from '@/lib/api/standardResponse';
 import { generateExcerpt, reviseText, suggestTitles } from '@/services/cat/writing-revise';
 import { apiInvalidInput, promptText } from '@/lib/api/ai-input';
+import { planArticleMedia } from '@/services/cat/writing-media';
 import { logger } from '@/utils/logger';
 
 const bodySchema = z.object({
@@ -21,10 +23,13 @@ const bodySchema = z.object({
     'tighten',
     'expand',
     'grammar',
+    'clarify',
     'tone',
     'outline',
     'title',
     'excerpt',
+    'headline',
+    'media',
   ]),
   text: z.string().trim().max(100_000).optional(),
   tone: z.enum(['casual', 'formal', 'punchy', 'warm']).optional(),
@@ -63,6 +68,26 @@ export const POST = withAuth(async (request: AuthenticatedRequest) => {
         return apiError(AI_UNAVAILABLE, 'AI_UNAVAILABLE', 503) as NextResponse;
       }
       return apiSuccess({ suggestions }) as NextResponse;
+    }
+
+    // Title options and a summary from one tap: the two lines a reader sees first.
+    if (action === 'headline') {
+      const [suggestions, excerpt] = await Promise.all([
+        suggestTitles(supabase, user.id, text ?? ''),
+        generateExcerpt(supabase, user.id, text ?? '', title),
+      ]);
+      if (!suggestions.length && !excerpt) {
+        return apiError(AI_UNAVAILABLE, 'AI_UNAVAILABLE', 503) as NextResponse;
+      }
+      return apiSuccess({ suggestions, excerpt: excerpt ?? '' }) as NextResponse;
+    }
+
+    if (action === 'media') {
+      const plan = await planArticleMedia(supabase, user.id, { title, body: text ?? '' });
+      if (!plan) {
+        return apiError(AI_UNAVAILABLE, 'AI_UNAVAILABLE', 503) as NextResponse;
+      }
+      return apiSuccess({ plan }) as NextResponse;
     }
 
     if (action === 'excerpt') {
