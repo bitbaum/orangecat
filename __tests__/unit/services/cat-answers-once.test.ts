@@ -151,6 +151,32 @@ describe('one message, at most one Cat answer', () => {
     ).resolves.toBe(true);
   });
 
+  it('a check that cannot run does not silence the Cat', async () => {
+    const thread = [...asked];
+    const db = admin(thread) as unknown as { from: (t: string) => unknown };
+    const broken = {
+      from: (table: string) => {
+        if (table === 'messages') {
+          const chain: Record<string, unknown> = {};
+          for (const k of ['select', 'eq', 'gt', 'order', 'limit']) chain[k] = () => chain;
+          chain.maybeSingle = () => Promise.reject(new Error('down'));
+          chain.then = (resolve: (v: unknown) => unknown) => resolve({ data: thread, error: null });
+          return chain;
+        }
+        return db.from(table);
+      },
+    };
+    await expect(
+      replyToConversationMention(broken as never, {
+        conversationId: 'c1',
+        requesterId: 'u1',
+        catId: 'cat-id',
+        messageId: 'q1',
+      })
+    ).resolves.toBe(true);
+    expect(written.write).toHaveBeenCalledTimes(1);
+  });
+
   it('nothing answered yet: the message is answered', async () => {
     await expect(
       alreadyAnswered(admin([...asked]), {

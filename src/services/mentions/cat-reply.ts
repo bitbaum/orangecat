@@ -183,7 +183,11 @@ export async function replyToConversationMention(
   // and nothing failed — the row is done.
   if (
     messageId &&
-    (await alreadyAnswered(admin, { conversationId, catId, sourceMessageId: messageId }))
+    // A check that cannot run must not silence the Cat: answering twice is
+    // better than not answering, so a failed lookup counts as "not yet".
+    (await alreadyAnswered(admin, { conversationId, catId, sourceMessageId: messageId }).catch(
+      () => false
+    ))
   ) {
     return true;
   }
