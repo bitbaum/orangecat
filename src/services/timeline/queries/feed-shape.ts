@@ -21,6 +21,7 @@ import type {
 } from '@/types/timeline';
 import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from './constants';
 import { buildDefaultFilters } from '@/services/timeline/formatters/filters';
+import { dedupeTimelineEvents } from '@/utils/timeline';
 
 /**
  * The requested slice: page number, clamped page size, and the row offset.
@@ -38,11 +39,14 @@ export function pageWindow(pagination?: Partial<TimelinePagination>): {
 
 /** A feed that has rows. `total` is the row count the query reported. */
 export function feedResponse(
-  events: TimelineDisplayEvent[],
+  rows: TimelineDisplayEvent[],
   window: { page: number; limit: number },
   total: number,
   filters?: Partial<TimelineFilters>
 ): TimelineFeedResponse {
+  // One place every feed passes through, so a post a person wrote once is
+  // shown once on /timeline, the dashboard and a profile alike.
+  const events = dedupeTimelineEvents(rows);
   return {
     events,
     pagination: {
