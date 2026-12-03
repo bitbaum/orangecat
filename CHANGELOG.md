@@ -9,6 +9,10 @@ reads, and [orangecat.ch/changelog](https://orangecat.ch/changelog) renders
 it from there. One `## YYYY-MM-DD` heading per day; bullets under it travel
 to the map, sub-bullets stay here for the human reader.
 
+## 2026-12-03
+
+- **A new home page.** The first screen is now the promise and two ways on, over a slowly turning drawing of the mark; it no longer opens with a form asking for a pay-link name. Below it, one thing per screen: ask the Cat a question and get a real answer without an account, see where a payment goes (from the person paying to your wallet, with the fee in figures), find your own problem and its answer, look at what people have listed, and start.
+
 ## 2026-12-02
 
 - **Your own page is one you can send.** You see "Share your page" instead of a Pay button aimed at yourself, and "Your pay link" instead of a card asking you to pay yourself. What you can offer is a short set of small tags with "+N more", listings are compact rows with their picture, the tabs fit on one line on a phone, and contact details hidden from visitors say "Only you see this".
