@@ -21,6 +21,7 @@ import { readLinkedCalendars } from './feeds';
 import { getGoogleConnection } from '@/services/google/connection';
 import { hasUtcOffset, instantToWallTime, isValidTimeZone, wallTimeToUtc } from '@/utils/timezone';
 import type { PlannerOutcome } from './tasks';
+import { recentTwin } from './calendar-twin';
 import { parseReminderDate } from './when';
 
 export const AGENDA_DAYS_DEFAULT = 7;
@@ -80,49 +81,6 @@ export function parseWhen(value: unknown, zone: string | null): string | null {
 
 const clean = (v: unknown, max: number): string | null =>
   typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null;
-
-const TWIN_WINDOW_MS = 10 * 60_000;
-const TWIN_SPAN_MS = 2 * 3_600_000;
-
-/**
- * An entry of theirs with this title, made in the last minutes, starting
- * within two hours of this one (a model that forgot the zone is an hour off).
- */
-async function recentTwin(
-  supabase: AnySupabaseClient,
-  userId: string,
-  title: string,
-  startsAt: string
-): Promise<{
-  id: string;
-  title: string;
-  starts_at: string;
-  ends_at: string | null;
-  all_day: boolean;
-  location: string | null;
-} | null> {
-  const { data } = await fromTable(supabase, DATABASE_TABLES.CALENDAR_ENTRIES)
-    .select('id, title, starts_at, ends_at, all_day, location')
-    .eq('user_id', userId)
-    .gte('created_at', new Date(Date.now() - TWIN_WINDOW_MS).toISOString())
-    .limit(20);
-  const rows = Array.isArray(data)
-    ? (data as Array<{
-        id: string;
-        title: string;
-        starts_at: string;
-        ends_at: string | null;
-        all_day: boolean;
-        location: string | null;
-      }>)
-    : [];
-  const same = (t: string) => t.trim().toLowerCase() === title.trim().toLowerCase();
-  return (
-    rows.find(
-      r => same(r.title) && Math.abs(Date.parse(r.starts_at) - Date.parse(startsAt)) <= TWIN_SPAN_MS
-    ) ?? null
-  );
-}
 
 /** Put something in the person's calendar. `madeBy`: 'me', 'cat', or a bot's id. */
 export async function addCalendarEntry(
