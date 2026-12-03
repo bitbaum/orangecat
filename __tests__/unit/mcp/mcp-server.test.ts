@@ -34,6 +34,14 @@ vi.mock('@/services/cat/platform-search', async () => {
 // The write tools run the v1 handlers in-process; those have their own tests.
 vi.mock('@/app/api/v1/projects/route', () => ({ POST: vi.fn() }));
 vi.mock('@/app/api/v1/timeline/publish/route', () => ({ POST: vi.fn() }));
+vi.mock('@/services/mcp/v1Bridge', async () => {
+  const actual =
+    await vi.importActual<typeof import('@/services/mcp/v1Bridge')>('@/services/mcp/v1Bridge');
+  return { ...actual, callV1: vi.fn() };
+});
+vi.mock('@/app/api/v1/events/route', () => ({ POST: vi.fn() }));
+vi.mock('@/app/api/v1/events/[id]/route', () => ({ PATCH: vi.fn() }));
+vi.mock('@/app/api/v1/media/route', () => ({ POST: vi.fn() }));
 
 import { POST, GET } from '@/app/api/mcp/route';
 import { OAUTH_ISSUER, OAUTH_RESOURCES } from '@/lib/oauth/config';
@@ -41,7 +49,11 @@ import { issueTokens, type OAuthClient } from '@/services/auth/oauthProvider';
 import { verifyIntegrationKey } from '@/services/auth/integrationKeys';
 import { searchPlatform } from '@/services/cat/platform-search';
 import { POST as createProjectV1 } from '@/app/api/v1/projects/route';
+import { POST as createEventV1 } from '@/app/api/v1/events/route';
+import { PATCH as updateEventV1 } from '@/app/api/v1/events/[id]/route';
+import { POST as uploadMediaV1 } from '@/app/api/v1/media/route';
 import { MCP_TOOLS } from '@/services/mcp/tools';
+import { callV1 } from '@/services/mcp/v1Bridge';
 import type { MockedFunction } from 'vitest';
 
 const CLIENT: OAuthClient = {
@@ -50,7 +62,7 @@ const CLIENT: OAuthClient = {
   client_secret_hash: null,
   name: 'Test app',
   redirect_uris: ['https://app.example/callback'],
-  allowed_scopes: ['project.read', 'project.write', 'timeline.write'],
+  allowed_scopes: ['project.read', 'project.write', 'event.write', 'timeline.write'],
   is_confidential: false,
   is_trusted: false,
   disabled_at: null,
@@ -145,6 +157,9 @@ describe('tools', () => {
       'orangecat_my_entities',
       'orangecat_create_project',
       'orangecat_post_update',
+      'orangecat_create_event',
+      'orangecat_update_event',
+      'orangecat_upload_image',
     ]);
   });
 
@@ -167,6 +182,54 @@ describe('tools', () => {
     expect(body.result.isError).toBe(true);
     expect(body.result.content[0].text).toContain('"project.write"');
     expect(createProjectV1).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['orangecat_create_event', { title: 'Winter Night', start_date: '2026-12-05T20:00' }],
+    [
+      'orangecat_update_event',
+      { event_id: '11111111-1111-4111-8111-111111111111', title: 'Renamed' },
+    ],
+    ['orangecat_upload_image', { content_base64: 'AAAA' }],
+  ])('%s without event.write is a tool error naming the scope', async (name, args) => {
+    const token = await tokenFor(OAUTH_RESOURCES.orangecat.uri, ['project.read']);
+    const res = await POST(rpc({ method: 'tools/call', params: { name, arguments: args } }, token));
+    const body = await res.json();
+    expect(body.result.isError).toBe(true);
+    expect(body.result.content[0].text).toContain('"event.write"');
+    expect(createEventV1).not.toHaveBeenCalled();
+    expect(updateEventV1).not.toHaveBeenCalled();
+    expect(uploadMediaV1).not.toHaveBeenCalled();
+  });
+
+  it('create_event runs the v1 create with venue-local times and Europe/Zurich by default', async () => {
+    (callV1 as MockedFunction<typeof callV1>).mockResolvedValue({
+      status: 201,
+      body: { success: true, data: { id: 'e1', title: 'Winter Night', status: 'draft' } },
+    });
+    const token = await tokenFor(OAUTH_RESOURCES.orangecat.uri, ['event.write']);
+    const res = await POST(
+      rpc(
+        {
+          method: 'tools/call',
+          params: {
+            name: 'orangecat_create_event',
+            arguments: { title: 'Winter Night', start_date: '2026-12-05T20:00' },
+          },
+        },
+        token
+      )
+    );
+    const body = await res.json();
+    expect(body.result.isError).toBeFalsy();
+    expect(body.result.structuredContent.url).toMatch(/\/events\/e1$/);
+    const call = (callV1 as MockedFunction<typeof callV1>).mock.calls[0];
+    expect(call[1]).toMatchObject({ path: '/api/v1/events', bearer: token });
+    expect(call[1].body).toMatchObject({
+      start_date: '2026-12-05T20:00',
+      timezone: 'Europe/Zurich',
+      status: 'draft',
+    });
   });
 
   it('runs a scope-free tool and returns absolute links', async () => {

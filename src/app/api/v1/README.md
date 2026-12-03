@@ -70,6 +70,35 @@ handlers currently require a session).
 | `/api/v1/assets`      | POST   | Create an asset              |
 | `/api/v1/wishlists`   | POST   | Create a wishlist            |
 
+### Events: change one, put a picture on it
+
+| Endpoint              | Method | Scope         | What it does                            |
+| --------------------- | ------ | ------------- | --------------------------------------- |
+| `/api/v1/events`      | POST   | `event.write` | Create an event                         |
+| `/api/v1/events/{id}` | PUT    | `event.write` | Replace an event (the whole event)      |
+| `/api/v1/events/{id}` | PATCH  | `event.write` | Change only the fields sent             |
+| `/api/v1/media`       | POST   | `event.write` | Upload a picture, get a public URL back |
+
+Auth is an integration key (`ock_…`) or an OAuth access token; the credential
+needs the `event.write` scope (granted per client at the consent screen, and
+chosen when minting a key; never part of a default grant). You can change an
+event you manage — its organizer today.
+Times are the clock at the venue, `"2026-12-05T20:00"`, with a `timezone` (an
+IANA zone; the MCP tool defaults to `Europe/Zurich`, the raw API to `UTC`).
+PUT and PATCH validate with the same schema and write with the same field
+mapping as the web app, so a field behaves the same everywhere. An event is a
+draft until `status` is `published`.
+
+`POST /api/v1/media` takes `multipart/form-data` with a `file` field, or JSON
+`{ "content_base64": "…", "content_type": "image/png" }`. JPEG, PNG, WebP or
+GIF, at most 5 MB (413 above that, 415 for any other type: the type is read
+from the bytes, not from the header). It uses the same public bucket as the web
+upload, so there is no new storage. Pass the returned `url` as `banner_url`,
+`thumbnail_url` or in `images`.
+
+The MCP server (`/api/mcp`) mirrors all of it: `orangecat_create_event`,
+`orangecat_update_event` and `orangecat_upload_image`, each needing `event.write`.
+
 ### Payments (the machine-payable loop)
 
 | Endpoint                       | Method | Auth                     | What it does                                              |
