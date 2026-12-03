@@ -34,7 +34,7 @@ export function useCalendarData(from: string, to: string): CalendarData {
     setLoading(true);
     try {
       const q = new URLSearchParams({ from, to, zone: browserTimeZone() });
-      const res = await fetch(`${API_ROUTES.CALENDAR.BASE}?${q.toString()}`);
+      const res = await fetch(`${API_ROUTES.CALENDAR.BASE}?${q.toString()}`, { cache: 'no-store' });
       const json = (await res.json()) as { data?: CalendarPage };
       if (!res.ok || !json.data) {
         throw new Error('calendar not loaded');
@@ -58,6 +58,22 @@ export function useCalendarData(from: string, to: string): CalendarData {
 
   useEffect(() => {
     void reload();
+  }, [reload]);
+
+  // An entry the Cat wrote in another tab or page is here when the person
+  // comes back to this one, not only after a reload.
+  useEffect(() => {
+    const again = () => {
+      if (document.visibilityState === 'visible') {
+        void reload();
+      }
+    };
+    document.addEventListener('visibilitychange', again);
+    window.addEventListener('focus', again);
+    return () => {
+      document.removeEventListener('visibilitychange', again);
+      window.removeEventListener('focus', again);
+    };
   }, [reload]);
 
   // All day first, then by the hour, whatever order they arrived in.
