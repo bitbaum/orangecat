@@ -4,7 +4,8 @@
  * Pure data, importable without the owner gate, so two things can read it:
  * register-client.ts (creates or refreshes a row, by hand, owner-gated) and
  * client-scopes-sql.ts (run by every deploy: brings the scope ceiling of every
- * EXISTING row in line with this file, creating nothing). Before the second
+ * EXISTING row in line with this file, and adds the redirect URIs its origins
+ * need, removing none). Before the second
  * reader existed, widening a client's scopes here changed nothing on the live
  * sign-in until someone remembered to re-run the registration on the box.
  *
@@ -84,7 +85,10 @@ export const CLIENT_SPECS: Record<string, ClientSpec> = {
   // wallet scope — never by letting the client ask for more at request time.
   heidi: {
     name: 'Heidi',
-    origins: ['https://heidi.orangecat.ch'],
+    // Two origins: Heidi moves to fragheidi.ch and the orangecat.ch address
+    // keeps working. On 2026-12-03 fragheidi.ch was live and not listed here,
+    // so nobody who opened Heidi there could sign in with OrangeCat.
+    origins: ['https://heidi.orangecat.ch', 'https://fragheidi.ch'],
     policy_uri: 'https://heidi.orangecat.ch/privacy', // no terms page yet
     scopes: 'openid profile email',
     is_confidential: true, // has a server (Auth.js v5) — keeps a secret
@@ -299,6 +303,46 @@ export function clientScopeUpdates(): string[] {
   return Object.keys(CLIENT_SPECS).map(clientId => {
     const scopes = `ARRAY[${clientScopes(clientId).map(sqlLiteral).join(', ')}]::text[]`;
     return `UPDATE public.oauth_clients SET allowed_scopes = ${scopes} WHERE client_id = ${sqlLiteral(clientId)} AND allowed_scopes IS DISTINCT FROM ${scopes};`;
+  });
+}
+
+/**
+ * One UPDATE per registered client that adds the redirect URIs its origins
+ * need and the row lacks, each a no-op when nothing is missing.
+ *
+ * WHY. Redirect URIs match exactly, and until 2026-12-03 an origin added to a
+ * spec reached an existing row only through a hand-written migration per app
+ * (substrata, evig, petvity, surf-your-life, loki) or register-client.ts run
+ * by hand on the box. Heidi went live on fragheidi.ch with neither, and every
+ * OrangeCat sign-in from there was refused. Now an origin listed here is
+ * accepted from the next deploy on, for every app.
+ *
+ * WHAT IT ADDS. For each origin in the spec: the shared callback path, and
+ * every path the row already accepts on another of the spec's origins. An app
+ * on @bitbaum/accountkit returns to /api/auth/oauth2/callback/orangecat, and
+ * its new host must return to the same place.
+ *
+ * WHAT IT NEVER DOES. It removes nothing and reorders nothing: a URI
+ * registered by hand (a preview, a local port) stays. Taking an origin away
+ * stays a deliberate act (register-client.ts), because dropping one that is
+ * still live locks people out.
+ */
+export function clientRedirectAdditions(): string[] {
+  return Object.entries(CLIENT_SPECS).map(([clientId, spec]) => {
+    const id = sqlLiteral(clientId);
+    const origins = `ARRAY[${spec.origins.map(sqlLiteral).join(', ')}]::text[]`;
+    return (
+      'UPDATE public.oauth_clients AS c SET redirect_uris = c.redirect_uris || w.missing FROM (' +
+      'SELECT array_agg(DISTINCT o.origin || p.path ORDER BY o.origin || p.path) AS missing ' +
+      `FROM unnest(${origins}) AS o(origin) CROSS JOIN (` +
+      `SELECT ${sqlLiteral(CALLBACK_PATH)} AS path UNION ` +
+      'SELECT substr(u.uri, length(k.origin) + 1) ' +
+      `FROM public.oauth_clients AS r, unnest(r.redirect_uris) AS u(uri), unnest(${origins}) AS k(origin) ` +
+      `WHERE r.client_id = ${id} AND starts_with(u.uri, k.origin || '/')` +
+      ') AS p ' +
+      `WHERE NOT EXISTS (SELECT 1 FROM public.oauth_clients AS e WHERE e.client_id = ${id} AND (o.origin || p.path) = ANY (e.redirect_uris))` +
+      `) AS w WHERE c.client_id = ${id} AND w.missing IS NOT NULL;`
+    );
   });
 }
 

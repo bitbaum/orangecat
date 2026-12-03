@@ -7,6 +7,7 @@ import {
   CALLBACK_PATH,
   CLIENT_SPECS,
   clientDocumentUpdates,
+  clientRedirectAdditions,
   clientRowInserts,
   clientScopes,
   clientScopeUpdates,
@@ -127,6 +128,39 @@ describe('the deploy-time privacy and terms refresh', () => {
       expect(s).toContain('tos_uri = NULL');
     } finally {
       delete CLIENT_SPECS.policyonly;
+    }
+  });
+});
+
+describe('the deploy-time redirect additions', () => {
+  it('covers every registered client, adds to the row and never replaces or removes', () => {
+    const sql = clientRedirectAdditions();
+    expect(sql).toHaveLength(ids.length);
+    for (const statement of sql) {
+      expect(statement).toMatch(
+        /^UPDATE public\.oauth_clients AS c SET redirect_uris = c\.redirect_uris \|\| w\.missing FROM \(/
+      );
+      expect(statement).toMatch(/AND w\.missing IS NOT NULL;$/);
+      expect(statement).toContain(`'${CALLBACK_PATH}'`);
+      expect(statement).not.toMatch(/insert|delete|array_remove|client_secret|allowed_scopes/i);
+    }
+  });
+
+  it('accepts Heidi on fragheidi.ch beside its orangecat.ch address', () => {
+    expect(CLIENT_SPECS.heidi.origins).toEqual([
+      'https://heidi.orangecat.ch',
+      'https://fragheidi.ch',
+    ]);
+    const heidi = clientRedirectAdditions().find(s => s.includes("c.client_id = 'heidi'"));
+    expect(heidi).toContain("ARRAY['https://heidi.orangecat.ch', 'https://fragheidi.ch']::text[]");
+  });
+
+  it('names only origins that are a bare https origin, so a prefix cannot match another host', () => {
+    for (const id of ids) {
+      for (const origin of CLIENT_SPECS[id].origins) {
+        expect(new URL(origin).origin).toBe(origin);
+        expect(origin.startsWith('https://')).toBe(true);
+      }
     }
   });
 });
