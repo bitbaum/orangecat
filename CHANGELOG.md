@@ -11,7 +11,7 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-03
 
-- **A new home page.** The first screen is now the promise and two ways on, over a slowly turning drawing of the mark; it no longer opens with a form asking for a pay-link name. Below it, one thing per screen: ask the Cat a question and get a real answer without an account, see where a payment goes (from the person paying to your wallet, with the fee in figures), find your own problem and its answer, look at what people have listed, and start.
+- **A new home page.** The first screen is now the promise and two ways on, over a slowly turning drawing of the mark; it no longer opens with a form asking for a pay-link name. Below it, one thing per screen: ask the Cat a question and get a real answer without an account, see where a payment goes (from the person paying to your wallet, with the fee in figures), find your own problem and its answer, look at what people have listed, and start. The last screen stands on the studio's chevron floor, the one bitbaum's own site is built on.
 
 ## 2026-12-02
 

@@ -318,6 +318,9 @@
        in both theme blocks because the band is: --text-inverted flips to
        near-black in dark and vanished on it (1.1:1). */
     --on-public: 0 0% 98%;
+    /* The chevron floor's light tile: bone, not white. The studio's floor
+       (bitbaum.orangecat.ch) is bone on ink in both themes, and so is this. */
+    --floor-bone: 41 32% 88%;
     /* Border tier */
     --border-default: 0 0% 82%;
     /* The account menu (@bitbaum/accountkit) draws its dividers in
@@ -433,6 +436,9 @@
     --surface-drawer: 0 0% 9%;
     --surface-public: 0 0% 4%;
     --on-public: 0 0% 98%;
+    /* The chevron floor's light tile: bone, not white. The studio's floor
+       (bitbaum.orangecat.ch) is bone on ink in both themes, and so is this. */
+    --floor-bone: 41 32% 88%;
     --border-default: 0 0% 20%;
     --border-interactive: 0 0% 60%;
     --accent-primary: var(--public-accent);
@@ -919,8 +925,46 @@
   }
 
   .oc-home-final {
-    @apply flex items-center border-t border-on-public/10 py-24 sm:py-32;
-    min-height: 82svh;
+    @apply relative isolate flex items-center overflow-hidden border-t border-on-public/10 pb-56 pt-24 sm:pb-72 sm:pt-32;
+    min-height: 92svh;
+  }
+  /* The floor the last screen stands on: the studio's chevron floor, the
+     same construction as bitbaum.orangecat.ch (four gradients a tile, laid
+     back in perspective), bone on ink in both themes, fading at its far and
+     near edges so it is a pool of lit floor and not a strip. */
+  .oc-home-floor {
+    --tile: 58px;
+    @apply pointer-events-none absolute bottom-0 -z-10;
+    left: -30%;
+    right: -30%;
+    height: 30svh;
+    transform-origin: 50% 100%;
+    transform: perspective(540px) rotateX(64deg);
+    background:
+      linear-gradient(135deg, hsl(var(--floor-bone)) 25%, transparent 25%) calc(var(--tile) / -2)
+        0 / var(--tile) var(--tile),
+      linear-gradient(225deg, hsl(var(--floor-bone)) 25%, transparent 25%) calc(var(--tile) / -2)
+        0 / var(--tile) var(--tile),
+      linear-gradient(315deg, hsl(var(--floor-bone)) 25%, transparent 25%) 0 0 / var(--tile)
+        var(--tile),
+      linear-gradient(45deg, hsl(var(--floor-bone)) 25%, transparent 25%) 0 0 / var(--tile)
+        var(--tile),
+      hsl(var(--surface-public));
+    mask-image:
+      linear-gradient(to top, transparent 0, black 22%, black 55%, transparent 100%),
+      linear-gradient(to right, transparent 0, black 16%, black 84%, transparent 100%);
+    mask-composite: intersect;
+    -webkit-mask-image:
+      linear-gradient(to top, transparent 0, black 22%, black 55%, transparent 100%),
+      linear-gradient(to right, transparent 0, black 16%, black 84%, transparent 100%);
+    -webkit-mask-composite: source-in;
+    opacity: 0.9;
+  }
+  @media (min-width: 640px) {
+    .oc-home-floor {
+      --tile: 96px;
+      height: 42svh;
+    }
   }
 
   /* Arrival. The first screen rises once on load; chapters rise as they

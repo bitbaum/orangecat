@@ -15,7 +15,9 @@ const { final } = HOME_COPY;
  * The same action as the hero and the header, under the same name
  * (CTA_LABELS.primaryAction), so a visitor who read the whole page ends where
  * one who read a single screen began. The quiet link beside it is the map of
- * everything a person can do, for the reader who is not ready yet.
+ * everything a person can do, for the reader who is not ready yet. The
+ * screen stands on the studio's chevron floor (globals.css, `.oc-home-floor`),
+ * the one bitbaum's own site is built on, so the family is seen to be one.
  */
 export default function FinalSection() {
   return (
@@ -23,6 +25,7 @@ export default function FinalSection() {
       aria-labelledby="final-heading"
       className="oc-home-final bg-surface-public text-on-public"
     >
+      <div className="oc-home-floor" aria-hidden="true" />
       <div className="oc-home-reveal mx-auto flex max-w-4xl flex-col items-center px-4 text-center sm:px-6">
         <BrandMarkIcon size={72} animated className="text-on-public" />
         <h2 id="final-heading" className="oc-home-display mt-8">
