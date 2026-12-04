@@ -8,6 +8,7 @@
 import type { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import {
+  IMAGE_SEARCH_BLOCKED_MESSAGE,
   IMAGE_SEARCH_DOWN_MESSAGE,
   IMAGE_SEARCH_QUERY_MAX,
   IMAGES_PER_QUERY,
@@ -72,7 +73,10 @@ export const POST = withAuth(async (request: AuthenticatedRequest) => {
       const reason = settled[0]?.status === 'rejected' ? settled[0].reason : undefined;
       if (reason instanceof ImageSearchUnavailableError) {
         logger.warn('images/suggest: photo search down', { status: reason.status }, 'ImagesAPI');
-        return apiServiceUnavailable(IMAGE_SEARCH_DOWN_MESSAGE) as NextResponse;
+        const refused = reason.status === 401 || reason.status === 403;
+        return apiServiceUnavailable(
+          refused ? IMAGE_SEARCH_BLOCKED_MESSAGE : IMAGE_SEARCH_DOWN_MESSAGE
+        ) as NextResponse;
       }
       throw reason;
     }

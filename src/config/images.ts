@@ -13,3 +13,11 @@ export const IMAGES_PER_QUERY = 8;
  */
 export const IMAGE_SEARCH_DOWN_MESSAGE =
   'The free photo service is not answering right now. Try again in a minute, or upload your own photo.';
+/**
+ * Shown when the free-photo service ANSWERED but refused this server (401/403:
+ * Openverse puts a bot challenge in front of anonymous traffic from data-centre
+ * addresses). Retrying will not help, so it does not say "try again" — it names
+ * the way on that works. No paid photo provider stands in for it.
+ */
+export const IMAGE_SEARCH_BLOCKED_MESSAGE =
+  'Free photo search is not available from this server right now, so retrying will not help. Upload your own photo, or generate one with your own AI key (Settings → AI).';
