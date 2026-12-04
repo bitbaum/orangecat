@@ -19,15 +19,24 @@ import { SITE_URL } from '@/config/brand';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { ENTITY_TYPES, getEntityMetadata, type EntityType } from '@/config/entity-registry';
 import { EXTERNAL_PUBLISHABLE_EVENT_TYPES, externalPublishSchema } from '@/config/external-publish';
-import { PUBLIC_API_INTEGRATION_ENDPOINTS, publicApiEndpoint } from '@/config/public-api';
+import {
+  PUBLIC_API_BASE,
+  PUBLIC_API_INTEGRATION_ENDPOINTS,
+  publicApiEndpoint,
+} from '@/config/public-api';
 import { ROUTES } from '@/config/routes';
 import { OAUTH_SCOPES } from '@/lib/oauth/config';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { projectSchema } from '@/lib/validation/projects';
+import { webUrl } from '@/lib/validation/base';
+import { EVENT_TYPES, EVENT_STATUSES } from '@/config/events';
 import { ownedProjectsFilter } from '@/domain/projects/service';
 import { searchPlatform, SEARCH_TYPES } from '@/services/cat/platform-search';
 import { POST as createProjectV1 } from '@/app/api/v1/projects/route';
+import { POST as createEventV1 } from '@/app/api/v1/events/route';
+import { PATCH as updateEventV1 } from '@/app/api/v1/events/[id]/route';
+import { POST as uploadMediaV1 } from '@/app/api/v1/media/route';
 import { POST as publishTimelineV1 } from '@/app/api/v1/timeline/publish/route';
 import type { McpCaller } from './auth';
 import { callV1, describeV1Failure, type V1Handler } from './v1Bridge';
@@ -117,6 +126,156 @@ const projectInput = projectSchema.pick({
 
 const timelinePath =
   PUBLIC_API_INTEGRATION_ENDPOINTS.find(e => e.name === 'timeline.publish')?.endpoint ?? '';
+
+// ── Events: create, change, picture ──────────────────────────────────────────
+
+const url = webUrl({ max: 2000 });
+/** The fields an event takes, as a model sees them. The v1 handlers validate for real. */
+const eventFields = {
+  title: z.string().min(3).max(100).describe('The event name, 3–100 characters.'),
+  description: z.string().max(2000).describe('What it is, for the public page.'),
+  event_type: z.enum(EVENT_TYPES.map(t => t.value) as [string, ...string[]]),
+  start_date: z
+    .string()
+    .describe(
+      'When it starts, as the clock at the venue shows it: "2026-12-05T20:00". Leave off any UTC offset; the timezone field says which clock.'
+    ),
+  end_date: z.string().describe('When it ends, same format as start_date.'),
+  timezone: z
+    .string()
+    .max(50)
+    .default('Europe/Zurich')
+    .describe('IANA zone of the VENUE clock, e.g. Europe/Zurich (the default).'),
+  venue_name: z.string().max(200),
+  venue_address: z.string().max(500),
+  venue_city: z.string().max(100),
+  venue_country: z.string().max(100),
+  is_online: z.boolean(),
+  online_url: url,
+  is_free: z.boolean().describe('True for free entry. A paid event also needs ticket_price.'),
+  ticket_price: z.number().positive().describe('Ticket price in `currency`.'),
+  currency: z.string().length(3).describe('ISO code, e.g. CHF.'),
+  max_attendees: z.number().int().positive(),
+  music_genres: z.array(z.string().max(40)).max(8),
+  vibe: z.string().max(200),
+  banner_url: url.describe('Cover picture: a URL from orangecat_upload_image, or any https URL.'),
+  thumbnail_url: url,
+  images: z.array(url).max(12).describe('Gallery pictures.'),
+  status: z
+    .enum(EVENT_STATUSES)
+    .describe('draft (default, nobody sees it) or published. Say which one you used.'),
+};
+
+const eventResult = (event: Record<string, unknown>) => ({
+  id: event.id,
+  title: event.title,
+  status: event.status,
+  start_date: event.start_date,
+  timezone: event.timezone,
+  url: absoluteUrl(ROUTES.EVENTS.VIEW(String(event.id))),
+});
+
+const createEventTool: McpTool = {
+  name: 'orangecat_create_event',
+  title: 'Create an OrangeCat event',
+  description:
+    'Creates an event owned by the signed-in person. Times are the clock at the venue ("2026-12-05T20:00") with a timezone (default Europe/Zurich). It is a DRAFT unless status "published" is given, so nothing is public until then; say so when you report back. A paid event needs ticket_price and is_free false. Upload a picture first with orangecat_upload_image and pass its URL as banner_url. Confirm the details with the person before calling.',
+  scope: 'event.write',
+  inputSchema: {
+    ...Object.fromEntries(Object.entries(eventFields).map(([k, v]) => [k, v.optional()])),
+    title: eventFields.title,
+    start_date: eventFields.start_date,
+    timezone: eventFields.timezone,
+    is_free: eventFields.is_free.default(true),
+    event_type: eventFields.event_type.default('meetup'),
+    status: eventFields.status.default('draft'),
+  },
+  readOnly: false,
+  async run(args, { caller, request }) {
+    const result = await callV1(createEventV1 as V1Handler, {
+      origin: request,
+      path: publicApiEndpoint('event'),
+      bearer: caller.bearer,
+      body: { timezone: 'Europe/Zurich', ...args },
+    });
+    if (result.status !== 201) {
+      return toolError(`The event was not created. ${describeV1Failure(result)}`);
+    }
+    const event = (result.body?.data ?? {}) as Record<string, unknown>;
+    return ok(
+      `Created event "${String(event.title)}" (${String(event.status)}).`,
+      eventResult(event)
+    );
+  },
+};
+
+const updateEventTool: McpTool = {
+  name: 'orangecat_update_event',
+  title: 'Change an OrangeCat event',
+  description:
+    'Changes fields of an event the signed-in person manages; send only what changes. Times are venue-local as in orangecat_create_event. Use it to fix a time, set the banner, publish (status "published") or add pictures. Needs the event id, which orangecat_create_event returned.',
+  scope: 'event.write',
+  inputSchema: {
+    event_id: z.string().uuid().describe('The id of the event to change.'),
+    ...Object.fromEntries(
+      Object.entries(eventFields).map(([k, v]) => [
+        k,
+        k === 'timezone' ? z.string().max(50).optional() : v.optional(),
+      ])
+    ),
+  },
+  readOnly: false,
+  async run(args, { caller, request }) {
+    const { event_id: eventId, ...changes } = args;
+    const result = await callV1(updateEventV1 as unknown as V1Handler, {
+      origin: request,
+      path: `${publicApiEndpoint('event')}/${String(eventId)}`,
+      bearer: caller.bearer,
+      body: changes,
+      method: 'PATCH',
+      ctx: { params: Promise.resolve({ id: String(eventId) }) },
+    });
+    if (result.status !== 200) {
+      return toolError(`The event was not changed. ${describeV1Failure(result)}`);
+    }
+    const event = (result.body?.data ?? {}) as Record<string, unknown>;
+    return ok(`Updated event "${String(event.title)}".`, eventResult(event));
+  },
+};
+
+const uploadImageTool: McpTool = {
+  name: 'orangecat_upload_image',
+  title: 'Upload a picture for an event',
+  description:
+    'Uploads one picture (JPEG, PNG, WebP or GIF, up to 5 MB) and returns a public URL to use as an event banner_url, thumbnail_url or in images. Send the file as base64 in content_base64. The type is read from the bytes. Free: it uses the same storage as the web upload.',
+  scope: 'event.write',
+  inputSchema: {
+    content_base64: z.string().min(1).describe('The picture file, base64-encoded.'),
+    content_type: z
+      .string()
+      .max(100)
+      .optional()
+      .describe('e.g. image/png; checked against the bytes.'),
+  },
+  readOnly: false,
+  async run(args, { caller, request }) {
+    const result = await callV1(uploadMediaV1 as V1Handler, {
+      origin: request,
+      path: `${PUBLIC_API_BASE}/media`,
+      bearer: caller.bearer,
+      body: args,
+    });
+    if (result.status !== 201) {
+      return toolError(`The picture was not uploaded. ${describeV1Failure(result)}`);
+    }
+    const data = (result.body?.data ?? {}) as Record<string, unknown>;
+    return ok('Uploaded the picture.', {
+      url: data.url,
+      content_type: data.content_type,
+      bytes: data.bytes,
+    });
+  },
+};
 
 export const MCP_TOOLS: readonly McpTool[] = [
   {
@@ -291,4 +450,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
       });
     },
   },
+  createEventTool,
+  updateEventTool,
+  uploadImageTool,
 ];

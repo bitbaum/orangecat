@@ -13,6 +13,7 @@
  */
 
 import { z } from 'zod';
+import { webUrl } from '@/lib/validation/base';
 import { named, openApiRegistry } from './registry';
 import { apiSuccessSchema, apiErrorSchema } from './responses';
 import {
@@ -627,6 +628,134 @@ export function registerV1Routes(): void {
         description: 'Validation error — body did not match the schema.',
         content: { 'application/json': { schema: apiErrorSchema } },
       },
+      429: COMMON_ERROR_RESPONSES[429],
+      500: COMMON_ERROR_RESPONSES[500],
+    },
+  });
+
+  registerEventWriteRoutes();
+}
+
+/** Events: change one, and put a picture on it. */
+function registerEventWriteRoutes() {
+  const eventIdParam = z.object({
+    id: z.string().guid().openapi({ description: 'The event to change.' }),
+  });
+  const eventWriteErrors = {
+    401: COMMON_ERROR_RESPONSES[401],
+    403: {
+      description:
+        'The credential lacks the `event.write` scope, or the caller does not manage this event.',
+      content: { 'application/json': { schema: apiErrorSchema } },
+    },
+    404: COMMON_ERROR_RESPONSES[404],
+    422: {
+      description: 'Validation error — the event did not match the schema.',
+      content: { 'application/json': { schema: apiErrorSchema } },
+    },
+    429: COMMON_ERROR_RESPONSES[429],
+    500: COMMON_ERROR_RESPONSES[500],
+  };
+  const eventBodySchema = ENTITY_SCHEMAS.event;
+  const eventUpdated = buildEntityResponseSchema(eventBodySchema, 'EventUpdated');
+
+  openApiRegistry.registerPath({
+    method: 'put',
+    path: `${PUBLIC_API_BASE}/events/{id}`,
+    summary: 'Replace an event',
+    description:
+      'Writes a whole event with the same validation and field mapping as the web app. Requires the `event.write` scope and the right to manage this event (its organizer). Times are venue-local with a `timezone`. Use PATCH to send only what changes.',
+    tags: ['Events'],
+    security: [{ IntegrationKey: [] }],
+    request: {
+      params: eventIdParam,
+      body: { required: true, content: { 'application/json': { schema: eventBodySchema } } },
+    },
+    responses: {
+      200: {
+        description: 'The event as saved.',
+        content: { 'application/json': { schema: eventUpdated } },
+      },
+      ...eventWriteErrors,
+    },
+  });
+
+  openApiRegistry.registerPath({
+    method: 'patch',
+    path: `${PUBLIC_API_BASE}/events/{id}`,
+    summary: 'Change some fields of an event',
+    description:
+      'Lays the fields sent over the event as it stands and validates the result with the same schema as PUT. Requires `event.write` and the right to manage this event.',
+    tags: ['Events'],
+    security: [{ IntegrationKey: [] }],
+    request: {
+      params: eventIdParam,
+      body: {
+        required: true,
+        content: { 'application/json': { schema: z.record(z.string(), z.unknown()) } },
+      },
+    },
+    responses: {
+      200: {
+        description: 'The event as saved.',
+        content: { 'application/json': { schema: eventUpdated } },
+      },
+      ...eventWriteErrors,
+    },
+  });
+
+  const mediaResponse = z
+    .object({
+      url: webUrl().openapi({
+        description: 'Public address — use it as banner_url, thumbnail_url or in images.',
+      }),
+      content_type: z.enum(['image/jpeg', 'image/png', 'image/webp', 'image/gif']),
+      bytes: z.number().int(),
+    })
+    .openapi('MediaUploaded');
+
+  openApiRegistry.registerPath({
+    method: 'post',
+    path: `${PUBLIC_API_BASE}/media`,
+    summary: 'Upload a picture',
+    description:
+      'Stores one JPEG, PNG, WebP or GIF (at most 5 MB; the type is read from the bytes) in the public bucket the web upload uses, and returns its URL. Send multipart/form-data with a `file` field, or JSON `{ content_base64, content_type }`. Requires `event.write`.',
+    tags: ['Media'],
+    security: [{ IntegrationKey: [] }],
+    request: {
+      body: {
+        required: true,
+        content: {
+          'multipart/form-data': {
+            schema: z.object({ file: z.string().openapi({ type: 'string', format: 'binary' }) }),
+          },
+          'application/json': {
+            schema: z.object({
+              content_base64: z.string(),
+              content_type: z.string().optional(),
+            }),
+          },
+        },
+      },
+    },
+    responses: {
+      201: {
+        description: 'Stored.',
+        content: {
+          'application/json': { schema: apiSuccessSchema(mediaResponse, 'MediaUploadedSuccess') },
+        },
+      },
+      401: COMMON_ERROR_RESPONSES[401],
+      403: eventWriteErrors[403],
+      413: {
+        description: 'The picture is over 5 MB.',
+        content: { 'application/json': { schema: apiErrorSchema } },
+      },
+      415: {
+        description: 'Not a JPEG, PNG, WebP or GIF.',
+        content: { 'application/json': { schema: apiErrorSchema } },
+      },
+      422: eventWriteErrors[422],
       429: COMMON_ERROR_RESPONSES[429],
       500: COMMON_ERROR_RESPONSES[500],
     },

@@ -26,7 +26,16 @@ export interface V1Result {
 
 export async function callV1(
   handler: V1Handler,
-  opts: { origin: Request; path: string; bearer: string; body: unknown }
+  opts: {
+    origin: Request;
+    path: string;
+    bearer: string;
+    body: unknown;
+    /** POST unless the v1 route is an update. */
+    method?: 'POST' | 'PUT' | 'PATCH';
+    /** The route's context, for a handler that reads `params` (an `[id]` route). */
+    ctx?: Record<string, unknown>;
+  }
 ): Promise<V1Result> {
   // Start from the original headers so the client-IP hop Caddy wrote still
   // reaches the audit log and IP limiter; then state what this call is.
@@ -39,11 +48,11 @@ export async function callV1(
   headers.delete('mcp-session-id');
 
   const req = new NextRequest(new URL(opts.path, opts.origin.url), {
-    method: 'POST',
+    method: opts.method ?? 'POST',
     headers,
     body: JSON.stringify(opts.body),
   });
-  const res = await handler(req, {});
+  const res = await handler(req, opts.ctx ?? {});
   let body: Record<string, unknown> | null = null;
   try {
     body = (await res.json()) as Record<string, unknown>;
