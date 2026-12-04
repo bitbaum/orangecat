@@ -13,7 +13,11 @@
  */
 
 import type { ISODate } from '@bitbaum/whenkit';
+import { parseCalendarAsk, type CalendarAsk } from './calendar-ask';
 import { parseQuickAdd, titleWithLinks, type QuickAdd } from './quick-add';
+
+/** What a message asks to have written: the casual reading, or the full one with an end and a zone. */
+export type CalendarEntryAsk = QuickAdd & Partial<Pick<CalendarAsk, 'endTime' | 'zone'>>;
 
 /** Where the sentence says to put it. Taken out of the line before it is read. */
 const INTO_CALENDAR =
@@ -31,10 +35,10 @@ const GERMAN_TAIL = /\s+ein\s*[.!]?\s*$/i;
  * ask for one: it must name the calendar, and say at least the day or the
  * time. `today` is the person's own day.
  */
-export function calendarWriteIntent(message: string, today: ISODate): QuickAdd | null {
+export function calendarWriteIntent(message: string, today: ISODate): CalendarEntryAsk | null {
   const text = message
     .trim()
-    .slice(0, 300)
+    .slice(0, 600)
     .replace(/[.!?]+$/, '');
   if (!INTO_CALENDAR.test(text)) {
     return null;
@@ -46,6 +50,14 @@ export function calendarWriteIntent(message: string, today: ISODate): QuickAdd |
   if (!ASKING.test(named) && !/^\s*(?:calendar|kalender)\s*:/i.test(text)) {
     return null;
   }
+  // A request that quotes its title and names the whole when is read whole.
+  const full = parseCalendarAsk(named.replace(ASKING, ''));
+  if (full === 'conflict') {
+    return null;
+  }
+  if (full) {
+    return full;
+  }
   const line = named.replace(ASKING, '').replace(GERMAN_TAIL, '').trim();
   const read = parseQuickAdd(line, today);
   if (!read.title || (!read.day && !read.time)) {
@@ -56,11 +68,16 @@ export function calendarWriteIntent(message: string, today: ISODate): QuickAdd |
 }
 
 /** The entry as the calendar's write takes it: a day alone is all day. Pure. */
-export function entryParams(entry: QuickAdd): Record<string, unknown> {
+export function entryParams(entry: CalendarEntryAsk): Record<string, unknown> {
   return {
     title: titleWithLinks(entry),
     start: entry.time ? `${entry.day}T${entry.time}` : entry.day,
-    ...(entry.time ? { minutes: entry.minutes ?? 60 } : {}),
+    ...(entry.time && entry.endTime
+      ? { end: `${entry.day}T${entry.endTime}` }
+      : entry.time
+        ? { minutes: entry.minutes ?? 60 }
+        : {}),
+    ...(entry.zone ? { zone: entry.zone } : {}),
     ...(entry.place ? { location: entry.place } : {}),
   };
 }
