@@ -32,6 +32,7 @@ export default function ClaimPageClient({ preview }: ClaimPageClientProps) {
   const person = draft.profile;
   // The credential, not the row id — this is what the public routes address.
   const claimToken = preview.token;
+  const handle = preview.suggestedUsername || preview.actorSlug;
 
   const handleClaim = async () => {
     setIsClaiming(true);
@@ -89,7 +90,9 @@ export default function ClaimPageClient({ preview }: ClaimPageClientProps) {
 
   return (
     <div className="min-h-[calc(100svh-4rem)] bg-surface-page">
-      <div className="mx-auto max-w-xl px-4 py-8 sm:py-16">
+      {/* pb-28: the feedback tab sits at the bottom edge; at 390px it covered
+          the card's last line (QA, 2026-12-04). */}
+      <div className="mx-auto max-w-xl px-4 pb-28 pt-8 sm:pb-16 sm:pt-16">
         <p className="text-center text-xs font-medium uppercase tracking-caps text-fg-tertiary">
           A profile is waiting for you on {APP_NAME}
         </p>
@@ -122,9 +125,13 @@ export default function ClaimPageClient({ preview }: ClaimPageClientProps) {
                   </div>
                 )}
               </div>
-              <h1 className="min-w-0 break-words font-heading text-2xl font-semibold tracking-display text-fg-primary">
-                {person.name}
-              </h1>
+              <div className="min-w-0">
+                <h1 className="mb-0 break-words font-heading text-2xl font-semibold tracking-display text-fg-primary">
+                  {person.name}
+                </h1>
+                {/* The address that becomes theirs: the handle they keep. */}
+                {handle && <p className="mb-0 mt-0.5 text-sm text-fg-secondary">@{handle}</p>}
+              </div>
             </div>
             {person.bio && (
               <p className="mt-4 break-words text-sm leading-6 text-fg-secondary">{person.bio}</p>
@@ -163,12 +170,11 @@ export default function ClaimPageClient({ preview }: ClaimPageClientProps) {
                 <Button variant="accent" size="lg" className="w-full" href={registerHref}>
                   Create an account &amp; claim it
                 </Button>
-                <p className="text-center text-xs text-fg-tertiary">
-                  Already have an account?{' '}
-                  <a href={loginHref} className="font-medium text-fg-primary underline">
-                    Log in to claim it
-                  </a>
-                </p>
+                {/* A real button, not a 12px link: it is the way in for anyone
+                    who already has an account. */}
+                <Button variant="outline" size="lg" className="w-full" href={loginHref}>
+                  I have an account: log in to claim it
+                </Button>
               </div>
             )}
 
