@@ -49,7 +49,7 @@ const DELEGATED_REEXPORT = /export\s*\{[^}]*\}\s*from\s*['"]@\/app\/api\//;
  * for that resource, or an integration key).
  */
 const AUTH_TOKENS =
-  /withAuth|withOptionalAuth|createEntityCrudHandlers|createEntityPostHandler|entityPostHandler|createTaskActionRoute|resolveRequestAuth|authenticateMcpRequest|verifyCronSecret|getAuthenticatedUserId|auth\.getUser|REINDEX_SECRET/;
+  /withAuth|withOptionalAuth|createEntityCrudHandlers|createEntityPostHandler|entityPostHandler|createTaskActionRoute|resolveRequestAuth|authorizeV1Write|authenticateMcpRequest|verifyCronSecret|getAuthenticatedUserId|auth\.getUser|REINDEX_SECRET/;
 
 /** Intentionally-public mutating routes. Every entry needs a reason. */
 const AUTH_ALLOWLIST: Record<string, string> = {
@@ -112,7 +112,8 @@ const AUTH_ALLOWLIST: Record<string, string> = {
  * and the factories, which rate-limit internally.
  */
 const RATE_LIMIT_TOKENS =
-  /rateLimit|createEntityCrudHandlers|createEntityPostHandler|createTaskActionRoute/i;
+  // authorizeV1Write (src/lib/api/v1WriteAuth.ts) is auth + scope + write quota in one step.
+  /rateLimit|authorizeV1Write|createEntityCrudHandlers|createEntityPostHandler|createTaskActionRoute/i;
 
 /** Mutating routes intentionally left without a write quota. Reasons required. */
 const RATE_LIMIT_ALLOWLIST: Record<string, string> = {

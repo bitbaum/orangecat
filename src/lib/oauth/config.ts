@@ -107,6 +107,11 @@ export const OAUTH_SCOPES: readonly OAuthScope[] = [
     description: 'Create and update projects on your behalf',
   },
   {
+    name: 'event.write',
+    sensitive: true,
+    description: 'Create and change events, and upload their pictures, on your behalf',
+  },
+  {
     name: 'timeline.write',
     sensitive: true,
     description: 'Post updates to your wall on your behalf',
@@ -192,7 +197,7 @@ export const OAUTH_RESOURCES = {
     name: 'OrangeCat',
     // What the OrangeCat MCP tools gate on (src/services/mcp/tools.ts) —
     // mcp-server.test.ts fails if a tool names a scope missing here.
-    scopes: ['project.read', 'project.write', 'timeline.write'],
+    scopes: ['project.read', 'project.write', 'event.write', 'timeline.write'],
   },
   loki: {
     uri: process.env.LOKI_MCP_RESOURCE ?? 'https://loki.orangecat.ch/api/mcp',
