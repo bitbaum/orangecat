@@ -10,6 +10,8 @@
 import { API_ROUTES } from '@/config/api-routes';
 import type { PublicUrlClient } from './public-url';
 
+const MIRROR_TIMEOUT_MS = 15_000;
+
 export async function publicUrlAfterUpload(
   client: PublicUrlClient,
   bucket: string,
@@ -28,6 +30,9 @@ export async function publicUrlAfterUpload(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ bucket, path }),
+      // The picture is already uploaded and its Supabase address works: do not
+      // leave the person on a spinner for a copy that is only a nicety.
+      signal: AbortSignal.timeout(MIRROR_TIMEOUT_MS),
     });
     if (!res.ok) {
       return supabaseUrl;
