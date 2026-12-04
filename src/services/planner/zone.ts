@@ -6,6 +6,9 @@ import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { getBotSettings } from '@/services/companions/rules';
 import { isValidTimeZone } from '@/utils/timezone';
 
+/** Where a person is when they set no zone and the browser sent none: the product is Swiss. */
+export const FALLBACK_ZONE = 'Europe/Zurich';
+
 export async function plannerZone(
   supabase: AnySupabaseClient,
   userId: string,
