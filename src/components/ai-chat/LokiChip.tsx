@@ -34,9 +34,25 @@ export const LOKI_EXAMPLES: { label: string; prompt: string }[] = [
 
 type LokiStatus = Pick<CatConnectionStatus, 'state' | 'detail' | 'connect'> | null;
 
-export function LokiChip() {
+interface LokiChipProps {
+  /** Open from outside (the header's overflow menu): the pill itself is not drawn. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}
+
+export function LokiChip({ open: openProp, onOpenChange }: LokiChipProps = {}) {
   const [status, setStatus] = useState<LokiStatus>(null);
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const controlled = openProp !== undefined;
+  const open = controlled ? openProp : ownOpen;
+  const setOpen = (next: boolean | ((v: boolean) => boolean)) => {
+    const value = typeof next === 'function' ? next(open) : next;
+    if (controlled) {
+      onOpenChange?.(value);
+    } else {
+      setOwnOpen(value);
+    }
+  };
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -85,27 +101,31 @@ export function LokiChip() {
   const notLinked = status?.state === 'not_connected';
 
   return (
-    <div ref={rootRef} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen(v => !v)}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border border-subtle px-0 text-sm text-fg-secondary transition-colors hover:border-default hover:text-fg-primary sm:px-3"
-        title={linked ? `Loki · ${status?.detail ?? 'connected'}` : 'What the Cat can do with Loki'}
-      >
-        <Hammer className="h-3.5 w-3.5 flex-shrink-0" aria-hidden />
-        <span className="sr-only sm:not-sr-only">Loki</span>
-        {status && (
-          <span
-            className={cn(
-              'h-2 w-2 flex-shrink-0 rounded-full',
-              linked ? 'bg-status-positive' : 'border border-strong'
-            )}
-            aria-label={linked ? 'connected' : notLinked ? 'not connected' : 'status unknown'}
-          />
-        )}
-      </button>
+    <div ref={rootRef} className={controlled ? undefined : 'relative'}>
+      {!controlled && (
+        <button
+          type="button"
+          onClick={() => setOpen(v => !v)}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border border-subtle px-0 text-sm text-fg-secondary transition-colors hover:border-default hover:text-fg-primary sm:px-3"
+          title={
+            linked ? `Loki · ${status?.detail ?? 'connected'}` : 'What the Cat can do with Loki'
+          }
+        >
+          <Hammer className="h-3.5 w-3.5 flex-shrink-0" aria-hidden />
+          <span className="sr-only sm:not-sr-only">Loki</span>
+          {status && (
+            <span
+              className={cn(
+                'h-2 w-2 flex-shrink-0 rounded-full',
+                linked ? 'bg-status-positive' : 'border border-strong'
+              )}
+              aria-label={linked ? 'connected' : notLinked ? 'not connected' : 'status unknown'}
+            />
+          )}
+        </button>
+      )}
 
       {open && (
         <div

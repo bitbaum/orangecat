@@ -47,6 +47,7 @@ import type { CatPageDescriptor } from '@/config/cat-page-context';
 import type { CatReference } from '@/config/cat-prompts';
 import { CHAT_VOICE } from '@/hooks/useDictation';
 import { useListenSpeaker } from '@/hooks/useListenSpeaker';
+import { useDisplayDate } from '@/hooks/useDisplayDate';
 import { cn } from '@/lib/utils';
 import { useSuggestions, usePendingActionsManager, useMemoryNotes } from './hooks';
 import { useCatTransport } from './hooks/useCatTransport';
@@ -125,6 +126,9 @@ export function ModernChatPanel({
   className,
 }: ModernChatPanelProps) {
   const router = useRouter();
+  // chatkit writes the chat list's dates ("Thu", "20 Nov") in this locale; with none
+  // it used the browser's, which printed German dates in an English interface.
+  const { locale: dateLocale } = useDisplayDate();
 
   // The model picked in the composer, remembered across reloads (incl. custom ids).
   const [model, setModel] = useState('auto');
@@ -323,6 +327,7 @@ export function ModernChatPanel({
         // carry: the person already said it once, where they came from.
         deepLinkAutoSend={!!deepLinkParam}
         chipsFor={() => referencesRef.current.map(refChip)}
+        locale={dateLocale}
         railQuery={railQuery}
         hostList={hostList}
         onListChange={onListChange}

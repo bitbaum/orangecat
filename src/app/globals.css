@@ -2203,6 +2203,40 @@ body:has(.oc-messages) {
 .oc-chat-app > .ck-app {
   flex: 1;
 }
+/* The header is solid: chatkit fades it so words pass under, and at the top of
+   a long answer they showed through the title and the buttons. */
+.oc-chat-app .ck-screen-header {
+  background: var(--ck-page);
+}
+.oc-chat-app .ck-glass {
+  background: var(--ck-bg);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.oc-chat-app .ck-glass:hover {
+  background: var(--ck-raised);
+}
+/* "Try again" is a button, not pale text: a border and ink make it read as
+   the one thing to press. Copy, Listen, Share and the thumbs carry an
+   aria-label; Try again is the only action without one. */
+.oc-chat-app .ck-turn-answer .ck-action:not([aria-label]):not(.ck-action-on) {
+  border: 1px solid var(--ck-line-2);
+  background: var(--ck-bg);
+  color: var(--ck-fg);
+  font-weight: 500;
+  padding-inline: 0.875rem;
+}
+.oc-chat-app .ck-turn-answer .ck-action:not([aria-label]):not(.ck-action-on):hover {
+  background: var(--ck-raised);
+}
+/* Reply actions (Copy, Listen, Share) are hidden until hover only on devices
+   that hover. A touch screen, or a tablet that reports no hover, always sees
+   them. */
+@media (hover: none), (pointer: coarse) {
+  .oc-chat-app .ck-turn-answer .ck-turn-actions {
+    opacity: 1;
+  }
+}
 /* The Cat's own header controls sit in ChatApp's row as its own pills. */
 .oc-chat-header-end {
   display: flex;

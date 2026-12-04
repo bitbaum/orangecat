@@ -28,6 +28,7 @@ import {
 } from '@/services/cat/response-parser';
 import { saveMessages } from '@/services/cat/conversation-history';
 import { buildFailedTurnMessages } from '@/services/cat/failed-turn';
+import { describeStreamFailure } from '@/services/cat/stream-failure';
 import { alertCatChatFailure } from '@/services/cat/failure-alert';
 import { resolveProvider, type FallbackProvider } from '@/services/cat/provider-resolver';
 import { afterModel, beforeModel, type BeforeModel } from '@/services/turn/in-code';
@@ -1138,8 +1139,15 @@ function streamErrorPayload(
   err: unknown,
   hasByok: boolean,
   attemptedFallback: boolean,
-  activeProvider = ''
-): { error: string; code: string } {
+  activeProvider = '',
+  streamStarted = false
+): { error: string; code: string; cause?: string } {
+  // Words already streamed: the chain could not swap links, so say what
+  // actually stopped the reply instead of the pre-stream catch-all.
+  if (streamStarted) {
+    const c = describeStreamFailure(err, getAIProvider(activeProvider)?.name ?? '');
+    return { error: c.error, code: c.code, cause: c.short };
+  }
   const own = hasByok && !isAiRateLimitError(err) ? ownKeyFailure(err, activeProvider) : null;
   if (own) {
     return { error: own, code: attemptedFallback ? 'ALL_PROVIDERS_DOWN' : 'STREAM_ERROR' };
@@ -1186,7 +1194,13 @@ async function failStreamedTurn(
     { err, attemptedFallback, hasByok, provider: activeProvider, model: activeModel },
     'cat/chat'
   );
-  const errPayload = streamErrorPayload(err, hasByok, attemptedFallback, activeProvider);
+  const errPayload = streamErrorPayload(
+    err,
+    hasByok,
+    attemptedFallback,
+    activeProvider,
+    state.streamStarted
+  );
   // Persist the turn even though it failed. The success path saves
   // only `if (fullContent)`, so before this a total provider failure
   // threw away the user's own words: they reloaded to an empty thread
@@ -1209,6 +1223,7 @@ async function failStreamedTurn(
         partialContent: state.fullContent,
         errorText: errPayload.error,
         errorCode: errPayload.code,
+        cause: errPayload.cause,
         toolCalls,
         model: activeModel,
         provider: activeProvider,
@@ -1230,7 +1245,7 @@ async function failStreamedTurn(
     model: activeModel,
   });
   out.controller.enqueue(out.encoder.encode(`event: error\n`));
-  sendData(out, errPayload);
+  sendData(out, { error: errPayload.error, code: errPayload.code });
 }
 
 // ==================== NON-STREAMING ====================

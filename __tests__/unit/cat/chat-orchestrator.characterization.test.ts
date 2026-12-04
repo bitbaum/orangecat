@@ -1307,7 +1307,7 @@ describe('streaming', () => {
         {
           "data": {
             "code": "STREAM_ERROR",
-            "error": "Cat couldn’t generate a response. Try again, or add your own key in Settings → AI.",
+            "error": "The reply stopped partway: Groq had a problem on its side. Try again in a minute, or pick another model.",
           },
           "event": "error",
         },
@@ -1334,10 +1334,10 @@ describe('streaming', () => {
             {
               "content": "half
 
-      [This reply was cut off by a connection error.]",
+      [This reply stopped partway: Groq had a problem on its side.]",
               "failure": {
                 "kind": "STREAM_ERROR",
-                "message": "Cat couldn’t generate a response. Try again, or add your own key in Settings → AI.",
+                "message": "The reply stopped partway: Groq had a problem on its side. Try again in a minute, or pick another model.",
               },
               "model_used": "g-a",
               "provider": "groq",
