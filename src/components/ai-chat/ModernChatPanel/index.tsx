@@ -187,8 +187,11 @@ export function ModernChatPanel({
 
   const settledRef = useRef(onTurnSettled);
   settledRef.current = onTurnSettled;
+  // Who answered the last reply — the composer names that, not the setting.
+  const [answeredOn, setAnsweredOn] = useState<{ provider?: string; model?: string } | null>(null);
   const { transport, endTemporary } = useCatTransport({
     model,
+    onAnswered: setAnsweredOn,
     pageContext,
     takeReferences,
     onSettled: () => {
@@ -355,7 +358,15 @@ export function ModernChatPanel({
                 onRemove={ref => setReferences(list => list.filter(r => r !== ref))}
               />
             ) : undefined,
-          tools: <ModelSelector selectedModel={model} onSelect={pickModel} openUp subtle />,
+          tools: (
+            <ModelSelector
+              selectedModel={model}
+              onSelect={pickModel}
+              answeredOn={answeredOn}
+              openUp
+              subtle
+            />
+          ),
           labels: {
             voice: 'Dictate your message',
             attachNotes: { wrongType: () => ATTACHMENT_UNSUPPORTED_COPY },
