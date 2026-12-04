@@ -39,7 +39,7 @@ function ModeTab({
       aria-selected={active}
       onClick={onClick}
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors',
+        'scroll-clear-header inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors',
         active
           ? 'border-default bg-surface-raised font-medium text-fg-primary'
           : 'border-subtle text-fg-secondary hover:border-default hover:text-fg-primary'
@@ -141,7 +141,7 @@ export default function ImageSuggestPicker({
   }
 
   return (
-    <div className="rounded-lg border border-default bg-surface-raised/30 p-3">
+    <div className="scroll-clear-header relative z-0 rounded-lg border border-default bg-surface-raised/30 p-3">
       <div className="mb-2 flex items-center justify-between">
         <span className="text-sm font-semibold text-fg-primary">{heading}</span>
         <button
@@ -154,7 +154,11 @@ export default function ImageSuggestPicker({
         </button>
       </div>
 
-      <div className="mb-2 flex flex-wrap gap-1.5" role="tablist" aria-label="Image source">
+      <div
+        className="scroll-clear-header mb-2 flex flex-wrap gap-1.5"
+        role="tablist"
+        aria-label="Image source"
+      >
         <ModeTab active={mode === 'search'} onClick={() => switchMode('search')}>
           <Search className="h-3.5 w-3.5" />
           Search free photos

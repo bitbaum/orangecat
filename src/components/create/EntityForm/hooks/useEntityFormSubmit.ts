@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { logger } from '@/utils/logger';
 import { API_ROUTES } from '@/config/api-routes';
 import type { EntityConfig, FormState } from '../../types';
-import { executeEntityFormSubmit } from './entityFormSubmitAction';
+import { executeEntityFormSubmit, newSubmitGuard } from './entityFormSubmitAction';
 import type { CreatedEntity } from './entityFormSubmitAction';
 
 interface WizardMode {
@@ -56,6 +56,7 @@ export function useEntityFormSubmit<T extends Record<string, unknown>>({
 }: UseEntityFormSubmitParams<T>) {
   const router = useRouter();
   const existingWalletLinkIdRef = useRef<string | undefined>(undefined);
+  const guardRef = useRef(newSubmitGuard());
 
   // Load the entity's existing wallet link once when editing. Keyed on entityId
   // via a ref: without this guard the effect re-ran on every render (its
@@ -109,6 +110,7 @@ export function useEntityFormSubmit<T extends Record<string, unknown>>({
         existingWalletLinkIdRef,
         wizardMode,
         owner,
+        guard: guardRef.current,
       });
     },
     [

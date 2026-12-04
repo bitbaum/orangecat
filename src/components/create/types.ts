@@ -250,6 +250,11 @@ export interface EntityConfig<T extends object = Record<string, unknown>> {
   successMessage?: string;
   /** Optional delay before redirecting after success (ms) */
   successRedirectDelay?: number;
+  /**
+   * On create, go straight to `successUrl` (the new row's own page) instead of
+   * the in-form "created" screen.
+   */
+  redirectAfterCreate?: boolean;
   /** Optional wizard configuration for multi-step creation flow */
   wizardConfig?: WizardConfig;
   /**
