@@ -82,7 +82,7 @@ handlers currently require a session).
 Auth is an integration key (`ock_…`) or an OAuth access token; the credential
 needs the `event.write` scope (granted per client at the consent screen, and
 chosen when minting a key; never part of a default grant). You can change an
-event you manage — its organizer today.
+event you manage: its organizer, or a co-manager.
 Times are the clock at the venue, `"2026-12-05T20:00"`, with a `timezone` (an
 IANA zone; the MCP tool defaults to `Europe/Zurich`, the raw API to `UTC`).
 PUT and PATCH validate with the same schema and write with the same field
@@ -98,6 +98,18 @@ upload, so there is no new storage. Pass the returned `url` as `banner_url`,
 
 The MCP server (`/api/mcp`) mirrors all of it: `orangecat_create_event`,
 `orangecat_update_event` and `orangecat_upload_image`, each needing `event.write`.
+
+### A profile for someone who is not here yet
+
+| Endpoint                | Method | Scope            | What it does                                        |
+| ----------------------- | ------ | ---------------- | --------------------------------------------------- |
+| `/api/v1/profile-claims` | POST   | `identity.write` | Make a profile for a person; get the claim link back |
+
+`{ "name": "JD" }` makes a placeholder profile and returns `claimUrl`,
+`actorId` and `slug` to you only. Nothing is sent to anyone: you give the link
+to the person. It is a profile claim (ADR-0005), not a linked identity
+(ADR-0014). `identity.write` is granted per client at the consent screen and
+never as part of a default grant. MCP: `orangecat_create_profile_for_person`.
 
 ### Payments (the machine-payable loop)
 
