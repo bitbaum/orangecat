@@ -17,7 +17,7 @@ import { DATABASE_TABLES } from '@/config/database-tables';
 import { buildCatSystemPrompt } from '@/services/cat/system-prompt';
 import { PLATFORM_TOOL_DEFINITION } from '@/services/cat/platform-tool-definitions';
 import { CAPABILITY_RULES } from '@/services/cat/capability-gate';
-import { TRUNCATED_REPLY_SUFFIX, UNKNOWN_FAILURE_NOTE } from '@/services/cat/failed-turn';
+import { isTruncatedReply, UNKNOWN_FAILURE_NOTE } from '@/services/cat/failed-turn';
 
 /** The product key Loki files findings under (src/config/chat-review.ts there). */
 export const CHAT_REVIEW_PRODUCT = 'orangecat';
@@ -112,7 +112,7 @@ export function stepsFromToolCalls(toolCalls: unknown): string[] | undefined {
 }
 
 const turnFailed = (content: string): boolean =>
-  content.endsWith(TRUNCATED_REPLY_SUFFIX) || content.trim() === UNKNOWN_FAILURE_NOTE;
+  isTruncatedReply(content) || content.trim() === UNKNOWN_FAILURE_NOTE;
 
 /** One conversation in chatkit's shape: the last 30 turns, each ≤ 4000 chars, plus its thumbs. */
 export function toTranscript(

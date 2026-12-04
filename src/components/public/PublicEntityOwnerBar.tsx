@@ -25,8 +25,11 @@ export function PublicEntityOwnerBar({
   entityId,
   entityTitle,
   ownerActions,
+  canDelete = true,
 }: {
   entityTitle: string;
+  /** Delete is the owner's; a co-manager edits but never deletes. */
+  canDelete?: boolean;
   /** Owner-only actions a type adds beside Edit, e.g. a project's investor room. */
   ownerActions?: ReactNode;
   isOwnerPreview: boolean;
@@ -69,12 +72,14 @@ export function PublicEntityOwnerBar({
               <Pencil className="h-3.5 w-3.5" />
               Edit
             </Button>
-            <DeleteEntityButton
-              entityType={entityType}
-              entityId={entityId}
-              entityTitle={entityTitle}
-              entityStatus={entityStatus}
-            />
+            {canDelete && (
+              <DeleteEntityButton
+                entityType={entityType}
+                entityId={entityId}
+                entityTitle={entityTitle}
+                entityStatus={entityStatus}
+              />
+            )}
           </div>
         </div>
       </div>

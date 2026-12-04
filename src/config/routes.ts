@@ -277,6 +277,11 @@ export function isPayPagePath(pathname: string): boolean {
   return /^\/pay\/[^/]+\/?$/.test(pathname);
 }
 
+/** True on a profile claim link (/claim/<token>). */
+export function isClaimPath(pathname: string): boolean {
+  return /^\/claim\/[^/]+\/?$/.test(pathname);
+}
+
 /** True when the pathname is the Cat hub (or a sub-route of it). SSOT — do
  * not re-implement with ad-hoc `startsWith('/dashboard/cat')` checks. */
 export function isCatHubPath(pathname: string): boolean {
@@ -323,7 +328,8 @@ export function getRouteChrome(pathname: string): RouteChrome {
     // headings, the Open Accounting card, My things, /pay and a project's
     // "Hide the code" (QA 2026-11-10). The edge tab is the host's quiet shape.
     feedbackTab: true,
-    quietHeaderSignup: isPayPagePath(pathname) || pathname === '/',
+    // The claim page's one orange action is "Create an account & claim it".
+    quietHeaderSignup: isPayPagePath(pathname) || pathname === '/' || isClaimPath(pathname),
     ownApp: ownAppIdFor(pathname),
   };
 }

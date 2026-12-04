@@ -54,6 +54,49 @@ const LOG_LEVELS = {
 // =====================================================================
 // 🔌 ERROR SINK (pluggable)
 // =====================================================================
+/**
+ * JSON for a log line that cannot throw. A provider error often holds its
+ * request and response, which point back at each other: plain
+ * `JSON.stringify` threw "Converting circular structure", the throw left
+ * `logger.error` mid-catch, and the failure it was reporting never reached the
+ * journal. An Error is written as its name, message, status and code (its
+ * own fields are not enumerable, so it used to print as `{}`); a repeated
+ * object is written once.
+ */
+const TOKENISH = /(bearer\s+)?\b[A-Za-z0-9_\-]*[0-9][A-Za-z0-9_\-]{19,}\b/gi;
+const redactTokens = (text: string): string => text.replace(TOKENISH, '[redacted]').slice(0, 300);
+
+export function safeJson(value: unknown): string {
+  const seen = new WeakSet<object>();
+  try {
+    return JSON.stringify(value, (_key, v: unknown) => {
+      if (typeof v === 'bigint') {
+        return v.toString();
+      }
+      if (v instanceof Error) {
+        const e = v as Error & { status?: unknown; statusCode?: unknown; code?: unknown };
+        return {
+          name: e.name,
+          // A provider's message can quote the key it was sent: anything
+          // that looks like a token is cut.
+          message: redactTokens(String(e.message ?? '')),
+          status: e.status ?? e.statusCode,
+          code: e.code,
+        };
+      }
+      if (typeof v === 'object' && v !== null) {
+        if (seen.has(v)) {
+          return '[circular]';
+        }
+        seen.add(v);
+      }
+      return v;
+    });
+  } catch {
+    return JSON.stringify({ unserializable: true });
+  }
+}
+
 // Optional forward target for error-level logs. An integration (e.g. a
 // self-hosted GlitchTip via @sentry/nextjs) registers via setErrorSink() once at
 // startup; until then this is a no-op, so the logger stays dependency-free.
@@ -96,7 +139,7 @@ class Logger {
     // gated by activeLevel (warn+ in prod), so everything reaching here MUST be
     // emitted — previously only `error` was, silently dropping every warn.
     if (LOGGER_CONFIG.environment === 'production') {
-      const line = JSON.stringify(entry);
+      const line = safeJson(entry);
       if (level === 'error') {
         console.error(line);
         // Forward to the error tracker when one is registered (see setErrorSink).

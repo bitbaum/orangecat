@@ -62,3 +62,19 @@ describe('the claim page links', () => {
     expect(container.querySelector('.absolute')).toBeNull();
   });
 });
+
+// QA at 390px, 2026-12-04: the @handle was missing, and "Log in to claim it"
+// was a 12px link beside the one orange button.
+describe('the claim page at 390px', () => {
+  it('shows the @handle that becomes theirs', () => {
+    render(<ClaimPageClient preview={{ ...preview([]), actorSlug: 'qa-andrew-jd-test' }} />);
+    expect(screen.getByText('@qa-andrew-jd-test')).toBeInTheDocument();
+  });
+
+  it('logging in is a full button, and there is one orange action', () => {
+    const { container } = render(<ClaimPageClient preview={preview([])} />);
+    const login = screen.getByRole('link', { name: /log in to claim it/i });
+    expect(login.className).not.toMatch(/text-xs/);
+    expect(container.querySelectorAll('[class*="accent"]').length).toBeLessThanOrEqual(1);
+  });
+});
