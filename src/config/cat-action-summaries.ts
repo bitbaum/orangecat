@@ -40,6 +40,10 @@ export const CAT_ACTION_SUMMARIES: Record<string, string> = {
   send_task_to_loki: 'Send one coding task to several of your Loki projects.',
   create_project_for_person:
     'Set up a project for someone without an account, for them to take over.',
+  create_profile_for_person:
+    'Make a profile for someone without an account; you get the link to send them.',
+  add_event_co_manager: 'Let someone help run one of your events.',
+  remove_event_co_manager: 'Take someone off the people who help run your event.',
   send_to_loki: 'Hand one of your pages to Loki, so it can be built out.',
   update_entity: 'Change one of your products, services, projects, causes or events.',
   publish_entity: 'Make one of your drafts live for everyone to see.',

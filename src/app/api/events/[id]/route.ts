@@ -11,6 +11,9 @@
 
 import { eventSchema } from '@/lib/validation';
 import { createEntityCrudHandlers } from '@/lib/api/entityCrudHandler';
+import { apiForbidden } from '@/lib/api/standardResponse';
+import { canManageEvent } from '@/domain/events/managers';
+import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { buildEventUpdatePayload, refineEventUpdate } from '@/domain/events/update-payload';
 
 // Create handlers using generic factory
@@ -22,6 +25,16 @@ const { GET, PUT, DELETE } = createEntityCrudHandlers({
   ownershipField: 'actor_id',
   useActorOwnership: true,
   requireActiveStatus: false, // Events have different status values
+  // The organizer, a co-manager or the steward of a pending claim may edit.
+  // DELETE keeps the default (organizer-only) ownership check.
+  checkPutAccess: async (existing, userId, supabase) =>
+    (await canManageEvent(
+      { id: userId },
+      existing as { id: string; user_id?: string | null; actor_id?: string | null },
+      supabase as AnySupabaseClient
+    ))
+      ? null
+      : apiForbidden('You can only update events you organize or co-manage'),
 });
 
 export { GET, PUT, DELETE };

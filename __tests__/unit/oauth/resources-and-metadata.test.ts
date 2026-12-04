@@ -178,7 +178,13 @@ describe('discovery documents', () => {
     expect(doc).toEqual({
       resource: `${OAUTH_ISSUER}/api/mcp`,
       authorization_servers: [OAUTH_ISSUER],
-      scopes_supported: ['project.read', 'project.write', 'event.write', 'timeline.write'],
+      scopes_supported: [
+        'project.read',
+        'project.write',
+        'event.write',
+        'identity.write',
+        'timeline.write',
+      ],
       bearer_methods_supported: ['header'],
       resource_name: 'OrangeCat',
     });

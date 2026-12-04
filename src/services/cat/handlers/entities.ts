@@ -10,10 +10,12 @@
 import { entityCreateHandlers } from './entities-create';
 import { entityManageHandlers } from './entities-manage';
 import { forSomeoneHandlers } from './for-someone';
+import { eventCoManagerHandlers } from './event-co-managers';
 import type { ActionHandler } from './types';
 
 export const entityHandlers: Record<string, ActionHandler> = {
   ...entityCreateHandlers,
   ...entityManageHandlers,
   ...forSomeoneHandlers,
+  ...eventCoManagerHandlers,
 };

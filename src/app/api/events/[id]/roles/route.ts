@@ -3,7 +3,7 @@
  *
  * GET  /api/events/[id]/roles              — its roles (readable when the event is)
  * POST /api/events/[id]/roles { crew: [] } — add roles, written the way people
- *      say them ("2 bartenders", "DJ"). Owner only; RLS enforces it.
+ *      say them ("2 bartenders", "DJ"). The organizer or a co-manager (canManageEvent).
  */
 import { NextRequest } from 'next/server';
 import { apiSuccess, apiError, apiRateLimited } from '@/lib/api/standardResponse';
@@ -12,6 +12,8 @@ import { getAuthenticatedUserId } from '@/lib/api/authHelpers';
 import { createServerClient } from '@/lib/supabase/server';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
 import { parseCrewRoles } from '@/config/event-crew';
+import { canManageEvent } from '@/domain/events/managers';
+import { getAdminClient } from '@/lib/supabase/admin';
 import { addEventRoles, listEventRoles } from '@/domain/events/crew';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { logger } from '@/utils/logger';
@@ -49,16 +51,19 @@ export async function POST(request: NextRequest, { params }: Ctx) {
     // A clean 403 instead of an RLS error string: is this the caller's event?
     const { data: event } = await supabase
       .from(ENTITY_REGISTRY.event.tableName)
-      .select('id, user_id')
+      .select('id, user_id, actor_id')
       .eq('id', id)
       .maybeSingle();
     if (!event) {
       return apiError('Event not found', 'NOT_FOUND', 404);
     }
-    if (event.user_id !== userId) {
-      return apiError('Only the organizer can add crew roles', 'FORBIDDEN', 403);
+    // The organizer, a co-manager or the steward of a pending claim. Their
+    // right is checked here, so the write goes through the admin client
+    // (event_roles RLS is organizer-only).
+    if (!(await canManageEvent({ id: userId }, event, supabase))) {
+      return apiError('Only the organizers can add crew roles', 'FORBIDDEN', 403);
     }
-    const roles = await addEventRoles(supabase, id, crew);
+    const roles = await addEventRoles(getAdminClient() as unknown as AnySupabaseClient, id, crew);
     return apiSuccess({ roles }, { status: 201 });
   } catch (error) {
     logger.error('Failed to add event roles', error, 'EventRoles');
