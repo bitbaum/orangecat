@@ -32,7 +32,7 @@ import { grantsToAnAccount } from '@/config/account-bound-products';
 import { SITE_URL } from '@/config/brand';
 import { Breadcrumb, PUBLIC_BREADCRUMB_ROOT } from '@/components/ui/Breadcrumb';
 import { PublicEntityOwnerBar } from './PublicEntityOwnerBar';
-import { managesEntity } from './manages-entity';
+import { managesEntity, mayPublishEntity } from './manages-entity';
 import MadeWithChip from './MadeWithChip';
 import {
   THEME_CLASSES,
@@ -117,6 +117,9 @@ export default async function PublicEntityDetailPage({
   const manages =
     isOwner || (!!user && (await managesEntity(user.id, config.entityType, id, entity)));
 
+  const canPublish =
+    manages && !!user && (await mayPublishEntity(user.id, config.entityType, id, entity));
+
   // Owner-only funding transparency. The toggle governs a wallet the owner
   // explicitly tied to THIS entity (entity_wallets is an optional per-entity
   // override — see walletResolutionService). Without such a link, funding flows
@@ -197,6 +200,7 @@ export default async function PublicEntityDetailPage({
         {manages && (
           <PublicEntityOwnerBar
             canDelete={isOwner}
+            canPublish={canPublish}
             isOwnerPreview={isOwnerPreview}
             entityName={meta.name}
             entityStatus={entity.status}

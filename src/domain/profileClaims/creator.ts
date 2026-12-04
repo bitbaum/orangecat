@@ -15,7 +15,7 @@
 
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { getAdminClient } from '@/lib/supabase/admin';
-import { looseClient } from '@/lib/supabase/untyped';
+import { looseClient, callRpc } from '@/lib/supabase/untyped';
 import { logger } from '@/utils/logger';
 import { normalizeClaimDraft } from './draft';
 import type { ProfileClaimResult, ProfileClaimRow } from './types';
@@ -111,7 +111,7 @@ export async function revokeProfileClaim(
 ): Promise<ProfileClaimResult<null>> {
   const { data: row, error: fetchError } = await looseClient(getAdminClient())
     .from(DATABASE_TABLES.PROFILE_CLAIMS)
-    .select('created_by, status')
+    .select('created_by, status, actor_id')
     .eq('id', id)
     .maybeSingle();
 
@@ -128,9 +128,22 @@ export async function revokeProfileClaim(
     return { ok: false, code: 'already_claimed', message: 'Only a pending claim can be revoked' };
   }
 
+  // The link is the only way to the placeholder, so pulling the last (only)
+  // pending claim takes the page down: owned rows, the placeholder and its
+  // address go, in the transaction decline uses (ADR-0005 D6). Otherwise
+  // /profiles/<slug> kept answering "Set up by @… Not on OrangeCat yet" for a
+  // link that no longer works (QA, 2026-12-04).
+  if (row.actor_id) {
+    const { error: removeError } = await callRpc(getAdminClient(), 'decline_placeholder_actor', {
+      p_claim_id: id,
+    });
+    if (removeError) {
+      return { ok: false, dbError: removeError };
+    }
+  }
   const { error } = await looseClient(getAdminClient())
     .from(DATABASE_TABLES.PROFILE_CLAIMS)
-    .update({ status: 'revoked' })
+    .update({ status: 'revoked', declined_at: null })
     .eq('id', id);
   if (error) {
     return { ok: false, dbError: error };

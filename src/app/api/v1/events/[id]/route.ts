@@ -36,7 +36,7 @@ import { getTableName } from '@/config/entity-registry';
 import { eventSchema } from '@/lib/validation';
 import { buildEventUpdatePayload, refineEventUpdate } from '@/domain/events/update-payload';
 import { mergeEventPatch } from '@/domain/events/patch';
-import { canManageEvent } from '@/domain/events/managers';
+import { eventManagementRole, mayChangeEventStatus } from '@/domain/events/managers';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 
 export const GET = createEntityGetByIdHandler({ entityType: 'event' });
@@ -69,12 +69,12 @@ async function updateEvent(
     if (!existing) {
       return apiNotFound('Event not found');
     }
-    const mayManage = await canManageEvent(
-      { id: auth.userId },
+    const role = await eventManagementRole(
+      auth.userId,
       existing as { id: string; user_id?: string | null; actor_id?: string | null },
       supabase
     );
-    if (!mayManage) {
+    if (!role) {
       return apiError('You can only update events you organize or co-manage', 'FORBIDDEN', 403);
     }
 
@@ -87,6 +87,10 @@ async function updateEvent(
       buildEventUpdatePayload(validated as Record<string, unknown>),
       existing
     );
+    // Publishing is the organizer's: a co-manager's edit keeps the status as it is.
+    if (!mayChangeEventStatus(role)) {
+      delete payload.status;
+    }
 
     const { data: updated, error } = await fromTable(supabase, table)
       .update({ ...payload, updated_at: new Date().toISOString() })
