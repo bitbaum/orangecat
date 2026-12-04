@@ -340,6 +340,7 @@ export const API_ROUTES = {
       `${ENTITY_REGISTRY['event'].apiEndpoint}/${eventId}/ticket/purchase`,
     CHECK_IN: (eventId: string) => `${ENTITY_REGISTRY['event'].apiEndpoint}/${eventId}/check-in`,
     ROLES: (eventId: string) => `${ENTITY_REGISTRY['event'].apiEndpoint}/${eventId}/roles`,
+    MANAGERS: (eventId: string) => `${ENTITY_REGISTRY['event'].apiEndpoint}/${eventId}/managers`,
     ROLE: (roleId: string) => `/api/event-roles/${roleId}`,
     PAY_CREW: (roleId: string) => `/api/event-roles/${roleId}/pay`,
     REFUNDS: (eventId: string) => `${ENTITY_REGISTRY['event'].apiEndpoint}/${eventId}/refunds`,
