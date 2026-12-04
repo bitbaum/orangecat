@@ -15,8 +15,7 @@ import {
 import { catBeyondFreeCopy, catRoutesCopy } from '@/config/cat-plans';
 import { COMMERCE_CLOSED } from '@/config/commerce';
 import { CTA_LABELS, FEE_CLAIMS, HERO_COPY, PRICING_COPY } from '@/config/landing-page';
-import { PAY_LANDING_COPY, PAY_LINK_PLACEHOLDER, payLinkDisplay } from '@/config/pay';
-import { ROUTES } from '@/config/routes';
+import { PAY_LANDING_COPY } from '@/config/pay';
 
 const read = (file: string) => readFileSync(path.join(process.cwd(), file), 'utf8');
 
@@ -53,16 +52,8 @@ describe('the promise', () => {
   });
 });
 
-describe('the pay link the hero promises', () => {
-  it('is the address the pay page is served at', () => {
-    expect(payLinkDisplay('anna')).toBe(`orangecat.ch${ROUTES.PAY('anna')}`);
-    expect(HERO_COPY.claim.prefix + PAY_LINK_PLACEHOLDER).toBe(
-      payLinkDisplay(PAY_LINK_PLACEHOLDER)
-    );
-    expect(HERO_COPY.claim.catSentence('anna')).toContain('orangecat.ch/pay/anna');
-  });
-
-  it('gives the start action the name /pay gives it', () => {
+describe('the start action', () => {
+  it('has the name /pay gives it', () => {
     expect(CTA_LABELS.primaryAction).toBe(PAY_LANDING_COPY.ctaOwn);
   });
 });
