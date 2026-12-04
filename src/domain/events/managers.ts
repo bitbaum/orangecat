@@ -20,6 +20,7 @@ import { looseClient } from '@/lib/supabase/untyped';
 import { checkOwnership } from '@/services/actors';
 import { getActorStewardUserId } from '@/domain/profileClaims/stewardship';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
+import { getUserActorIds } from '@/domain/actors';
 
 export type EventManagementRole = 'organizer' | 'co_manager' | 'steward';
 
@@ -87,4 +88,23 @@ export async function canManageEvent(
   supabase?: AnySupabaseClient
 ): Promise<boolean> {
   return (await eventManagementRole(user?.id, event, supabase)) !== null;
+}
+
+/**
+ * The events this user co-manages, through any actor they hold: for their own
+ * events list (/dashboard/events). Once a placeholder co-manager is claimed,
+ * claim_placeholder_actor() has moved its event_managers rows onto the
+ * claimer's actor, so this is where the claimed event shows up.
+ */
+export async function listManagedEventIds(userId: string): Promise<string[]> {
+  const admin = looseClient(getAdminClient());
+  const actorIds = await getUserActorIds(admin, userId);
+  if (actorIds.length === 0) {
+    return [];
+  }
+  const { data } = await admin
+    .from(DATABASE_TABLES.EVENT_MANAGERS)
+    .select('event_id')
+    .in('actor_id', actorIds);
+  return [...new Set(((data ?? []) as Array<{ event_id: string }>).map(r => r.event_id))];
 }
