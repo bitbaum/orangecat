@@ -16,6 +16,7 @@ import { DATABASE_TABLES } from '@/config/database-tables';
 import { ROUTES } from '@/config/routes';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { looseClient } from '@/lib/supabase/untyped';
+import { getUserActorId } from '@/domain/actors';
 import { createProfileClaim } from '@/domain/profileClaims/service';
 import { EVENT_PUBLIC_STATUSES } from '@/config/events';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
@@ -139,16 +140,7 @@ export async function addEventCoManager(input: {
     if (profile.id === input.addedBy || profile.id === input.organizerUserId) {
       return { ok: false, code: 'self', message: 'The organizer already runs this event.' };
     }
-    const { data: actor } = await admin
-      .from(DATABASE_TABLES.ACTORS)
-      .select('id')
-      .eq('user_id', profile.id as string)
-      .eq('actor_type', 'user')
-      .order('created_at', { ascending: true })
-      .order('id', { ascending: true })
-      .limit(1)
-      .maybeSingle();
-    actorId = (actor?.id as string | undefined) ?? null;
+    actorId = await getUserActorId(admin, profile.id as string);
     if (!actorId) {
       return { ok: false, code: 'not_found', message: `@${username} has no actor yet.` };
     }
