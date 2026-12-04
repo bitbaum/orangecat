@@ -1,6 +1,8 @@
 import Link from '@/components/ui/Link';
 import { ArrowRight } from 'lucide-react';
 import { DiscoverRailTrack } from '@/components/discover/DiscoverRail';
+import { HomeChapterHead } from '@/components/home/HomeChapterHead';
+import { HOME_COPY } from '@/config/home';
 import { HOME_MAKERS_COPY } from '@/config/landing-page';
 import { ROUTES } from '@/config/routes';
 import { loadJustListed } from '@/services/discover/view';
@@ -24,28 +26,21 @@ export default async function MakersSection() {
   }
 
   return (
-    <section
-      aria-labelledby="makers-heading"
-      className="border-t border-default bg-surface-page py-12 sm:py-20"
-    >
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <header className="mb-6 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
-          <div className="max-w-3xl">
-            <h2
-              id="makers-heading"
-              className="font-heading text-2xl font-bold tracking-display text-fg-primary sm:text-4xl"
-            >
-              {HOME_MAKERS_COPY.title}
-            </h2>
-            <p className="mb-0 mt-3 text-base text-fg-secondary sm:text-lg">
-              {HOME_MAKERS_COPY.subtitle}
-            </p>
-          </div>
-          <Link href={ROUTES.DISCOVER} className="oc-discover-see-all">
+    <section aria-labelledby="makers-heading" className="oc-home-chapter bg-surface-page">
+      <div className="oc-home-shell">
+        <div className="mb-8 flex flex-col gap-4 sm:mb-10 sm:flex-row sm:items-end sm:justify-between">
+          <HomeChapterHead
+            id="makers-heading"
+            index="04"
+            kicker={HOME_COPY.makers.kicker}
+            title={[HOME_MAKERS_COPY.title]}
+            lede={HOME_MAKERS_COPY.subtitle}
+          />
+          <Link href={ROUTES.DISCOVER} className="oc-home-more shrink-0 text-fg-primary">
             {HOME_MAKERS_COPY.seeAll}
-            <ArrowRight className="h-4 w-4" aria-hidden />
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
-        </header>
+        </div>
         <DiscoverRailTrack hits={hits} />
       </div>
     </section>
