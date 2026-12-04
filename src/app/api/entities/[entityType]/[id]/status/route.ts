@@ -30,6 +30,8 @@ import {
 } from '@/config/entity-registry';
 import { validateUUID, getValidationError } from '@/lib/api/validation';
 import { checkOwnership } from '@/services/actors';
+import { canManageEvent } from '@/domain/events/managers';
+import { getAdminClient } from '@/lib/supabase/admin';
 import { ENTITY_STATUS } from '@/config/database-constants';
 import { z } from 'zod';
 import {
@@ -95,7 +97,11 @@ export const PATCH = withAuth(async (request: AuthenticatedRequest, context: Rou
     const statusSelectColumn = boolStatusColumn ?? 'status';
 
     const { data: existing, error: fetchError } = await fromTable(supabase, tableName)
-      .select(`id, ${statusSelectColumn}, ${userIdField}`)
+      .select(
+        entityType === 'event'
+          ? `id, ${statusSelectColumn}, user_id, actor_id`
+          : `id, ${statusSelectColumn}, ${userIdField}`
+      )
       .eq('id', id)
       .maybeSingle();
 
@@ -130,14 +136,26 @@ export const PATCH = withAuth(async (request: AuthenticatedRequest, context: Rou
     // client (fixed at source in 6f55f05b), so the inline workaround
     // from 136f65ac is no longer needed — pass `supabase` and the helper
     // does the right thing for both individual + group-owned entities.
+    // An event is also run by its co-managers and, while a claim is pending, by
+    // the steward (src/domain/events/managers).
     const hasAccess =
-      userIdField === 'actor_id'
-        ? await checkOwnership(
-            existing as { actor_id: string | null },
-            user.id,
+      entityType === 'event'
+        ? await canManageEvent(
+            user,
+            existing as unknown as {
+              id: string;
+              user_id?: string | null;
+              actor_id?: string | null;
+            },
             supabase as unknown as Parameters<typeof checkOwnership>[2]
           )
-        : existing[userIdField] === user.id;
+        : userIdField === 'actor_id'
+          ? await checkOwnership(
+              existing as { actor_id: string | null },
+              user.id,
+              supabase as unknown as Parameters<typeof checkOwnership>[2]
+            )
+          : existing[userIdField] === user.id;
     if (!hasAccess) {
       logger.warn('Entity status: ownership denied', {
         entityType,
@@ -167,7 +185,14 @@ export const PATCH = withAuth(async (request: AuthenticatedRequest, context: Rou
         }
       : { status: newStatus, updated_at: new Date().toISOString() };
 
-    const { data: updated, error: updateError } = await fromTable(supabase, tableName)
+    // RLS lets the organizer and co-managers write an event; the steward of a
+    // pending claim is authorized above but is not its user_id, so that write
+    // goes through the admin client.
+    const writer =
+      entityType === 'event' && (existing as { user_id?: string | null }).user_id !== user.id
+        ? (getAdminClient() as unknown as typeof supabase)
+        : supabase;
+    const { data: updated, error: updateError } = await fromTable(writer, tableName)
       .update(updatePayload)
       .eq('id', id)
       .select()
