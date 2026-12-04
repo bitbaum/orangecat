@@ -91,6 +91,15 @@ export async function canManageEvent(
 }
 
 /**
+ * Publish, unpublish, take offline: the organizer's (and the steward's, who set
+ * the event up for a placeholder). A co-manager edits, works the crew and the
+ * door, and never decides whether the event is public.
+ */
+export function mayChangeEventStatus(role: EventManagementRole | null): boolean {
+  return role === 'organizer' || role === 'steward';
+}
+
+/**
  * The events this user co-manages, through any actor they hold: for their own
  * events list (/dashboard/events). Once a placeholder co-manager is claimed,
  * claim_placeholder_actor() has moved its event_managers rows onto the

@@ -7,7 +7,7 @@
  */
 
 import type { EntityType } from '@/config/entity-registry';
-import { eventManagementRole } from '@/domain/events/managers';
+import { eventManagementRole, mayChangeEventStatus } from '@/domain/events/managers';
 
 export async function managesEntity(
   userId: string,
@@ -24,4 +24,25 @@ export async function managesEntity(
     actor_id: typeof entity.actor_id === 'string' ? entity.actor_id : null,
   });
   return role !== null;
+}
+
+/**
+ * Whether someone who manages the entity may also publish or unpublish it. An
+ * owner always may; an event's co-manager never (the organizer's call).
+ */
+export async function mayPublishEntity(
+  userId: string,
+  entityType: EntityType,
+  entityId: string,
+  entity: Record<string, unknown>
+): Promise<boolean> {
+  if (entityType !== 'event') {
+    return true;
+  }
+  const role = await eventManagementRole(userId, {
+    id: entityId,
+    user_id: typeof entity.user_id === 'string' ? entity.user_id : null,
+    actor_id: typeof entity.actor_id === 'string' ? entity.actor_id : null,
+  });
+  return mayChangeEventStatus(role);
 }

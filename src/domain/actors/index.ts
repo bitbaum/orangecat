@@ -177,5 +177,20 @@ export async function findActorByHandle(
     .ilike('slug', escapeLike(handle))
     .limit(1)) as { data: Array<{ id: string }> | null };
   const placeholder = placeholders?.[0]?.id;
-  return placeholder ? { actorId: placeholder, userId: null, claimed: false } : null;
+  if (placeholder) {
+    return { actorId: placeholder, userId: null, claimed: false };
+  }
+  // A placeholder's page address is its slug, made from the NAME it was set up
+  // under; the handle the steward means for it is the claim's suggested
+  // username ("QA TEST person 2" lives at /profiles/qa-test-person-2, and is
+  // @qa-andrew-jd-test2 once claimed). Typing that handle must find the same
+  // person, not mint a second one with a second claim link.
+  const { data: claims } = (await fromTable(supabase, DATABASE_TABLES.PROFILE_CLAIMS)
+    .select('actor_id')
+    .eq('status', 'pending')
+    .eq('suggested_username', handle)
+    .order('created_at', { ascending: true })
+    .limit(1)) as { data: Array<{ actor_id: string | null }> | null };
+  const viaClaim = claims?.[0]?.actor_id;
+  return viaClaim ? { actorId: viaClaim, userId: null, claimed: false } : null;
 }

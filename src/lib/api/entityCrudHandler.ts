@@ -63,7 +63,8 @@ interface EntityHandlerConfig {
    */
   refineUpdatePayload?: (
     payload: Record<string, unknown>,
-    existing: Record<string, unknown>
+    existing: Record<string, unknown>,
+    userId?: string
   ) => Promise<Record<string, unknown>>;
   /** Whether to check for 'active' status on public GET */
   requireActiveStatus?: boolean;
@@ -424,7 +425,9 @@ function createPutHandler(config: EntityHandlerConfig) {
       const validatedData = schema.parse(body);
       const built = buildUpdatePayload(validatedData as Record<string, unknown>);
       const updatePayload = {
-        ...(refineUpdatePayload ? await refineUpdatePayload(built, load.loaded.existing) : built),
+        ...(refineUpdatePayload
+          ? await refineUpdatePayload(built, load.loaded.existing, user.id)
+          : built),
         updated_at: new Date().toISOString(),
       };
 

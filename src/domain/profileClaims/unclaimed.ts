@@ -81,6 +81,24 @@ export async function usernameOf(
   return (data?.username as string | null | undefined) ?? null;
 }
 
+/**
+ * A placeholder is a public page only while the link that hands it over is
+ * live: its claim is pending. A revoked or declined claim, one that was
+ * consumed, or one that is gone (the account that claimed it was deleted)
+ * leaves no "Set up by @… Not on OrangeCat yet" page behind (QA, 2026-12-04).
+ */
+async function claimIsPending(claimId: string | null): Promise<boolean> {
+  if (!claimId) {
+    return false;
+  }
+  const { data } = await looseClient(getAdminClient())
+    .from(DATABASE_TABLES.PROFILE_CLAIMS)
+    .select('status')
+    .eq('id', claimId)
+    .maybeSingle();
+  return data?.status === 'pending';
+}
+
 /** The placeholder addressed by `/profiles/<slug>`, or null. */
 export async function getUnclaimedOwnerBySlug(
   supabase: AnySupabaseClient,
@@ -95,7 +113,7 @@ export async function getUnclaimedOwnerBySlug(
     .ilike('slug', slug)
     .maybeSingle();
 
-  if (!data) {
+  if (!data || !(await claimIsPending((data.claim_id as string | null) ?? null))) {
     return null;
   }
   return {

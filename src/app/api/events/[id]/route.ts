@@ -12,7 +12,11 @@
 import { eventSchema } from '@/lib/validation';
 import { createEntityCrudHandlers } from '@/lib/api/entityCrudHandler';
 import { apiForbidden } from '@/lib/api/standardResponse';
-import { canManageEvent } from '@/domain/events/managers';
+import {
+  canManageEvent,
+  eventManagementRole,
+  mayChangeEventStatus,
+} from '@/domain/events/managers';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { buildEventUpdatePayload, refineEventUpdate } from '@/domain/events/update-payload';
 
@@ -21,7 +25,19 @@ const { GET, PUT, DELETE } = createEntityCrudHandlers({
   entityType: 'event',
   schema: eventSchema,
   buildUpdatePayload: buildEventUpdatePayload,
-  refineUpdatePayload: refineEventUpdate,
+  // A co-manager's edit never carries a status change: publishing is the
+  // organizer's (/api/entities/event/[id]/status answers 403 for them).
+  refineUpdatePayload: async (payload, existing, userId) => {
+    const refined = await refineEventUpdate(payload, existing);
+    const role = await eventManagementRole(
+      userId,
+      existing as { id: string; user_id?: string | null; actor_id?: string | null }
+    );
+    if (!mayChangeEventStatus(role)) {
+      delete refined.status;
+    }
+    return refined;
+  },
   ownershipField: 'actor_id',
   useActorOwnership: true,
   requireActiveStatus: false, // Events have different status values

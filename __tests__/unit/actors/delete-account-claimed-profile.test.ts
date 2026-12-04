@@ -74,6 +74,10 @@ beforeEach(() => {
   rpcError = null;
   calls.length = 0;
   tables.identity_links = [{ holder_user_id: 'kelly', identity_user_id: 'kelly-alt' }];
+  tables.actors = [
+    { id: 'stale', actor_type: 'unclaimed', claim_id: 'c1' },
+    { id: 'live', actor_type: 'unclaimed', claim_id: 'c3' },
+  ];
   tables.profile_claims = [
     { id: 'c1', status: 'claimed', claimed_by: 'kelly', created_by: 'george' },
     { id: 'c2', status: 'claimed', claimed_by: 'kelly-alt', created_by: 'george' },
@@ -84,7 +88,9 @@ beforeEach(() => {
 
 it('deletes an account that claimed a profile, its identities included', async () => {
   expect(await deleteAccount({} as never, 'kelly')).toEqual({ ok: true });
-  expect(calls).toEqual(['delete:profile_claims', 'rpc:delete_account']);
+  expect(calls).toEqual(['delete:profile_claims', 'rpc:delete_account', 'delete:actors']);
+  // A placeholder left on the claim that landed goes too; a pending one is not touched.
+  expect(tables.actors.map(a => a.id)).toEqual(['live']);
   // Only the claims this account (or an identity it holds) claimed are removed.
   expect(tables.profile_claims.map(c => c.id).sort()).toEqual(['c3', 'c4']);
 });
@@ -97,6 +103,7 @@ it('puts the claims back when the account cannot be deleted: never half done', a
   });
   expect(calls).toEqual(['delete:profile_claims', 'rpc:delete_account', 'insert:profile_claims']);
   expect(tables.profile_claims.map(c => c.id).sort()).toEqual(['c1', 'c2', 'c3', 'c4']);
+  expect(tables.actors.map(a => a.id)).toEqual(['stale', 'live']);
 });
 
 it('touches no claim for an account that never claimed one', async () => {
