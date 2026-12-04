@@ -1323,6 +1323,111 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     enabled: true,
   },
 
+  create_profile_for_person: {
+    id: 'create_profile_for_person',
+    name: 'Make a Profile for Someone',
+    description:
+      'Profile only (no project) for someone with no account, e.g. "JD"; returns the claim link the USER sends. Sends nothing.',
+    summary:
+      'Make a profile for someone who is not on OrangeCat yet and give you the link they claim it with. Nothing is sent to them; you send the link yourself.',
+    category: 'entities',
+    icon: Gift,
+    riskLevel: 'medium',
+    requiresConfirmation: true,
+    parameters: [
+      {
+        name: 'person_name',
+        type: 'string',
+        required: true,
+        description: 'Their display name, e.g. "JD"',
+      },
+    ],
+    examples: [
+      'Make a profile for my friend JD, he will claim it later',
+      'Create a page for my sister Anna so she can take it over',
+    ],
+    apiEndpoint: API_ROUTES.PROFILE_CLAIMS.BASE,
+    enabled: true,
+  },
+
+  add_event_co_manager: {
+    id: 'add_event_co_manager',
+    name: 'Add an Event Co-manager',
+    description:
+      'Let someone help run YOUR event (edit, crew, door; not delete, refunds, payouts). By username, or a new name (makes a profile + claim link).',
+    summary:
+      'Let a person help run one of your events. They can edit it, change its status and work the crew and door, but not delete it, refund or take payouts.',
+    category: 'entities',
+    icon: Users,
+    riskLevel: 'medium',
+    requiresConfirmation: true,
+    parameters: [
+      {
+        name: 'event_id',
+        type: 'string',
+        required: false,
+        description: 'The event id (title works too)',
+      },
+      {
+        name: 'event_title',
+        type: 'string',
+        required: false,
+        description: 'Title of the event, when the id is not known',
+      },
+      {
+        name: 'username',
+        type: 'string',
+        required: false,
+        description: 'Their OrangeCat username, if they have one',
+      },
+      {
+        name: 'person_name',
+        type: 'string',
+        required: false,
+        description:
+          'A name for someone with no account, e.g. "JD"; makes a claim link for the user to send',
+      },
+    ],
+    examples: [
+      'Add @maria as a co-manager of my Winter Night event',
+      'My friend JD helps me run the meetup, he is not on OrangeCat yet',
+    ],
+    enabled: true,
+  },
+
+  remove_event_co_manager: {
+    id: 'remove_event_co_manager',
+    name: 'Remove an Event Co-manager',
+    description: 'Take a co-manager off YOUR event.',
+    summary: 'Take someone off the people who help run your event.',
+    category: 'entities',
+    icon: Users,
+    riskLevel: 'medium',
+    requiresConfirmation: true,
+    parameters: [
+      {
+        name: 'event_id',
+        type: 'string',
+        required: false,
+        description: 'The event id (title works too)',
+      },
+      {
+        name: 'event_title',
+        type: 'string',
+        required: false,
+        description: 'Title of the event, when the id is not known',
+      },
+      {
+        name: 'who',
+        type: 'string',
+        required: true,
+        description: 'Their username or the name shown',
+      },
+    ],
+    examples: ['Remove JD from the co-managers of my meetup'],
+    enabled: true,
+  },
+
   send_to_loki: {
     id: 'send_to_loki',
     name: 'Send to Loki',

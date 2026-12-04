@@ -24,6 +24,16 @@ export function generateActionDescription(
       const who = String(parameters.person_name ?? 'them');
       return `Set up "${parameters.title}" for ${who} as a public page, owned by ${who} — you get a link to send; ${who} takes it over by signing up, and nothing can receive money until then`;
     }
+    case 'create_profile_for_person': {
+      const who = String(parameters.person_name ?? 'them');
+      return `Make a profile for ${who} — you get a link to send; ${who} takes it over by signing up. Nothing is sent to ${who} from here`;
+    }
+    case 'add_event_co_manager': {
+      const who = String(parameters.username ?? parameters.person_name ?? 'them');
+      return `Let ${who} help run "${String(parameters.event_title ?? 'your event')}": edit it, change its status, work the crew and the door. Not delete, refunds or payouts`;
+    }
+    case 'remove_event_co_manager':
+      return `Take ${String(parameters.who ?? 'them')} off the people who help run "${String(parameters.event_title ?? 'your event')}"`;
     case 'save_investor_room':
       return `Update investor room for project ${parameters.project_id}: ${Object.keys((parameters.content ?? {}) as object).join(', ')}`;
     case 'create_investor_room_link':
