@@ -42,6 +42,7 @@ vi.mock('@/services/mcp/v1Bridge', async () => {
 vi.mock('@/app/api/v1/events/route', () => ({ POST: vi.fn() }));
 vi.mock('@/app/api/v1/events/[id]/route', () => ({ PATCH: vi.fn() }));
 vi.mock('@/app/api/v1/media/route', () => ({ POST: vi.fn() }));
+vi.mock('@/app/api/v1/profile-claims/route', () => ({ POST: vi.fn() }));
 
 import { POST, GET } from '@/app/api/mcp/route';
 import { OAUTH_ISSUER, OAUTH_RESOURCES } from '@/lib/oauth/config';
@@ -62,7 +63,13 @@ const CLIENT: OAuthClient = {
   client_secret_hash: null,
   name: 'Test app',
   redirect_uris: ['https://app.example/callback'],
-  allowed_scopes: ['project.read', 'project.write', 'event.write', 'timeline.write'],
+  allowed_scopes: [
+    'project.read',
+    'project.write',
+    'event.write',
+    'identity.write',
+    'timeline.write',
+  ],
   is_confidential: false,
   is_trusted: false,
   disabled_at: null,
@@ -160,6 +167,7 @@ describe('tools', () => {
       'orangecat_create_event',
       'orangecat_update_event',
       'orangecat_upload_image',
+      'orangecat_create_profile_for_person',
     ]);
   });
 
@@ -200,6 +208,51 @@ describe('tools', () => {
     expect(createEventV1).not.toHaveBeenCalled();
     expect(updateEventV1).not.toHaveBeenCalled();
     expect(uploadMediaV1).not.toHaveBeenCalled();
+  });
+
+  it('create_profile_for_person without identity.write is a tool error naming the scope', async () => {
+    // event.write is not enough: the scopes are separate.
+    const callsBefore = (callV1 as MockedFunction<typeof callV1>).mock.calls.length;
+    const token = await tokenFor(OAUTH_RESOURCES.orangecat.uri, ['event.write']);
+    const res = await POST(
+      rpc(
+        {
+          method: 'tools/call',
+          params: { name: 'orangecat_create_profile_for_person', arguments: { name: 'JD' } },
+        },
+        token
+      )
+    );
+    const body = await res.json();
+    expect(body.result.isError).toBe(true);
+    expect(body.result.content[0].text).toContain('"identity.write"');
+    expect((callV1 as MockedFunction<typeof callV1>).mock.calls.length).toBe(callsBefore);
+  });
+
+  it('create_profile_for_person returns the claim link and says nothing was sent', async () => {
+    (callV1 as MockedFunction<typeof callV1>).mockResolvedValue({
+      status: 201,
+      body: { success: true, data: { claimUrl: 'https://x/claim/t', actorId: 'a1', slug: 'jd' } },
+    });
+    const token = await tokenFor(OAUTH_RESOURCES.orangecat.uri, ['identity.write']);
+    const res = await POST(
+      rpc(
+        {
+          method: 'tools/call',
+          params: { name: 'orangecat_create_profile_for_person', arguments: { name: 'JD' } },
+        },
+        token
+      )
+    );
+    const body = await res.json();
+    expect(body.result.isError).toBeFalsy();
+    expect(body.result.structuredContent).toMatchObject({
+      claimUrl: 'https://x/claim/t',
+      slug: 'jd',
+    });
+    expect(body.result.content[0].text).toContain('nothing was sent');
+    const call = (callV1 as MockedFunction<typeof callV1>).mock.calls[0];
+    expect(call[1]).toMatchObject({ path: '/api/v1/profile-claims', bearer: token });
   });
 
   it('create_event runs the v1 create with venue-local times and Europe/Zurich by default', async () => {

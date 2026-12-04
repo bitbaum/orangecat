@@ -327,7 +327,16 @@ describe('selection is worth doing', () => {
     // and `category` (a CHF rate was stored as BTC, and no category failed the
     // NOT NULL insert), and one line that Cat reports a draft as a draft and
     // keeps quoted text verbatim — it had said "published" for a draft.
-    expect(remaining).toBeLessThanOrEqual(8_765);
+    //
+    // Then +514 (8,765 -> 9,279) for `create_profile_for_person`,
+    // `add_event_co_manager` and `remove_event_co_manager` (F4: the Cat could
+    // not be asked "make a profile for my friend JD" or "JD helps me run my
+    // event" because it was never told those hands exist). One catalog line
+    // each, trimmed to the shortest description that still says what is NOT
+    // done (nothing is sent; the user sends the link). The permission rules
+    // (what a co-manager may and may not do) are code (domain/events/managers),
+    // not prose here.
+    expect(remaining).toBeLessThanOrEqual(9_290);
   });
 
   it('selects by default now, and still sends everything when told to', async () => {

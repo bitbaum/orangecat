@@ -231,6 +231,7 @@ export const DATABASE_TABLES = {
   // Collaboration
   PROJECT_ROLES: 'project_roles',
   EVENT_ROLES: 'event_roles',
+  EVENT_MANAGERS: 'event_managers',
   EVENT_ATTENDEES: 'event_attendees',
   EVENT_PAYOUTS: 'event_payouts',
 

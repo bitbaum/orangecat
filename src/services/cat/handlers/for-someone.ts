@@ -33,6 +33,7 @@ const CHAT_HANDOFF_VIEW: Partial<Record<string, (id: string) => string>> = {
   product: ROUTES.PRODUCTS.VIEW,
   service: ROUTES.SERVICES.VIEW,
   cause: ROUTES.CAUSES.VIEW,
+  event: ROUTES.EVENTS.VIEW,
 };
 
 function text(value: unknown): string {
@@ -40,6 +41,43 @@ function text(value: unknown): string {
 }
 
 export const forSomeoneHandlers: Record<string, ActionHandler> = {
+  // A profile and nothing else: the placeholder and its claim link. Nothing is
+  // sent to the person; the user sends the link himself.
+  create_profile_for_person: async (_supabase, userId, _actorId, params) => {
+    const personName = text(params.person_name);
+    if (!personName) {
+      return { success: false, error: 'person_name is required — who is this for?' };
+    }
+    const claim = await createProfileClaim({
+      createdBy: userId,
+      draft: {
+        kind: 'person',
+        profile: { name: personName, bio: text(params.person_bio) || undefined },
+      },
+    });
+    if (!claim.ok) {
+      return {
+        success: false,
+        error: 'message' in claim ? claim.message : 'Could not make a profile for this person',
+      };
+    }
+    const claimUrl = `${SITE_URL}${ROUTES.CLAIM(claim.data.token)}`;
+    const shareUrl = `${SITE_URL}${ROUTES.DASHBOARD.PROFILE_CLAIMS_SHARE(claim.data.id)}`;
+    return {
+      success: true,
+      data: {
+        claimId: claim.data.id,
+        actorId: claim.data.actorId,
+        slug: claim.data.slug,
+        personName,
+        claimUrl,
+        shareUrl,
+        url: shareUrl,
+        displayMessage: `🎁 A profile for ${personName} is ready — send ${personName} the link yourself; nothing was sent`,
+      },
+    };
+  },
+
   create_project_for_person: async (supabase, userId, _actorId, params) => {
     const personName = text(params.person_name);
     const title = text(params.title);

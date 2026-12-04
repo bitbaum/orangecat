@@ -89,6 +89,12 @@ export const HOLD_AN_EVENT: Playbook = {
       conditional: true,
     },
     {
+      title: 'Someone to help run it',
+      how: 'ONLY when they name a person who helps organize it: add_event_co_manager by username, or by name for someone with no account (it makes their profile and a claim link; the host sends the link, nothing is sent for them). A co-manager edits and runs the door, never refunds or payouts.',
+      action: 'add_event_co_manager',
+      conditional: true,
+    },
+    {
       title: 'The invitations',
       how: 'Message each named OrangeCat guest or speaker with the event page. For everyone else, hand the host the page link to share: on a free event anyone gets a ticket with just their name, no account. The link takes tickets only once the page is published, so offer publish_entity before they share it.',
       action: 'send_message',

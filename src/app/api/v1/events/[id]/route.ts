@@ -36,7 +36,7 @@ import { getTableName } from '@/config/entity-registry';
 import { eventSchema } from '@/lib/validation';
 import { buildEventUpdatePayload, refineEventUpdate } from '@/domain/events/update-payload';
 import { mergeEventPatch } from '@/domain/events/patch';
-import { checkOwnership } from '@/services/actors';
+import { canManageEvent } from '@/domain/events/managers';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 
 export const GET = createEntityGetByIdHandler({ entityType: 'event' });
@@ -69,11 +69,13 @@ async function updateEvent(
     if (!existing) {
       return apiNotFound('Event not found');
     }
-    const mayManage =
-      existing.user_id === auth.userId ||
-      (await checkOwnership(existing as { actor_id: string | null }, auth.userId, supabase));
+    const mayManage = await canManageEvent(
+      { id: auth.userId },
+      existing as { id: string; user_id?: string | null; actor_id?: string | null },
+      supabase
+    );
     if (!mayManage) {
-      return apiError('You can only update your own events', 'FORBIDDEN', 403);
+      return apiError('You can only update events you organize or co-manage', 'FORBIDDEN', 403);
     }
 
     const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;

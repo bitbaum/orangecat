@@ -37,6 +37,7 @@ import { POST as createProjectV1 } from '@/app/api/v1/projects/route';
 import { POST as createEventV1 } from '@/app/api/v1/events/route';
 import { PATCH as updateEventV1 } from '@/app/api/v1/events/[id]/route';
 import { POST as uploadMediaV1 } from '@/app/api/v1/media/route';
+import { POST as createProfileClaimV1 } from '@/app/api/v1/profile-claims/route';
 import { POST as publishTimelineV1 } from '@/app/api/v1/timeline/publish/route';
 import type { McpCaller } from './auth';
 import { callV1, describeV1Failure, type V1Handler } from './v1Bridge';
@@ -277,6 +278,40 @@ const uploadImageTool: McpTool = {
   },
 };
 
+const createProfileForPersonTool: McpTool = {
+  name: 'orangecat_create_profile_for_person',
+  title: 'Make a profile for someone who is not on OrangeCat yet',
+  description:
+    'Makes a profile for a person who has no account ("my friend JD, he will claim it later") and returns the link they claim it with. This is a profile claim, not a linked identity. Nothing is sent to anyone: no email, no notification. Tell the person using this connection to send the claimUrl to their friend themselves. A short display name like "JD" is fine. The actorId can be named as the owner of things made for that person.',
+  scope: 'identity.write',
+  inputSchema: {
+    name: z.string().min(1).max(100).describe('Their display name, e.g. "JD".'),
+    bio: z.string().max(1000).optional().describe('A line about them, optional.'),
+    suggested_username: z
+      .string()
+      .max(30)
+      .optional()
+      .describe('The username to offer them when they claim it, optional.'),
+  },
+  readOnly: false,
+  async run(args, { caller, request }) {
+    const result = await callV1(createProfileClaimV1 as unknown as V1Handler, {
+      origin: request,
+      path: `${PUBLIC_API_BASE}/profile-claims`,
+      bearer: caller.bearer,
+      body: args,
+    });
+    if (result.status !== 201) {
+      return toolError(`The profile was not made. ${describeV1Failure(result)}`);
+    }
+    const data = (result.body?.data ?? {}) as Record<string, unknown>;
+    return ok(
+      `Made a profile for ${String(args.name)}. Send them the claimUrl yourself; nothing was sent.`,
+      { claimUrl: data.claimUrl, actorId: data.actorId, slug: data.slug }
+    );
+  },
+};
+
 export const MCP_TOOLS: readonly McpTool[] = [
   {
     name: 'orangecat_whoami',
@@ -453,4 +488,5 @@ export const MCP_TOOLS: readonly McpTool[] = [
   createEventTool,
   updateEventTool,
   uploadImageTool,
+  createProfileForPersonTool,
 ];
