@@ -43,7 +43,7 @@ exports[`streaming > error copy: single link failed 1`] = `
 {
   "data": {
     "code": "STREAM_ERROR",
-    "error": "Cat couldn’t generate a response. Try again, or add your own key in Settings → AI.",
+    "error": "Cat could not answer: Groq had a problem on its side. Try again in a minute, or pick another model.",
   },
   "event": "error",
 }

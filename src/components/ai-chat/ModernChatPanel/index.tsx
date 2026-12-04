@@ -97,6 +97,8 @@ interface ModernChatPanelProps {
   headerEnd?: ReactNode;
   /** One quiet line under the composer. */
   footnote?: ReactNode;
+  /** In the chat drawer under the conversations: the app's other places. */
+  historySlot?: ReactNode;
   /** After every turn, answered or not (the page's quota meter). */
   onTurnSettled?: () => void;
   /** The page draws the chat list in its own sidebar (the talk home's one
@@ -119,6 +121,7 @@ export function ModernChatPanel({
   headerStart,
   headerEnd,
   footnote,
+  historySlot,
   onTurnSettled,
   hostList,
   onListChange,
@@ -349,6 +352,7 @@ export function ModernChatPanel({
         headerStart={headerStart}
         headerEnd={headerEnd}
         footnote={footnote}
+        historySlot={historySlot}
         composer={{
           attach: { ...CAT_ATTACH_LIMITS, readFile: readCatFile },
           attachExtras,

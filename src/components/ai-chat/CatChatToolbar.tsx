@@ -1,74 +1,42 @@
 'use client';
 
 /**
- * The Cat's own controls in chatkit's ChatApp header. ChatApp draws the rest
- * of the row — Chats, the chat's title, New chat, and "…" with Temporary
- * chat, Rename and Delete — so these are only what is OrangeCat's:
+ * The Cat's own places, in chatkit's chat drawer (ChatApp `historySlot`).
  *
- *   end — the quota chip when it matters, and ONE "More" button. Home (on
- *         phones, where the app header steps aside for the chat), Cat
- *         settings and Loki live in its menu: six round buttons left the
- *         title about 50px at 390px, and the hammer had no word.
+ * The header is chatkit's alone: Chats, the chat's title, New chat, and "…"
+ * (Temporary chat, Share, Rename, Delete). At 390px OrangeCat's own round
+ * buttons (Home, the Loki hammer, the settings sliders) sat beside them, six
+ * round buttons that left the title "Let's …" (G's review, 2026-12-04). They
+ * live here instead, as labelled rows under the conversations:
  *
- * The button is ChatApp's own solid 44px pill (`ck-glass`), so the row reads
- * as one header, not two toolbars stacked.
+ *   Home          on phones, where the app header steps aside for the chat
+ *                 (getRouteChrome().immersiveChat); the sidebar has it above
+ *   Cat settings  the ONE place for the model, tools and connections
+ *   Loki          its sheet: what to ask, and whether this account is linked
  */
 
-'use client';
-
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { Hammer, House, MoreVertical, Settings2 } from 'lucide-react';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import Link from '@/components/ui/Link';
+import { House, Settings2 } from 'lucide-react';
 import { ROUTES } from '@/config/routes';
 import { LokiChip } from './LokiChip';
-import { QuotaMeter, isQuotaWorthShowing } from './ModernChatPanel/components/QuotaMeter';
-import type { CatQuota } from './ModernChatPanel/hooks/useCatQuota';
 
-const MENU_ITEM = 'min-h-11 gap-2 px-3 text-base';
+const ROW =
+  'flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-sm text-fg-primary transition-colors hover:bg-surface-raised';
 
-export function CatHeaderEnd({ quota = null }: { quota?: CatQuota | null }) {
-  const router = useRouter();
-  const [lokiOpen, setLokiOpen] = useState(false);
+export function CatDrawerPlaces() {
   return (
-    <div className="oc-chat-header-end">
-      {/* min-w-0: the chip truncates rather than push the title out. */}
-      {isQuotaWorthShowing(quota) && <QuotaMeter quota={quota} className="min-w-0" />}
-      <div className="relative">
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            className="ck-glass ck-app-icon"
-            aria-label="More: Cat settings, Loki"
-            title="More"
-          >
-            <MoreVertical className="h-4 w-4" aria-hidden />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-44">
-            <DropdownMenuItem
-              className={`${MENU_ITEM} md:hidden`}
-              onSelect={() => router.push(ROUTES.DASHBOARD.HOME)}
-            >
-              <House className="h-4 w-4" aria-hidden /> Home
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              className={MENU_ITEM}
-              onSelect={() => router.push(ROUTES.DASHBOARD.CAT_SETTINGS)}
-            >
-              <Settings2 className="h-4 w-4" aria-hidden /> Cat settings
-            </DropdownMenuItem>
-            <DropdownMenuItem className={MENU_ITEM} onSelect={() => setLokiOpen(true)}>
-              <Hammer className="h-4 w-4" aria-hidden /> Loki
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        {/* Loki's sheet, opened from the menu; anchored under the button. */}
-        <LokiChip open={lokiOpen} onOpenChange={setLokiOpen} />
-      </div>
-    </div>
+    <nav aria-label="Cat places" className="oc-chat-places">
+      <Link href={ROUTES.DASHBOARD.HOME} className={`${ROW} md:hidden`}>
+        <House className="h-4 w-4 flex-shrink-0" aria-hidden />
+        Home
+      </Link>
+      <Link href={ROUTES.DASHBOARD.CAT_SETTINGS} className={ROW}>
+        <Settings2 className="h-4 w-4 flex-shrink-0" aria-hidden />
+        <span className="min-w-0 flex-1">
+          Cat settings <span className="text-fg-secondary">· model, tools, connections</span>
+        </span>
+      </Link>
+      <LokiChip variant="row" />
+    </nav>
   );
 }

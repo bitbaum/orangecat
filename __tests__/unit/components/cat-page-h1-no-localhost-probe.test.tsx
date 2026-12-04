@@ -31,8 +31,7 @@ vi.mock('@/components/ai-chat/ModernChatPanel/hooks/useCatQuota', () => ({
   useCatQuota: () => ({ quota: null, refresh: vi.fn() }),
 }));
 vi.mock('@/components/ai-chat/CatChatToolbar', () => ({
-  CatHeaderStart: () => null,
-  CatHeaderEnd: () => null,
+  CatDrawerPlaces: () => null,
 }));
 
 const fetchMock = vi.fn();

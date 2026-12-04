@@ -28,7 +28,13 @@ import {
 } from '@/services/cat/response-parser';
 import { saveMessages } from '@/services/cat/conversation-history';
 import { buildFailedTurnMessages } from '@/services/cat/failed-turn';
-import { describeStreamFailure } from '@/services/cat/stream-failure';
+import {
+  CONTINUATION_HOLD_CHARS,
+  CONTINUE_INSTRUCTION,
+  continuationDelta,
+  describeStreamFailure,
+  errorClassOf,
+} from '@/services/cat/stream-failure';
 import { alertCatChatFailure } from '@/services/cat/failure-alert';
 import { resolveProvider, type FallbackProvider } from '@/services/cat/provider-resolver';
 import { afterModel, beforeModel, type BeforeModel } from '@/services/turn/in-code';
@@ -502,6 +508,12 @@ interface StreamState {
   streamStarted: boolean;
   /** The answer done in code was given; a model still working is ignored. */
   cutOff?: boolean;
+  /**
+   * A model picking up an answer that broke partway: its first words are held
+   * until they show whether it repeats what was already said
+   * (stream-failure.ts, continuationDelta). Set once per turn.
+   */
+  continuation?: { base: string; held: string; released: boolean };
   /** This turn's tool calls, so a card never offers what a tool already did. */
   toolCalls: readonly ToolCallEvent[];
 }
@@ -828,6 +840,14 @@ async function consumeStream(
         }
         content = kind === 'answer' ? prefix : '';
       }
+      const cont = state.continuation;
+      if (content && cont && !cont.released) {
+        cont.held += content;
+        content = '';
+        if (cont.held.length >= CONTINUATION_HOLD_CHARS) {
+          content = releaseHeld(cont);
+        }
+      }
       if (content) {
         state.streamStarted = true;
         state.fullContent += content;
@@ -838,6 +858,7 @@ async function consumeStream(
       if (!state.streamStarted) {
         throw new EmptyCompletion(activeProvider, activeModel);
       }
+      flushHeld(out, state);
       await emitDone(turn, out, state, webEvidence);
       doneEmitted = true;
       logServed(activeProvider, activeModel);
@@ -851,7 +872,90 @@ async function consumeStream(
     if (!state.streamStarted) {
       throw new EmptyCompletion(activeProvider, activeModel);
     }
+    flushHeld(out, state);
     await emitDone(turn, out, state, webEvidence);
+  }
+}
+
+/** The held words of a continuation, minus what repeats the broken answer. */
+function releaseHeld(cont: NonNullable<StreamState['continuation']>): string {
+  cont.released = true;
+  return continuationDelta(cont.base, cont.held);
+}
+
+/** A continuation shorter than the hold ended: send what is new in it. */
+function flushHeld(out: SseOut, state: StreamState): void {
+  const cont = state.continuation;
+  if (cont && !cont.released) {
+    const content = releaseHeld(cont);
+    if (content) {
+      state.fullContent += content;
+      sendData(out, { content });
+    }
+  }
+}
+
+/**
+ * An answer broke after words had streamed. Once per turn, another link (or
+ * the same one, when the fault was the connection or a slow answer) is asked
+ * to continue from where it stopped: the person keeps what they have read and
+ * never reads it twice. A key, credit or limit fault is not retried on the
+ * same link. Returns the error that is left, or null when the answer finished.
+ */
+async function continueAfterBreak(
+  turn: CatTurn,
+  out: SseOut,
+  state: StreamState,
+  messages: ToolAugmentedMessage[],
+  webEvidence: string[],
+  untried: readonly FallbackProvider[],
+  err: unknown
+): Promise<unknown> {
+  const cause = describeStreamFailure(err, getAIProvider(state.activeProvider)?.name ?? '');
+  const next = untried.find(
+    f => !overflowsPlatformGroq(f.provider, f.hasByok, f.modelToUse, messages)
+  );
+  if (!next && !cause.transient) {
+    return err;
+  }
+  markFailedLink(state.activeIsPlatform, state.activeProvider, state.activeModel, err);
+  const from = state.activeProvider;
+  logger.warn(
+    'Cat chat: answer broke partway, continuing it',
+    {
+      ...errorClassOf(err),
+      from: { provider: from, model: state.activeModel },
+      to: next ? { provider: next.provider, model: next.modelToUse } : 'same link',
+      streamedChars: state.fullContent.length,
+    },
+    'cat/chat'
+  );
+  const link = next ?? {
+    provider: state.activeProvider,
+    hasByok: !state.activeIsPlatform,
+    modelToUse: state.activeModel,
+  };
+  if (next) {
+    state.attemptedFallback = true;
+    state.activeIsPlatform = !next.hasByok;
+    state.activeProvider = next.provider;
+    state.activeModel = next.modelToUse;
+    state.activeService = next.aiService;
+    const reason = isAiRateLimitError(err) ? 'rate_limit' : 'provider_error';
+    sendData(out, { fallback: { from, to: next.provider, model: next.modelToUse, reason } });
+    sendData(out, { model: state.activeModel, provider: state.activeProvider });
+  }
+  state.continuation = { base: state.fullContent, held: '', released: false };
+  const asked: ToolAugmentedMessage[] = [
+    ...messagesFor(turn, link, messages),
+    { role: 'assistant', content: state.fullContent },
+    { role: 'user', content: CONTINUE_INSTRUCTION },
+  ];
+  try {
+    await consumeStream(turn, out, state, asked, webEvidence);
+    return null;
+  } catch (again) {
+    return again;
   }
 }
 
@@ -969,6 +1073,17 @@ async function walkStreamingChain(
     } catch (nextErr) {
       lastErr = nextErr;
     }
+  }
+  if (lastErr && state.streamStarted && !state.cutOff && !state.continuation) {
+    lastErr = await continueAfterBreak(
+      turn,
+      out,
+      state,
+      messages,
+      webEvidence,
+      fallbacks.slice(fallbackIndex),
+      lastErr
+    );
   }
   if (state.cutOff) {
     return;
@@ -1171,10 +1286,9 @@ function streamErrorPayload(
       code: 'ALL_PROVIDERS_DOWN',
     };
   }
-  return {
-    error: 'Cat couldn’t generate a response. Try again, or add your own key in Settings → AI.',
-    code: 'STREAM_ERROR',
-  };
+  // The last word: what actually happened, not "couldn't generate a response".
+  const c = describeStreamFailure(err, getAIProvider(activeProvider)?.name ?? '', false);
+  return { error: c.error, code: c.code };
 }
 
 /** End a failed stream honestly: log, persist the turn, alert, send an error event. */
@@ -1189,6 +1303,23 @@ async function failStreamedTurn(
   const { hasByok } = turn.resolved;
   const { attemptedFallback, activeProvider, activeModel } = state;
   recordCatCompletionFailure();
+  // A warn line that cannot fail to print: the error's class, status and code,
+  // never its text or the prompt. The error line below carries the object; on
+  // 2026-12-04 a failed turn left no Cat line at all in the journal.
+  logger.warn(
+    'Cat chat: answer failed',
+    {
+      ...errorClassOf(err),
+      streamStarted: state.streamStarted,
+      streamedChars: state.fullContent.length,
+      continued: !!state.continuation,
+      attemptedFallback,
+      hasByok,
+      provider: activeProvider,
+      model: activeModel,
+    },
+    'cat/chat'
+  );
   logger.error(
     'Cat chat stream error',
     { err, attemptedFallback, hasByok, provider: activeProvider, model: activeModel },

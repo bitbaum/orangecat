@@ -34,25 +34,13 @@ export const LOKI_EXAMPLES: { label: string; prompt: string }[] = [
 
 type LokiStatus = Pick<CatConnectionStatus, 'state' | 'detail' | 'connect'> | null;
 
-interface LokiChipProps {
-  /** Open from outside (the header's overflow menu): the pill itself is not drawn. */
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
-}
-
-export function LokiChip({ open: openProp, onOpenChange }: LokiChipProps = {}) {
+/**
+ * `pill` is the round chip; `row` is a labelled full-width row for the chat
+ * drawer's places list, where it sits with Cat settings.
+ */
+export function LokiChip({ variant = 'pill' }: { variant?: 'pill' | 'row' } = {}) {
   const [status, setStatus] = useState<LokiStatus>(null);
-  const [ownOpen, setOwnOpen] = useState(false);
-  const controlled = openProp !== undefined;
-  const open = controlled ? openProp : ownOpen;
-  const setOpen = (next: boolean | ((v: boolean) => boolean)) => {
-    const value = typeof next === 'function' ? next(open) : next;
-    if (controlled) {
-      onOpenChange?.(value);
-    } else {
-      setOwnOpen(value);
-    }
-  };
+  const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -101,37 +89,53 @@ export function LokiChip({ open: openProp, onOpenChange }: LokiChipProps = {}) {
   const notLinked = status?.state === 'not_connected';
 
   return (
-    <div ref={rootRef} className={controlled ? undefined : 'relative'}>
-      {!controlled && (
-        <button
-          type="button"
-          onClick={() => setOpen(v => !v)}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border border-subtle px-0 text-sm text-fg-secondary transition-colors hover:border-default hover:text-fg-primary sm:px-3"
-          title={
-            linked ? `Loki · ${status?.detail ?? 'connected'}` : 'What the Cat can do with Loki'
-          }
-        >
-          <Hammer className="h-3.5 w-3.5 flex-shrink-0" aria-hidden />
+    <div ref={rootRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen(v => !v)}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        className={
+          variant === 'row'
+            ? 'flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-left text-sm text-fg-primary transition-colors hover:bg-surface-raised'
+            : 'flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border border-subtle px-0 text-sm text-fg-secondary transition-colors hover:border-default hover:text-fg-primary sm:px-3'
+        }
+        title={linked ? `Loki · ${status?.detail ?? 'connected'}` : 'What the Cat can do with Loki'}
+      >
+        <Hammer
+          className={cn('flex-shrink-0', variant === 'row' ? 'h-4 w-4' : 'h-3.5 w-3.5')}
+          aria-hidden
+        />
+        {variant === 'row' ? (
+          <span className="min-w-0 flex-1">
+            Loki <span className="text-fg-secondary">· hand work to your agents</span>
+          </span>
+        ) : (
           <span className="sr-only sm:not-sr-only">Loki</span>
-          {status && (
-            <span
-              className={cn(
-                'h-2 w-2 flex-shrink-0 rounded-full',
-                linked ? 'bg-status-positive' : 'border border-strong'
-              )}
-              aria-label={linked ? 'connected' : notLinked ? 'not connected' : 'status unknown'}
-            />
-          )}
-        </button>
-      )}
+        )}
+        {status && (
+          <span
+            className={cn(
+              'h-2 w-2 flex-shrink-0 rounded-full',
+              linked ? 'bg-status-positive' : 'border border-strong'
+            )}
+            aria-label={linked ? 'connected' : notLinked ? 'not connected' : 'status unknown'}
+            title={linked ? 'Connected' : notLinked ? 'Not connected' : undefined}
+          />
+        )}
+      </button>
 
       {open && (
         <div
           role="dialog"
           aria-label="Loki"
-          className="absolute right-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-default bg-surface-overlay p-4 shadow-lg"
+          className={cn(
+            'z-50 rounded-2xl border border-default bg-surface-overlay p-4 shadow-lg',
+            // In the drawer the sheet opens in the list, under its row.
+            variant === 'row'
+              ? 'mt-2'
+              : 'absolute right-0 top-full mt-2 w-80 max-w-[calc(100vw-1.5rem)]'
+          )}
         >
           <div className="flex items-start justify-between gap-3">
             <div>

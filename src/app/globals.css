@@ -2229,6 +2229,14 @@ body:has(.oc-messages) {
 .oc-chat-app .ck-turn-answer .ck-action:not([aria-label]):not(.ck-action-on):hover {
   background: var(--ck-raised);
 }
+/* A failed turn is a calm note unless the person must act (add a key, top up,
+   fix a local model: TurnFailure marks those `oc-turn-needs-you`). A dropped
+   connection was a full-width pink alarm with nothing to do but Try again. */
+.oc-chat-app .ck-turn-answer:not(:has(.oc-turn-needs-you)) .ck-failed {
+  border-color: var(--ck-line);
+  background: var(--ck-raised);
+  color: var(--ck-fg-2);
+}
 /* Reply actions (Copy, Listen, Share) are hidden until hover only on devices
    that hover. A touch screen, or a tablet that reports no hover, always sees
    them. */
@@ -2237,13 +2245,31 @@ body:has(.oc-messages) {
     opacity: 1;
   }
 }
-/* The Cat's own header controls sit in ChatApp's row as its own pills. */
-.oc-chat-header-end {
+/* The header is chatkit's four controls (Chats · title · New chat · "…").
+   On a phone the row sits closer to the edges and the controls closer to each
+   other, so the title keeps the width: 222 of 390px, against about 50 when
+   six round buttons shared the row. Notched phones keep their side insets. */
+@media (max-width: 40rem) {
+  .oc-chat-app .ck-screen-header {
+    padding-inline: max(0.75rem, env(safe-area-inset-left, 0px))
+      max(0.75rem, env(safe-area-inset-right, 0px));
+  }
+  .oc-chat-app .ck-screen-header-row {
+    gap: 0.25rem;
+  }
+}
+/* The Cat's own places in the chat drawer (CatDrawerPlaces): rows, not links
+   in a sentence, set off from the conversations under them. */
+.oc-chat-app .ck-history-slot .oc-chat-places {
   display: flex;
-  flex: none;
-  min-width: 0;
-  align-items: center;
-  gap: 0.5rem;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--ck-line);
+}
+.oc-chat-app .ck-history-slot .oc-chat-places a {
+  color: var(--ck-fg);
+  text-decoration: none;
 }
 /* Over the composer: actions waiting for a yes, what one just did, what the
    Cat noted — where the person is looking, never under the fold. */
