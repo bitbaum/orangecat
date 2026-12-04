@@ -1777,6 +1777,15 @@ html[data-mobile-action-bar] .app-fab-anchor {
   transition: top 200ms ease;
 }
 
+/* A target that scrolls into view lands BELOW the fixed header, not under it.
+   Without this, "scroll the Upload tab into view" parks it beneath the header
+   and the header receives the click (live dogfood 2026-12-03: the event cover
+   picker's Upload tab needed a forced click). Put it on anything a person or a
+   test is sent to by scrolling. */
+.scroll-clear-header {
+  scroll-margin-top: calc(var(--app-header-height) + var(--header-banner-height, 0px) + 1rem);
+}
+
 /* Room under the fixed header for page content: the header row plus the
    email banner it may carry (EmailConfirmationBanner sets the variable). */
 .app-header-offset {
