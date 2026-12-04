@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { Plus, Trash2, Copy, Check } from 'lucide-react';
+import { Plus, Copy, Check } from 'lucide-react';
 import EntityListShell from '@/components/entity/EntityListShell';
 import { Card, CardContent } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
@@ -15,12 +15,8 @@ import { API_ROUTES } from '@/config/api-routes';
 import { logger } from '@/utils/logger';
 import { apiErrorMessage } from '@/lib/api/errorMessage';
 import { apiFieldErrors } from '@/lib/api/fieldErrors';
+import { ClaimLinkRows, type SocialLinkField } from '@/components/claim/ClaimLinkRows';
 import { suggestedUsernameProblem } from '@/components/claim/claimFormFields';
-
-interface SocialLinkField {
-  platform: string;
-  value: string;
-}
 
 const EMPTY_LINK: SocialLinkField = { platform: '', value: '' };
 
@@ -242,54 +238,15 @@ export default function NewProfileClaimPage() {
         <Card>
           <CardContent className="space-y-3 pt-6">
             <p className={'text-sm font-medium text-fg-primary'}>Links</p>
-            {links.map((link, index) => {
-              // Every row is named the same way ("Platform 2", "Link or handle
-              // 2"): only row 1 used to carry labels, so the others had no
-              // name at all. The API names a bad row `socialLinks.<index>.<key>`.
-              const n = index + 1;
-              return (
-                <div key={index} className="flex flex-col gap-2 sm:flex-row sm:items-start">
-                  <div className="sm:w-36 sm:flex-none">
-                    <Input
-                      id={`claim-link-platform-${n}`}
-                      name={`socialLinks.${index}.platform`}
-                      label={`Platform ${n}`}
-                      value={link.platform}
-                      error={fieldErrors[`socialLinks.${index}.platform`]}
-                      onChange={e => {
-                        updateLink(index, 'platform', e.target.value);
-                        clearFieldError(`socialLinks.${index}.platform`);
-                      }}
-                      placeholder="Instagram"
-                    />
-                  </div>
-                  <div className="min-w-0 sm:flex-1">
-                    <Input
-                      id={`claim-link-value-${n}`}
-                      name={`socialLinks.${index}.value`}
-                      label={`Link or handle ${n}`}
-                      value={link.value}
-                      error={fieldErrors[`socialLinks.${index}.value`]}
-                      onChange={e => {
-                        updateLink(index, 'value', e.target.value);
-                        clearFieldError(`socialLinks.${index}.value`);
-                      }}
-                      placeholder="https://…"
-                    />
-                  </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="self-start sm:mt-7"
-                    onClick={() => removeLink(index)}
-                    aria-label={`Remove link ${n}`}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              );
-            })}
+            <ClaimLinkRows
+              links={links}
+              errors={fieldErrors}
+              onChange={(index, field, value) => {
+                updateLink(index, field, value);
+                clearFieldError(`socialLinks.${index}.${field}`);
+              }}
+              onRemove={removeLink}
+            />
             <Button
               type="button"
               variant="ghost"

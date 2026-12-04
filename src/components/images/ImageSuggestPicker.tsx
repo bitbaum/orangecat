@@ -5,6 +5,7 @@ import { Search, Loader2, X, ImageOff, Sparkles, Upload, KeyRound } from 'lucide
 import { suggestImages } from '@/services/images/suggest-client';
 import ImageGeneratePanel from '@/components/images/ImageGeneratePanel';
 import ImageUploadPanel from '@/components/images/ImageUploadPanel';
+import { ModeTab } from '@/components/images/ModeTab';
 import { fetchImageGenCapability } from '@/services/images/generate-client';
 import { IMAGE_SEARCH_QUERY_MAX } from '@/config/images';
 import type { StockImage } from '@/services/images/types';
@@ -21,33 +22,6 @@ function loadSavedMode(): PickerMode {
   }
   const saved = window.localStorage.getItem(MODE_STORAGE_KEY);
   return saved === 'generate' || saved === 'upload' ? saved : 'search';
-}
-
-function ModeTab({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={active}
-      onClick={onClick}
-      className={cn(
-        'scroll-clear-header inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors',
-        active
-          ? 'border-default bg-surface-raised font-medium text-fg-primary'
-          : 'border-subtle text-fg-secondary hover:border-default hover:text-fg-primary'
-      )}
-    >
-      {children}
-    </button>
-  );
 }
 
 /**
