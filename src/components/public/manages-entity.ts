@@ -12,13 +12,14 @@ import { eventManagementRole } from '@/domain/events/managers';
 export async function managesEntity(
   userId: string,
   entityType: EntityType,
-  entity: { id: string; user_id?: unknown; actor_id?: unknown }
+  entityId: string,
+  entity: Record<string, unknown>
 ): Promise<boolean> {
   if (entityType !== 'event') {
     return false;
   }
   const role = await eventManagementRole(userId, {
-    id: entity.id,
+    id: entityId,
     user_id: typeof entity.user_id === 'string' ? entity.user_id : null,
     actor_id: typeof entity.actor_id === 'string' ? entity.actor_id : null,
   });

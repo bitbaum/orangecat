@@ -183,7 +183,7 @@ describe('claim, then manage', () => {
 
     expect(await listManagedEventIds('jd')).toEqual(['ev1']); // /dashboard/events lists it
     expect(await canManageEvent({ id: 'jd' }, EVENT)).toBe(true); // the API lets them edit
-    expect(await managesEntity('jd', 'event', EVENT)).toBe(true); // the detail page opens
+    expect(await managesEntity('jd', 'event', EVENT.id, EVENT)).toBe(true); // the detail page opens
     // ...but organizer-only stays the organizer's: delete, payouts, the co-managers.
     expect(await isEventOrganizer('jd', EVENT)).toBe(false);
   });
@@ -191,7 +191,7 @@ describe('claim, then manage', () => {
   it('a stranger is not shown the event and does not run it', async () => {
     tables.actors.push({ id: 'actor-stranger', actor_type: 'user', user_id: 'stranger' });
     expect(await listManagedEventIds('stranger')).toEqual([]);
-    expect(await managesEntity('stranger', 'event', EVENT)).toBe(false);
-    expect(await managesEntity('organizer', 'product', EVENT)).toBe(false);
+    expect(await managesEntity('stranger', 'event', EVENT.id, EVENT)).toBe(false);
+    expect(await managesEntity('organizer', 'product', EVENT.id, EVENT)).toBe(false);
   });
 });

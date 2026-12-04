@@ -91,7 +91,7 @@ export default async function PublicEntityDetailPage({
     if (
       candidate &&
       (candidateOwner?.user_id === user.id ||
-        (await managesEntity(user.id, config.entityType, candidate)))
+        (await managesEntity(user.id, config.entityType, id, candidate)))
     ) {
       entity = candidate;
       isOwnerPreview = true;
@@ -114,7 +114,8 @@ export default async function PublicEntityDetailPage({
   // the owner sees it + Edit (no separate flat-grid dashboard page).
   const isOwner = !!user && !!owner?.user_id && owner.user_id === user.id;
   // A co-manager runs the event without owning it: Edit, never Delete.
-  const manages = isOwner || (!!user && (await managesEntity(user.id, config.entityType, entity)));
+  const manages =
+    isOwner || (!!user && (await managesEntity(user.id, config.entityType, id, entity)));
 
   // Owner-only funding transparency. The toggle governs a wallet the owner
   // explicitly tied to THIS entity (entity_wallets is an optional per-entity
