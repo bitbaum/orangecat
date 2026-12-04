@@ -40,12 +40,15 @@ vi.mock('@/services/actors', () => ({ checkOwnership: vi.fn() }));
 // canManageEvent's own matrix is pinned in events/managers.test.ts; here it is
 // the owner check plus the (mocked) actor ownership, as before co-managers.
 vi.mock('@/domain/events/managers', () => ({
-  canManageEvent: async (user: { id: string }, event: { user_id?: string; actor_id?: string }) =>
-    event.user_id === user.id ||
+  eventManagementRole: async (userId: string, event: { user_id?: string; actor_id?: string }) =>
+    event.user_id === userId ||
     (await (checkOwnership as unknown as (e: unknown, id: string) => Promise<boolean>)(
       event,
-      user.id
-    )),
+      userId
+    ))
+      ? 'organizer'
+      : null,
+  mayChangeEventStatus: (role: string | null) => role === 'organizer' || role === 'steward',
 }));
 // The pin lookup is a network geocode; the field builder stays real.
 vi.mock('@/domain/events/venue', () => ({ repinIfMoved: async (p: unknown) => p }));

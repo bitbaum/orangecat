@@ -13,6 +13,7 @@ import { fromTable } from '@/lib/supabase/untyped';
 import {
   apiSuccess,
   apiNotFound,
+  apiForbidden,
   apiValidationError,
   apiRateLimited,
   apiBadRequest,
@@ -30,7 +31,7 @@ import {
 } from '@/config/entity-registry';
 import { validateUUID, getValidationError } from '@/lib/api/validation';
 import { checkOwnership } from '@/services/actors';
-import { canManageEvent } from '@/domain/events/managers';
+import { eventManagementRole, mayChangeEventStatus } from '@/domain/events/managers';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { ENTITY_STATUS } from '@/config/database-constants';
 import { z } from 'zod';
@@ -138,10 +139,10 @@ export const PATCH = withAuth(async (request: AuthenticatedRequest, context: Rou
     // does the right thing for both individual + group-owned entities.
     // An event is also run by its co-managers and, while a claim is pending, by
     // the steward (src/domain/events/managers).
-    const hasAccess =
+    const eventRole =
       entityType === 'event'
-        ? await canManageEvent(
-            user,
+        ? await eventManagementRole(
+            user.id,
             existing as unknown as {
               id: string;
               user_id?: string | null;
@@ -149,6 +150,14 @@ export const PATCH = withAuth(async (request: AuthenticatedRequest, context: Rou
             },
             supabase as unknown as Parameters<typeof checkOwnership>[2]
           )
+        : null;
+    if (eventRole === 'co_manager') {
+      // Whether an event is public is the organizer's call, not a co-manager's.
+      return apiForbidden('Only the organizer can publish or unpublish this event');
+    }
+    const hasAccess =
+      entityType === 'event'
+        ? mayChangeEventStatus(eventRole)
         : userIdField === 'actor_id'
           ? await checkOwnership(
               existing as { actor_id: string | null },

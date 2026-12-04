@@ -107,7 +107,25 @@ beforeEach(() => {
     },
   ];
   tables.event_managers = [];
-  tables.profile_claims = [];
+  // Set up with a name, addressed by the handle the steward chose for it (QA,
+  // 2026-12-04: "qa-andrew-jd-test2" minted a second claim and a second page).
+  tables.actors.push({
+    id: 'actor-jd2',
+    actor_type: 'unclaimed',
+    user_id: null,
+    display_name: 'QA TEST person 2 (delete me)',
+    slug: 'qa-test-person-2-delete-me',
+    claim_id: 'claim-jd2',
+  });
+  tables.profile_claims = [
+    {
+      id: 'claim-jd2',
+      token: 'token-jd2',
+      status: 'pending',
+      actor_id: 'actor-jd2',
+      suggested_username: 'qa-andrew-jd-test2',
+    },
+  ];
 });
 
 const add = (input: { username?: string; personName?: string }) =>
@@ -132,6 +150,31 @@ describe('adding a co-manager attaches who is already here', () => {
       expect.objectContaining({ event_id: 'ev1', actor_id: 'actor-jd-placeholder' }),
     ]);
   });
+
+  it.each([
+    ['no @, as a name', { personName: 'qa-andrew-jd-test2' }],
+    ['with @, as a name', { personName: '@qa-andrew-jd-test2' }],
+    ['no @, as a username', { username: 'qa-andrew-jd-test2' }],
+    ['with @, as a username', { username: '@qa-andrew-jd-test2' }],
+  ])(
+    'a placeholder known by its claim handle: one claim, same actor, its name, no new token: %s',
+    async (_label, input) => {
+      const result = await add(input);
+      expect(result.ok).toBe(true);
+      if (!result.ok) {
+        return;
+      }
+      expect(claims).toHaveLength(0);
+      expect(tables.profile_claims).toHaveLength(1);
+      expect(tables.actors.filter(a => a.actor_type === 'unclaimed')).toHaveLength(2);
+      expect(result.manager).toMatchObject({
+        actorId: 'actor-jd2',
+        name: 'QA TEST person 2 (delete me)',
+        pending: true,
+        claimPath: expect.stringContaining('token-jd2'),
+      });
+    }
+  );
 
   it('an account, by its username, with or without @', async () => {
     expect((await add({ personName: 'andrew.k2' })).ok).toBe(true);

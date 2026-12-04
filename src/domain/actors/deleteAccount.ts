@@ -53,6 +53,19 @@ export async function deleteAccount(
     return { ok: false, reason: 'failed', message: String(readError.message ?? '') };
   }
   const claimed = claimedRows ?? [];
+  // A placeholder still pointing at a claim that landed is a stale page: with
+  // its claim gone it would read as a new "set up by" profile. It goes with the
+  // account that claimed it, like any deleted user's page — after the account
+  // is really deleted, so a failure leaves nothing half done.
+  const { data: stale } = claimed.length
+    ? ((await fromTable(admin, DATABASE_TABLES.ACTORS)
+        .select('id')
+        .eq('actor_type', 'unclaimed')
+        .in(
+          'claim_id',
+          claimed.map(c => c.id)
+        )) as { data: Array<{ id: string }> | null })
+    : { data: [] as Array<{ id: string }> };
   if (claimed.length > 0) {
     const { error } = (await fromTable(admin, DATABASE_TABLES.PROFILE_CLAIMS)
       .delete()
@@ -67,6 +80,19 @@ export async function deleteAccount(
 
   const { error } = await callRpc(admin, 'delete_account', { p_user: userId });
   if (!error) {
+    if (stale && stale.length > 0) {
+      const { error: sweepError } = (await fromTable(admin, DATABASE_TABLES.ACTORS)
+        .delete()
+        .in(
+          'id',
+          stale.map(a => a.id)
+        )) as { error: { message?: string } | null };
+      if (sweepError) {
+        // The account is gone; the page is hidden anyway (its claim is not
+        // pending), so this is logged, not failed.
+        logger.warn('Stale placeholder not removed', { error: sweepError.message }, 'Actors');
+      }
+    }
     return { ok: true };
   }
   if (claimed.length > 0) {
