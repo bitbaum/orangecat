@@ -20,6 +20,17 @@ export type StoredCatFailure = Required<ChatFailure>;
 /** Appended when a stream dies mid-answer, so the stored reply reads as truncated. */
 export const TRUNCATED_REPLY_SUFFIX = '\n\n[This reply was cut off by a connection error.]';
 
+const TRUNCATED_MARKER = '\n\n[This reply stopped partway';
+
+/** The marker for a reply that stopped for a known cause ("the connection dropped"). */
+export const truncatedReplySuffix = (cause?: string): string =>
+  cause ? `${TRUNCATED_MARKER}: ${cause}.]` : TRUNCATED_REPLY_SUFFIX;
+
+/** Whether stored words end in either marker (the old one is still in saved chats). */
+export const isTruncatedReply = (content: string): boolean =>
+  content.endsWith(TRUNCATED_REPLY_SUFFIX) ||
+  (content.includes(TRUNCATED_MARKER) && content.trimEnd().endsWith(']'));
+
 /** Last-resort text if a caller somehow has no error copy to store. */
 export const UNKNOWN_FAILURE_NOTE = "Cat couldn't complete this reply.";
 
@@ -40,6 +51,8 @@ export function buildFailedTurnMessages(params: {
   /** The sentence the client was shown, so the thread reads back honestly. */
   errorText?: string;
   errorCode?: string;
+  /** Why it stopped, in plain words, for the marker under the partial text. */
+  cause?: string;
   toolCalls?: ToolCallEvent[];
   model?: string;
   provider?: string;
@@ -48,7 +61,7 @@ export function buildFailedTurnMessages(params: {
 
   const partial = partialContent.trim();
   const assistantContent = partial
-    ? `${partialContent}${TRUNCATED_REPLY_SUFFIX}`
+    ? `${partialContent}${truncatedReplySuffix(params.cause)}`
     : errorText.trim() || UNKNOWN_FAILURE_NOTE;
 
   // Always a user/assistant pair: the next request replays history and then

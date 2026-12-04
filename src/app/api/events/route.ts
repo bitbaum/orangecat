@@ -21,6 +21,7 @@ import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { getOrCreateUserActor } from '@/services/actors/getOrCreateUserActor';
 import { STATUS } from '@/config/database-constants';
 import { EVENT_PUBLIC_STATUSES } from '@/config/events';
+import { listManagedEventIds } from '@/domain/events/managers';
 
 // Date fields that need normalization
 const EVENT_DATE_FIELDS = ['start_date', 'end_date', 'rsvp_deadline'] as const;
@@ -37,6 +38,8 @@ export const GET = createEntityListHandler({
   additionalFilters: {
     event_type: 'event_type',
   },
+  // A co-manager's events list shows the events they help run.
+  alsoManagedIds: listManagedEventIds,
 });
 
 // POST /api/events - Create new event

@@ -16,7 +16,7 @@ import { DATABASE_TABLES } from '@/config/database-tables';
 import { ROUTES } from '@/config/routes';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { looseClient } from '@/lib/supabase/untyped';
-import { getUserActorId } from '@/domain/actors';
+import { findActorByHandle, normalizeHandle } from '@/domain/actors';
 import { createProfileClaim } from '@/domain/profileClaims/service';
 import { EVENT_PUBLIC_STATUSES } from '@/config/events';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
@@ -41,6 +41,17 @@ export type AddCoManagerResult =
   | { ok: false; code: 'not_found' | 'self' | 'already' | 'invalid' | 'failed'; message: string };
 
 type Admin = ReturnType<typeof looseClient>;
+
+/**
+ * Typed without "@", a handle still reads as one when it is shaped like one:
+ * no spaces, and a hyphen, dot, underscore or digit in it ("jd-test",
+ * "maria.k", "andrew2"). A plain word stays a name for someone new, so adding
+ * "Maria" never attaches a stranger whose username happens to be maria.
+ */
+export function looksLikeHandle(text: string): boolean {
+  const handle = normalizeHandle(text);
+  return !!handle && /[-._0-9]/.test(handle);
+}
 const db = (): Admin => looseClient(getAdminClient());
 
 export async function listEventCoManagers(eventId: string): Promise<EventCoManager[]> {
@@ -121,30 +132,35 @@ export async function addEventCoManager(input: {
   personName?: string;
 }): Promise<AddCoManagerResult> {
   const admin = db();
-  const username = input.username?.trim().replace(/^@/, '').toLowerCase();
+  const username = input.username?.trim();
   const personName = input.personName?.trim();
   if (!username && !personName) {
     return { ok: false, code: 'invalid', message: 'Give a username, or a name for someone new.' };
   }
 
+  // Someone who is already here, by handle, FIRST: an account's username or a
+  // placeholder's page address, typed with or without "@". The editor sends
+  // anything without "@" as a name, so "qa-andrew-jd-test" minted a second
+  // profile and a second claim link instead of attaching the one that existed
+  // (QA, 2026-12-04). A plain name ("Maria", "JD") is still someone new.
+  const handle = username ?? (personName && looksLikeHandle(personName) ? personName : null);
   let actorId: string | null = null;
-  if (username) {
-    const { data: profile } = await admin
-      .from(DATABASE_TABLES.PROFILES)
-      .select('id')
-      .eq('username', username)
-      .maybeSingle();
-    if (!profile) {
-      return { ok: false, code: 'not_found', message: `Nobody has the username @${username}.` };
+  if (handle) {
+    const found = await findActorByHandle(admin, handle);
+    if (found) {
+      if (
+        found.userId &&
+        (found.userId === input.addedBy || found.userId === input.organizerUserId)
+      ) {
+        return { ok: false, code: 'self', message: 'The organizer already runs this event.' };
+      }
+      actorId = found.actorId;
+    } else if (username) {
+      const shown = normalizeHandle(username) ?? username.replace(/^@/, '');
+      return { ok: false, code: 'not_found', message: `Nobody has the username @${shown}.` };
     }
-    if (profile.id === input.addedBy || profile.id === input.organizerUserId) {
-      return { ok: false, code: 'self', message: 'The organizer already runs this event.' };
-    }
-    actorId = await getUserActorId(admin, profile.id as string);
-    if (!actorId) {
-      return { ok: false, code: 'not_found', message: `@${username} has no actor yet.` };
-    }
-  } else {
+  }
+  if (!actorId) {
     const claim = await createProfileClaim({
       createdBy: input.addedBy,
       draft: { kind: 'person', profile: { name: personName as string } },

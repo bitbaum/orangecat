@@ -55,7 +55,17 @@ vi.mock('@/services/auth/connectedApps', () => ({
 /** Every call made, in order, as `rpc:<fn>:<user>` / `revoke:<user>` / `deleteUser:<user>`. */
 const calls: string[] = [];
 let rpcError: { message: string } | null = null;
+/** Reads before the call (claimed profiles, held identities) find nothing here. */
+const emptyTable = () => {
+  const q: Record<string, unknown> = {};
+  q.select = () => q;
+  q.eq = () => q;
+  q.in = () => q;
+  q.then = (resolve: (v: unknown) => void) => resolve({ data: [], error: null });
+  return q;
+};
 const admin = {
+  from: vi.fn(emptyTable),
   rpc: vi.fn(async (fn: string, params: { p_user: string }) => {
     calls.push(`rpc:${fn}:${params.p_user}`);
     return { data: rpcError ? null : { accounts: 1 }, error: rpcError };
