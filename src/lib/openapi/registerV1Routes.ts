@@ -634,6 +634,7 @@ export function registerV1Routes(): void {
   });
 
   registerEventWriteRoutes();
+  registerProfileClaimRoutes();
 }
 
 /** Events: change one, and put a picture on it. */
@@ -756,6 +757,64 @@ function registerEventWriteRoutes() {
         content: { 'application/json': { schema: apiErrorSchema } },
       },
       422: eventWriteErrors[422],
+      429: COMMON_ERROR_RESPONSES[429],
+      500: COMMON_ERROR_RESPONSES[500],
+    },
+  });
+}
+
+/** A profile for someone who is not on OrangeCat yet. */
+function registerProfileClaimRoutes() {
+  const claimCreated = z
+    .object({
+      claimUrl: z.string().openapi({
+        description: 'The link the person claims the profile with. Send it to them yourself.',
+      }),
+      actorId: z.string().guid(),
+      slug: z.string(),
+    })
+    .openapi('ProfileClaimCreated');
+
+  openApiRegistry.registerPath({
+    method: 'post',
+    path: `${PUBLIC_API_BASE}/profile-claims`,
+    summary: 'Make a profile for someone who is not here yet',
+    description:
+      'Creates a placeholder profile (a profile claim, not a linked identity) and returns the link the person claims it with. The display name may be short, e.g. "JD". Nothing is sent to anyone: no email, no notification. claimUrl, actorId and slug go to the creator only. Requires the `identity.write` scope, never part of a default grant.',
+    tags: ['Profiles'],
+    security: [{ IntegrationKey: [] }],
+    request: {
+      body: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: z.object({
+              name: z.string().min(1).max(100),
+              bio: z.string().max(1000).optional(),
+              suggested_username: z.string().optional(),
+            }),
+          },
+        },
+      },
+    },
+    responses: {
+      201: {
+        description: 'Created.',
+        content: {
+          'application/json': {
+            schema: apiSuccessSchema(claimCreated, 'ProfileClaimCreatedSuccess'),
+          },
+        },
+      },
+      401: COMMON_ERROR_RESPONSES[401],
+      403: {
+        description: 'The credential lacks the `identity.write` scope.',
+        content: { 'application/json': { schema: apiErrorSchema } },
+      },
+      422: {
+        description: 'Validation error.',
+        content: { 'application/json': { schema: apiErrorSchema } },
+      },
       429: COMMON_ERROR_RESPONSES[429],
       500: COMMON_ERROR_RESPONSES[500],
     },
