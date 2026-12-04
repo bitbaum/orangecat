@@ -73,7 +73,7 @@ export function describeStreamFailure(
   const text = typeof e.message === 'string' ? e.message : '';
   const name = providerName || 'The model';
   const lead = started ? 'The reply stopped partway' : 'Cat could not answer';
-  const say = (what: string, todo: string) => `${lead}: ${what}. ${todo}`;
+  const say = (what: string, next: string) => `${lead}: ${what}. ${next}`;
 
   if (
     status === 402 ||
