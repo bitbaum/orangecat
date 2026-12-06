@@ -191,6 +191,7 @@
     "listkit": "npm:@bitbaum/listkit@^0.2.2",
     "lodash": "^4.17.23",
     "lucide-react": "^1.41.0",
+    "maplibre-gl": "^6.21.0",
     "mermaid": "^11.17.2",
     "next": "^16.4.6",
     "next-themes": "^0.4.6",
