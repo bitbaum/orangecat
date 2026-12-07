@@ -13,10 +13,16 @@ import { isMintedHandle } from '@/config/usernames';
 
 export const ANONYMOUS_BYLINE = `An ${APP_NAME} member`;
 
-export function bylineName(
+/**
+ * The name a person chose — their display name, else a handle they picked —
+ * or null when all there is to print is a minted `user_<hex>`. For a sentence
+ * that names them ("Mira hasn't connected a wallet yet") and says something
+ * neutral instead when there is no name.
+ */
+export function chosenName(
   name: string | null | undefined,
   username: string | null | undefined
-): string {
+): string | null {
   const chosen = name?.trim();
   if (chosen && !isMintedHandle(chosen)) {
     return chosen;
@@ -25,7 +31,14 @@ export function bylineName(
   if (handle && !isMintedHandle(handle)) {
     return handle;
   }
-  return ANONYMOUS_BYLINE;
+  return null;
+}
+
+export function bylineName(
+  name: string | null | undefined,
+  username: string | null | undefined
+): string {
+  return chosenName(name, username) ?? ANONYMOUS_BYLINE;
 }
 
 /** True when this person's work would be signed with the neutral fallback. */

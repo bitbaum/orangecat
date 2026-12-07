@@ -8,14 +8,14 @@
  * page must never put a form, a call or an approval in front of it.
  */
 
-import { APP_NAME, SITE_URL } from './brand';
+import { APP_NAME, SITE_URL, SOURCE_ORG_URL } from './brand';
 import { ECOSYSTEM } from './ecosystem';
 import { ROUTES } from './routes';
 
-export const STEAL_ORG_URL = 'https://github.com/bitbaum';
+export const STEAL_ORG_URL = SOURCE_ORG_URL;
 
 export interface StealableRepo {
-  /** GitHub repo name under STEAL_ORG_URL. */
+  /** Repository name under STEAL_ORG_URL. */
   repo: string;
   name: string;
   /** What you walk away with, in one line. */
@@ -67,7 +67,6 @@ export const STEALABLE_REPOS: readonly StealableRepo[] = [
 ];
 
 export const repoUrl = (repo: string) => `${STEAL_ORG_URL}/${repo}`;
-export const forkUrl = (repo: string) => `${repoUrl(repo)}/fork`;
 /**
  * Loki's "Make it yours": agents import the repo into a project of the
  * person's own and rename it for them, for people who would rather not fork
@@ -77,7 +76,8 @@ export const forkUrl = (repo: string) => `${repoUrl(repo)}/fork`;
 export const makeItYoursUrl = (repo: string) =>
   `${new URL('/take', ECOSYSTEM.loki.siteUrl).toString()}?repo=${encodeURIComponent(repo)}`;
 /** A clean copy with none of our git history: the copy starts as yours. */
-export const cloneCommand = (repo: string) => `npx degit bitbaum/${repo} my-${repo}`;
+export const cloneCommand = (repo: string) =>
+  `git clone --depth 1 ${repoUrl(repo)}.git my-${repo} && rm -rf my-${repo}/.git`;
 
 /** What the poster's QR code opens. `?from=qr` only tells a scan apart from a visit; it identifies nobody. */
 export const STEAL_QR_TARGET = `${SITE_URL}${ROUTES.STEAL}?from=qr`;
@@ -88,7 +88,7 @@ export const STEAL_QR_FILENAME = 'steal-the-cat-qr.svg';
 export const STEAL_STEPS = [
   {
     title: 'Take it',
-    body: 'Fork it on GitHub, or run the one-line copy below. You need no account with us.',
+    body: 'Run the one-line copy below. You need no account with us, or anyone.',
   },
   {
     title: 'Change it',

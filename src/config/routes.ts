@@ -53,13 +53,11 @@ export const ROUTE_CONTEXTS = {
     '/wishlists',
     '/research',
     '/assets',
-    '/technology',
     '/bitcoin-wallet-guide',
     '/study-bitcoin',
     '/how-it-works',
     '/what-you-can-do',
     '/partners',
-    '/donations',
     '/pages',
     '/wallets',
   ] as const,
@@ -487,9 +485,9 @@ export const ROUTES = {
   STUDY_BITCOIN: '/study-bitcoin',
   BITCOIN_WALLET_GUIDE: '/bitcoin-wallet-guide',
   ONBOARDING: {
-    // /onboarding is a redirect-only entry point (legacy bookmarks).
     // The live surface is INTELLIGENT — the standard multi-step wizard
-    // was removed on 2026-06-05.
+    // was removed on 2026-06-05. Bare /onboarding is a 308 to it in
+    // next.config.js (old bookmarks), not a page.
     INTELLIGENT: '/onboarding/intelligent',
   },
   COMMUNITY: '/community',
@@ -524,7 +522,6 @@ export const ROUTES = {
   FEEDBACK: '/feedback',
   PRICING: '/pricing',
   SUPPORT: '/support',
-  TECHNOLOGY: '/technology',
   PRIVACY: '/privacy',
   TERMS: '/terms',
   STATUS: '/status',

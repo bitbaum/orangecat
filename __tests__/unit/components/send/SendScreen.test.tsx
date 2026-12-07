@@ -8,7 +8,8 @@
  */
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { SendError, sendToPerson } from '@/services/send/send-client';
+import { fetchSendCapability, SendError, sendToPerson } from '@/services/send/send-client';
+import { usePeopleFinder } from '@/hooks/usePeopleFinder';
 import { SendScreen } from '@/components/send/SendScreen';
 import type { Mock } from 'vitest';
 
@@ -16,12 +17,16 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/send',
   useRouter: () => ({ push: vi.fn() }),
 }));
-vi.mock('@/hooks/useAuth', () => ({ useRequireAuth: () => ({ isLoading: false }) }));
+const auth: { user: { id: string } | null; isLoading: boolean } = {
+  user: { id: 'me' },
+  isLoading: false,
+};
+vi.mock('@/hooks/useAuth', () => ({ useRequireAuth: () => auth }));
 vi.mock('@/hooks/useDisplayCurrency', () => ({
   useDisplayCurrency: () => ({ formatAmountBtc: (n: number) => `${n} BTC` }),
 }));
 vi.mock('@/hooks/usePeopleFinder', () => ({
-  usePeopleFinder: () => ({ people: [], loading: false }),
+  usePeopleFinder: vi.fn(() => ({ people: [], loading: false })),
 }));
 vi.mock('@/components/send/useRecipientCheck', () => ({
   useRecipientCheck: () => ({ state: 'ok', name: 'Lena', payable: true, recipientId: 'p1' }),
@@ -38,7 +43,7 @@ vi.mock('@/components/send/SendDestinationField', () => ({
 }));
 vi.mock('@/services/send/send-client', async importOriginal => ({
   ...(await importOriginal<typeof import('@/services/send/send-client')>()),
-  fetchSendCapability: async () => ({ canSend: true }),
+  fetchSendCapability: vi.fn(async () => ({ canSend: true })),
   sendToPerson: vi.fn(),
 }));
 
@@ -50,7 +55,23 @@ async function reviewAndConfirm() {
   fireEvent.click(screen.getByRole('button', { name: 'Send payment' }));
 }
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  auth.user = { id: 'me' };
+});
+
+describe('SendScreen — a visitor', () => {
+  it('is on the way to sign-in and asks nothing of the API (no 401 on the page)', async () => {
+    auth.user = null;
+    render(<SendScreen />);
+    await Promise.resolve();
+    expect(fetchSendCapability).not.toHaveBeenCalled();
+    expect(vi.mocked(usePeopleFinder)).toHaveBeenCalled();
+    for (const [, enabled] of vi.mocked(usePeopleFinder).mock.calls) {
+      expect(enabled).toBe(false);
+    }
+  });
+});
 
 describe('SendScreen — when a send does not finish', () => {
   it('a timeout gets its own screen, with nothing primed to pay again', async () => {

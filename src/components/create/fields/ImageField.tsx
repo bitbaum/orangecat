@@ -75,7 +75,7 @@ export function ImageField({ value, onChange, label, disabled, subject }: ImageF
           type="button"
           disabled={disabled}
           onClick={() => setReplacing(true)}
-          className="text-left font-medium text-fg-primary underline-offset-2 hover:underline"
+          className="flex min-h-11 items-center text-left font-medium text-fg-primary underline-offset-2 hover:underline"
         >
           Replace photo
         </button>
@@ -83,7 +83,7 @@ export function ImageField({ value, onChange, label, disabled, subject }: ImageF
           type="button"
           disabled={disabled}
           onClick={() => onChange(null)}
-          className="flex items-center gap-1 text-left text-fg-secondary hover:text-status-negative"
+          className="flex min-h-11 items-center gap-1 text-left text-fg-secondary hover:text-status-negative"
         >
           <X className="h-3.5 w-3.5" /> Remove
         </button>

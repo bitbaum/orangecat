@@ -24,7 +24,14 @@ vi.mock('@/lib/blog', () => ({
 vi.mock('@/lib/development/records', () => ({ loadOrangeCatProfile: async () => ({}) }));
 vi.mock('@bitbaum/bip-kit', () => ({
   linkDevelopment: () => ({
-    changes: [{ anchor: 'c-2026-11-12', date: '2026-11-12', lines: [{ text: 'x', advances: [] }] }],
+    // A reader-side sentence: /changelog hides agent status lines (forReaders).
+    changes: [
+      {
+        anchor: 'c-2026-11-12',
+        date: '2026-11-12',
+        lines: [{ text: 'A change shipped.', advances: [] }],
+      },
+    ],
   }),
 }));
 vi.mock('@/services/ai/studio-map-fetcher', () => ({ fetchStudioMapForCat: async () => null }));

@@ -1,6 +1,7 @@
 import { Check } from 'lucide-react';
 import type { LinkedDevelopment, LinkedGoal } from '@bitbaum/bip-kit';
 import { GoalRecord, RoadmapSteps } from './RoadmapSteps';
+import { roadProgress, targetLabel } from './journey-progress';
 
 type Journey = LinkedDevelopment['journey'];
 
@@ -24,12 +25,13 @@ export function RoadmapJourney({ journey }: { journey: Journey }) {
     { phase: 'later', count: journey.later.length, label: 'later', href: '#later' },
   ].filter(s => s.count > 0);
   const total = segments.reduce((n, s) => n + s.count, 0);
+  const progress = roadProgress(journey);
 
   return (
     <div className="flex flex-col gap-12">
       <div className="flex flex-col gap-4 rounded-3xl border border-subtle bg-surface-base p-5 sm:p-8">
         <div className="flex flex-wrap items-baseline gap-x-3">
-          <span className="oc-journey-percent">{journey.percentShipped}%</span>
+          <span className="oc-journey-percent">{progress.percent}%</span>
           <span className="text-base text-fg-secondary sm:text-lg">of the road is shipped</span>
         </div>
         <div
@@ -59,9 +61,9 @@ export function RoadmapJourney({ journey }: { journey: Journey }) {
             </a>
           ))}
         </nav>
-        {journey.stepsTotal > 0 && (
+        {progress.total > 0 && (
           <p className="text-sm text-fg-tertiary">
-            {journey.stepsDone} of {journey.stepsTotal} steps done on the road ahead
+            {progress.done} of {progress.total} {progress.unit} done
           </p>
         )}
       </div>
@@ -137,6 +139,7 @@ function Stop({
   here?: boolean;
   anchor?: string | undefined;
 }) {
+  const target = targetLabel(stop.targetDate, stop.phase);
   return (
     <li
       id={anchor}
@@ -169,15 +172,13 @@ function Stop({
               {stop.countable > 0
                 ? `${stop.done}/${stop.countable} steps`
                 : `${stop.steps.length} steps`}
-              {stop.targetDate ? ` · target ${stop.targetDate}` : ''}
+              {target ? ` · ${target}` : ''}
             </summary>
             <RoadmapSteps goal={stop} />
           </details>
         )}
         <GoalRecord goal={stop} />
-        {stop.steps.length === 0 && stop.targetDate && (
-          <p className="text-sm text-fg-tertiary">target {stop.targetDate}</p>
-        )}
+        {stop.steps.length === 0 && target && <p className="text-sm text-fg-tertiary">{target}</p>}
       </div>
     </li>
   );

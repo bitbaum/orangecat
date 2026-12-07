@@ -41,6 +41,7 @@ const LEGACY_REDIRECTS: Array<[from: string, to: RegExp]> = [
   ['/circles', /\/discover\?type=circles$/],
   ['/technology', /\/docs$/],
   ['/company/about', /\/about$/],
+  ['/donations', /\/support$/],
   ['/pages', /\/discover$/],
   // The breadcrumb on a public asset page; it opens public assets like its
   // siblings. The owner's own list is /dashboard/assets.

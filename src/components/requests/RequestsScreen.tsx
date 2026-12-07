@@ -68,7 +68,8 @@ export function RequestsScreen() {
   const [picked, setPicked] = useState(false);
   const payerCheck = useRecipientCheck(payer);
   // Your people before you type; everyone with a handle from the first letter.
-  const { people } = usePeopleFinder(payer, !picked && !payer.includes('@'));
+  // Asked only once signed in: a visitor is on the way to sign-in, not a 401.
+  const { people } = usePeopleFinder(payer, !!user?.id && !picked && !payer.includes('@'));
   // While the list has rows, "nobody goes by @me" is a verdict on a half-typed
   // name; the rows ARE the answer. A found person still reads back.
   const listAnswers =

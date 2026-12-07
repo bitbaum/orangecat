@@ -7,18 +7,23 @@
  */
 
 import { cleanup, render, screen } from '@testing-library/react';
+import { usePeopleFinder } from '@/hooks/usePeopleFinder';
 import { RequestsScreen } from '@/components/requests/RequestsScreen';
 import { REQUEST_COPY } from '@/config/payment-requests';
 import { ROUTES } from '@/config/routes';
 
 const receive = { hasWallet: false, loading: false };
+const auth: { user: { id: string } | null; isLoading: boolean } = {
+  user: { id: 'me' },
+  isLoading: false,
+};
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/requests',
   useRouter: () => ({ push: vi.fn() }),
 }));
 vi.mock('@/hooks/useAuth', () => ({
-  useRequireAuth: () => ({ user: { id: 'me' }, isLoading: false }),
+  useRequireAuth: () => auth,
 }));
 vi.mock('@/hooks/useSellerPaymentMethods', () => ({
   useSellerPaymentMethods: () => receive,
@@ -27,7 +32,7 @@ vi.mock('@/hooks/useDisplayCurrency', () => ({
   useDisplayCurrency: () => ({ formatAmountBtc: (n: number) => `${n} BTC` }),
 }));
 vi.mock('@/hooks/usePeopleFinder', () => ({
-  usePeopleFinder: () => ({ people: [], loading: false }),
+  usePeopleFinder: vi.fn(() => ({ people: [], loading: false })),
 }));
 vi.mock('@/components/send/useRecipientCheck', () => ({
   useRecipientCheck: () => ({ state: 'idle' }),
@@ -38,7 +43,11 @@ vi.mock('@/services/payment-requests/request-client', () => ({
   closeRequest: vi.fn(),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  auth.user = { id: 'me' };
+  vi.mocked(usePeopleFinder).mockClear();
+});
 
 describe('RequestsScreen', () => {
   it('without a wallet, offers to add one instead of the form', async () => {
@@ -57,5 +66,14 @@ describe('RequestsScreen', () => {
     render(<RequestsScreen />);
     expect(await screen.findByRole('button', { name: REQUEST_COPY.submit })).toBeTruthy();
     expect(screen.queryByText(REQUEST_COPY.noWalletTitle)).toBeNull();
+  });
+
+  it('a visitor, on the way to sign-in, asks nothing of the API (no 401 on the page)', () => {
+    auth.user = null;
+    render(<RequestsScreen />);
+    expect(vi.mocked(usePeopleFinder)).toHaveBeenCalled();
+    for (const [, enabled] of vi.mocked(usePeopleFinder).mock.calls) {
+      expect(enabled).toBe(false);
+    }
   });
 });

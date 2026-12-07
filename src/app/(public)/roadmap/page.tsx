@@ -1,3 +1,4 @@
+import { sourceFileUrl } from '@/config/brand';
 import type { Metadata } from 'next';
 import { PUBLIC_PAGE_WIDTH, PublicPageHeader } from '@/components/layout/PublicPageHeader';
 import { cn } from '@/lib/utils';
@@ -68,10 +69,7 @@ export default async function RoadmapPage() {
 
         <p className="mt-16 border-t border-default pt-8 text-sm text-fg-tertiary">
           Read from the fleet map. The record is{' '}
-          <a
-            href="https://github.com/bitbaum/orangecat/blob/main/ROADMAP.md"
-            className="oc-text-link"
-          >
+          <a href={sourceFileUrl('ROADMAP.md')} className="oc-text-link">
             ROADMAP.md
           </a>{' '}
           in the repository; the project&apos;s place in the fleet is{' '}

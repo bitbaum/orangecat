@@ -22,6 +22,37 @@ export function splitLead(text: string): { lead: string; rest: string } {
   return { lead: match[1], rest: match[2] };
 }
 
+/**
+ * Status lines an agent run wrote ("e2e ok — no changes (mwdwf70c)", "picked
+ * up the QA findings", "Opened PR #1664 …", "fix committed on fix/x
+ * (a1efa319)") reach the map beside real entries. They are housekeeping, not
+ * news for a reader. CHANGELOG.md's own entries are reader-side sentences
+ * that open with a capital and never cite a branch, a commit or a PR by
+ * number — the test runs every one of them through this rule.
+ */
+const HOUSEKEEPING: RegExp[] = [
+  /^e2e ok\b/i,
+  // A sentence for a reader starts with a capital; a run's status line does not.
+  /^[a-z]/,
+  /^(Opened )?PR\b[^.]*?(#\d+|https?:\/\/|\bopened\b)/,
+  /\b(committed|pushed) on [\w/.-]+/,
+  /\bauto-merge on\b/,
+  // A commit hash in brackets: "(a1efa319)".
+  /\([0-9a-f]{7,40}\)/,
+];
+
+export function isHousekeeping(line: string): boolean {
+  const text = line.trim();
+  return text.length === 0 || HOUSEKEEPING.some(rule => rule.test(text));
+}
+
+/** The days with their housekeeping lines taken out; a day left empty goes too. */
+export function forReaders<T extends { lines: Array<{ text: string }> }>(days: T[]): T[] {
+  return days
+    .map(day => ({ ...day, lines: day.lines.filter(line => !isHousekeeping(line.text)) }))
+    .filter(day => day.lines.length > 0);
+}
+
 export interface ChangelogMonth<T> {
   key: string;
   label: string;

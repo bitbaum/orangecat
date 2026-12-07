@@ -33,7 +33,7 @@ export function OnboardingHeader({
             <div className="flex items-center gap-4">
               <Bot className="w-8 h-8 text-fg-primary" />
               <div>
-                <h1 className="text-xl font-bold text-fg-primary">Set Up My AI</h1>
+                <h2 className="text-xl font-bold text-fg-primary">Set Up My AI</h2>
                 <p className="text-sm text-fg-secondary">
                   Step {currentStep + 1} of {totalSteps}
                 </p>

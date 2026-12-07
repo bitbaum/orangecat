@@ -58,7 +58,10 @@ export default function IntegrationsPage() {
           <LogIn className="mr-1.5 h-4 w-4" />
           Sign in
         </Button>
-        <Link href={ROUTES.HOME} className="mt-3 text-xs text-fg-secondary hover:text-fg-primary">
+        <Link
+          href={ROUTES.HOME}
+          className="mt-3 inline-flex min-h-11 items-center text-xs text-fg-secondary hover:text-fg-primary"
+        >
           ← Back to home
         </Link>
       </div>
@@ -97,7 +100,10 @@ export default function IntegrationsPage() {
         </p>
         <p className="mt-1 text-xs text-fg-tertiary">
           Looking for AI provider keys (Groq, OpenRouter, OpenAI…)? Those live in{' '}
-          <Link href={ROUTES.SETTINGS_AI} className="underline hover:text-fg-primary">
+          <Link
+            href={ROUTES.SETTINGS_AI}
+            className="inline-flex min-h-11 items-center underline hover:text-fg-primary"
+          >
             Settings → AI
           </Link>
           — this page is for OrangeCat platform access from outside.
@@ -106,7 +112,7 @@ export default function IntegrationsPage() {
           API contract:{' '}
           <a
             href={PUBLIC_API_OPENAPI_PATH}
-            className="underline hover:text-fg-primary"
+            className="inline-flex min-h-11 items-center underline hover:text-fg-primary"
             target="_blank"
             rel="noreferrer"
           >
@@ -115,7 +121,7 @@ export default function IntegrationsPage() {
           ·{' '}
           <a
             href={PUBLIC_API_BASE}
-            className="underline hover:text-fg-primary"
+            className="inline-flex min-h-11 items-center underline hover:text-fg-primary"
             target="_blank"
             rel="noreferrer"
           >

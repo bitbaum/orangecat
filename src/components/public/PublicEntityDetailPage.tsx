@@ -45,6 +45,7 @@ import {
 import { MobileStickyCTA } from './PublicEntityStickyCTA';
 import LokiBuildCta from '@/components/integrations/LokiBuildCta';
 import SolonGovernCta from '@/components/integrations/SolonGovernCta';
+import { chosenName } from '@/utils/byline';
 
 // Re-export config types + metadata helper for back-compat with the many
 // entity page/config modules that import them from here.
@@ -330,7 +331,7 @@ export default async function PublicEntityDetailPage({
                     entityType={config.entityType}
                     entityId={id}
                     entityTitle={entity.title}
-                    recipientName={owner?.name ?? owner?.username ?? null}
+                    recipientName={owner ? chosenName(owner.name, owner.username) : null}
                     priceAmount={priceAmount}
                     priceCurrency={price?.currency}
                     sellerProfileId={owner?.id ?? null}

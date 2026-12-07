@@ -6,6 +6,7 @@ import Link from '@/components/ui/Link';
 import Loading from '@/components/Loading';
 import PostComposerMobile from '@/components/timeline/PostComposerMobile';
 import { useRequireAuth } from '@/hooks/useAuthRedirects';
+import { APP_NAME } from '@/config/brand';
 import { ROUTES } from '@/config/routes';
 import { composeShareText, parseShareIntent } from '@/config/share';
 import { TIMELINE_COPY } from '@/config/timeline';
@@ -37,7 +38,7 @@ function ShareContent() {
   if (!intent) {
     return (
       <div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center gap-3 px-4 text-center">
-        <p className="text-fg-primary">Nothing to share.</p>
+        <h1 className="text-base font-normal text-fg-primary">Nothing to share.</h1>
         <p className="text-sm text-fg-secondary">
           This page expects a link: <code className="text-fg-tertiary">/share?url=…</code>
         </p>
@@ -53,17 +54,21 @@ function ShareContent() {
 
   const done = () => router.push(ROUTES.TIMELINE);
   return (
-    <PostComposerMobile
-      fullScreen
-      isOpen
-      autoFocus
-      showProjectSelection
-      initialContent={composeShareText(intent)}
-      placeholder={TIMELINE_COPY.composePlaceholder}
-      buttonText={TIMELINE_COPY.postButton}
-      onClose={done}
-      onSuccess={done}
-    />
+    <>
+      {/* The full-screen composer has a bar, not a heading; the page still needs its h1. */}
+      <h1 className="sr-only">Share on {APP_NAME}</h1>
+      <PostComposerMobile
+        fullScreen
+        isOpen
+        autoFocus
+        showProjectSelection
+        initialContent={composeShareText(intent)}
+        placeholder={TIMELINE_COPY.composePlaceholder}
+        buttonText={TIMELINE_COPY.postButton}
+        onClose={done}
+        onSuccess={done}
+      />
+    </>
   );
 }
 
