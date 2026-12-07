@@ -1,6 +1,8 @@
 'use client';
 
-import Link from '@/components/ui/Link';
+import { EntityCoverPlaceholder } from '@/components/entity/EntityCoverPlaceholder';
+import Link from 'next/link';
+import Image from 'next/image';
 import { ArrowRight, Calendar, MapPin, Globe, Tag } from 'lucide-react';
 import type { ScalableProfile } from '@/services/profile/types';
 import Button from '@/components/ui/Button';
@@ -8,7 +10,6 @@ import { EntityType } from '@/config/entity-registry';
 import { getStatusInfo, NORMAL_VISIBLE_STATUSES } from '@/config/status-config';
 import { useProfileEntityTab, getRelativeTime } from './useProfileEntityTab';
 import { FormattedDate } from '@/components/ui/FormattedDate';
-import { ProfileListingKind, ProfileListingThumb } from './ProfileListingThumb';
 
 interface ProfileEntityTabProps {
   profile: ScalableProfile;
@@ -92,15 +93,38 @@ export default function ProfileEntityTab({
               href={getViewPath(entity.id)}
               className="block overflow-hidden rounded-lg border-2 border-default hover:border-strong hover:shadow-sm bg-surface-base transition-all duration-200 group"
             >
-              <div className="flex flex-row">
-                <ProfileListingThumb src={thumbnail} title={getTitle(entity)} type={entityType} />
-
-                <div className="min-w-0 flex-1 p-4 sm:p-5 flex flex-col">
-                  <div className="flex-1">
-                    <ProfileListingKind
-                      category={entity.category}
-                      status={showStatusBadge ? statusInfo : null}
+              <div className="flex flex-col sm:flex-row">
+                <div className="relative w-full sm:w-32 h-32 sm:h-auto flex-shrink-0 bg-surface-raised">
+                  {thumbnail ? (
+                    <Image
+                      src={thumbnail}
+                      alt={getTitle(entity)}
+                      fill
+                      className="object-cover group-hover:scale-105 transition-transform duration-300"
                     />
+                  ) : (
+                    <EntityCoverPlaceholder type={entityType} />
+                  )}
+                  {entity.category && (
+                    <div className="absolute top-2 left-2">
+                      <span className="px-2 py-1 bg-surface-base/90 dark:bg-surface-base/90 backdrop-blur-sm rounded-md text-xs font-medium text-fg-primary">
+                        {entity.category}
+                      </span>
+                    </div>
+                  )}
+                  {showStatusBadge && (
+                    <div className="absolute top-2 right-2">
+                      <span
+                        className={`px-2 py-1 rounded-md text-xs font-medium ${statusInfo.className}`}
+                      >
+                        {statusInfo.label}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex-1 p-4 sm:p-5 flex flex-col">
+                  <div className="flex-1">
                     <h4 className="font-bold text-fg-primary text-lg mb-1.5 line-clamp-1">
                       {getTitle(entity)}
                     </h4>

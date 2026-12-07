@@ -10,7 +10,7 @@
  * only, so the conversation gets the room; the face is enough to find a bot.
  */
 
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
 import type { ChatListState } from '@bitbaum/chatkit/react';

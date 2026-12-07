@@ -32,7 +32,6 @@ import { grantsToAnAccount } from '@/config/account-bound-products';
 import { SITE_URL } from '@/config/brand';
 import { Breadcrumb, PUBLIC_BREADCRUMB_ROOT } from '@/components/ui/Breadcrumb';
 import { PublicEntityOwnerBar } from './PublicEntityOwnerBar';
-import { managesEntity, mayPublishEntity } from './manages-entity';
 import MadeWithChip from './MadeWithChip';
 import {
   THEME_CLASSES,
@@ -88,11 +87,7 @@ export default async function PublicEntityDetailPage({
     const { data: ownData } = await supabase.from(table).select('*').eq('id', id).single();
     const candidate = ownData as EntityData | null;
     const candidateOwner = candidate ? await fetchEntityOwner(supabase, candidate) : null;
-    if (
-      candidate &&
-      (candidateOwner?.user_id === user.id ||
-        (await managesEntity(user.id, config.entityType, id, candidate)))
-    ) {
+    if (candidate && candidateOwner?.user_id === user.id) {
       entity = candidate;
       isOwnerPreview = true;
     }
@@ -113,12 +108,6 @@ export default async function PublicEntityDetailPage({
   // also the owner's dashboard detail view: one layout, buyers see the listing,
   // the owner sees it + Edit (no separate flat-grid dashboard page).
   const isOwner = !!user && !!owner?.user_id && owner.user_id === user.id;
-  // A co-manager runs the event without owning it: Edit, never Delete.
-  const manages =
-    isOwner || (!!user && (await managesEntity(user.id, config.entityType, id, entity)));
-
-  const canPublish =
-    manages && !!user && (await mayPublishEntity(user.id, config.entityType, id, entity));
 
   // Owner-only funding transparency. The toggle governs a wallet the owner
   // explicitly tied to THIS entity (entity_wallets is an optional per-entity
@@ -197,10 +186,8 @@ export default async function PublicEntityDetailPage({
     <>
       <JsonLdScript data={jsonLd} />
       <div className={`min-h-screen oc-mobile-action-stack-padding ${pageSurface}`}>
-        {manages && (
+        {isOwner && (
           <PublicEntityOwnerBar
-            canDelete={isOwner}
-            canPublish={canPublish}
             isOwnerPreview={isOwnerPreview}
             entityName={meta.name}
             entityStatus={entity.status}

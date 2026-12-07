@@ -12,7 +12,7 @@
  * mean (UsageMeaningCard).
  */
 
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { SharedCapacityCard } from '@/components/ai/SharedCapacityCard';
 import {
   UsageExplainer,

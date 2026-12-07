@@ -7,7 +7,7 @@
  * bootstrap — its first change requires a Bitcoin-signed Solon vote.
  */
 import { Metadata } from 'next';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { PUBLIC_PAGE_WIDTH, PublicPageHeader } from '@/components/layout/PublicPageHeader';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ALLOCATION_POLICY_KEY, SOLON_BASE_URL_DEFAULT } from '@/config/solon';

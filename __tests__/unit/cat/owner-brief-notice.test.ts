@@ -1,4 +1,4 @@
-import { ownerBriefNotice, type BriefFacts } from '@/services/cat/daily-brief';
+import { ownerBriefNotice, type BriefFacts } from '@/services/cat/proactive';
 
 const none: BriefFacts = {
   salesCount: 0,

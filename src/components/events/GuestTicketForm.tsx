@@ -10,7 +10,7 @@
  */
 
 import { useEffect, useState, type FormEvent } from 'react';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';

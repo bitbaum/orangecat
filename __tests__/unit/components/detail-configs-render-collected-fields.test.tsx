@@ -26,9 +26,6 @@ import { investmentDetailConfig } from '@/components/public/detail-configs/inves
 // about the fields the event form collects, so it is stubbed out here.
 vi.mock('@/components/events/EventCrewCard', () => ({ default: () => null }));
 vi.mock('@/components/events/EventTicketCard', () => ({ default: () => null }));
-// Same for the "organized by … co-managed by …" line and the co-managers card.
-vi.mock('@/components/events/EventOrganizedBy', () => ({ default: () => null }));
-vi.mock('@/components/events/EventCoManagersCard', () => ({ default: () => null }));
 
 describe('loan detail config', () => {
   const refinance = {

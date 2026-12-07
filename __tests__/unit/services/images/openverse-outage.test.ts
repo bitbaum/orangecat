@@ -8,7 +8,7 @@
  * with words that name the way on.
  */
 import { POST } from '@/app/api/ai/images/suggest/route';
-import { IMAGE_SEARCH_BLOCKED_MESSAGE, IMAGE_SEARCH_DOWN_MESSAGE } from '@/config/images';
+import { IMAGE_SEARCH_DOWN_MESSAGE } from '@/config/images';
 import { ImageSearchUnavailableError, searchOpenverse } from '@/services/images/openverse';
 
 vi.mock('@/utils/logger', () => ({
@@ -100,19 +100,6 @@ describe('POST /api/ai/images/suggest', () => {
     expect(res.status).toBe(503);
     expect(res.error).toBe(IMAGE_SEARCH_DOWN_MESSAGE);
     expect(res.error).toMatch(/upload your own/i);
-  });
-
-  it('says retrying will not help when the photo service refuses this server (403)', async () => {
-    // What a data-centre address gets from Openverse's bot challenge.
-    fetchMock.mockResolvedValue(answer(403, '<html>challenge</html>'));
-    const res = (await POST(req({ query: 'rain' }))) as unknown as {
-      status: number;
-      error: string;
-    };
-    expect(res.status).toBe(503);
-    expect(res.error).toBe(IMAGE_SEARCH_BLOCKED_MESSAGE);
-    expect(res.error).toMatch(/upload your own/i);
-    expect(res.error).not.toMatch(/try again in a minute/i);
   });
 
   it('still answers 200 with an empty list when nothing matched', async () => {

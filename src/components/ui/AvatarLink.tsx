@@ -11,7 +11,7 @@
 
 'use client';
 
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { User } from 'lucide-react';

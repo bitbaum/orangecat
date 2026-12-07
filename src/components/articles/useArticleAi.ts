@@ -2,39 +2,18 @@
 
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { WritingSession } from '@bitbaum/writingkit';
-import { applySuggestion, chartBlock, type Suggestion } from '@/lib/writing-next';
 import {
   fetchArticleDraft,
   fetchWritingTopics,
   generateArticleExcerpt,
-  planArticleMedia,
   reviseArticleText,
-  suggestArticleHeadline,
   suggestArticleTitles,
 } from '@/services/articles/ai-client';
-import type {
-  ArticleMediaPlan,
-  ProposedTopic,
-  ReviseAction,
-  TonePreset,
-} from '@/services/cat/writing-types';
+import type { ProposedTopic, ReviseAction, TonePreset } from '@/services/cat/writing-types';
 import type { MarkdownActions, EditorSelection } from './useMarkdownTextarea';
 
 type Fields = { title: string; body: string; excerpt: string };
-export type AiBusy = ReviseAction | 'title' | 'excerpt' | 'draft' | 'topics' | 'headline' | 'media';
-
-/**
- * What Cat proposes. Nothing reaches the draft until the writer accepts it:
- * the main change is a writingkit `Suggestion` (refused when the text it was
- * made from has moved on), `also` are fields that change with it (a draft's
- * title and summary) and must still read as they did when it was made.
- */
-export interface ArticleProposal {
-  suggestion: Suggestion;
-  also?: Partial<Fields>;
-  base: Fields;
-}
-
+export type AiBusy = ReviseAction | 'title' | 'excerpt' | 'draft' | 'topics';
 interface Params extends Fields {
   md: MarkdownActions;
   setTitle: (value: string) => void;
@@ -47,10 +26,6 @@ const same = (a: Fields, b: Fields) =>
   a.title === b.title && a.body === b.body && a.excerpt === b.excerpt;
 const CHANGED =
   'Your writing changed while Cat was working. Your edits were kept. Ask again with the current draft.';
-const MOVED_ON =
-  'Your text changed after Cat suggested this, so it was not used. Your edits were kept. Ask again with the current draft.';
-
-let proposalCounter = 0;
 
 /** One request owner per mounted draft. A changed revision can never receive an old answer. */
 export function useArticleAi(params: Params) {
@@ -59,8 +34,7 @@ export function useArticleAi(params: Params) {
   const [busy, setBusy] = useState<AiBusy | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [topics, setTopics] = useState<ProposedTopic[]>([]);
-  const [proposal, setProposal] = useState<ArticleProposal | null>(null);
-  const [mediaPlan, setMediaPlan] = useState<ArticleMediaPlan | null>(null);
+  const [titleSuggestions, setTitleSuggestions] = useState<string[] | null>(null);
   const [undo, setUndo] = useState<{ before: Fields; after: Fields } | null>(null);
   const current = useRef({ title, body, excerpt });
   const revision = useRef(0);
@@ -68,6 +42,7 @@ export function useArticleAi(params: Params) {
   const session = useRef<WritingSession | null>(null);
   const uiRequest = useRef(0);
   const selection = useRef<EditorSelection | null>(null);
+  const titlesRevision = useRef(-1);
   useLayoutEffect(() => {
     const owner = new WritingSession({ documentId: ownerId, revision: revision.current });
     session.current = owner;
@@ -88,56 +63,16 @@ export function useArticleAi(params: Params) {
     session.current?.update({ documentId: ownerId, revision: revision.current });
   }, [ownerId, title, body, excerpt]);
 
-  function propose(
-    field: Suggestion['field'],
-    label: string,
-    after: string,
-    extra: Partial<Pick<Suggestion, 'start' | 'end' | 'options' | 'before'>> & {
-      also?: Partial<Fields>;
-    } = {}
-  ) {
-    const base = current.current;
-    const { also, ...rest } = extra;
-    const before =
-      rest.before ??
-      (rest.start !== undefined && rest.end !== undefined
-        ? base[field].slice(rest.start, rest.end)
-        : base[field]);
-    setProposal({
-      suggestion: { id: `p${++proposalCounter}`, field, label, after, ...rest, before },
-      also,
-      base,
-    });
-    setTopics([]);
-    setMediaPlan(null);
-  }
-
-  function acceptProposal(chosen?: string) {
-    const p = proposal;
-    if (!p) {
-      return;
-    }
-    setProposal(null);
-    const now = current.current;
-    const next = applySuggestion(now, p.suggestion, chosen ?? p.suggestion.after);
-    const alsoUnchanged = Object.keys(p.also ?? {}).every(
-      key => now[key as keyof Fields] === p.base[key as keyof Fields]
-    );
-    if (!next || !alsoUnchanged) {
-      setError(MOVED_ON);
-      return;
-    }
-    const after = { ...now, ...next, ...p.also };
-    setUndo({ before: now, after });
+  function apply(patch: Partial<Fields>) {
+    const before = current.current;
+    const after = { ...before, ...patch };
+    setUndo({ before, after });
     setTitle(after.title);
     setBody(after.body);
     setExcerpt(after.excerpt);
-    setError(null);
+    setTopics([]);
+    setTitleSuggestions(null);
     onApplied?.();
-  }
-
-  function rejectProposal() {
-    setProposal(null);
   }
 
   async function request<T>(
@@ -184,15 +119,6 @@ export function useArticleAi(params: Params) {
     onBusyChange?.(false);
   }
 
-  const LABELS: Record<Exclude<ReviseAction, 'continue' | 'outline'>, string> = {
-    improve: 'Improve the writing',
-    tighten: 'Make it tighter',
-    expand: 'Add depth',
-    grammar: 'Fix grammar and spelling',
-    clarify: 'Make it clearer',
-    tone: 'Change the tone',
-  };
-
   function transform(action: Exclude<ReviseAction, 'continue' | 'outline'>, tone?: TonePreset) {
     const sel = selection.current;
     const selected = !!sel?.text.trim();
@@ -205,9 +131,9 @@ export function useArticleAi(params: Params) {
       action,
       signal => reviseArticleText({ action, text, tone, title }, signal),
       result =>
-        selected
-          ? propose('body', LABELS[action], result, { start: sel!.start, end: sel!.end })
-          : propose('body', LABELS[action], result)
+        apply({
+          body: selected ? body.slice(0, sel!.start) + result + body.slice(sel!.end) : result,
+        })
     );
   }
   function continueWriting() {
@@ -219,17 +145,13 @@ export function useArticleAi(params: Params) {
     void request(
       'continue',
       signal => reviseArticleText({ action: 'continue', text: body.slice(-6000), title }, signal),
-      result => propose('body', 'Continue writing', '\n\n' + result, { start: at, end: at })
+      result => apply({ body: body.slice(0, at) + '\n\n' + result + body.slice(at) })
     );
   }
-  function outline(sentence?: string) {
-    const topic =
-      sentence?.trim() ||
-      title.trim() ||
-      selection.current?.text.trim() ||
-      body.trim().slice(0, 200);
+  function outline() {
+    const topic = title.trim() || selection.current?.text.trim() || body.trim().slice(0, 200);
     if (!topic) {
-      setError('Say in one sentence what the article is about, or add a title first.');
+      setError('Add a title or topic first.');
       return;
     }
     const at = selection.current?.end ?? body.length;
@@ -237,9 +159,7 @@ export function useArticleAi(params: Params) {
       'outline',
       signal => reviseArticleText({ action: 'outline', topic, title }, signal),
       result =>
-        body
-          ? propose('body', 'Outline', '\n\n' + result, { start: at, end: at })
-          : propose('body', 'Outline', result)
+        apply({ body: body ? body.slice(0, at) + '\n\n' + result + body.slice(at) : result })
     );
   }
   function suggestTitles() {
@@ -251,38 +171,21 @@ export function useArticleAi(params: Params) {
       'title',
       signal => suggestArticleTitles(body, signal),
       list => {
+        titlesRevision.current = revision.current;
+        setTitleSuggestions(list);
         if (!list.length) {
           setError('Cat returned no titles. Try again.');
-          return;
         }
-        propose('title', 'A title', list[0], { options: list });
       }
     );
   }
-  /** Title options and the summary under it, from the body, in one tap. */
-  function suggestHeadline() {
-    if (!body.trim()) {
-      setError('Write the article first, then ask for a title and summary.');
+  function applyTitle(value: string) {
+    if (titlesRevision.current !== revision.current) {
+      setTitleSuggestions(null);
+      setError(CHANGED);
       return;
     }
-    void request(
-      'headline',
-      signal => suggestArticleHeadline(body, title, signal),
-      ({ suggestions, excerpt: dek }) => {
-        if (!suggestions.length && !dek) {
-          setError('Cat returned no title or summary. Try again.');
-          return;
-        }
-        if (!suggestions.length) {
-          propose('excerpt', 'A summary', dek);
-          return;
-        }
-        propose('title', 'A title and summary', suggestions[0], {
-          options: suggestions,
-          ...(dek ? { also: { excerpt: dek } } : {}),
-        });
-      }
-    );
+    apply({ title: value });
   }
   function makeExcerpt() {
     if (!body.trim()) {
@@ -292,39 +195,14 @@ export function useArticleAi(params: Params) {
     void request(
       'excerpt',
       signal => generateArticleExcerpt(body, title, signal),
-      result => propose('excerpt', 'A summary', result)
-    );
-  }
-  /** A chart of the writer's own numbers, or an illustration; and a cover idea. */
-  function suggestMedia() {
-    if (!body.trim()) {
-      setError('Write the article first, then ask where a picture or chart fits.');
-      return;
-    }
-    void request(
-      'media',
-      signal => planArticleMedia(body, title, signal),
-      plan => {
-        setProposal(null);
-        setMediaPlan(plan);
-        if (plan.chart && plan.at !== null) {
-          propose('body', 'A chart of your numbers', `\n\n${chartBlock(plan.chart)}`, {
-            start: plan.at,
-            end: plan.at,
-          });
-          setMediaPlan(plan);
-        }
-      }
+      result => apply({ excerpt: result })
     );
   }
   function writeDraft(topic?: string) {
     void request(
       'draft',
       signal => fetchArticleDraft({ topic: topic?.trim() || title.trim() || undefined }, signal),
-      draft =>
-        propose('body', 'A first draft', draft.body, {
-          also: { title: draft.title, excerpt: draft.excerpt ?? '' },
-        })
+      draft => apply({ title: draft.title, body: draft.body, excerpt: draft.excerpt ?? '' })
     );
   }
   function suggestTopics(focus?: string) {
@@ -353,8 +231,7 @@ export function useArticleAi(params: Params) {
     busy,
     error,
     topics,
-    proposal,
-    mediaPlan,
+    titleSuggestions,
     canUndo,
     undoChange,
     cancel,
@@ -367,12 +244,9 @@ export function useArticleAi(params: Params) {
     continueWriting,
     outline,
     suggestTitles,
-    suggestHeadline,
+    applyTitle,
     makeExcerpt,
-    suggestMedia,
-    acceptProposal,
-    rejectProposal,
-    dismissMediaPlan: () => setMediaPlan(null),
+    dismissTitles: () => setTitleSuggestions(null),
   };
 }
 export type ArticleAi = ReturnType<typeof useArticleAi>;

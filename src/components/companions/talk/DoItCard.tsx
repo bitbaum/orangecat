@@ -8,7 +8,7 @@
  * could not, and a standing grant given here holds for the Cat too.
  */
 
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { useState } from 'react';
 import { PendingActionsCard } from '@/components/ai-chat/PendingActionsCard';
 import { usePendingActions, type PendingAction } from '@/components/ai-chat/usePendingActions';

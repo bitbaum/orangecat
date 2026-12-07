@@ -1,6 +1,6 @@
 'use client';
 
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { Bitcoin, Copy, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
 import { truncateAddress } from '@/utils/string';
@@ -133,16 +133,6 @@ export default function ProfileWalletSection({
                       </div>
                     )}
                   </div>
-                )}
-
-                {/* Instead of pasting the address into a block explorer. */}
-                {handle.kind === 'onchain' && wallet.open_accounting && (
-                  <Link
-                    href={ROUTES.WALLETS.VIEW(wallet.id)}
-                    className="mb-3 inline-flex min-h-11 items-center text-sm font-medium text-fg-secondary underline underline-offset-2 hover:text-fg-primary"
-                  >
-                    Balance and transactions
-                  </Link>
                 )}
 
                 {/* Goal progress — tracked from the on-chain balance. Both

@@ -36,9 +36,6 @@ export interface ContentCardProps {
 
 const COVER_WIDTH = 440;
 
-/** The picture panel beside the text: what `coverForCard` crops a cover to. */
-export const COVER_PANEL = { width: COVER_WIDTH, height: 630 } as const;
-
 /** Long headlines shrink rather than overflow the fixed canvas. */
 export function contentTitleSize(title: string, narrow: boolean): number {
   const n = title.length;

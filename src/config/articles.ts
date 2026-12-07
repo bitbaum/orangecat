@@ -46,9 +46,6 @@ export const ARTICLE_COPY = {
     coverLabel: 'Cover image URL (optional)',
     publish: 'Publish',
     publishing: 'Publishing…',
-    /** "Only me" publishes nothing: the button must not say Publish. */
-    savePrivately: 'Save for me only',
-    savingPrivately: 'Saving…',
     cancel: 'Cancel',
     /** "Also post on" — the walls of the writer's own projects. */
     projects: {
@@ -126,12 +123,7 @@ export function shortToken(length = 6): string {
  * paragraph, markdown stripped, clamped to the excerpt limit.
  */
 export function deriveExcerpt(body: string): string {
-  // A fenced block (a chart, code) or a lone picture is not the opening line.
-  const prose = body.replace(/^(```|~~~)[^\n]*\n[\s\S]*?^\1[ \t]*$/gm, '');
-  const firstBlock =
-    prose
-      .split(/\n\s*\n/)
-      .find(b => b.trim().length > 0 && !/^\s*!\[[^\]]*\]\([^)]*\)\s*$/.test(b)) ?? '';
+  const firstBlock = body.split(/\n\s*\n/).find(b => b.trim().length > 0) ?? '';
   const plain = firstBlock
     .replace(/[#>*_`~]/g, '')
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1') // links/images → text

@@ -77,7 +77,7 @@ export interface PublicSearchOptions {
   strict?: boolean;
 }
 
-export interface SearchRow {
+interface SearchRow {
   entity_type: string;
   id: string;
   title: string | null;
@@ -117,7 +117,7 @@ export function publicHref(type: string, id: string, pathKey: string | null): st
   return meta ? `${meta.publicBasePath}/${id}` : ROUTES.DISCOVER;
 }
 
-export function isFixtureHit(row: SearchRow): boolean {
+function isFixtureHit(row: SearchRow): boolean {
   if (row.entity_type === 'group') {
     return isFixtureGroupTitle(row.title);
   }
@@ -255,14 +255,12 @@ export async function countPublic(
 }
 
 /** Every public title and handle — the text the search vocabulary is built from. */
-export async function publicSearchText(
-  client: AnySupabaseClient,
-  { strict = false }: { strict?: boolean } = {}
-): Promise<string[]> {
+export async function publicSearchText(client: AnySupabaseClient): Promise<string[]> {
   try {
     const { data, error } = await client.rpc('public_search_text', FIXTURE_RPC_ARGS as never);
     if (error) {
-      throw new Error('Search vocabulary is unavailable');
+      logger.warn('public_search_text failed', error, 'Search');
+      return [];
     }
     // A function with one output column returns SETOF text, which PostgREST
     // serves as plain strings; accept the object form too.
@@ -271,9 +269,6 @@ export async function publicSearchText(
       .filter((text): text is string => typeof text === 'string');
   } catch (error) {
     logger.warn('public_search_text threw', error, 'Search');
-    if (strict) {
-      throw error;
-    }
     return [];
   }
 }

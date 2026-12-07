@@ -155,7 +155,6 @@ export default function ProfileProjectsTab({ profile, isOwnProfile }: ProfilePro
         {publicProjects.map(project => (
           <ProfileProjectCard
             key={project.id}
-            isOwner={isOwnProfile}
             project={{
               id: project.id,
               title: project.title,

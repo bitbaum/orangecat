@@ -1,5 +1,5 @@
 'use client';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Download } from 'lucide-react';
 import { Mark } from '@/components/brand/Mark';

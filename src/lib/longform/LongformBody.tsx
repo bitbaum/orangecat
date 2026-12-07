@@ -1,7 +1,7 @@
 import { ArticleBody, setHighlighterLoader } from '@bitbaum/bip-kit/react';
 import { MermaidBlock } from '@bitbaum/bip-kit/react/mermaid';
 import type { ContentBlock } from '@bitbaum/bip-kit';
-import { DeepBlock, LongformChart, toSegments } from './DeepBlock';
+import { DeepBlock, toSegments } from './DeepBlock';
 
 /**
  * The server-side long-form body renderer — bip-kit's reference renderer
@@ -26,8 +26,6 @@ export default function LongformBody({ blocks }: { blocks: ContentBlock[] }) {
       {toSegments(blocks).map((segment, i) =>
         segment.kind === 'article' ? (
           <ArticleBody key={i} blocks={segment.blocks} components={{ mermaid: MermaidBlock }} />
-        ) : segment.kind === 'chart' ? (
-          <LongformChart key={i} source={segment.source} />
         ) : (
           <div key={i} className="bp-article">
             <DeepBlock title={segment.title} blocks={segment.blocks} />

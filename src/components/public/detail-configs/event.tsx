@@ -11,8 +11,6 @@ import EventCrewCard from '@/components/events/EventCrewCard';
 import EventTicketCard from '@/components/events/EventTicketCard';
 import EventVenueCard from '@/components/events/EventVenueCard';
 import EventEssentials from '@/components/events/EventEssentials';
-import EventOrganizedBy from '@/components/events/EventOrganizedBy';
-import EventCoManagersCard from '@/components/events/EventCoManagersCard';
 import { EVENT_PUBLIC_STATUSES } from '@/config/events';
 
 /** One line naming the place — shared with the calendar entry and the ticket. */
@@ -71,11 +69,6 @@ export const eventDetailConfig: EntityDetailConfig = {
     onSale(entity) && entity.status !== 'full' ? { href: '#pay', label: 'Buy a ticket' } : null,
   renderLead: (entity, isOwner) => (
     <>
-      <EventOrganizedBy
-        eventId={entity.id as string}
-        userId={(entity.user_id as string) ?? null}
-        actorId={(entity.actor_id as string) ?? null}
-      />
       <EventEssentials event={entity} />
       <div id="ticket" className="scroll-mt-24">
         <EventTicketCard event={entity} isOwner={isOwner} />
@@ -191,7 +184,6 @@ export const eventDetailConfig: EntityDetailConfig = {
           isSignedIn={isSignedIn}
           currency={(entity.currency as string) || 'CHF'}
         />
-        <EventCoManagersCard eventId={entity.id as string} isOrganizer={isOwner} />
       </>
     );
   },

@@ -110,38 +110,11 @@ export async function pinnedGetText(
   rawUrl: string,
   opts: { timeoutMs: number; maxBytes: number; maxRedirects?: number; accept?: string }
 ): Promise<PinnedText> {
-  const { body, ...rest } = await pinnedGetBytes(rawUrl, opts);
-  return { ...rest, text: body.toString('utf8') };
-}
-
-export interface PinnedBytes {
-  status: number;
-  contentType: string;
-  body: Buffer;
-  url: string;
-}
-
-/** The same pinned, size-capped GET, keeping the body as bytes (an image). */
-export async function pinnedGetBytes(
-  rawUrl: string,
-  opts: {
-    timeoutMs: number;
-    maxBytes: number;
-    maxRedirects?: number;
-    accept?: string;
-    userAgent?: string;
-  }
-): Promise<PinnedBytes> {
   let current = rawUrl;
   for (let hop = 0; hop <= (opts.maxRedirects ?? 3); hop++) {
     const answer = await getOnce(current, opts);
     if (!REDIRECTS.has(answer.status) || !answer.location) {
-      return {
-        status: answer.status,
-        contentType: answer.contentType,
-        body: answer.body,
-        url: current,
-      };
+      return { ...answer, url: current };
     }
     current = new URL(answer.location, current).toString();
   }
@@ -150,8 +123,8 @@ export async function pinnedGetBytes(
 
 function getOnce(
   rawUrl: string,
-  opts: { timeoutMs: number; maxBytes: number; accept?: string; userAgent?: string }
-): Promise<{ status: number; contentType: string; body: Buffer; location: string | null }> {
+  opts: { timeoutMs: number; maxBytes: number; accept?: string }
+): Promise<{ status: number; contentType: string; text: string; location: string | null }> {
   let url: URL;
   try {
     url = new URL(rawUrl);
@@ -174,10 +147,7 @@ function getOnce(
       url,
       {
         method: 'GET',
-        headers: {
-          accept: opts.accept ?? '*/*',
-          'user-agent': opts.userAgent ?? 'OrangeCat calendar',
-        },
+        headers: { accept: opts.accept ?? '*/*', 'user-agent': 'OrangeCat calendar' },
         lookup: publicOnlyLookup as never,
         // One socket per request, closed when it is done: nothing is pooled
         // or left half-closed (CLOSE-WAIT) by a server that hung up.
@@ -190,7 +160,7 @@ function getOnce(
         const contentType = String(res.headers['content-type'] ?? '');
         if (REDIRECTS.has(status)) {
           res.destroy();
-          resolve({ status, contentType, body: Buffer.alloc(0), location });
+          resolve({ status, contentType, text: '', location });
           return;
         }
         const chunks: Buffer[] = [];
@@ -205,7 +175,7 @@ function getOnce(
           chunks.push(chunk);
         });
         res.on('end', () =>
-          resolve({ status, contentType, body: Buffer.concat(chunks), location })
+          resolve({ status, contentType, text: Buffer.concat(chunks).toString('utf8'), location })
         );
         res.on('error', reject);
       }

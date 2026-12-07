@@ -4,7 +4,7 @@
  * nothing when the place is hidden or gone.
  */
 
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { Store } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/Card';
 import { createServerClient } from '@/lib/supabase/server';
