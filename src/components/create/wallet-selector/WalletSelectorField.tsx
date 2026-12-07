@@ -8,7 +8,8 @@ import { PAY_DESTINATION_COPY } from '@/config/pay-destination';
 import { COMPONENT_STYLES } from '@/config/design-system';
 import { cn } from '@/lib/utils';
 import { WalletCard } from './WalletCard';
-import { reuseIsPublicOnChain, sameDestinationAs } from './wallet-display';
+import { sameDestinationAs, walletRail, type WalletRail } from './wallet-display';
+import { SHARED_WALLET_PICKER_COPY } from '@/config/cause-ledger';
 import { WalletPasteField } from './WalletPasteField';
 import { applyWalletSelection } from './applyWalletSelection';
 import { API_ROUTES } from '@/config/api-routes';
@@ -106,18 +107,17 @@ export function WalletSelectorField({
   // makes those pages publicly linkable on-chain. Warn at the moment of
   // attachment — including the silent auto-preselect above — so reuse is a
   // choice, not an accident. Best-effort: a failed lookup shows no warning.
-  const [reuseInfo, setReuseInfo] = useState<{ count: number; publicOnChain: boolean } | null>(
-    null
-  );
+  const [reuseInfo, setReuseInfo] = useState<{ count: number; rail: WalletRail } | null>(null);
   useEffect(() => {
     if (!selectedWalletId) {
       setReuseInfo(null);
       return;
     }
-    // Only a plain on-chain address makes reuse visible on the blockchain. The
-    // warning used to fire for Lightning-only wallets too, telling people their
-    // pages were linkable "on the blockchain" when nothing there touches it.
-    const publicOnChain = reuseIsPublicOnChain(wallets.find(w => w.id === selectedWalletId));
+    // What reuse means depends on the kind of wallet (see the message below):
+    // only a plain on-chain address links pages on the blockchain, and only a
+    // key lets each page show where its own money went.
+    const picked = wallets.find(w => w.id === selectedWalletId);
+    const rail = picked ? walletRail(picked).rail : 'lightning';
     let cancelled = false;
     fetch(`${API_ROUTES.ENTITY_WALLETS}?wallet_id=${selectedWalletId}`)
       .then(res => (res.ok ? res.json() : null))
@@ -129,7 +129,7 @@ export function WalletSelectorField({
         // In edit mode the entity's own existing link must not count as reuse.
         const currentEntityId = formData.id as string | undefined;
         const count = rows.filter(r => r.entity_id !== currentEntityId).length;
-        setReuseInfo({ count, publicOnChain });
+        setReuseInfo({ count, rail });
       })
       .catch(() => {
         if (!cancelled) {
@@ -186,20 +186,24 @@ export function WalletSelectorField({
               />
             ))}
           </div>
-          {reuseInfo && reuseInfo.count > 0 && reuseInfo.publicOnChain && (
-            <p className="rounded-lg border border-status-warning/40 bg-status-warning-subtle px-3 py-2 text-xs text-fg-secondary">
-              This wallet already receives funds for {reuseInfo.count} other{' '}
-              {reuseInfo.count === 1 ? 'page' : 'pages'}. On-chain payments to the same address are
-              publicly linkable — anyone can connect these pages on the blockchain. For separate
-              identities, pick a different wallet, or use a wallet set up with an extended key so
-              each payer gets a fresh address.
-            </p>
-          )}
-          {reuseInfo && reuseInfo.count > 0 && !reuseInfo.publicOnChain && (
-            <p className="text-xs text-fg-tertiary">
-              Also linked to {reuseInfo.count} other {reuseInfo.count === 1 ? 'page' : 'pages'}.
-              Visitors can see these pages share a Lightning address, but the payments don&apos;t
-              appear on the blockchain.
+          {/* One wallet for several pages works, and each page lists its own
+              payments either way. What differs is whether a supporter can see
+              where THIS page's money went: with a key every payment has its own
+              address and can be followed; at one shared address it cannot. */}
+          {reuseInfo && reuseInfo.count > 0 && (
+            <p
+              className={cn(
+                'text-xs',
+                reuseInfo.rail === 'onchain'
+                  ? 'rounded-lg border border-status-warning/40 bg-status-warning-subtle px-3 py-2 text-fg-secondary'
+                  : 'text-fg-tertiary'
+              )}
+            >
+              {reuseInfo.rail === 'onchain'
+                ? SHARED_WALLET_PICKER_COPY.address(reuseInfo.count)
+                : reuseInfo.rail === 'xpub'
+                  ? SHARED_WALLET_PICKER_COPY.key(reuseInfo.count)
+                  : SHARED_WALLET_PICKER_COPY.lightning(reuseInfo.count)}
             </p>
           )}
           <button
