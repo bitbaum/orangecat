@@ -14,7 +14,6 @@ import { Input } from '@/components/ui/Input';
 import { OnlinePresenceSectionProps } from '../types';
 import { SocialLinksEditor } from '../SocialLinksEditor';
 import { MAX_SOCIAL_LINKS, PROFILE_SECTIONS, PROFILE_SECTION_DESCRIPTIONS } from '../constants';
-import { ROUTES } from '@/config/routes';
 
 export function OnlinePresenceSection({
   control,
@@ -62,17 +61,6 @@ export function OnlinePresenceSection({
             maxLinks={MAX_SOCIAL_LINKS}
           />
         </div>
-        <p className="text-xs text-fg-secondary mt-3">
-          💡 Want to add wallets? Manage them in{' '}
-          <a
-            href={ROUTES.DASHBOARD.WALLETS}
-            className="text-fg-primary underline underline-offset-4"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            My Wallets
-          </a>
-        </p>
       </div>
     </div>
   );

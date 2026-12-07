@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { Activity } from 'lucide-react';
 import TimelineComposer from '@/components/timeline/TimelineComposer';
@@ -9,6 +9,7 @@ import { Card, CardContent } from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 import Link from '@/components/ui/Link';
 import { ROUTES } from '@/config/routes';
+import { timelineService } from '@/services/timeline';
 
 interface ProjectTimelineProps {
   projectId: string;
@@ -19,11 +20,25 @@ interface ProjectTimelineProps {
 export default function ProjectTimeline({
   projectId,
   projectTitle,
-  isOwner: _isOwner,
+  isOwner,
 }: ProjectTimelineProps) {
   const { user } = useAuth();
   const [showComposer, setShowComposer] = useState(false);
   const [timelineKey, setTimelineKey] = useState(0);
+  // null while unknown. An empty wall was a heading, a sign-in card and "No
+  // updates yet" — a screen of nothing on a phone. A visitor now sees the
+  // section only when it holds something; the owner gets one line to start it.
+  const [hasUpdates, setHasUpdates] = useState<boolean | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    timelineService
+      .getProjectFeed(projectId, {}, { limit: 1 })
+      .then(feed => !cancelled && setHasUpdates(feed.events.length > 0))
+      .catch(() => !cancelled && setHasUpdates(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId, timelineKey]);
 
   const refreshTimeline = useCallback(() => {
     setTimelineKey(prev => prev + 1);
@@ -33,6 +48,21 @@ export default function ProjectTimeline({
     setShowComposer(false);
     refreshTimeline();
   }, [refreshTimeline]);
+
+  if (hasUpdates === null || (!hasUpdates && !showComposer && !isOwner)) {
+    return null;
+  }
+
+  if (!hasUpdates && !showComposer) {
+    return (
+      <p className="flex flex-wrap items-center gap-2 text-sm text-fg-secondary">
+        No updates on {projectTitle} yet.
+        <Button size="sm" variant="secondary" onClick={() => setShowComposer(true)}>
+          Post the first update
+        </Button>
+      </p>
+    );
+  }
 
   return (
     <div className="space-y-6">

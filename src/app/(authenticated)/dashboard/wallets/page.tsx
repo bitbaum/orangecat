@@ -14,7 +14,6 @@ import { useWallets } from './hooks/useWallets';
 import { useWalletOperations } from './hooks/useWalletOperations';
 import { useResponsiveLayout } from './hooks/useResponsiveLayout';
 import { useReceiveStatus } from './hooks/useReceiveStatus';
-import { NostrConnectionCard } from '@/components/nostr/NostrConnectionCard';
 import { WalletsPageHeader } from './components/WalletsPageHeader';
 import { WalletsHelpSection } from './components/WalletsHelpSection';
 import { WalletsErrorState } from './components/WalletsErrorState';
@@ -173,13 +172,10 @@ export default function DashboardWalletsPage() {
               />
             </div>
 
-            {/* Nostr Wallet Connect */}
-            <div className="mt-6">
-              <NostrConnectionCard />
-            </div>
-
-            {/* Help Section */}
-            <WalletsHelpSection isDesktop={isDesktop} />
+            {/* Help is for someone getting started. With wallets in place it was
+                three more blocks between the owner and nothing they needed; the
+                Nostr card that sat here lives in Settings. */}
+            {!walletsState.some(w => w.is_active) && <WalletsHelpSection isDesktop={isDesktop} />}
           </div>
         </div>
 

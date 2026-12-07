@@ -7,6 +7,7 @@ import { logger } from '@/utils/logger';
 import ProfileWalletSection from '@/components/profile/ProfileWalletSection';
 import { toast } from 'sonner';
 import { API_ROUTES } from '@/config/api-routes';
+import { ROUTES } from '@/config/routes';
 
 interface ProfileWalletsTabProps {
   profile: ScalableProfile;
@@ -84,6 +85,8 @@ export default function ProfileWalletsTab({ profile, isOwnProfile }: ProfileWall
       legacyBitcoinAddress={profile.bitcoin_address}
       legacyLightningAddress={profile.lightning_address}
       legacyBalance={undefined}
+      ownerName={profile.name || profile.username || 'them'}
+      payHref={profile.username ? ROUTES.PAY(profile.username) : null}
     />
   );
 }

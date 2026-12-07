@@ -9,6 +9,7 @@
 
 import type { ReactNode } from 'react';
 import { PageHeader } from '@/components/layout/PageHeader';
+import { APP_NAME } from '@/config/brand';
 
 interface FormHeaderProps {
   name: string;
@@ -22,6 +23,25 @@ interface FormHeaderProps {
 
 export function formHeaderTitle(mode: 'create' | 'edit', name: string): string {
   return `${mode === 'create' ? 'Create' : 'Edit'} ${name}`;
+}
+
+/**
+ * Edit is not create: the create page's pitch ("Create a project and start
+ * receiving funding…") read as if saving would make a second one.
+ */
+export function formHeaderSubtitle(
+  mode: 'create' | 'edit',
+  name: string,
+  pageDescription: string
+): string {
+  return mode === 'create'
+    ? pageDescription
+    : `Change the details of your ${name.toLowerCase()}. Nothing changes until you save.`;
+}
+
+/** The browser tab's words while editing; the create layouts' metadata says "New …". */
+export function editDocumentTitle(name: string): string {
+  return `Edit ${name} | ${APP_NAME}`;
 }
 
 export function FormHeader({
@@ -38,7 +58,7 @@ export function FormHeader({
     <PageHeader
       className={className}
       title={title}
-      subtitle={pageDescription}
+      subtitle={formHeaderSubtitle(mode, name, pageDescription)}
       breadcrumbs={[{ label: namePlural, href: backUrl }, { label: title }]}
       actions={actions}
     />

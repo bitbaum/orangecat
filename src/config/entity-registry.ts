@@ -265,6 +265,10 @@ export const ENTITY_REGISTRY: Record<EntityType, EntityMetadata> = {
     namePlural: 'Wallets',
     tableName: ENTITY_TABLE_NAMES.wallet,
     userIdField: 'profile_id',
+    // A wallet's name is `label`. Read as `title` (the default), every
+    // registry-driven list asked for a column that does not exist, and My
+    // things showed no wallets at all.
+    titleColumn: 'label',
     icon: Wallet,
     colorTheme: 'orange',
     basePath: '/dashboard/wallets',

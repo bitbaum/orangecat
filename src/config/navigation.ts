@@ -10,8 +10,8 @@
  * Progressive disclosure: Only most-used sections expanded by default to reduce clutter.
  *
  * Created: 2025-01-07
- * Last Modified: 2026-07-04
- * Last Modified Summary: Added Circles to Coordinate nav group; Documents, Bookings to sidebar
+ * Last Modified: 2026-12-07
+ * Last Modified Summary: Main list kept, the rest under one More; Finances moved to the Money hub
  */
 
 import { ComponentType, SVGProps } from 'react';
@@ -26,7 +26,6 @@ import {
   Compass,
   Map,
   LayoutGrid,
-  Receipt,
   QrCode,
   Users,
   Settings,
@@ -243,130 +242,100 @@ export function getHeaderNavigationItems(): NavigationItem[] {
 /**
  * Sidebar navigation sections for authenticated users
  *
- * SIMPLIFIED X/Twitter-style navigation:
- * - 4-5 main sections only
- * - Progressive disclosure via single "Create" button
- * - Less cognitive load, faster navigation
- *
- * Structure:
- * 1. Main (Cat, Home, Discover, My things, Money, Messages, the map) - flat
- * 2. Create (single section for all creation - collapsed by default)
- * 3. More (Settings, Profile, Help) - collapsed by default
+ * Two sections, nothing more (journey review 2026-12-07, root cause 7: 23
+ * entries for a signed-in person):
+ * 1. Main — what a person uses every week, including the five the owner asked
+ *    for by name (Calendar, To-do, Studio, Bots, Settings). Always visible.
+ * 2. More — every other destination, in ONE collapsible group, so each stays
+ *    reachable without competing for a glance.
+ * Your page, Edit profile and Help live in the account menu (accountNavItems).
  */
 
 /** The money screens toggle between themselves; one nav item owns all three. */
 const MONEY_PATHS: readonly string[] = [ROUTES.RECEIVE, ROUTES.SEND, ROUTES.REQUESTS];
 
 /**
- * The four entity sections the sidebar used to carry (Create · Fund ·
- * Coordinate · Finance — fifteen nouns behind four chevrons) are gone. One
- * page, "My things", lists everything the person made or joined, and the map
- * ("What you can do") explains every type in plain words. What remains here is
- * the handful of destinations that are about PEOPLE rather than things.
+ * The destinations about PEOPLE rather than things. The four entity sections
+ * the sidebar used to carry are gone: "My things" lists everything the person
+ * made or joined, and the map ("What you can do") explains every type.
  */
-const peopleSection: NavSection = {
-  id: 'people',
-  title: 'People',
-  priority: 2,
-  defaultExpanded: false,
-  collapsible: true,
-  requiresAuth: true,
-  items: [
-    {
-      name: 'People',
-      href: ROUTES.DASHBOARD.PEOPLE,
-      icon: Users,
-      description: 'Find connections',
-      requiresAuth: true,
-    },
-    {
-      name: 'Timeline',
-      href: ROUTES.TIMELINE,
-      icon: BookOpen,
-      description: 'Your feed',
-      requiresAuth: true,
-    },
-    {
-      name: 'Community',
-      href: ROUTES.COMMUNITY,
-      icon: Globe,
-      description: 'Public feed',
-      requiresAuth: false,
-    },
-    {
-      name: 'Collaborate',
-      href: ROUTES.COLLABORATE,
-      icon: Handshake,
-      description: 'Open roles',
-      requiresAuth: true,
-    },
-    {
-      // The claims dashboard shipped complete on 2026-08-18 — table,
-      // API, dashboard, and a public /claim/<id> landing page — and had
-      // written zero rows by 2026-09-05, because nothing in this file
-      // pointed at it. The only way in was typing the URL.
-      name: 'Set up for someone',
-      href: ROUTES.DASHBOARD.PROFILE_CLAIMS,
-      icon: UserPlus,
-      description: 'Create a profile for someone who has not joined yet',
-      requiresAuth: true,
-    },
-  ],
-};
+const peopleItems: NavigationItem[] = [
+  {
+    name: 'People',
+    href: ROUTES.DASHBOARD.PEOPLE,
+    icon: Users,
+    description: 'Find connections',
+    requiresAuth: true,
+  },
+  {
+    name: 'Timeline',
+    href: ROUTES.TIMELINE,
+    icon: BookOpen,
+    description: 'Your feed',
+    requiresAuth: true,
+  },
+  {
+    name: 'Community',
+    href: ROUTES.COMMUNITY,
+    icon: Globe,
+    description: 'Public feed',
+    requiresAuth: false,
+  },
+  {
+    name: 'Collaborate',
+    href: ROUTES.COLLABORATE,
+    icon: Handshake,
+    description: 'Open roles',
+    requiresAuth: true,
+  },
+  {
+    // The claims dashboard shipped complete on 2026-08-18 and had written zero
+    // rows by 2026-09-05, because nothing in this file pointed at it.
+    name: 'Set up for someone',
+    href: ROUTES.DASHBOARD.PROFILE_CLAIMS,
+    icon: UserPlus,
+    description: 'Create a profile for someone who has not joined yet',
+    requiresAuth: true,
+  },
+];
 
 /**
- * Money and work: what you earned, owe and traded, and the work that brings
- * it in. One word per place, the same word its page uses ("Finances", not
- * "Your money"), and no icon shared with another row (Deals used to wear
- * Collaborate's handshake).
+ * The work that brings money in, and what was traded. "Finances" is not here:
+ * it is a tab of the Money hub, so a second door to it would be one place
+ * with two names. No icon is shared with another row.
  */
-const moneyAndWorkSection: NavSection = {
-  id: 'operations',
-  title: 'Money and work',
-  priority: 6,
-  defaultExpanded: false,
-  collapsible: true,
-  requiresAuth: true,
-  items: [
-    {
-      name: 'Finances',
-      href: ROUTES.DASHBOARD.FINANCES,
-      icon: Receipt,
-      description: 'Income, debts, civic split, tax estimate',
-      requiresAuth: true,
-    },
-    {
-      name: 'Deals',
-      href: ROUTES.DASHBOARD.DEALS,
-      icon: ShoppingBag,
-      description: 'What you bought and sold, and reviewing the other side',
-      requiresAuth: true,
-    },
-    {
-      // "Of the money you owe the public, how would you divide it?" —
-      // a person's declared split between locality, region and nation.
-      name: 'Civic split',
-      href: ROUTES.DASHBOARD.CIVIC_SPLIT,
-      icon: Landmark,
-      description: 'Say where your public money should go',
-      requiresAuth: true,
-    },
-    {
-      name: 'Bookings',
-      href: ROUTES.DASHBOARD.BOOKINGS,
-      icon: CalendarCheck,
-      description: 'Service bookings',
-      requiresAuth: true,
-    },
-    {
-      name: 'Analytics',
-      href: ROUTES.DASHBOARD.TASKS_ANALYTICS,
-      icon: BarChart3,
-      description: 'Task analytics',
-      requiresAuth: true,
-    },
-  ],
-};
+const workItems: NavigationItem[] = [
+  {
+    name: 'Deals',
+    href: ROUTES.DASHBOARD.DEALS,
+    icon: ShoppingBag,
+    description: 'What you bought and sold, and reviewing the other side',
+    requiresAuth: true,
+  },
+  {
+    // "Of the money you owe the public, how would you divide it?" —
+    // a person's declared split between locality, region and nation.
+    name: 'Civic split',
+    href: ROUTES.DASHBOARD.CIVIC_SPLIT,
+    icon: Landmark,
+    description: 'Say where your public money should go',
+    requiresAuth: true,
+  },
+  {
+    name: 'Bookings',
+    href: ROUTES.DASHBOARD.BOOKINGS,
+    icon: CalendarCheck,
+    description: 'Service bookings',
+    requiresAuth: true,
+  },
+  {
+    name: 'Analytics',
+    href: ROUTES.DASHBOARD.TASKS_ANALYTICS,
+    icon: BarChart3,
+    description: 'Task analytics',
+    requiresAuth: true,
+  },
+];
 
 /**
  * The places under "you" — your page, your profile, settings, help. They live
@@ -404,7 +373,7 @@ export const accountNavItems: NavigationItem[] = [
   },
 ];
 
-// Simplified main navigation - X/Twitter style
+// Main navigation: the weekly six, then everything else under More.
 const simplifiedSections: NavSection[] = [
   {
     id: 'main',
@@ -422,6 +391,7 @@ const simplifiedSections: NavSection[] = [
         requiresAuth: true,
       },
       {
+        // The one home: every sign-in lands here, with the Cat's prompt in it.
         name: 'Home',
         href: ROUTES.DASHBOARD.HOME,
         icon: Home,
@@ -429,13 +399,9 @@ const simplifiedSections: NavSection[] = [
         requiresAuth: true,
       },
       {
-        // The shelf where makers are found. It used to sit under "More", next
-        // to About: two clicks away, and with its group collapsed nothing in
-        // the sidebar lit up on /discover. Top level, so it is one tap and
-        // always shows where you are. The phone tab bar is full (five slots,
-        // and Create is the only way to create below the header's sm
-        // breakpoint), so on a phone Discover is the drawer's top level.
-        // Named after its page, with the compass the visitor tab bar uses.
+        // The shelf where makers are found. Top level, so it is one tap and
+        // always shows where you are; on a phone it is the drawer's top level
+        // (the tab bar is full). Named after its page, with the visitor bar's compass.
         name: PUBLIC_PAGES[ROUTES.DISCOVER].name,
         href: ROUTES.DISCOVER,
         icon: Compass,
@@ -443,9 +409,8 @@ const simplifiedSections: NavSection[] = [
         requiresAuth: false,
       },
       {
-        // Used every day, by the person and by their Cat. Folded inside
-        // "Money and work" a new person could not find it (walked live
-        // 2026-11-14), so it sits at the top level, after Discover.
+        // Used every day, by the person and by their Cat; the owner asked for it
+        // at the top level (walked live 2026-11-14).
         name: 'Calendar',
         href: ROUTES.DASHBOARD.CALENDAR,
         icon: CalendarDays,
@@ -453,10 +418,7 @@ const simplifiedSections: NavSection[] = [
         requiresAuth: true,
       },
       {
-        // The list a person checks every day. Under "Money and work" it was
-        // one collapsed group away, and the owner could not find his own
-        // to-do on 2026-11-19. Top level, right after Calendar; the
-        // analytics view and the team view stay one link away on the page.
+        // The owner could not find his own to-do when it was folded (2026-11-19).
         name: 'To-do',
         href: ROUTES.DASHBOARD.TASKS,
         icon: ClipboardList,
@@ -464,9 +426,6 @@ const simplifiedSections: NavSection[] = [
         requiresAuth: true,
       },
       {
-        // The Studio: turn a feeling or a scene into music, writing or art
-        // direction. It only had a tile inside Create, so people who had
-        // used it could not find their way back. Top level, after Calendar.
         name: 'Studio',
         href: ROUTES.STUDIO,
         icon: Sparkles,
@@ -474,8 +433,7 @@ const simplifiedSections: NavSection[] = [
         requiresAuth: false,
       },
       {
-        // Everything the person made or joined, one list. Replaces the four
-        // collapsed entity sections that used to sit under Home.
+        // Everything the person made or joined, one list.
         name: 'My things',
         href: ROUTES.DASHBOARD.THINGS,
         icon: LayoutGrid,
@@ -497,8 +455,8 @@ const simplifiedSections: NavSection[] = [
         activeFor: MONEY_PATHS,
       },
       {
-        // Stays primary: it carries the unread counter and holds a slot in the
-        // mobile tab bar, which must agree with this list.
+        // Carries the unread counter and holds a slot in the mobile tab bar,
+        // which must agree with this list.
         name: 'Messages',
         href: ROUTES.MESSAGES,
         icon: MessageSquare,
@@ -507,9 +465,7 @@ const simplifiedSections: NavSection[] = [
         counter: 'messages',
       },
       {
-        // The bots list (the Cat, the fleet's specialists, your own): it sat
-        // under "More", collapsed, so a person who had made a bot could not
-        // find the list again. Moved here, not copied: one destination, one row.
+        // The bots list (the Cat, the fleet's specialists, your own).
         name: COMPANION_COPY.talk.title,
         href: ROUTES.AI_ASSISTANTS.TALK,
         icon: ENTITY_REGISTRY['ai_assistant'].icon,
@@ -517,8 +473,8 @@ const simplifiedSections: NavSection[] = [
         requiresAuth: true,
       },
       {
-        // Also in the account menu (accountNavItems), by the same name and
-        // icon. The owner asked for it one tap away on a phone's drawer too.
+        // Also in the account menu (accountNavItems), by the same name and icon.
+        // The owner asked for it one tap away on a phone's drawer too.
         name: 'Settings',
         href: ROUTES.SETTINGS,
         icon: Settings,
@@ -527,12 +483,9 @@ const simplifiedSections: NavSection[] = [
       },
     ],
   },
-  peopleSection,
-  moneyAndWorkSection,
   {
-    // Few rows, not ten: Profile and Help moved to the account menu (Settings
-    // is in both, by the owner's ask); Bots to the main list; Timeline and
-    // Community to People; Finances and Deals to Money and work.
+    // One group for every other destination. It replaced three (People,
+    // Money and work, More).
     id: 'more',
     title: 'More',
     priority: 7,
@@ -540,6 +493,8 @@ const simplifiedSections: NavSection[] = [
     collapsible: true,
     requiresAuth: false,
     items: [
+      ...peopleItems,
+      ...workItems,
       {
         name: 'About',
         href: ROUTES.ABOUT,
@@ -548,10 +503,7 @@ const simplifiedSections: NavSection[] = [
         requiresAuth: false,
       },
       {
-        // The map. Every capability in plain words with a Start button. It moved
-        // to More on 2026-11-19 so To-do could sit at the top level without the
-        // primary list growing past nine rows; the Cat and the search still
-        // answer "what can I even do here?" from every screen.
+        // The map: every capability in plain words with a Start button.
         name: 'What you can do',
         href: ROUTES.WHAT_YOU_CAN_DO,
         icon: Map,

@@ -17,6 +17,9 @@ import {
   DeleteConfirmDialog,
 } from './components';
 import type { WalletManagerProps } from './types';
+import type { Wallet } from '@/types/wallet';
+import { duplicatesOf } from '@/lib/wallets/destinations';
+import { DuplicateNotice } from './components/DuplicateNotice';
 
 export function WalletManager({
   wallets,
@@ -61,6 +64,19 @@ export function WalletManager({
     .filter(w => w.is_active)
     .sort((a, b) => Number(b.is_primary) - Number(a.is_primary));
   const canAddMore = activeWallets.length < maxWallets;
+  // Rows landing in the same place: the first of each group (the list puts the
+  // primary first) carries one notice naming the rest.
+  const keeperDuplicates = new Map<string, Wallet[]>();
+  const seen = new Set<string>();
+  const dups = duplicatesOf(activeWallets);
+  for (const wallet of activeWallets) {
+    const others = dups.get(wallet.id) ?? [];
+    if (others.length > 0 && !seen.has(wallet.id)) {
+      keeperDuplicates.set(wallet.id, others);
+      others.forEach(o => seen.add(o.id));
+    }
+    seen.add(wallet.id);
+  }
 
   const handleDelete = async () => {
     if (!walletToDelete) {
@@ -105,27 +121,31 @@ export function WalletManager({
       {/* Wallet list */}
       <div className="space-y-4 sm:space-y-3">
         {activeWallets.map(wallet => (
-          <WalletCard
-            key={wallet.id}
-            wallet={wallet}
-            isOwner={isOwner}
-            isEditing={editingId === wallet.id}
-            onEdit={() => setEditingId(wallet.id)}
-            onCancelEdit={() => setEditingId(null)}
-            onUpdate={async data => {
-              await onUpdate?.(wallet.id, data);
-              setEditingId(null);
-            }}
-            onDelete={() => setWalletToDelete(wallet)}
-            onRefresh={async () => {
-              if (onRefresh) {
-                await onRefresh(wallet.id);
-              }
-            }}
-            onFieldFocus={onFieldFocus}
-            isConnectionUnusable={unusableConnectionWalletIds?.includes(wallet.id)}
-            receivesInto={receivesInto}
-          />
+          <div key={wallet.id}>
+            <WalletCard
+              wallet={wallet}
+              isOwner={isOwner}
+              isEditing={editingId === wallet.id}
+              onEdit={() => setEditingId(wallet.id)}
+              onCancelEdit={() => setEditingId(null)}
+              onUpdate={async data => {
+                await onUpdate?.(wallet.id, data);
+                setEditingId(null);
+              }}
+              onDelete={() => setWalletToDelete(wallet)}
+              onRefresh={async () => {
+                if (onRefresh) {
+                  await onRefresh(wallet.id);
+                }
+              }}
+              onFieldFocus={onFieldFocus}
+              isConnectionUnusable={unusableConnectionWalletIds?.includes(wallet.id)}
+              receivesInto={receivesInto}
+            />
+            {isOwner && keeperDuplicates.has(wallet.id) && onDelete && (
+              <DuplicateNotice others={keeperDuplicates.get(wallet.id)!} onRemove={onDelete} />
+            )}
+          </div>
         ))}
       </div>
 

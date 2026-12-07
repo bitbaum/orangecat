@@ -31,6 +31,7 @@ import {
 } from '@/services/search/public-search';
 import { findPublic, type FoundHit } from '@/services/search/find';
 import type { DiscoverParams } from './params';
+import { withoutTestListings } from './quality';
 
 export type TypeCounts = Partial<Record<PublicHitType, number>>;
 
@@ -131,13 +132,15 @@ async function cachedCounts(): Promise<TypeCounts> {
 
 const cachedShelfHits = unstable_cache(
   async () =>
-    (
-      await searchPublic(getAdminClient(), {
-        perType: DISCOVER_RAIL_SIZE,
-        limit: DISCOVER_RAIL_SIZE * DISCOVER_ORDER.length,
-        strict: true,
-      })
-    ).hits,
+    withoutTestListings(
+      (
+        await searchPublic(getAdminClient(), {
+          perType: DISCOVER_RAIL_SIZE,
+          limit: DISCOVER_RAIL_SIZE * DISCOVER_ORDER.length,
+          strict: true,
+        })
+      ).hits
+    ),
   ['discover-shelf'],
   { revalidate: 120 }
 );
@@ -160,7 +163,10 @@ export async function loadDiscoverView({ q, type, page }: DiscoverParams): Promi
   const shown = DISCOVER_PAGE_SIZE * page;
 
   if (q) {
-    const { hits, total, suggestion } = await findPublic(q, { limit: DISCOVER_SEARCH_DEPTH });
+    const found = await findPublic(q, { limit: DISCOVER_SEARCH_DEPTH });
+    const hits = withoutTestListings(found.hits);
+    const total = found.total - (found.hits.length - hits.length);
+    const { suggestion } = found;
     const counts: TypeCounts = {};
     for (const hit of hits) {
       counts[hit.type] = (counts[hit.type] ?? 0) + 1;
@@ -180,10 +186,12 @@ export async function loadDiscoverView({ q, type, page }: DiscoverParams): Promi
   }
 
   if (type) {
-    const [counts, { hits, total }] = await Promise.all([
+    const [counts, browsed] = await Promise.all([
       cachedCounts(),
       searchPublic(getAdminClient(), { types: [type], limit: shown, strict: true }),
     ]);
+    const { total } = browsed;
+    const hits = withoutTestListings(browsed.hits);
     const fallback = hits.length === 0 ? buildShelf(await cachedShelfHits(), {}).fresh : [];
     // More exist only past the rows this page asked for. Comparing with the
     // hits kept would offer "Show more" for ever whenever a row is dropped

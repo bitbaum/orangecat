@@ -41,8 +41,10 @@ it('reveals the remaining tasks when Show more is pressed', () => {
   expect(screen.getByText('Profile task 5')).toBeVisible();
 });
 
-it('presents wallet connection as a suggestion rather than a setup blocker', () => {
-  expect(TASK_DEFINITIONS.find(task => task.id === 'add-wallet')?.priority).toBe('medium');
+it('asks for where money lands as a setup step, without an "Important" alarm', () => {
+  // Getting paid is the home page's promise (journey review N2): a setup row,
+  // not a critical blocker.
+  expect(TASK_DEFINITIONS.find(task => task.id === 'get-paid')?.priority).toBe('high');
   render(<TasksSection />);
   expect(screen.queryByText('Important')).toBeNull();
   expect(screen.getByRole('button', { name: 'Mark as complete: Profile task 0' })).toBeVisible();

@@ -211,11 +211,7 @@ export function useAuthForm() {
       return;
     }
     // One rule for every way in (lib/auth/landing.ts); same-origin `from` only.
-    const redirectUrl = landingAfterSignIn({
-      from: searchParams?.get('from'),
-      isNewAccount: !!session.user.is_anonymous || mode === 'register',
-      onboardingCompleted: profile?.onboarding_completed,
-    });
+    const redirectUrl = landingAfterSignIn({ from: searchParams?.get('from') });
     router.replace(redirectUrl);
     // The soft replace can race the server's view of the fresh auth cookie
     // (e.g. right after anonymous sign-in): middleware 307s back to /auth,
@@ -229,9 +225,6 @@ export function useAuthForm() {
       }
     }, 2500);
     return () => clearTimeout(fallback);
-    // Decided once, when the session arrives: a profile loading a moment later
-    // must not send the person somewhere else mid-navigation.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session, hydrated, router, searchParams]);
 
   const handleMFAVerificationComplete = () => {
@@ -290,13 +283,7 @@ export function useAuthForm() {
       }
       // Same-origin `from` only (landingAfterSignIn) — without the check this
       // was an open redirect. The spinner stays until the page changes.
-      router.replace(
-        landingAfterSignIn({
-          from: searchParams?.get('from'),
-          isNewAccount: true,
-          onboardingCompleted: undefined,
-        })
-      );
+      router.replace(landingAfterSignIn({ from: searchParams?.get('from') }));
     } catch (err) {
       setAnonLoading(false);
       // Surface the failure: anonymous sign-in can fail for environment
