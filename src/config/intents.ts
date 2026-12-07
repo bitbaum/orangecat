@@ -33,13 +33,13 @@ export const INTENTS: Readonly<Record<IntentId, Intent>> = {
   },
   fund: {
     id: 'fund',
-    title: 'Fund',
-    how: 'Ask people to back something: a goal with milestones, ongoing work, a question worth answering, or the things you need. Every franc that arrives is visible.',
+    title: 'Give & raise',
+    how: 'No strings attached: a gift. Back a person, a cause, a goal or someone’s wishlist — or ask for backing yourself. It goes straight to their wallet, and every franc that arrives is visible.',
   },
   borrow: {
     id: 'borrow',
-    title: 'Borrow & invest',
-    how: 'Money with strings, agreed between people: repaid on a schedule, or exchanged for a share. The terms are written once and everyone can read the ledger.',
+    title: 'Lend & invest',
+    how: 'Money with strings, agreed between people. Some strings: a loan, repaid on a schedule. More strings: an investment, a share in what it earns. The terms are written once and both sides can read the ledger.',
   },
   together: {
     id: 'together',

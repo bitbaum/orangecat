@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from '@/components/ui/Link';
 import { ArrowRight } from 'lucide-react';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
-import { PROBLEM_SCALES, type ProblemWeSolve } from '@/config/problems-we-solve';
+import { PROBLEM_SCALES, problemAction, type ProblemWeSolve } from '@/config/problems-we-solve';
 import { cn } from '@/lib/utils';
 
 /**
@@ -91,12 +91,13 @@ export default function ProblemsExplorer() {
 function ProblemAnswer({ item }: { item: ProblemWeSolve }) {
   const meta = ENTITY_REGISTRY[item.entityType];
   const Icon = meta.icon;
+  const action = problemAction(item) ?? { href: meta.createPath, label: meta.plain.verb };
   return (
     <div className="oc-problem-answer" aria-live="polite">
       <p className="text-base leading-relaxed text-fg-primary sm:text-lg">{item.solution}</p>
-      <Link href={meta.createPath} className="oc-problem-action">
+      <Link href={action.href} className="oc-problem-action">
         <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span>{meta.plain.verb}</span>
+        <span>{action.label}</span>
         <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
       </Link>
     </div>
