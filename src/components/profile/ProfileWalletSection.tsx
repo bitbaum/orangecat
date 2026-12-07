@@ -135,6 +135,16 @@ export default function ProfileWalletSection({
                   </div>
                 )}
 
+                {/* Instead of pasting the address into a block explorer. */}
+                {handle.kind === 'onchain' && wallet.open_accounting && (
+                  <Link
+                    href={ROUTES.WALLETS.VIEW(wallet.id)}
+                    className="mb-3 inline-flex min-h-11 items-center text-sm font-medium text-fg-secondary underline underline-offset-2 hover:text-fg-primary"
+                  >
+                    Balance and transactions
+                  </Link>
+                )}
+
                 {/* Goal progress — tracked from the on-chain balance. Both
                       amounts in the goal's own currency; bar only when the
                       balance could be converted into it. */}

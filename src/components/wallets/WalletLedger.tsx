@@ -6,8 +6,8 @@ import { FormattedDate } from '@/components/ui/FormattedDate';
 /**
  * The published half of a wallet: what it holds, what moved, and why.
  *
- * Rendered only for a wallet whose owner turned open accounting on — the check
- * lives in readPublicLedger, which returns null otherwise, so this component
+ * Rendered only for a wallet that shows its ledger (the owner's switch) — the
+ * check lives in readPublicLedger, which returns null otherwise, so this component
  * cannot publish a private ledger by being mounted in the wrong place.
  *
  * Every number here is stated with its provenance. A balance nobody has read is
@@ -22,7 +22,7 @@ export default function WalletLedger({ ledger }: { ledger: PublicLedger }) {
           id="ledger-heading"
           className="text-sm font-medium uppercase tracking-caps text-fg-secondary"
         >
-          Open accounting
+          Balance and transactions
         </h2>
         {ledger.balanceUpdatedAt && (
           <span className="text-xs text-fg-tertiary">
@@ -35,20 +35,26 @@ export default function WalletLedger({ ledger }: { ledger: PublicLedger }) {
           a badge — which is precisely what the deleted 2026 score was, scoring
           booleans its own caller passed in. Showing the terms means a reader can
           disagree with the weighting and still check the arithmetic. */}
-      <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        {ledger.transparency.score !== null && (
-          <span className="text-sm font-semibold text-fg-primary">
-            Transparency {ledger.transparency.score}/100
+      {/* Shown once the owner has explained something. Every plain address
+          publishes its ledger unless switched off, so most owners never asked
+          to be graded: "Transparency 0/100" above a list nobody was invited to
+          annotate reads as a verdict on them. */}
+      {ledger.transparency.explained > 0 && (
+        <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          {ledger.transparency.score !== null && (
+            <span className="text-sm font-semibold text-fg-primary">
+              Transparency {ledger.transparency.score}/100
+            </span>
+          )}
+          <span className="text-xs text-fg-secondary">
+            {ledger.transparency.total > 0
+              ? `${ledger.transparency.explained} of ${ledger.transparency.total} transactions explained`
+              : 'no transactions to explain yet'}
+            {ledger.transparency.balanceFresh === true && ' · balance current'}
+            {ledger.transparency.balanceFresh === false && ' · balance not checked recently'}
           </span>
-        )}
-        <span className="text-xs text-fg-secondary">
-          {ledger.transparency.total > 0
-            ? `${ledger.transparency.explained} of ${ledger.transparency.total} transactions explained`
-            : 'no transactions to explain yet'}
-          {ledger.transparency.balanceFresh === true && ' · balance current'}
-          {ledger.transparency.balanceFresh === false && ' · balance not checked recently'}
-        </span>
-      </div>
+        </div>
+      )}
 
       <div className="rounded-xl border border-border-default bg-surface-raised p-5">
         <div className="text-xs uppercase tracking-caps text-fg-secondary mb-1">Balance</div>
@@ -113,11 +119,7 @@ export default function WalletLedger({ ledger }: { ledger: PublicLedger }) {
                 {/* The owner's own words. Without them a ledger is a list of
                     numbers that explains nothing — which is the whole reason
                     this feature exists rather than a link to a block explorer. */}
-                {entry.note ? (
-                  <p className="text-sm text-fg-primary mt-2">{entry.note}</p>
-                ) : (
-                  <p className="text-sm text-fg-tertiary mt-2 italic">No note</p>
-                )}
+                {entry.note && <p className="text-sm text-fg-primary mt-2">{entry.note}</p>}
 
                 <a
                   href={entry.explorerUrl}

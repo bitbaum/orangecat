@@ -10,6 +10,7 @@ import { isValidLightningAddress } from '@/lib/validation/base';
 import { encrypt } from '@/domain/payments/encryptionService';
 import { logger } from '@/utils/logger';
 import { apiBadRequest, apiForbidden, apiNotFound } from '@/lib/api/standardResponse';
+import { handleSupabaseError } from '@/lib/wallets/errorHandling';
 import { DATABASE_TABLES, WALLET_CLIENT_COLUMNS } from '@/config/database-tables';
 import type { z } from 'zod';
 import type { walletUpdateSchema } from '@/lib/validation/finance';
@@ -55,7 +56,10 @@ export async function fetchWalletAndVerifyOwner(
 
   const wallet = walletData as WalletWithRelations | null;
 
-  if (fetchError || !wallet) {
+  // A deleted wallet is gone to its owner too. It is only switched off in the
+  // table, and with no check here it could still be renamed, have its history
+  // read and be "deleted" again with a success each time.
+  if (fetchError || !wallet || wallet.is_active === false) {
     logger.error(`Wallet not found for ${action}`, { walletId, error: fetchError?.message });
     return { wallet: null, error: apiNotFound('Wallet not found') };
   }
@@ -204,4 +208,20 @@ export async function enforceSinglePrimary(
     .update({ is_primary: false })
     .neq('id', walletId)
     .match(entityFilter);
+}
+
+/**
+ * The table refuses a wallet with no way left to be paid. That is the person's
+ * own edit, not a database failure, and it used to come back as a 500
+ * "Database operation failed". Read from the write's error rather than checked
+ * before it: the saved connection is a secret the caller's client cannot read,
+ * so only the database knows whether one remains.
+ */
+export function walletUpdateError(error: { code?: string; message: string }, walletId: string) {
+  if (error.code === '23514' && error.message.includes('wallet_has_payment_method')) {
+    return apiBadRequest(
+      'A wallet needs an address to be paid at. Enter the new one, or delete the wallet instead.'
+    );
+  }
+  return handleSupabaseError('update wallet', error, { walletId });
 }

@@ -14,11 +14,10 @@
 
 import { scanUsedAddresses } from '@/domain/wallets/xpubScan';
 import { satsToBitcoin } from '@/services/currency';
-import { BITCOIN_FETCH_TIMEOUT_MS } from '@/lib/wallets/constants';
+import { fetchAddressStats, mempoolJson } from '@/lib/bitcoin/addressBalance';
 import { logger } from '@/utils/logger';
 import { explorerTxUrl } from '@/lib/bitcoin/explorer';
 
-const MEMPOOL_API = 'https://mempool.space/api';
 /** Most recent transactions returned to the caller. */
 const MAX_TRANSACTIONS = 25;
 
@@ -37,6 +36,14 @@ export interface OnchainTransaction {
   explorerUrl: string;
 }
 
+/** What the chain says about a wallet, read in one pass. */
+export interface WalletChainView {
+  /** What the wallet holds right now, confirmed plus unconfirmed. */
+  balanceBtc: number;
+  /** Newest first, at most MAX_TRANSACTIONS. */
+  transactions: OnchainTransaction[];
+}
+
 interface MempoolVout {
   scriptpubkey_address?: string;
   value?: number;
@@ -48,52 +55,28 @@ interface MempoolTx {
   status?: { confirmed?: boolean; block_time?: number };
 }
 
-async function getJson<T>(url: string): Promise<T> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), BITCOIN_FETCH_TIMEOUT_MS);
-  try {
-    const res = await fetch(url, {
-      headers: { Accept: 'application/json' },
-      signal: controller.signal,
-    });
-    if (res.status === 429) {
-      throw new Error('RATE_LIMITED');
-    }
-    if (!res.ok) {
-      throw new Error(`API_ERROR_${res.status}`);
-    }
-    return (await res.json()) as T;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 /**
- * The addresses this wallet actually uses.
+ * The addresses this wallet actually uses, each with what it holds.
  *
- * A plain address is itself. An extended key is scanned the same way the
- * balance is (gap limit), because mempool.space has no xpub endpoint at all —
- * see refreshBalance.ts for why that matters.
+ * A plain address is itself. An extended key is scanned the same way a wallet
+ * app does it (both chains, gap limit), because mempool.space has no xpub
+ * endpoint at all — see xpubScan.ts. Unconfirmed activity counts as use: a
+ * payment still in the mempool is exactly the one an owner is waiting to see.
  */
-async function walletAddresses(walletType: string, addressOrXpub: string): Promise<string[]> {
+async function walletAddresses(
+  walletType: string,
+  addressOrXpub: string
+): Promise<{ address: string; balanceSats: number }[]> {
   if (walletType !== 'xpub') {
-    return [addressOrXpub];
+    const { balanceSats } = await fetchAddressStats(addressOrXpub);
+    return [{ address: addressOrXpub, balanceSats }];
   }
 
-  // Both chains: a spend's change lands on the internal chain, and without it
-  // the change output is not "ours", so the spend nets as its whole input sent.
-  // Unconfirmed activity counts as use too — a payment still in the mempool is
-  // exactly the one an owner is waiting to see, and the list below already
-  // sorts unconfirmed transactions first.
   const used = await scanUsedAddresses(addressOrXpub, async address => {
-    const stats = await getJson<{
-      chain_stats?: { tx_count?: number };
-      mempool_stats?: { tx_count?: number };
-    }>(`${MEMPOOL_API}/address/${address}`);
-    const txCount = (stats.chain_stats?.tx_count ?? 0) + (stats.mempool_stats?.tx_count ?? 0);
-    return { used: txCount > 0, value: txCount };
+    const { balanceSats, txCount } = await fetchAddressStats(address);
+    return { used: txCount > 0, value: balanceSats };
   });
-  return used.map(a => a.address);
+  return used.map(a => ({ address: a.address, balanceSats: a.value }));
 }
 
 /** Net sats this transaction moved for the given address set. */
@@ -110,26 +93,28 @@ function netSatsFor(tx: MempoolTx, owned: Set<string>): number {
 }
 
 /**
- * Recent on-chain transactions for a wallet, newest first.
+ * A wallet's balance and recent transactions, read from the chain together.
  *
- * Throws on transport failure rather than returning an empty list — "no
+ * Together, because they were read apart and disagreed: the balance was a
+ * number stored at the last manual refresh, the list was live, so a wallet
+ * that had since been emptied showed its old balance above the transaction
+ * that emptied it.
+ *
+ * Throws on transport failure rather than returning an empty view — "no
  * transactions" and "we could not look" must not render identically, which is
  * the mistake that made every xpub balance read 0.
  */
-export async function fetchWalletTransactions(
+export async function readWalletChain(
   walletType: string,
   addressOrXpub: string
-): Promise<OnchainTransaction[]> {
+): Promise<WalletChainView> {
   const addresses = await walletAddresses(walletType, addressOrXpub);
-  if (addresses.length === 0) {
-    return [];
-  }
-
-  const owned = new Set(addresses);
+  const balanceSats = addresses.reduce((sum, a) => sum + a.balanceSats, 0);
+  const owned = new Set(addresses.map(a => a.address));
   const seen = new Map<string, OnchainTransaction>();
 
-  for (const address of addresses) {
-    const txs = await getJson<MempoolTx[]>(`${MEMPOOL_API}/address/${address}/txs`);
+  for (const { address } of addresses) {
+    const txs = await mempoolJson<MempoolTx[]>(`/address/${encodeURIComponent(address)}/txs`);
     for (const tx of txs) {
       // A transaction can touch several of our addresses; net it once.
       if (seen.has(tx.txid)) {
@@ -152,11 +137,22 @@ export async function fetchWalletTransactions(
     (a, b) => (b.blockTime ?? Number.MAX_SAFE_INTEGER) - (a.blockTime ?? Number.MAX_SAFE_INTEGER)
   );
 
-  logger.info('Fetched on-chain transactions', {
+  logger.info('Read wallet from the chain', {
     walletType,
     addressCount: addresses.length,
     txCount: all.length,
   });
 
-  return all.slice(0, MAX_TRANSACTIONS);
+  return {
+    balanceBtc: satsToBitcoin(Math.max(0, balanceSats)),
+    transactions: all.slice(0, MAX_TRANSACTIONS),
+  };
+}
+
+/** The transactions alone, for callers that have no use for the balance. */
+export async function fetchWalletTransactions(
+  walletType: string,
+  addressOrXpub: string
+): Promise<OnchainTransaction[]> {
+  return (await readWalletChain(walletType, addressOrXpub)).transactions;
 }
