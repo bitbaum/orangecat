@@ -45,9 +45,7 @@ describe('the auth page reads `from`', () => {
     const routed = AUTH_FORM.match(/landingAfterSignIn\(/g) ?? [];
     expect(routed.length).toBeGreaterThanOrEqual(2);
     expect(AUTH_FORM).not.toMatch(/router\.replace\(\s*(?:fromParam|anonFrom)/);
-    expect(
-      landingAfterSignIn({ from: '//evil.example', isNewAccount: true, onboardingCompleted: null })
-    ).not.toContain('evil');
+    expect(landingAfterSignIn({ from: '//evil.example' })).not.toContain('evil');
   });
 });
 

@@ -24,9 +24,10 @@ const setupRows = (c: UserContext) =>
   getRecommendedTasks(c).filter(t => t.priority === 'critical' || t.priority === 'high');
 
 describe('setup checklist', () => {
-  it('leads with the Cat for a person with nothing yet', () => {
+  it('leads with getting paid, then the Cat, for a person with nothing yet', () => {
     const rows = setupRows(ctx({ username: 'user_a3eaa53c23cd', display_name: null }));
-    expect(rows[0].id).toBe('chat-with-cat');
+    expect(rows.slice(0, 2).map(t => t.id)).toEqual(['get-paid', 'chat-with-cat']);
+    expect(rows[0].action.href).toBe(ROUTES.RECEIVE);
   });
 
   it('offers the profile form once, not once per field', () => {

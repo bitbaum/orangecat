@@ -134,6 +134,8 @@ export interface FieldGroup {
     formData: Record<string, unknown>;
     onFieldChange: (field: string, value: unknown) => void;
     disabled?: boolean;
+    /** The saved entity, on edit only: what settings tied to it (funding visibility) act on. */
+    entity?: { type: string; id: string };
   }>;
   /** Conditional display based on another field's value */
   conditionalOn?: {
@@ -464,6 +466,8 @@ export interface AIPrefillBarProps {
    * `getAdjustmentsForFields`) and can name changed fields by their label.
    */
   fields?: Array<Pick<FieldConfig, 'name' | 'label' | 'type'>>;
+  /** Drop the bar's own frame and title: a host (the edit form's fold) already gives both. */
+  bare?: boolean;
 }
 
 /**

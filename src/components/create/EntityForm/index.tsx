@@ -1,7 +1,7 @@
 'use client';
 
 import type { CreateOwner } from '../owner';
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useUserCurrency } from '@/hooks/useUserCurrency';
 import Loading from '@/components/Loading';
@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 
 import { GuidancePanel } from '../GuidancePanel';
 import { AIPrefillBar } from '../AIPrefillBar';
+import { AIEditFold } from './components/AIEditFold';
 import type { EntityConfig } from '../types';
 
 import { EntityCreationSuccess } from '../EntityCreationSuccess';
@@ -17,8 +18,9 @@ import { fillUrlTemplate } from '@/utils/urlTemplate';
 import { useEntityFormState } from './hooks/useEntityFormState';
 import { formatRelativeTime } from './hooks/useEntityFormDraft';
 import { useFieldVisibility } from './hooks/useFieldVisibility';
+import { useAiExistingData } from './hooks/useAiExistingData';
 import { useEntityFormSubmit } from './hooks/useEntityFormSubmit';
-import { FormHeader } from './components/FormHeader';
+import { FormHeader, editDocumentTitle } from './components/FormHeader';
 import { FormInfoBanner } from './components/FormInfoBanner';
 import { FormActions } from './components/FormActions';
 import { FormFieldGroups } from './components/FormFieldGroups';
@@ -120,35 +122,15 @@ export function EntityForm<T extends Record<string, unknown>>({
     owner,
   });
 
-  /**
-   * What the AI must not overwrite — only what the user actually put there.
-   *
-   * On create the form is already full of schema defaults ("other", "daily",
-   * a currency), and the prefill service treats any non-empty value as
-   * something the user typed and refuses to replace it. That silently reduced
-   * "fill this form from my sentence" to "fill whichever fields happened to
-   * start empty": saying "rent out my apartment in Basel for 1800 a month"
-   * set Title and Location, then left Asset Type on "Other" and the rental
-   * period on "daily" — contradicting the sentence they came from.
-   *
-   * Sending only fields that differ from their initial value keeps the
-   * protection where it belongs (a value the user really did type) without
-   * letting a default masquerade as one. On edit every value is genuinely the
-   * entity's, so the whole record passes through unchanged.
-   */
-  const aiExistingData = useMemo(() => {
-    if (mode === 'edit') {
-      return formState.data;
+  const aiExistingData = useAiExistingData(mode, formState.data, initialFormData);
+
+  // The create layouts' metadata names the tab "New …"; an edit is not that.
+  const ownsPage = mode === 'edit' && !wizardMode && !embedded;
+  useEffect(() => {
+    if (ownsPage) {
+      document.title = editDocumentTitle(config.name);
     }
-    const touched: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(formState.data as Record<string, unknown>)) {
-      const initial = (initialFormData as Record<string, unknown>)[key];
-      if (JSON.stringify(value) !== JSON.stringify(initial)) {
-        touched[key] = value;
-      }
-    }
-    return touched;
-  }, [mode, formState.data, initialFormData]);
+  }, [ownsPage, config.name]);
 
   if (!hydrated || authLoading) {
     return <Loading fullScreen message="Loading..." />;
@@ -193,13 +175,10 @@ export function EntityForm<T extends Record<string, unknown>>({
     // checks rejected valid amounts (step=1 from min 0.00001 refused 0.01 BTC;
     // step 0.1 refused a 4.75% rate) with a native bubble the form never saw.
     <form onSubmit={handleSubmit} noValidate className="space-y-8">
-      {/* Cat-powered prefill on every form — create and edit alike — so
-          users can describe what they want (or the change they want) and have
-          the fields filled instead of typing each one. On edit the bar refines
-          the existing values (it receives existingData). In a wizard it is on
-          the first step only: it fills every step's fields from one sentence,
-          and repeating it pushed each later step's own fields below the fold. */}
-      {showAIPrefill(wizardMode) && (
+      {/* Fill with AI leads a create form (in a wizard: its first step only,
+          since it fills every step from one sentence). On edit the fields are
+          what the person came for, so the helper folds in after them. */}
+      {mode === 'create' && showAIPrefill(wizardMode) && (
         <AIPrefillBar
           formType={config.type}
           onPrefill={handleAIPrefill}
@@ -219,7 +198,18 @@ export function EntityForm<T extends Record<string, unknown>>({
         handleFieldFocus={handleFieldFocus}
         handleFieldBlur={handleFieldBlur}
         aiGeneratedFields={aiGeneratedFields}
+        entity={mode === 'edit' && entityId ? { type: config.type, id: entityId } : undefined}
       />
+
+      {mode === 'edit' && (
+        <AIEditFold
+          formType={config.type}
+          onPrefill={handleAIPrefill}
+          disabled={formState.isSubmitting}
+          existingData={aiExistingData}
+          fields={aiAssistFields}
+        />
+      )}
 
       {config.infoBanner && <FormInfoBanner banner={config.infoBanner} />}
 
@@ -265,15 +255,17 @@ export function EntityForm<T extends Record<string, unknown>>({
       <div className="max-w-6xl grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">
           <Card>
-            <CardHeader>
-              <CardTitle>{mode === 'create' ? config.formTitle : `Edit ${config.name}`}</CardTitle>
-              <CardDescription>
-                {mode === 'create'
-                  ? config.formDescription
-                  : `Update your ${config.name.toLowerCase()} details.`}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>{formElement}</CardContent>
+            {/* Edit: the page header already says "Edit Project"; a second
+                heading inside the card said it again. */}
+            {mode === 'create' && (
+              <CardHeader>
+                <CardTitle>{config.formTitle}</CardTitle>
+                <CardDescription>{config.formDescription}</CardDescription>
+              </CardHeader>
+            )}
+            <CardContent className={mode === 'edit' ? 'pt-6' : undefined}>
+              {formElement}
+            </CardContent>
           </Card>
         </div>
 

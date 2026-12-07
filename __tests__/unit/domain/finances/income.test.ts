@@ -111,3 +111,30 @@ describe('getPersonalFinances income', () => {
     expect(f.income.total).toBeNull();
   });
 });
+
+describe('getPersonalFinances debts', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('counts only loans still owed — never a cancelled or finished one', async () => {
+    // Two loans cancelled a year earlier showed as "You owe CHF 2,906,977".
+    const db = client([]);
+    const statusFilters: unknown[] = [];
+    const from = db.from;
+    db.from = vi.fn((table: string) => {
+      const b = from(table) as Record<string, unknown>;
+      if (table === 'loans') {
+        b.in = vi.fn((col: string, values: unknown) => {
+          if (col === 'status') {
+            statusFilters.push(values);
+          }
+          return b;
+        });
+      }
+      return b;
+    }) as never;
+
+    await getPersonalFinances(db as never, 'user-1', ['actor-1'], 'CHF');
+
+    expect(statusFilters).toEqual([['active', 'defaulted']]);
+  });
+});

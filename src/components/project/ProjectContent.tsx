@@ -1,7 +1,7 @@
 /**
  * ProjectContent Component
  *
- * Displays project description, funding purpose, website, categories, and funding progress
+ * Displays project description, funding purpose, website and funding progress
  *
  * Created: 2025-01-27
  */
@@ -11,7 +11,6 @@
 import { Card, CardContent } from '@/components/ui/Card';
 import { CurrencyDisplay } from '@/components/ui/CurrencyDisplay';
 import { ExternalLink } from 'lucide-react';
-import { getUniqueCategories } from '@/utils/project';
 import { ProjectFavoriteButton } from './ProjectFavoriteButton';
 import { ProjectUpdatesTimeline } from './ProjectUpdatesTimeline';
 import { PLATFORM_DEFAULT_CURRENCY } from '@/config/currencies';
@@ -93,25 +92,8 @@ export default function ProjectContent({ project }: ProjectContentProps) {
             </section>
           )}
 
-          {/* Categories & Tags */}
-          {(project.category || (project.tags && project.tags.length > 0)) && (
-            <section aria-labelledby="categories-heading">
-              <h3 id="categories-heading" className="text-lg font-semibold mb-2">
-                Categories
-              </h3>
-              <div className="flex flex-wrap gap-2" role="list">
-                {getUniqueCategories(project.category, project.tags).map((category, idx) => (
-                  <span
-                    key={`${category}-${idx}`}
-                    className="px-3 py-1 rounded-full text-sm bg-surface-raised text-fg-primary"
-                    role="listitem"
-                  >
-                    {category}
-                  </span>
-                ))}
-              </div>
-            </section>
-          )}
+          {/* No Categories section: the header shows them under the title
+              already, and on a phone the second copy was a screen away. */}
 
           {/* Funding Progress */}
           {project.goal_amount && (

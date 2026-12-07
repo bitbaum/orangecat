@@ -8,6 +8,7 @@ import { ProfileImagesSection } from './ProfileImagesSection';
 import { ProfileBasicSection } from './sections/ProfileBasicSection';
 import { ProfileStatusSection } from './sections/ProfileStatusSection';
 import { OnlinePresenceSection } from './sections/OnlinePresenceSection';
+import { GettingPaidSection } from './sections/GettingPaidSection';
 import { ContactSection } from './sections/ContactSection';
 import { PreferencesSection } from './sections/PreferencesSection';
 import { PrivacySection } from './sections/PrivacySection';
@@ -87,6 +88,9 @@ function ProfileEditorForm({
             setLocationGroupLabel={setLocationGroupLabel}
             form={form}
           />
+
+          {/* Getting paid: the door to wallets, which have their own editor */}
+          <GettingPaidSection />
 
           {/* Status & How to Help Section */}
           <ProfileStatusSection control={form.control} />

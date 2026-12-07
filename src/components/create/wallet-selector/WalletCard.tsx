@@ -9,11 +9,9 @@ interface WalletCardProps {
   selected: boolean;
   onSelect: () => void;
   disabled?: boolean;
-  /** Labels of the person's other wallets that receive at the same address. */
-  sameAs?: string[];
 }
 
-export function WalletCard({ wallet, selected, onSelect, disabled, sameAs }: WalletCardProps) {
+export function WalletCard({ wallet, selected, onSelect, disabled }: WalletCardProps) {
   const categoryInfo = WALLET_CATEGORIES[wallet.category] || WALLET_CATEGORIES.general;
   const { rail, destination } = walletRail(wallet);
 
@@ -45,11 +43,6 @@ export function WalletCard({ wallet, selected, onSelect, disabled, sameAs }: Wal
           <div className="text-xs text-fg-secondary mt-0.5 truncate">
             {RAIL_LABEL[rail]} · <span className="font-mono">{destination}</span>
           </div>
-          {sameAs && sameAs.length > 0 && (
-            <div className="text-xs text-fg-tertiary mt-1 line-clamp-2">
-              Same address as {sameAs.map(l => `“${l}”`).join(', ')}.
-            </div>
-          )}
         </div>
       </div>
     </button>

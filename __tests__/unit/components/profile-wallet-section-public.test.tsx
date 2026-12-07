@@ -55,39 +55,65 @@ const publicWallet = {
 } as never;
 
 function renderSection(wallets: never[]) {
-  return render(<ProfileWalletSection wallets={wallets} loading={false} isOwnProfile={false} />);
+  return render(
+    <ProfileWalletSection
+      wallets={wallets}
+      loading={false}
+      isOwnProfile={false}
+      ownerName="Cato"
+      payHref="/pay/cato"
+    />
+  );
 }
 
 describe('ProfileWalletSection with a visitor-shaped payload', () => {
-  it('renders the wallet card — the missing is_active must not delete it', () => {
+  it('renders the wallet — the missing is_active must not delete it', () => {
     renderSection([publicWallet]);
-    expect(screen.getByText('Support This Profile')).toBeInTheDocument();
-    // The card's own heading — 'General' alone matches the category label too.
-    expect(screen.getByRole('heading', { level: 4, name: 'General' })).toBeInTheDocument();
-    expect(screen.getByText('💰')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Pay Cato' })).toBeInTheDocument();
+    expect(screen.getByText('General', { selector: 'span.truncate' })).toBeInTheDocument();
+  });
+
+  it('gives a visitor ONE way to pay, not a button per wallet', () => {
+    const second = { ...publicWallet, id: 'w-2', label: 'Rent', lightning_address: 'a@b.io' };
+    const third = { ...publicWallet, id: 'w-3', label: 'Rent again', lightning_address: 'a@b.io' };
+    renderSection([publicWallet, second, third] as never[]);
+    expect(screen.getAllByRole('link', { name: 'Pay Cato' })).toHaveLength(1);
+    // Two rows that land in the same place are one destination.
+    expect(screen.queryByText('Rent again')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Send with Wallet/)).not.toBeInTheDocument();
   });
 
   it('never prints a balance it was not given', () => {
     renderSection([publicWallet]);
     expect(screen.queryByText(/NaN/)).not.toBeInTheDocument();
-    expect(screen.queryByText('Current Balance')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Not checked yet/)).not.toBeInTheDocument();
   });
 
-  it('shows the owner a balance that WAS fetched', () => {
+  it('shows the owner a balance that WAS fetched, and a way to manage', () => {
     // A chain lookup records when it happened; that is what makes it a reading.
     render(
       <ProfileWalletSection
         wallets={
           [
-            { ...publicWallet, balance_btc: 0.5, balance_updated_at: '2026-11-12T07:00:00Z' },
+            {
+              ...publicWallet,
+              address_or_xpub: 'bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh',
+              wallet_type: 'address',
+              balance_btc: 0.5,
+              balance_updated_at: '2026-11-12T07:00:00Z',
+            },
           ] as never
         }
         loading={false}
         isOwnProfile
       />
     );
-    expect(screen.getByText('Current Balance')).toBeInTheDocument();
     expect(screen.getByText('₿0.5')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Manage/ })).toHaveAttribute(
+      'href',
+      '/dashboard/wallets'
+    );
+    expect(screen.queryByRole('link', { name: /^Pay / })).not.toBeInTheDocument();
   });
 
   it("says the owner's balance is not checked yet, not 0, before any lookup", () => {
@@ -95,19 +121,34 @@ describe('ProfileWalletSection with a visitor-shaped payload', () => {
     // has read the address (production, 2026-11-12: "Current Balance CHF 0.00").
     render(
       <ProfileWalletSection
-        wallets={[{ ...publicWallet, balance_btc: 0, balance_updated_at: null }] as never}
+        wallets={
+          [
+            {
+              ...publicWallet,
+              address_or_xpub: 'bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh',
+              wallet_type: 'address',
+              balance_btc: 0,
+              balance_updated_at: null,
+            },
+          ] as never
+        }
         loading={false}
         isOwnProfile
       />
     );
-    expect(screen.getByText('Current Balance')).toBeInTheDocument();
     expect(screen.getByText(/Not checked yet/)).toBeInTheDocument();
     expect(screen.queryByText(/0\.00|₿0(?!\.)/)).not.toBeInTheDocument();
   });
 
-  it('shows no goal block when the goal was not fetched either', () => {
-    renderSection([publicWallet]);
-    expect(screen.queryByText('Goal')).not.toBeInTheDocument();
-    expect(screen.queryByText(/funded/)).not.toBeInTheDocument();
+  it('tells the owner when two wallets land in the same place', () => {
+    const a = { ...publicWallet, id: 'a', label: 'Coinos', lightning_address: 'me@coinos.io' };
+    const b = {
+      ...publicWallet,
+      id: 'b',
+      label: 'Coinos backup',
+      lightning_address: 'me@coinos.io',
+    };
+    render(<ProfileWalletSection wallets={[a, b] as never} loading={false} isOwnProfile />);
+    expect(screen.getByText(/Same place as “Coinos backup”/)).toBeInTheDocument();
   });
 });

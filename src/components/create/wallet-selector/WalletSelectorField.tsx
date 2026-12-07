@@ -8,7 +8,14 @@ import { PAY_DESTINATION_COPY } from '@/config/pay-destination';
 import { COMPONENT_STYLES } from '@/config/design-system';
 import { cn } from '@/lib/utils';
 import { WalletCard } from './WalletCard';
-import { sameDestinationAs, walletRail, type WalletRail } from './wallet-display';
+import {
+  linkedWalletOf,
+  oneCardPerDestination,
+  walletRail,
+  type WalletRail,
+} from './wallet-display';
+import { WalletVisibilityToggle } from '@/components/wallets/WalletVisibilityToggle';
+import { isValidEntityType } from '@/config/entity-registry';
 import { SHARED_WALLET_PICKER_COPY } from '@/config/cause-ledger';
 import { WalletPasteField } from './WalletPasteField';
 import { applyWalletSelection } from './applyWalletSelection';
@@ -19,6 +26,8 @@ interface WalletSelectorFieldProps {
   formData: Record<string, unknown>;
   onFieldChange: (field: string, value: unknown) => void;
   disabled?: boolean;
+  /** The saved entity (edit only): its funding visibility is set here too. */
+  entity?: { type: string; id: string };
 }
 
 type Mode = 'select' | 'paste';
@@ -27,6 +36,7 @@ export function WalletSelectorField({
   formData,
   onFieldChange,
   disabled = false,
+  entity,
 }: WalletSelectorFieldProps) {
   const { profile, user } = useAuth();
   const profileId = profile?.id ?? user?.id;
@@ -142,7 +152,16 @@ export function WalletSelectorField({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- formData.id is stable per form
   }, [selectedWalletId, wallets]);
 
-  const sameAs = sameDestinationAs(wallets);
+  const destinations = oneCardPerDestination(wallets);
+  // Funding visibility belongs to the SAVED link, so it shows while the card
+  // holding that link is picked; on another card it would describe a link that
+  // does not exist until Save.
+  const linked = linkedWalletOf(formData);
+  const linkedPicked =
+    linked &&
+    destinations.some(
+      d => d.memberIds.includes(linked.walletId) && d.memberIds.includes(selectedWalletId ?? '')
+    );
 
   const handleSelectWallet = (wallet: Wallet) => {
     setSelectedWalletId(wallet.id);
@@ -175,17 +194,25 @@ export function WalletSelectorField({
               the money actually goes, which is the question people have. */}
           <p className="text-sm text-fg-secondary">{PAY_DESTINATION_COPY.straightToWallet}</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {wallets.map(wallet => (
+            {destinations.map(({ wallet, memberIds }) => (
               <WalletCard
                 key={wallet.id}
                 wallet={wallet}
-                selected={selectedWalletId === wallet.id}
+                selected={memberIds.includes(selectedWalletId ?? '')}
                 onSelect={() => handleSelectWallet(wallet)}
                 disabled={disabled}
-                sameAs={sameAs.get(wallet.id)}
               />
             ))}
           </div>
+          {entity && linked && linkedPicked && isValidEntityType(entity.type) && (
+            <WalletVisibilityToggle
+              key={linked.walletId}
+              walletId={linked.walletId}
+              entityType={entity.type}
+              entityId={entity.id}
+              initialVisibility={linked.visibility}
+            />
+          )}
           {/* One wallet for several pages works, and each page lists its own
               payments either way. What differs is whether a supporter can see
               where THIS page's money went: with a key every payment has its own

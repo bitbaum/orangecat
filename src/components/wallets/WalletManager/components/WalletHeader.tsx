@@ -27,7 +27,7 @@ export function WalletHeader({
   return (
     <div className="flex items-center justify-between">
       <div>
-        <h3 className="text-lg font-semibold">Bitcoin Wallets</h3>
+        <h3 className="text-lg font-semibold">Your wallets</h3>
         <p className="text-sm text-fg-secondary">
           {activeCount} of {maxWallets} wallets
         </p>

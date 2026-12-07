@@ -657,8 +657,6 @@ export const ROUTES = {
     /** Deep link straight to one category's card (see catPermissionAnchorId). */
     CAT_PERMISSIONS_CATEGORY: (category: string) =>
       `/dashboard/cat/permissions#${catPermissionAnchorId(category)}`,
-    // Post-auth landing for new users — Cat is the primary interface.
-    CAT_WELCOME: '/dashboard/cat?welcome=true',
     DOCUMENTS: ENTITY_REGISTRY['document'].basePath,
     DOCUMENTS_CREATE: ENTITY_REGISTRY['document'].createPath,
     /** Everything the person made or joined, in one list. */

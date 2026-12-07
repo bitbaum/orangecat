@@ -67,18 +67,42 @@ describe('the collapsed rail', () => {
   });
 });
 
-describe('the primary list', () => {
-  const main = sidebarSections.find(s => s.id === 'main');
-  const hrefs = main?.items.map(i => i.href) ?? [];
+describe('the sidebar', () => {
+  it('has two sections: the weekly list, and one collapsible More', () => {
+    expect(sidebarSections.map(s => [s.id, Boolean(s.collapsible)])).toEqual([
+      ['main', false],
+      ['more', true],
+    ]);
+  });
 
-  it('holds the bots list and Settings, each once in the whole sidebar', () => {
-    for (const href of [ROUTES.AI_ASSISTANTS.TALK, ROUTES.SETTINGS]) {
-      expect(hrefs, href).toContain(href);
+  it('keeps every destination reachable, each once', () => {
+    for (const href of [
+      ROUTES.AI_ASSISTANTS.TALK,
+      ROUTES.SETTINGS,
+      ROUTES.DASHBOARD.CALENDAR,
+      ROUTES.DASHBOARD.TASKS,
+      ROUTES.STUDIO,
+      ROUTES.DASHBOARD.PEOPLE,
+      ROUTES.TIMELINE,
+      ROUTES.COMMUNITY,
+      ROUTES.COLLABORATE,
+      ROUTES.DASHBOARD.PROFILE_CLAIMS,
+      ROUTES.DASHBOARD.DEALS,
+      ROUTES.DASHBOARD.CIVIC_SPLIT,
+      ROUTES.DASHBOARD.BOOKINGS,
+      ROUTES.DASHBOARD.TASKS_ANALYTICS,
+      ROUTES.ABOUT,
+      ROUTES.WHAT_YOU_CAN_DO,
+    ]) {
       expect(
         allItems.filter(i => i.href === href),
         href
       ).toHaveLength(1);
     }
+  });
+
+  it('does not list Finances: it is a tab of the Money hub', () => {
+    expect(allItems.map(i => i.href)).not.toContain(ROUTES.DASHBOARD.FINANCES);
   });
 });
 
@@ -107,5 +131,20 @@ describe('places under "you"', () => {
   it('give no two sidebar rows the same icon', () => {
     const icons = allItems.map(i => i.icon).filter(Boolean);
     expect(new Set(icons).size).toBe(icons.length);
+  });
+});
+
+describe('what the owner asked to keep one tap away', () => {
+  it('keeps Calendar, To-do, Studio, the bots list and Settings in the main list', () => {
+    const main = sidebarSections.find(s => s.id === 'main')?.items.map(i => i.href) ?? [];
+    for (const href of [
+      ROUTES.DASHBOARD.CALENDAR,
+      ROUTES.DASHBOARD.TASKS,
+      ROUTES.STUDIO,
+      ROUTES.AI_ASSISTANTS.TALK,
+      ROUTES.SETTINGS,
+    ]) {
+      expect(main, href).toContain(href);
+    }
   });
 });

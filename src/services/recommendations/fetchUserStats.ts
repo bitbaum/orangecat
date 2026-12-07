@@ -86,7 +86,9 @@ export async function fetchUserStats(
   const walletCountPromise = supabase
     .from(DATABASE_TABLES.WALLETS)
     .select('id', { count: 'exact', head: true })
-    .eq('user_id', userId);
+    .eq('user_id', userId)
+    // A switched-off wallet receives nothing: "get paid" is not done by it.
+    .eq('is_active', true);
 
   const wishlistItemsPromise = actorId
     ? supabase

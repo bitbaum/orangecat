@@ -11,8 +11,14 @@ const fresh = {
 } as unknown as UserContext;
 
 describe('recommended tasks', () => {
-  it('lead with the step that does the rest, ahead of profile chores', () => {
+  it('lead with getting paid, then the step that does the rest, ahead of profile chores', () => {
     const tasks = getRecommendedTasks(fresh, { limit: 2 });
+    expect(tasks.map(t => t.id)).toEqual(['get-paid', 'chat-with-cat']);
+  });
+
+  it('drop "get paid" once an active wallet exists, and the Cat leads again', () => {
+    const tasks = getRecommendedTasks({ ...fresh, hasWallet: true }, { limit: 50 });
+    expect(tasks.map(t => t.id)).not.toContain('get-paid');
     expect(tasks[0]?.id).toBe('chat-with-cat');
   });
 

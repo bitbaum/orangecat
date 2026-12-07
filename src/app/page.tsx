@@ -48,10 +48,10 @@ export default async function Home() {
         });
       } else {
         // The same first screen every way in leads to (lib/auth/landing.ts):
-        // the Cat's welcome. The logo used to open the onboarding form here,
-        // every time, for anyone who had not filled it in. The form is still
-        // one tap away from the welcome ("Tell Cat who you are").
-        redirect(ROUTES.DASHBOARD.CAT_WELCOME);
+        // Home, the one home, with the Cat's prompt and the setup checklist.
+        // The logo used to open the onboarding form here, every time, for
+        // anyone who had not filled it in.
+        redirect(ROUTES.DASHBOARD.HOME);
       }
     }
     // Cat-first: an already-onboarded visitor landing on "/" (or the brand

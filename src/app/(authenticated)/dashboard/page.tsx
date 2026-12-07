@@ -5,6 +5,7 @@ import {
   DashboardHeader,
   DashboardInviteCTA,
   DashboardJourney,
+  DashboardNameCard,
   DashboardProjects,
   DashboardSection,
 } from '@/components/dashboard/sections';
@@ -55,8 +56,8 @@ export default function DashboardPage() {
   // the sidebar, the mobile tab bar, the breadcrumb "Dashboard" crumb, the 404
   // page and every RouteError recovery link all point here, so all of them
   // silently landed on /dashboard/cat — the destination the "Cat" nav item
-  // already owned. Cat-first is still honoured where it belongs: sign-in goes
-  // to CAT_WELCOME (auth/callback + auth/confirm) and "/" redirects to the Cat.
+  // already owned. Since 2026-12-07 (journey review N1) this is the one home:
+  // every sign-in lands here (lib/auth/landing.ts); the Cat is the conversation.
 
   // Until the account is known (and while a signed-out visitor is sent to
   // sign-in) the page keeps drawing the route's own skeleton. A full-screen
@@ -89,6 +90,8 @@ export default function DashboardPage() {
               totalDrafts={totalDrafts}
               ownsNothing={ownsNothing}
             />
+            {/* A name before anything else, while others still see `user_<hex>`. */}
+            <DashboardNameCard profile={profile} />
             {/* The door: one sentence in, the right thing out. The Cat answers
                 with a draft card, so this is the fastest route from wanting to
                 having. */}

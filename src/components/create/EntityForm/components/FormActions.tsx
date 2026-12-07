@@ -63,6 +63,18 @@ export function FormActions({
   );
 }
 
+/** Edit saves the one you have: "Save Project" read like saving a new one. */
+export function submitLabel(
+  mode: 'create' | 'edit',
+  entityName: string,
+  isSubmitting: boolean
+): string {
+  if (mode === 'edit') {
+    return isSubmitting ? 'Saving...' : 'Save changes';
+  }
+  return isSubmitting ? 'Creating...' : `Create ${entityName}`;
+}
+
 /**
  * Both action rows are a two-column grid of full-width, 44px buttons, so the
  * committing pair is equal: they used to be content-width, 40px tall, and
@@ -135,9 +147,7 @@ function StandardActions({
   return (
     <div className={ACTION_GRID}>
       <Button type="submit" disabled={isSubmitting} className={ACTION_BUTTON}>
-        {isSubmitting
-          ? `${mode === 'create' ? 'Creating' : 'Saving'}...`
-          : `${mode === 'create' ? 'Create' : 'Save'} ${entityName}`}
+        {submitLabel(mode, entityName, isSubmitting)}
       </Button>
       {/* Button renders the link itself — a <button> inside an <a> is
           invalid HTML and two tab stops for one control. */}

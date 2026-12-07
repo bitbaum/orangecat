@@ -39,6 +39,7 @@ export function AIPrefillBar({
   existingData,
   mode = 'create',
   fields = EMPTY_FIELDS,
+  bare = false,
 }: AIPrefillBarProps) {
   const isEdit = mode === 'edit';
   // Seed the AI-fill box from a ?description= param on create — this is how the
@@ -225,8 +226,14 @@ export function AIPrefillBar({
         : 'No fields changed — try naming the field you want changed.';
 
   return (
-    <div className="mb-6 space-y-3 rounded-md border border-subtle bg-surface-raised/30 p-4">
-      <div className="flex items-center justify-between gap-2">
+    <div
+      className={
+        bare
+          ? 'space-y-3'
+          : 'mb-6 space-y-3 rounded-md border border-subtle bg-surface-raised/30 p-4'
+      }
+    >
+      <div className={bare ? 'hidden' : 'flex items-center justify-between gap-2'}>
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 shrink-0 text-fg-primary" />
           <span className="text-sm font-semibold text-fg-primary">

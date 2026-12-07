@@ -9,27 +9,17 @@
 
 'use client';
 
-import { QrCode } from 'lucide-react';
 import { PageHeading } from '@/components/layout/PageHeading';
 import { Breadcrumb } from '@/components/ui/Breadcrumb';
-import { Button } from '@/components/ui/Button';
-import { ROUTES } from '@/config/routes';
+import { MoneyTabs } from '@/components/money/MoneyTabs';
 
 export function WalletsPageHeader({ hasWallets = false }: { hasWallets?: boolean }) {
   return (
     <div className="mb-6 lg:mb-8">
       <Breadcrumb items={[{ label: 'Wallets' }]} className="mb-4" />
-      <div className="flex items-center justify-between gap-3 mb-2">
-        {/* The same heading as the money tabs this page is linked from. */}
-        <PageHeading>Wallets</PageHeading>
-        {/* A way out, not this page's action: adding a wallet is. Outline, so
-            the page keeps one primary. */}
-        <Button variant="outline" size="sm" href={ROUTES.RECEIVE}>
-          <QrCode className="mr-2 h-4 w-4" />
-          Receive
-        </Button>
-      </div>
-      {/* Desktop: Full description, Mobile: Shortened */}
+      <PageHeading>Wallets</PageHeading>
+      {/* One Money hub: Receive, Send, Request, Wallets and History switch here. */}
+      <MoneyTabs className="mt-4 mb-4 max-w-xl" />
       {/* Two audiences, two lines. The first-time line ("Add a wallet to start
           receiving") was also shown to people with wallets, who already
           receive and came to see where their money is. */}

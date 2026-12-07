@@ -130,49 +130,53 @@ export default function ProjectPageClient({
           className="mb-6"
         />
 
-        {/* Layout: main + rail */}
+        {/* Layout: main + rail. On a phone the two columns dissolve
+            (`contents`) into one list in reading order: title, then the way
+            to pay, then what it is, then the goal and the rest. The pay block used to come
+            last, after every section of the main column. */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2">
-            {/* One of the studio's own products wears its face first */}
-            {studio && <StudioProjectBanner studio={studio} />}
+          <div className="contents lg:block lg:col-span-2">
+            <div className="order-1">
+              {/* One of the studio's own products wears its face first */}
+              {studio && <StudioProjectBanner studio={studio} />}
 
-            {/* Project Header */}
-            <ProjectHeader
-              project={project}
-              isOwner={isOwner}
-              onShare={() => setShowShareDialog(true)}
-              getStatusInfo={getStatusInfo}
-            />
+              <ProjectHeader
+                project={project}
+                isOwner={isOwner}
+                onShare={() => setShowShareDialog(true)}
+                getStatusInfo={getStatusInfo}
+              />
 
-            {/* Missing Wallet Banner */}
-            {!sellerReceive && (
-              <MissingWalletBanner projectId={projectId} isOwner={isOwner} className="mb-6" />
-            )}
+              {!sellerReceive && (
+                <MissingWalletBanner projectId={projectId} isOwner={isOwner} className="mb-6" />
+              )}
+            </div>
 
-            {project.cover_image_url && (
-              <div className="mb-6">
-                <PublicEntityHero images={[project.cover_image_url]} title={project.title} />
-              </div>
-            )}
+            <div className="order-3">
+              {project.cover_image_url && (
+                <div className="mb-6">
+                  <PublicEntityHero images={[project.cover_image_url]} title={project.title} />
+                </div>
+              )}
 
-            {/* Gallery */}
-            <ProjectMediaGallery projectId={projectId} className="mb-6" />
+              <ProjectMediaGallery projectId={projectId} className="mb-6" />
 
-            {/* Project Content */}
-            <ProjectContent
-              project={{
-                ...project,
-                id: project.id,
-                bitcoin_address: project.bitcoin_address,
-                lightning_address: project.lightning_address,
-                isOwner,
-              }}
-            />
+              <ProjectContent
+                project={{
+                  ...project,
+                  id: project.id,
+                  bitcoin_address: project.bitcoin_address,
+                  lightning_address: project.lightning_address,
+                  isOwner,
+                }}
+              />
+            </div>
 
-            {productRecord}
+            {/* Last on a phone, after the rail's goal and evidence; on a wide
+                screen still under the About card in the main column. */}
+            <div className="order-5 space-y-8 empty:hidden lg:mt-8">
+              {productRecord}
 
-            {/* Project Timeline */}
-            <div className="mt-8">
               <ProjectTimeline
                 projectId={project.id}
                 projectTitle={project.title}
@@ -180,8 +184,8 @@ export default function ProjectPageClient({
               />
             </div>
           </div>
-          <div className="space-y-6">
-            <div id="pay" className="scroll-mt-24">
+          <div className="contents lg:block lg:space-y-6">
+            <div id="pay" className="order-2 scroll-mt-24">
               <PublicEntityPaymentSection
                 entityType="project"
                 entityId={project.id}
@@ -194,39 +198,41 @@ export default function ProjectPageClient({
               />
             </div>
 
-            {!isOwner && project.user_id && (
-              <WishlistDonationTiers
-                userId={project.user_id}
-                projectId={project.id}
-                projectTitle={project.title}
+            <div className="order-4 space-y-6">
+              {!isOwner && project.user_id && (
+                <WishlistDonationTiers
+                  userId={project.user_id}
+                  projectId={project.id}
+                  projectTitle={project.title}
+                />
+              )}
+
+              <ProjectSummaryRail
+                project={{
+                  id: project.id,
+                  goal_amount: project.goal_amount,
+                  currency: project.currency,
+                  bitcoin_address: project.bitcoin_address,
+                  bitcoin_balance_btc: project.bitcoin_balance_btc || 0,
+                  bitcoin_balance_updated_at: project.bitcoin_balance_updated_at || null,
+                  supporters_count: project.supporters_count || 0,
+                  last_support_at: project.last_support_at || null,
+                  user_id: project.user_id,
+                  target_completion: project.target_completion ?? null,
+                }}
+                settledRaisedBtc={project.settled_raised_btc || 0}
+                isOwner={isOwner}
+                payable={!!sellerReceive}
               />
-            )}
 
-            <ProjectSummaryRail
-              project={{
-                id: project.id,
-                goal_amount: project.goal_amount,
-                currency: project.currency,
-                bitcoin_address: project.bitcoin_address,
-                bitcoin_balance_btc: project.bitcoin_balance_btc || 0,
-                bitcoin_balance_updated_at: project.bitcoin_balance_updated_at || null,
-                supporters_count: project.supporters_count || 0,
-                last_support_at: project.last_support_at || null,
-                user_id: project.user_id,
-                target_completion: project.target_completion ?? null,
-              }}
-              settledRaisedBtc={project.settled_raised_btc || 0}
-              isOwner={isOwner}
-              payable={!!sellerReceive}
-            />
-
-            <ProjectEvidence
-              projectId={project.id}
-              isOwner={isOwner}
-              lokiBuild={lokiBuild}
-              projectTitle={project.title}
-              causeLedger={causeLedger}
-            />
+              <ProjectEvidence
+                projectId={project.id}
+                isOwner={isOwner}
+                lokiBuild={lokiBuild}
+                projectTitle={project.title}
+                causeLedger={causeLedger}
+              />
+            </div>
           </div>
         </div>
       </div>

@@ -8,6 +8,7 @@ import { API_ROUTES } from '@/config/api-routes';
 import type { EntityConfig, FormState } from '../../types';
 import { executeEntityFormSubmit, newSubmitGuard } from './entityFormSubmitAction';
 import type { CreatedEntity } from './entityFormSubmitAction';
+import { LINKED_WALLET_FIELD } from '../../wallet-selector/wallet-display';
 
 interface WizardMode {
   currentStep: number;
@@ -82,6 +83,12 @@ export function useEntityFormSubmit<T extends Record<string, unknown>>({
         const link = data.data?.[0];
         if (link?.wallet_id) {
           handleFieldChange('_wallet_id' as keyof T, link.wallet_id);
+          // The SAVED link, which picking another card does not move: the
+          // funding-visibility control in "Pay into" acts on this row.
+          handleFieldChange(LINKED_WALLET_FIELD as keyof T, {
+            walletId: link.wallet_id,
+            visibility: link.visibility,
+          });
           existingWalletLinkIdRef.current = link.id;
         }
       })

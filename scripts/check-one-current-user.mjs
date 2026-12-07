@@ -17,7 +17,7 @@
  * from ...`) are the intended way to expose it from a service's own module.
  */
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 
 const OWNER = 'src/services/supabase/auth/session.ts';
@@ -31,7 +31,9 @@ const DELEGATING_WRAPPERS = new Set(['src/services/groups/utils/helpers.ts']);
 
 const files = execSync('git ls-files "src/**/*.ts" "src/**/*.tsx"', { encoding: 'utf8' })
   .split('\n')
-  .filter(Boolean);
+  .filter(Boolean)
+  // ls-files still lists a file deleted in the working tree but not yet staged.
+  .filter(file => existsSync(file));
 
 const defines = [];
 for (const file of files) {

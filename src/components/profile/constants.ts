@@ -16,6 +16,7 @@ export const PROFILE_SECTIONS = {
   ONLINE_PRESENCE: 'Online Presence',
   CONTACT: 'Contact Information',
   PREFERENCES: 'Preferences',
+  GETTING_PAID: 'Getting paid',
   PRIVACY: 'Privacy',
 } as const;
 

@@ -91,7 +91,9 @@ async function ownedRows(
       .limit(MAX_PER_TYPE);
     q =
       meta.userIdField === 'actor_id' ? q.in('actor_id', actorIds) : q.eq(meta.userIdField, userId);
-    return q;
+    // Wallets are deleted by switching them off; a deleted one is not a thing
+    // the person has.
+    return type === 'wallet' ? q.eq('is_active', true) : q;
   };
   if (meta.userIdField === 'actor_id' && actorIds.length === 0) {
     return [];

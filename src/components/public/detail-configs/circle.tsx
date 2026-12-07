@@ -1,5 +1,4 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
-import { Badge } from '@/components/ui/badge';
 import type { EntityDetailConfig } from '@/components/public/PublicEntityDetailPage';
 import { ROUTES } from '@/config/routes';
 
@@ -17,16 +16,11 @@ export const circleDetailConfig: EntityDetailConfig = {
   metadataSelect: 'title, description',
   showPaymentSection: false,
   getViewRoute: id => ROUTES.CIRCLES.VIEW(id),
-  renderHeaderExtra: entity =>
-    entity.category ? (
-      <Badge variant="outline" className="capitalize">
-        {entity.category as string}
-      </Badge>
-    ) : null,
+  // No category of its own here: the shared header already shows it under the
+  // title, and the circle page showed it three times (header, badge, Details).
   renderDetails: entity => {
     const memberCount = entity.member_count as number | null | undefined;
     const visibility = entity.visibility as string | undefined;
-    const category = entity.category as string | undefined;
     return (
       <Card>
         <CardHeader>
@@ -41,12 +35,6 @@ export const circleDetailConfig: EntityDetailConfig = {
             <div className="flex items-center justify-between text-sm">
               <span className="text-fg-secondary">Visibility</span>
               <span className="font-medium capitalize">{visibility}</span>
-            </div>
-          )}
-          {category && (
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-fg-secondary">Category</span>
-              <span className="font-medium capitalize">{category}</span>
             </div>
           )}
         </CardContent>

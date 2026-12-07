@@ -14,7 +14,6 @@
  * Last Modified: 2026-01-07
  */
 
-import { isMintedHandle } from '@/config/usernames';
 import {
   Star,
   Wallet,
@@ -77,14 +76,6 @@ export function calculateProfileCompletion(profile: UserContext['profile']): num
  * - Medium: Enhance engagement
  * - Low: Growth and exploration
  */
-/**
- * Left nameless behind a minted handle (`user_a3eaa53c23cd`) — see the
- * set-display-name task for why it is this narrow.
- */
-function needsDisplayName(ctx: UserContext): boolean {
-  return !ctx.profile.display_name?.trim() && isMintedHandle(ctx.profile.username);
-}
-
 /** A link that opens the Cat with `sentence` already sent — the Cat door's own URL shape. */
 function catAsk(sentence: string): string {
   return `${ROUTES.DASHBOARD.CAT}?${CAT_QUERY_PARAM}=${encodeURIComponent(sentence)}`;
@@ -102,14 +93,32 @@ export const TASK_DEFINITIONS: TaskDefinition[] = [
     icon: Star,
     condition: ctx => !ctx.profile.username,
   },
+  // ==================== HIGH: Get paid ====================
+  // "Get paid in Bitcoin, straight to your own wallet" is the home page's
+  // promise, so it is the first step, ahead of the Cat's row (both lead; the
+  // sort is stable, so this order holds). It was a medium "Add Bitcoin wallet"
+  // suggestion below the fold (journey review 2026-12-07, N2).
+  {
+    id: 'get-paid',
+    title: 'Get paid: add where money lands',
+    description:
+      'Paste a Lightning address or a Bitcoin wallet. Money people send you goes straight there.',
+    leads: true,
+    priority: 'high',
+    category: 'setup',
+    action: { label: 'Add where money lands', href: ROUTES.RECEIVE },
+    icon: Wallet,
+    // Done once an active wallet (or a receive address on the profile) exists.
+    condition: ctx => !ctx.hasWallet,
+  },
   // ==================== HIGH: The Cat sets you up ====================
-  // First of the high rows, so for a person with nothing yet it leads the
-  // checklist (the sort is stable): the Cat does the most setup per tap.
+  // Right after "Get paid" (definition order; the sort is stable): the Cat
+  // does the most setup per tap.
   {
     id: 'chat-with-cat',
     title: 'Let your Cat set you up',
-    // The one step that does most of the others: first, so a new account's
-    // visible pair is not two profile chores.
+    // The one step that does most of the others: near the top, so a new
+    // account's visible pair is not two profile chores.
     leads: true,
     description:
       'Say who you are and what you need. It drafts your profile, a funding page and a website, and looks for people who might back you — you confirm each step.',
@@ -125,41 +134,9 @@ export const TASK_DEFINITIONS: TaskDefinition[] = [
     // Show when the user has no entities at all — Cat is the best guide here
     condition: ctx => Object.values(ctx.entityCounts).reduce((sum, c) => sum + (c ?? 0), 0) === 0,
   },
-  {
-    id: 'set-display-name',
-    title: 'Add your display name',
-    description: 'Other people currently see a string of hex where your name should be',
-    priority: 'high',
-    category: 'setup',
-    action: { label: 'Add name', href: ROUTES.DASHBOARD.INFO_EDIT },
-    icon: Edit3,
-    // Narrow on purpose: only the accounts left nameless AND handle-less by the
-    // 2026-08-26 email-leak sweep, which retired the handle and cleared a display
-    // name that was the email local part. Both halves were right; together they
-    // left ~72 profiles rendering as `user_a3eaa53c23cd` in every thread,
-    // mention and profile card. See migration 20260907090000.
-    //
-    // That migration restored everyone whose OAuth provider had given us a real
-    // name. It could not invent one for the rest — and inventing one is exactly
-    // the mistake being repaired — so the remainder have to be ASKED. This is
-    // the asking.
-    //
-    // Conditioned on the MINTED handle, not merely on a missing name: someone who
-    // chose a readable username and simply has not filled in a display name is
-    // not broken and does not need a high-priority nag.
-    condition: needsDisplayName,
-  },
-  {
-    id: 'add-wallet',
-    title: 'Add Bitcoin wallet',
-    description: 'Connect a wallet when you want to receive Bitcoin payments or funding',
-    priority: 'medium',
-    category: 'setup',
-    action: { label: 'Manage wallets', href: ENTITY_REGISTRY['wallet'].basePath },
-    icon: Wallet,
-    condition: ctx => !ctx.hasWallet,
-  },
-
+  // The display-name ask moved out of this list into Home's own one-field
+  // card (DashboardNameCard, journey review 2026-12-07 N3): the row and the
+  // card asked the same person for the same thing twice on one screen.
   // ==================== HIGH: Complete Profile ====================
   {
     // One row, not two: "Add your bio" and "Upload profile photo" (and the
@@ -172,11 +149,7 @@ export const TASK_DEFINITIONS: TaskDefinition[] = [
     category: 'setup',
     action: { label: 'Edit profile', href: ROUTES.DASHBOARD.INFO_EDIT },
     icon: Edit3,
-    // Not while the name row shows: that row opens the same form.
-    condition: ctx =>
-      !!ctx.profile.username &&
-      (!ctx.profile.bio || !ctx.profile.avatar_url) &&
-      !needsDisplayName(ctx),
+    condition: ctx => !!ctx.profile.username && (!ctx.profile.bio || !ctx.profile.avatar_url),
   },
 
   {

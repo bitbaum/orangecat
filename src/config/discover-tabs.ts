@@ -92,5 +92,12 @@ export const DISCOVER_RAIL_VISIBLE = 4;
 /** Rails on the shelf before the rest are offered as chips — enough to browse, few enough to finish. */
 export const DISCOVER_MAX_RAILS = 6;
 
+/**
+ * Items a kind needs for its own chip in the row; kinds with fewer wait
+ * behind one "More" chip. 14 chips, most leading to a single item, made the
+ * row a list to read rather than a choice (journey review 2026-12-07, V3).
+ */
+export const DISCOVER_CHIP_MIN_ITEMS = 2;
+
 /** Ranked hits fetched for a search; counts per kind come from these. */
 export const DISCOVER_SEARCH_DEPTH = 100;

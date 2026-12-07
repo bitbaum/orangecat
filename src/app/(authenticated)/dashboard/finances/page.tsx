@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { PageHeading } from '@/components/layout/PageHeading';
+import { MoneyTabs } from '@/components/money/MoneyTabs';
 import { PersonalFinances } from '@/components/finances/PersonalFinances';
 import { MoneyRoutes } from '@/components/finances/MoneyRoutes';
 import type { RouteWallet } from '@/components/finances/moneyRoutesFormat';
@@ -61,7 +62,8 @@ export default async function FinancesPage() {
       <div className="oc-page-container oc-page-stack pb-20 sm:pb-8">
         <header>
           <PageHeading>{FINANCES_PAGE.title}</PageHeading>
-          <p className="mt-1 max-w-2xl text-sm text-fg-secondary">{FINANCES_PAGE.lede}</p>
+          <MoneyTabs className="mt-4 max-w-xl" />
+          <p className="mt-4 max-w-2xl text-sm text-fg-secondary">{FINANCES_PAGE.lede}</p>
         </header>
         <PersonalFinances finances={finances} />
         <MoneyRoutes

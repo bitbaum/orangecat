@@ -20,9 +20,8 @@ export function useDashboard() {
   const [pendingActions, setPendingActions] = useState<
     Awaited<ReturnType<typeof getPendingActions>>
   >([]);
-  // Gates the truly-empty redirect — without this, isTrulyEmpty trips
-  // before getPendingActions() resolves and a user with pending actions
-  // can momentarily be sent to /dashboard/cat?welcome=true.
+  // Tells "no pending actions" apart from "not loaded yet", so the header
+  // does not count zero before getPendingActions() resolves.
   const [pendingActionsLoaded, setPendingActionsLoaded] = useState(false);
 
   const { timelineFeed, timelineLoading, timelineError, reloadTimeline } = useDashboardTimeline({

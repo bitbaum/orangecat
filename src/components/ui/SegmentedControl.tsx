@@ -66,7 +66,14 @@ export function SegmentedControl<T extends string>({
         const classes = cn(SEGMENT_BASE, active ? SEGMENT_ACTIVE : SEGMENT_IDLE);
         const content = (
           <>
-            {item.icon && <item.icon className="h-4 w-4" aria-hidden="true" />}
+            {/* More than three labelled cells do not fit a phone with icons;
+                the words are what tell them apart, so the icons go first. */}
+            {item.icon && (
+              <item.icon
+                className={cn('h-4 w-4', items.length > 3 && 'hidden sm:block')}
+                aria-hidden="true"
+              />
+            )}
             {item.label}
           </>
         );

@@ -1,5 +1,11 @@
 import { detectWalletType, type Wallet } from '@/types/wallet';
 import { truncateAddress } from '@/utils/string';
+import { destinationKey } from '@/lib/wallets/destinations';
+import {
+  WALLET_VISIBILITY_DEFAULT,
+  WALLET_VISIBILITY_LEVELS,
+  type WalletVisibility,
+} from '@/config/wallet-visibility';
 
 /**
  * How a wallet reads on a "Pay into" card: which rail the money arrives on,
@@ -37,32 +43,53 @@ export const RAIL_LABEL: Record<WalletRail, string> = {
   xpub: 'Bitcoin',
 };
 
-/** The receive address two rows would share, normalised for comparison. */
-function receiveKey(wallet: Wallet): string | null {
-  const key = wallet.lightning_address || wallet.address_or_xpub;
-  return key ? key.trim().toLowerCase() : null;
+/**
+ * One card per place money lands. Two rows with the same Lightning address
+ * are one destination to the person choosing (2026-12-07: the picker showed
+ * orangecat@coinos.io twice). The card stands for the primary row, else the
+ * oldest, so picking it links the row payments already resolve to.
+ */
+export interface Destination {
+  wallet: Wallet;
+  /** Every row receiving here, the representative included. */
+  memberIds: string[];
 }
 
-/** For each wallet, the labels of the OTHER wallets that receive at the same place. */
-export function sameDestinationAs(wallets: Wallet[]): Map<string, string[]> {
-  const byKey = new Map<string, Wallet[]>();
+export function oneCardPerDestination(wallets: Wallet[]): Destination[] {
+  // Grouped by the same key the profile and wallets pages use, so the picker
+  // and those pages agree on what "one destination" is.
+  const groups = new Map<string, Wallet[]>();
   for (const w of wallets) {
-    const k = receiveKey(w);
-    if (k) {
-      byKey.set(k, [...(byKey.get(k) ?? []), w]);
-    }
+    const key = destinationKey(w);
+    groups.set(key, [...(groups.get(key) ?? []), w]);
   }
-  const out = new Map<string, string[]>();
-  for (const group of byKey.values()) {
-    if (group.length < 2) {
-      continue;
-    }
-    for (const w of group) {
-      out.set(
-        w.id,
-        group.filter(o => o.id !== w.id).map(o => o.label)
-      );
-    }
+  return [...groups.values()].map(group => {
+    const [wallet] = [...group].sort(
+      (a, b) =>
+        Number(Boolean(b.is_primary)) - Number(Boolean(a.is_primary)) ||
+        String(a.created_at ?? '').localeCompare(String(b.created_at ?? ''))
+    );
+    return { wallet, memberIds: group.map(w => w.id) };
+  });
+}
+
+/** Form-state key for the entity's SAVED wallet link (edit only); picking a card does not move it. */
+export const LINKED_WALLET_FIELD = '_linked_wallet';
+
+export interface LinkedWallet {
+  walletId: string;
+  visibility: WalletVisibility;
+}
+
+export function linkedWalletOf(formData: Record<string, unknown>): LinkedWallet | null {
+  const raw = formData[LINKED_WALLET_FIELD] as Partial<LinkedWallet> | undefined;
+  if (!raw?.walletId) {
+    return null;
   }
-  return out;
+  const visibility = (WALLET_VISIBILITY_LEVELS as readonly string[]).includes(
+    raw.visibility as string
+  )
+    ? (raw.visibility as WalletVisibility)
+    : WALLET_VISIBILITY_DEFAULT;
+  return { walletId: raw.walletId, visibility };
 }
