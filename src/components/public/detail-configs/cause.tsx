@@ -1,7 +1,6 @@
 import { Badge } from '@/components/ui/badge';
-import FundingProgress from '@/components/public/FundingProgress';
-import EntityLedgerTotal from '@/components/public/EntityLedgerTotal';
-import EntityOpenLedger from '@/components/public/EntityOpenLedger';
+import EntityFunding from '@/components/public/EntityFunding';
+import EntityCauseLedger from '@/components/public/EntityCauseLedger';
 import type { EntityDetailConfig } from '@/components/public/PublicEntityDetailPage';
 import { ownerOnlyStatus } from '@/components/public/public-entity-detail-config';
 import { ROUTES } from '@/config/routes';
@@ -42,14 +41,22 @@ export const causeDetailConfig: EntityDetailConfig = {
   renderDetails: entity => {
     const { goal, raised, currency } = causeFunding(entity);
     // Always render — a cause with no goal set must still show an inviting
-    // funding state, never a blank page. FundingProgress owns that decision.
-    // EntityLedgerTotal adds the honest, ledger-derived BTC total when the
-    // owner has made the fundraise public; it renders nothing when private.
+    // funding state, never a blank page. EntityFunding takes "raised" from
+    // settled payments whenever the owner has made the total public.
     return (
       <div className="space-y-4">
-        <FundingProgress raised={raised} goal={goal} currency={currency} />
-        <EntityLedgerTotal entityType="cause" entityId={String(entity.id)} />
-        <EntityOpenLedger entityType="cause" entityId={String(entity.id)} />
+        <EntityFunding
+          entityType="cause"
+          entityId={String(entity.id)}
+          goal={goal}
+          currency={currency}
+          storedRaised={raised}
+        />
+        <EntityCauseLedger
+          entityType="cause"
+          entityId={String(entity.id)}
+          entityTitle={String(entity.title ?? '')}
+        />
       </div>
     );
   },

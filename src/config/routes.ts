@@ -597,6 +597,11 @@ export const ROUTES = {
     LIST: ENTITY_REGISTRY['wallet'].publicBasePath,
     VIEW: (id: string) => `${ENTITY_REGISTRY['wallet'].publicBasePath}/${id}`,
   },
+  // One entity's own money: what came in for it, what is still held, what was
+  // spent — even when its wallet also receives for other things.
+  LEDGERS: {
+    VIEW: (entityType: string, entityId: string) => `/ledgers/${entityType}/${entityId}`,
+  },
   GROUPS: {
     LIST: ENTITY_REGISTRY['group'].publicBasePath,
     VIEW: (slug: string) => `${ENTITY_REGISTRY['group'].publicBasePath}/${slug}`,
