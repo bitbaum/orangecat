@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { KeyRound, ShieldCheck, Plug, RefreshCw, ArrowRight } from 'lucide-react';
 import { PUBLIC_PAGE_WIDTH, PublicPageHeader } from '@/components/layout/PublicPageHeader';
-import { CONTACT_EMAIL } from '@/config/brand';
+import { CONTACT_EMAIL, SOURCE_REPO_URL } from '@/config/brand';
 import { cn } from '@/lib/utils';
 import { OAUTH_SCOPES, OAUTH_TTL } from '@/lib/oauth/config';
 import { DCR_LIMITS } from '@/services/auth/oauthRegistration';
@@ -225,11 +225,7 @@ export default function SignInWithOrangeCatPage() {
           <p className="text-fg-secondary">
             Try the whole round trip from a terminal before you write a line:{' '}
             <code>node scripts/oauth/sign-in-roundtrip.mjs</code> in the{' '}
-            <a
-              href="https://github.com/bitbaum/orangecat"
-              className="text-fg-primary underline"
-              rel="noopener"
-            >
+            <a href={SOURCE_REPO_URL} className="text-fg-primary underline" rel="noopener">
               OrangeCat repository
             </a>{' '}
             registers a client, opens the sign-in, exchanges the code, reads the profile and

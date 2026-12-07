@@ -125,6 +125,14 @@ const nextConfig = {
       { source: '/todo', destination: '/dashboard/tasks', permanent: false },
       { source: '/to-do', destination: '/dashboard/tasks', permanent: false },
       { source: '/tasks', destination: '/dashboard/tasks', permanent: false },
+      // One page per subject. Each of these was a second URL for a page the
+      // navigation and footer already link under the other name; they used to
+      // be page files that redirected after rendering began. A 308 here sends
+      // bookmarks and search engines straight to the one that stays.
+      { source: '/company/about', destination: '/about', permanent: true },
+      { source: '/technology', destination: '/docs', permanent: true },
+      { source: '/donations', destination: '/support', permanent: true },
+      { source: '/onboarding', destination: '/onboarding/intelligent', permanent: true },
       // Auth redirects - common patterns to canonical /auth page
       {
         source: '/login',

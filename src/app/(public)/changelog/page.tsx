@@ -2,9 +2,10 @@ import { linkDevelopment, type Advance, type LinkedChange } from '@bitbaum/bip-k
 import { ChevronDown } from 'lucide-react';
 import { PUBLIC_PAGE_WIDTH, PublicPageHeader } from '@/components/layout/PublicPageHeader';
 import { FormattedDate } from '@/components/ui/FormattedDate';
+import { sourceFileUrl } from '@/config/brand';
 import { ROUTES } from '@/config/routes';
 import { cn } from '@/lib/utils';
-import { groupChangelog, splitLead } from '@/lib/development/changelog-view';
+import { forReaders, groupChangelog, splitLead } from '@/lib/development/changelog-view';
 import { loadOrangeCatProfile } from '@/lib/development/records';
 
 export const metadata = {
@@ -80,7 +81,8 @@ function ChangeDays({ days }: { days: LinkedChange[] }) {
  */
 export default async function ChangelogPage() {
   const profile = await loadOrangeCatProfile();
-  const changes = profile ? linkDevelopment(profile).changes : [];
+  // Agent-run status lines reach the map beside real entries; a reader gets the entries.
+  const changes = profile ? forReaders(linkDevelopment(profile).changes) : [];
   const { recent, months } = groupChangelog(changes);
 
   return (
@@ -109,7 +111,11 @@ export default async function ChangelogPage() {
           </p>
         ) : changes.length === 0 ? (
           <p className="rounded-lg border border-default bg-surface-base p-6 text-fg-secondary">
-            Nothing recorded yet.
+            This page is catching up with the record. Everything that shipped is in{' '}
+            <a href={sourceFileUrl('CHANGELOG.md')} className={LINK}>
+              CHANGELOG.md
+            </a>{' '}
+            in the meantime.
           </p>
         ) : (
           <>
@@ -138,7 +144,7 @@ export default async function ChangelogPage() {
 
         <p className="mt-16 border-t border-default pt-8 text-sm text-fg-tertiary">
           Everything here shipped to production; the record is{' '}
-          <a href="https://github.com/bitbaum/orangecat/blob/main/CHANGELOG.md" className={LINK}>
+          <a href={sourceFileUrl('CHANGELOG.md')} className={LINK}>
             CHANGELOG.md
           </a>{' '}
           in the repository. Follow along —{' '}

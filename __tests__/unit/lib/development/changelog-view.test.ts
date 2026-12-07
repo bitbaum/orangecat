@@ -1,5 +1,12 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { groupChangelog, splitLead } from '@/lib/development/changelog-view';
+import {
+  forReaders,
+  groupChangelog,
+  isHousekeeping,
+  splitLead,
+} from '@/lib/development/changelog-view';
 
 describe('splitLead', () => {
   it('takes the first sentence as the headline', () => {
@@ -40,5 +47,45 @@ describe('groupChangelog', () => {
 
   it('returns nothing for an empty record', () => {
     expect(groupChangelog([])).toEqual({ recent: [], months: [] });
+  });
+});
+
+describe('isHousekeeping', () => {
+  // Seen on orangecat.ch/changelog on 2026-12-07, written by agent runs.
+  const housekeeping = [
+    'e2e ok — no changes (mwdwf70c)',
+    'e2e ok — no changes (probe ran git status on a clean tree; no files changed, nothing committed or pushed).',
+    'picked up the Cat Bot QA findings (P0 1-5, P1 1-11)',
+    'Opened PR #1664 (docs/cat-bot-parity, auto-merge on) adding docs/PARITY.md: names the platform Cat Bot',
+    'PARITY.md committed on docs/cat-bot-parity (f89df0cc), push with pre-push hooks running',
+    'PR #1601 opened (fix/auth-first-paint-418, a1efa319)',
+    'PR https://github.com/bitbaum/orangecat/pull/1657 (test/box-safe-unit-tests, auto-merge on) makes the unit suite pass',
+    'PR bitbaum/orangecat#1601 fixes /auth React #418',
+    'took over Developer+QA companions workstream from cloud session',
+    'step1 confirmed (accountkit 0.29.0 on npm; #1606/#1607 deployed)',
+  ];
+
+  it.each(housekeeping)('hides %s', line => {
+    expect(isHousekeeping(line)).toBe(true);
+  });
+
+  it('keeps every entry CHANGELOG.md holds for readers', () => {
+    // The map carries the bullets with their bold dropped; read them the same way.
+    const entries = readFileSync(join(process.cwd(), 'CHANGELOG.md'), 'utf8')
+      .split('\n')
+      .filter(line => line.startsWith('- '))
+      .map(line => line.slice(2).replace(/\*\*/g, ''));
+    expect(entries.length).toBeGreaterThan(100);
+    expect(entries.filter(isHousekeeping)).toEqual([]);
+  });
+});
+
+describe('forReaders', () => {
+  it('drops housekeeping lines, and a day left with none', () => {
+    const days = [
+      { date: '2026-11-13', lines: [{ text: 'Fixed: a wallet shows its balance.' }] },
+      { date: '2026-11-12', lines: [{ text: 'e2e ok — no changes (mwdwf70c)' }] },
+    ];
+    expect(forReaders(days)).toEqual([days[0]]);
   });
 });

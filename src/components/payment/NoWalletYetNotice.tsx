@@ -8,7 +8,9 @@ import { Card, CardContent } from '@/components/ui/Card';
  * the same wherever it is true. `children` carries the owner's next step.
  */
 export function NoWalletYetNotice({
-  payee = 'This creator',
+  // Neutral when the owner has no name of their own to print (a minted
+  // `user_<hex>` is not one — see chosenName in utils/byline).
+  payee = 'The owner',
   children,
 }: {
   payee?: string;

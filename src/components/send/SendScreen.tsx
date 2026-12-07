@@ -52,7 +52,10 @@ import { SEND_COPY, SEND_NOTE_MAX_LENGTH } from '@/config/send';
 import { PAY_MAX_BTC, PAY_MIN_BTC } from '@/config/pay';
 
 export function SendScreen() {
-  const { isLoading: authLoading } = useRequireAuth();
+  // A visitor is sent to sign in (as /receive does); nothing is asked of the
+  // API until there is someone to ask for, so a visitor's page fails no call.
+  const { user, isLoading: authLoading } = useRequireAuth();
+  const userId = user?.id ?? null;
   const { formatAmountBtc } = useDisplayCurrency();
 
   const [raw, setRaw] = useState('');
@@ -74,12 +77,15 @@ export function SendScreen() {
 
   // Asked once, before the form is offered — see fetchSendCapability.
   useEffect(() => {
+    if (!userId) {
+      return;
+    }
     let active = true;
     void fetchSendCapability().then(c => active && setCapability(c));
     return () => {
       active = false;
     };
-  }, []);
+  }, [userId]);
 
   const destination = useMemo(() => classifyDestination(raw), [raw]);
   const recipientHandle =
@@ -93,7 +99,7 @@ export function SendScreen() {
   // An address, an invoice or a pasted link is not a name, so no list then.
   const { people } = usePeopleFinder(
     raw,
-    !picked && (destination.kind === 'empty' || destination.kind === 'username')
+    !!userId && !picked && (destination.kind === 'empty' || destination.kind === 'username')
   );
   // While the list has rows, "nobody goes by @me" is a verdict on a half-typed
   // name; the rows ARE the answer. A found person still reads back.

@@ -42,6 +42,11 @@ describe('/docs/sign-in-with-orangecat snippets', () => {
     }
   });
 
+  it('narrow the actor id instead of casting it (a cast printed "undefined" on the page)', () => {
+    expect(authJsSnippet).toContain('if (typeof token.actorId === "string") session.actorId');
+    expect(authJsSnippet).not.toMatch(/\bundefined\b/);
+  });
+
   it('tell a relying party what invalid_grant means', () => {
     expect(refreshSnippet).toMatch(/invalid_grant.*disconnected/);
   });

@@ -12,7 +12,6 @@ import {
   STEAL_THE_CAT,
   SYSTEMS_THINKING_PROMPTS,
   cloneCommand,
-  forkUrl,
   makeItYoursUrl,
   repoUrl,
 } from '@/config/steal';
@@ -59,9 +58,9 @@ export default function StealPage() {
                 Fork the code and it&apos;s yours: your name, your server, your rules.
               </p>
               <div className="mt-5 flex flex-wrap gap-3">
-                <Button href={forkUrl(STEAL_THE_CAT.repo)} variant="outline">
+                <Button href={repoUrl(STEAL_THE_CAT.repo)} variant="outline">
                   <GitFork className="mr-2 h-4 w-4" />
-                  Fork it on GitHub
+                  See the code
                 </Button>
                 <Button href={makeItYoursUrl(STEAL_THE_CAT.repo)} variant="outline">
                   <Wand2 className="mr-2 h-4 w-4" />
@@ -149,7 +148,7 @@ export default function StealPage() {
         <p className="mt-6 text-sm text-fg-tertiary">
           Everything else is at{' '}
           <a href={STEAL_ORG_URL} className="underline hover:text-fg-primary">
-            github.com/bitbaum
+            {STEAL_ORG_URL.replace('https://', '')}
           </a>
           .
         </p>
