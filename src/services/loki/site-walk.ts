@@ -3,9 +3,8 @@
  * browser at phone size and answers, per page, what is wrong with it.
  *
  * The QA half of Cat Bot (docs/PARITY.md, plan step 1). The browser is
- * Loki's, never this web process; the rail is the signed one, so only a
- * person whose actor is linked to a Loki account can walk. Read-only: a walk
- * files nothing. What it found is filed with file_loki_finding.
+ * Loki's and the rail is signed. Loki decides whether the actor can run the
+ * check. A walk only inspects pages. Filing a finding is a separate action.
  */
 import { ECOSYSTEM, LOKI_ENDPOINTS } from '@/config/ecosystem';
 import { logger } from '@/utils/logger';
@@ -149,7 +148,7 @@ export function siteWalkMessage(o: Extract<SiteWalkOutcome, { ok: true }>): stri
   const head =
     failed === 0
       ? `Walked ${o.steps.length === 1 ? 'the page' : `${o.steps.length} pages`} at phone size: nothing wrong found.`
-      : `Walked ${o.steps.length === 1 ? 'the page' : `${o.steps.length} pages`} at phone size: ${failed} ${failed === 1 ? 'has' : 'have'} problems.`;
+      : `Walked ${o.steps.length === 1 ? 'the page' : `${o.steps.length} pages`} at phone size: ${failed} ${failed === 1 ? 'page has' : 'pages have'} findings.`;
   const lines = o.steps.map(s =>
     s.ok
       ? `- ${s.url}: fine${s.title ? ` (“${s.title}”)` : ''}.`
@@ -158,6 +157,6 @@ export function siteWalkMessage(o: Extract<SiteWalkOutcome, { ok: true }>): stri
   const tail =
     failed === 0
       ? 'This checks that each page loads, shows what it must, does not scroll sideways and has no broken picture; it is not a full test.'
-      : 'Nothing was filed. A problem is filed into its project with file_loki_finding.';
+      : 'Nothing was filed. If this is your project, ask me to send the finding to it.';
   return [head, ...lines, tail].join('\n');
 }

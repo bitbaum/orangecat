@@ -62,6 +62,6 @@ The answer from first principles is that there should be one way a person types,
 
 ## What it does not do yet
 
-Since this went up, the Cat's morning message looks three days ahead. "Your day" now ends with a line like "Get ready: Hackathon · Wednesday" and a link that opens your list on that entry, one tap from the to-dos. It does not write them in the background: OrangeCat's shared AI keys are spent only when a person asks, so the tap is the asking. Kept to-dos can go to one of your bots together, with "Hand these to a bot". The next step is to write them ahead on your own AI key, when you have one, so the message already lists them.
+You still have to ask. The next step is for the Cat to offer these to-dos unasked, for the days that look big, in the "Your day" message it already sends each morning, so the hackathon gets its three to-dos on Monday without anyone opening the list. That is on the roadmap too.
 
 The suggestions are only as good as the line in your calendar. "Meeting" gets less than "Investor meeting, Zurich, bring the Q3 numbers". And Google Tasks, the separate to-do list inside Google, does not travel through a calendar link at all; bringing it in needs a Google sign-in, which is a larger piece of work we have not started.

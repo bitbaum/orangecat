@@ -11,9 +11,10 @@ export const CAT_QUERY_PARAM = 'q';
 export const DOOR_EXAMPLES = [
   'Sell my old bike',
   'Raise money for the school roof',
-  'Lend a friend 500 for two months',
+  'Check my website on a phone',
   'Start a fund for Witikon',
   'Throw a party on Saturday',
+  'Lend a friend 500 for two months',
 ] as const;
 
 /** Shared copy and constraints for native and chatkit intent entry. */

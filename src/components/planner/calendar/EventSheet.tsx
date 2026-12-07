@@ -6,7 +6,7 @@
  */
 
 import { useState } from 'react';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { Sheet } from '@bitbaum/chatkit/react';
 import { formatTime, isWallTime, type ISODate } from '@bitbaum/whenkit';
 import { DayStrip } from '@bitbaum/whenkit/react';

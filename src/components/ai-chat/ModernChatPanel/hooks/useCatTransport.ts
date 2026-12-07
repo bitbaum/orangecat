@@ -41,12 +41,7 @@ import { getLocalRuntime, parseLocalModelId } from '@/config/local-ai';
 import type { CatReference } from '@/config/cat-prompts';
 import { runLocalTurn } from '@/services/ai/local-turn';
 import { labelForTool } from '@/lib/chat/tool-labels';
-import {
-  catAnswer,
-  catStreamingText,
-  type CatTurnExtras,
-  type FallbackNotice,
-} from '@/lib/chat/cat-messages';
+import { catAnswer, type CatTurnExtras, type FallbackNotice } from '@/lib/chat/cat-messages';
 import { composeMessage, fromComposer, imagesOf, type ChatAttachment } from '../attachments';
 import type { CatAction, ExecActionResult, PrefillProposal, ToolCallEvent } from '../types';
 
@@ -151,8 +146,6 @@ interface UseCatTransportOptions {
   onSettled?: () => void;
   /** The answer left an action waiting for the person's confirmation. */
   onPendingConfirmation?: () => void;
-  /** Which provider and model actually answered (after any fallback). */
-  onAnswered?: (answered: { provider?: string; model?: string }) => void;
 }
 
 export function useCatTransport({
@@ -161,7 +154,6 @@ export function useCatTransport({
   takeReferences,
   onSettled,
   onPendingConfirmation,
-  onAnswered,
 }: UseCatTransportOptions) {
   const preferredCurrency = useUserCurrency();
 
@@ -173,7 +165,6 @@ export function useCatTransport({
     takeReferences,
     onSettled,
     onPendingConfirmation,
-    onAnswered,
   });
   live.current = {
     model,
@@ -182,7 +173,6 @@ export function useCatTransport({
     takeReferences,
     onSettled,
     onPendingConfirmation,
-    onAnswered,
   };
 
   // Each temporary chat's unlisted server row, by the chat's page id, and
@@ -263,13 +253,7 @@ export function useCatTransport({
 
     let text = '';
     let toolCalls: ToolCallEvent[] = [];
-    // Card fences (```action) become cards when the turn lands; while it is
-    // still arriving they must not show as JSON.
-    const show = () =>
-      turn.update({
-        text: catStreamingText(text),
-        steps: toolCalls.length ? stepsOf(toolCalls) : [],
-      });
+    const show = () => turn.update({ text, steps: toolCalls.length ? stepsOf(toolCalls) : [] });
 
     try {
       const attachments = toCatAttachments(turn.attachments, now.takeReferences());
@@ -467,7 +451,6 @@ export function useCatTransport({
         }
       });
 
-      now.onAnswered?.({ provider: extras.provider, model: extras.modelUsed });
       if (extras.execResults?.some(r => r.status === 'pending_confirmation')) {
         now.onPendingConfirmation?.();
       }

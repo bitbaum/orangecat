@@ -9,7 +9,7 @@
  * the page was set up on someone's behalf.
  */
 
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { UserPlus } from 'lucide-react';
 import { ROUTES } from '@/config/routes';
 

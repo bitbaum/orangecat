@@ -28,11 +28,9 @@ That last rule sounds pedantic until you meet the alternative. For months, every
 
 For a plain on-chain address, the balance and history are already public. Anyone holding the address can read both from the chain; publishing them on a web page reveals nothing Bitcoin was hiding.
 
-What is genuinely private is the **join**: _this address belongs to this person, and it is labelled "Monthly Rent"_. Wallets on OrangeCat are labelled by need — rent, food, medical costs, a course someone is saving for. Publishing the ledger publishes the circumstance, and that is the owner's disclosure to make.
+What is genuinely private is the **join**: *this address belongs to this person, and it is labelled "Monthly Rent"*. Wallets on OrangeCat are labelled by need — rent, food, medical costs, a course someone is saving for. Publishing the ledger publishes the circumstance, and that is the owner's disclosure to make.
 
 So open accounting is off by default and the owner turns it on per wallet. Turning it off hides everything again, notes included. An opt-in switch whose first use is irreversible is not an opt-in switch.
-
-_Changed on 7 December 2026._ A wallet that is one plain address now starts with the switch on. Its page already prints the address under the owner's name so it can be paid, which is the join; keeping the ledger off only sent a visitor to a block explorer to paste the address in. The owner can still turn it off. A wallet given as an extended key stays off until its owner turns it on, for the reason in the first detail below.
 
 Two details follow from taking that seriously:
 

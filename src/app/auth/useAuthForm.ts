@@ -12,27 +12,6 @@ import { OAUTH_TO_SUPABASE, type OAuthProvider } from './oauth-provider-map';
 import { callbackUrl, readHandoff, safeReturnPath } from '@/lib/oauth/handoff';
 import { landingAfterSignIn } from '@/lib/auth/landing';
 
-/**
- * The side of the form a ?mode= opens. 'forgot' is a linkable entry (reset
- * emails, support replies). 'signup' is how people and other sites write
- * "create account" (QA 2026-11-19: /auth?mode=signup opened Sign in), and
- * 'signin' its pair. Anything else is no instruction. Pure.
- */
-export function authModeFromParam(param: string | null | undefined): AuthMode | null {
-  switch (param) {
-    case 'login':
-    case 'signin':
-      return 'login';
-    case 'register':
-    case 'signup':
-      return 'register';
-    case 'forgot':
-      return 'forgot';
-    default:
-      return null;
-  }
-}
-
 export type { OAuthProvider };
 
 export type AuthMode = 'login' | 'register' | 'forgot';
@@ -66,14 +45,19 @@ export function useAuthForm() {
   const { signIn, signUp, isLoading: authLoading, hydrated, session, profile, clear } = useAuth();
   const { isLoading: redirectLoading } = useRedirectIfAuthenticated();
 
-  const [mode, setMode] = useState<AuthMode>(
-    () => authModeFromParam(searchParams?.get('mode')) ?? 'login'
-  );
+  const [mode, setMode] = useState<AuthMode>(() => {
+    const modeParam = searchParams?.get('mode');
+    // 'forgot' included: /auth?mode=forgot is a linkable entry (reset emails,
+    // support replies) — dropping it silently showed the login form instead.
+    return modeParam === 'login' || modeParam === 'register' || modeParam === 'forgot'
+      ? modeParam
+      : 'login';
+  });
 
   useEffect(() => {
-    const fromParam = authModeFromParam(searchParams?.get('mode'));
-    if (fromParam) {
-      setMode(fromParam);
+    const modeParam = searchParams?.get('mode');
+    if (modeParam === 'login' || modeParam === 'register' || modeParam === 'forgot') {
+      setMode(modeParam);
     }
   }, [searchParams]);
 

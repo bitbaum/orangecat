@@ -8,15 +8,14 @@ import type { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { withAuth, type AuthenticatedRequest } from '@/lib/api/withAuth';
 import { createRateLimitResponse, rateLimitWriteAsync } from '@/lib/rate-limit';
-import { apiInternalError, apiSuccess } from '@/lib/api/standardResponse';
+import { apiBadRequest, apiInternalError, apiSuccess } from '@/lib/api/standardResponse';
 import { suggestTopics } from '@/services/cat/writing-engine';
-import { apiInvalidInput, promptText } from '@/lib/api/ai-input';
 import { logger } from '@/utils/logger';
 
 const bodySchema = z.object({
   count: z.number().int().min(1).max(8).optional(),
   kind: z.enum(['post', 'article', 'any']).optional(),
-  focus: promptText().optional(),
+  focus: z.string().trim().max(200).optional(),
 });
 
 export const POST = withAuth(async (request: AuthenticatedRequest) => {
@@ -27,10 +26,9 @@ export const POST = withAuth(async (request: AuthenticatedRequest) => {
       return createRateLimitResponse(rl) as NextResponse;
     }
 
-    const raw: unknown = await (request as NextRequest).json().catch(() => ({}));
-    const parsed = bodySchema.safeParse(raw);
+    const parsed = bodySchema.safeParse(await (request as NextRequest).json().catch(() => ({})));
     if (!parsed.success) {
-      return apiInvalidInput(parsed.error, raw, { focus: 'Your topic' });
+      return apiBadRequest('Invalid request', parsed.error.flatten());
     }
 
     const topics = await suggestTopics(supabase, user.id, parsed.data);

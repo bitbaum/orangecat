@@ -21,10 +21,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { cn } from '@/lib/utils';
-import { getFreeModels, getModelDisplayName } from '@/config/ai-models';
-import { getAIProvider } from '@/data/aiProviders';
+import { getFreeModels } from '@/config/ai-models';
 import { ROUTES } from '@/config/routes';
 import { CAT_CREDITS_ON_SALE } from '@/config/cat-plans';
 import { useAvailableModels } from '@/hooks/useAvailableModels';
@@ -41,29 +40,6 @@ interface ModelSelectorProps {
   openUp?: boolean;
   /** Ghost trigger (no border/fill) so it reads as part of the composer bar. */
   subtle?: boolean;
-  /** Who answered the last reply, after any fallback. */
-  answeredOn?: { provider?: string; model?: string } | null;
-}
-
-/**
- * The word for "Auto" on the composer. With a key kept on Loki it names that
- * key — until the last reply was answered by someone else (the key's provider
- * rate-limited and the free pool took over): then it names who actually
- * answered, never the configured key. The footer under the reply says the same.
- */
-export function autoTriggerLabel(
-  autoOn: { provider: string; providerName: string } | undefined,
-  answeredOn?: { provider?: string; model?: string } | null
-): string {
-  if (!autoOn) {
-    return 'Auto (Best Free)';
-  }
-  if (answeredOn?.provider && answeredOn.provider !== autoOn.provider) {
-    const who = getAIProvider(answeredOn.provider)?.name ?? answeredOn.provider;
-    const model = answeredOn.model ? ` · ${getModelDisplayName(answeredOn.model)}` : '';
-    return `Auto · answered on ${who}${model}`;
-  }
-  return `Auto · your ${autoOn.providerName} key`;
 }
 
 const SOURCE_LABEL: Record<ModelAccessSource, string> = {
@@ -91,7 +67,6 @@ export function ModelSelector({
   disabled,
   openUp,
   subtle,
-  answeredOn,
 }: ModelSelectorProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [customModel, setCustomModel] = useState('');
@@ -130,7 +105,9 @@ export function ModelSelector({
 
   // "Auto" is the free pool unless the person's own key answers (a key kept
   // on Loki, switched on for OrangeCat): then the word names that key.
-  const autoLabel = autoTriggerLabel(access?.autoOn, answeredOn);
+  const autoLabel = access?.autoOn
+    ? `Auto · your ${access.autoOn.providerName} key`
+    : 'Auto (Best Free)';
   const selectedLocal = parseLocalModelId(selectedModel);
   const selectedName =
     selectedModel === 'auto'

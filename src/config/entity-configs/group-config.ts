@@ -20,13 +20,6 @@ import { getGroupLabelsArray, PLACE_BOUND_LABELS, GROUP_LABELS } from '@/config/
 import { GOVERNANCE_PRESETS } from '@/config/governance-presets';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
 
-/** "Town, Charter city and Local fund": the place-bound kinds as one English list. */
-const placeBoundNames = PLACE_BOUND_LABELS.map(id => GROUP_LABELS[id].name);
-const placeBoundKinds =
-  placeBoundNames.length > 1
-    ? `${placeBoundNames.slice(0, -1).join(', ')} and ${placeBoundNames[placeBoundNames.length - 1]}`
-    : (placeBoundNames[0] ?? '');
-
 // ==================== FIELD GROUPS ====================
 
 const fieldGroups: FieldGroup[] = [
@@ -74,9 +67,7 @@ const fieldGroups: FieldGroup[] = [
   {
     id: 'place',
     title: 'Where it belongs',
-    // A place is all three levels or none (placeProblem in @bitbaum/collective-kinds):
-    // say so here, before the form refuses a country and region with no locality.
-    description: `Optional for most kinds, but a place is all three: country, region and locality. ${placeBoundKinds} cannot exist without one.`,
+    description: `Optional for most kinds. ${PLACE_BOUND_LABELS.map(id => GROUP_LABELS[id].name).join(' and ')} cannot exist without a place.`,
     fields: [
       {
         name: 'country_code',
@@ -163,7 +154,6 @@ const defaultValues: CreateGroupSchemaType = {
 };
 
 // ==================== EXPORT CONFIG ====================
-
 
 export const groupConfig = createEntityConfig<CreateGroupSchemaType>({
   entityType: 'group',

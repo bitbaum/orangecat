@@ -10,7 +10,7 @@
  */
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Bitcoin, CheckCircle2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';

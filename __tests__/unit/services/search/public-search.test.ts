@@ -5,7 +5,6 @@ import {
   safeImageUrl,
   searchPublic,
   toPublicHit,
-  PublicSearchError,
 } from '@/services/search/public-search';
 import {
   EXACT_FIXTURE_USERNAMES,
@@ -95,11 +94,4 @@ describe('safeImageUrl', () => {
       expect(safeImageUrl(bad)).toBeNull();
     }
   });
-});
-
-it('lets interactive callers distinguish unavailable search from zero matches', async () => {
-  const rpc = vi.fn().mockResolvedValue({ data: null, error: { message: 'unavailable' } });
-  await expect(
-    searchPublic({ rpc } as never, { query: 'cato', strict: true })
-  ).rejects.toThrow(PublicSearchError);
 });

@@ -4,8 +4,6 @@
  * POST /oauth/token (application/x-www-form-urlencoded)
  *   - grant_type=authorization_code: code, redirect_uri, client_id, code_verifier,
  *     [client_secret for confidential clients] → access/id/refresh tokens.
- *   - Client auth (form, Basic header, or none; a public client's secret is
- *     ignored): src/services/auth/tokenClientAuth.ts.
  *   - grant_type=refresh_token: refresh_token, client_id, [client_secret] → fresh access token
  *     (refresh token rotated for public clients, kept + slid for confidential ones).
  *   - Either grant may repeat `resource` (RFC 8707). It must be the resource the
@@ -17,12 +15,14 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import {
+  getClient,
+  verifyClientSecret,
   consumeAuthCode,
   issueTokens,
   rotateRefreshToken,
   INVALID_TARGET,
+  type OAuthClient,
 } from '@/services/auth/oauthProvider';
-import { authenticateTokenClient } from '@/services/auth/tokenClientAuth';
 import { findOAuthResource } from '@/lib/oauth/config';
 import { OPEN_CORS_HEADERS, corsPreflight } from '@/lib/oauth/metadata';
 import { logger } from '@/utils/logger';
@@ -40,6 +40,24 @@ function err(error: string, description: string, status = 400) {
   );
 }
 
+/** Authenticate the client: confidential → secret; public → must use PKCE (no secret). */
+async function authenticateClient(
+  clientId: string | null,
+  clientSecret: string | null
+): Promise<{ client: OAuthClient } | { error: NextResponse }> {
+  if (!clientId) {
+    return { error: err('invalid_request', 'client_id is required') };
+  }
+  const client = await getClient(clientId);
+  if (!client) {
+    return { error: err('invalid_client', 'unknown or disabled client', 401) };
+  }
+  if (client.is_confidential && !verifyClientSecret(client, clientSecret)) {
+    return { error: err('invalid_client', 'client authentication failed', 401) };
+  }
+  return { client };
+}
+
 export async function POST(req: NextRequest) {
   let form: FormData;
   try {
@@ -53,13 +71,9 @@ export async function POST(req: NextRequest) {
   };
 
   const grantType = get('grant_type');
-  const auth = await authenticateTokenClient({
-    authorization: req.headers.get('authorization'),
-    formClientId: get('client_id'),
-    formClientSecret: get('client_secret'),
-  });
+  const auth = await authenticateClient(get('client_id'), get('client_secret'));
   if ('error' in auth) {
-    return err(auth.error, auth.description, auth.status);
+    return auth.error;
   }
   const { client } = auth;
 

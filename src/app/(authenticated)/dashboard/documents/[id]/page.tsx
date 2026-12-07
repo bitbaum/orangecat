@@ -10,7 +10,7 @@
  */
 
 import { notFound, redirect } from 'next/navigation';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { createServerClient } from '@/lib/supabase/server';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { ROUTES } from '@/config/routes';

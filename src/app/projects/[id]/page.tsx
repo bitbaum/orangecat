@@ -26,7 +26,7 @@ import { safeJsonLdString } from '@/lib/seo/structured-data';
 import { APP_NAME, SITE_URL } from '@/config/brand';
 import { resolveSellerReceiveInfo } from '@/domain/payments';
 import { getEntityFundingStats } from '@/services/wallets/funding-stats';
-import { readCauseLedgerSummary } from '@/services/wallets/causeLedger';
+import { getEntityOpenLedgerWalletId } from '@/services/wallets/entityOpenLedger';
 import { computeAmountRaised } from '@/lib/projectGoal';
 import { notFoundTitle } from '@/config/not-found';
 
@@ -241,9 +241,9 @@ export default async function PublicProjectPage({ params }: PageProps) {
   const lokiBuild = await getLokiProjectLink(id);
   // Is this one of the studio's own products? Then the page wears its face.
   const studio = await getStudioProject(id);
-  // Where the money went, beside what was built: this project's own payments
-  // and what happened to each, when its owner made the fundraise fully public.
-  const causeLedger = await readCauseLedgerSummary('project', id);
+  // Where the money went, beside what was built: the receiving wallet's
+  // public ledger, when both the link and the wallet are published.
+  const openLedgerWalletId = await getEntityOpenLedgerWalletId('project', id);
 
   // Generate JSON-LD structured data for SEO
   const structuredData = buildProjectStructuredData({
@@ -293,7 +293,7 @@ export default async function PublicProjectPage({ params }: PageProps) {
         lokiBuild={lokiBuild}
         studio={studio}
         productRecord={<ProjectProductRecord projectId={id} />}
-        causeLedger={causeLedger}
+        openLedgerWalletId={openLedgerWalletId}
       />
     </>
   );

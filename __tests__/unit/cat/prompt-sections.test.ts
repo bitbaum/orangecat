@@ -110,21 +110,6 @@ describe('selection is worth doing', () => {
     expect(selectPromptSections('hi')).not.toContain('Pricing Guidance');
   });
 
-  // Dogfooded 2026-11-20: "set this up for … Kelly … but from my account"
-  // must load the section, with or without the word "friend".
-  it('loads the someone-else section for a named person or "from my account"', () => {
-    const section = 'Setting Up for Someone Else';
-    for (const ask of [
-      "Let's set this up for Kelly Goy",
-      'can we do it from my account?',
-      'put it under my name for now',
-      'set it up for my client',
-    ]) {
-      expect(selectPromptSections(ask)).toContain(section);
-    }
-    expect(selectPromptSections('set it up for me')).not.toContain(section);
-  });
-
   it('selects the end-to-end setup only when the person asks for the whole thing', () => {
     const setup = 'Setting Someone Up End to End';
     for (const ask of [
@@ -302,41 +287,7 @@ describe('selection is worth doing', () => {
     // (services/planner). ~320 characters: one clause each and six short
     // parameter names. How a time is read in the person's zone, what an
     // agenda lists and who wrote an entry are code, not prose here.
-    //
-    // Raised 8,110 -> 8,230 for `calendar_move` (owner, 2026-11-16: "reschedule
-    // to 7pm" was answered "Done" and nothing moved; there was no hand that
-    // moves an entry). ~120 characters: one clause and three short parameter
-    // names. Keeping the length and reading the time in the person's zone are
-    // code (services/planner/calendar-move.ts), not prose here.
-    //
-    // Raised 8,230 -> 8,280 (~45 characters) for `calendar_move` changing an entry, not only
-    // moving it: two more parameter names (title, location) and an entry found
-    // by its title. Which entries are theirs to move, and where one from a
-    // linked calendar, Google, a booking or an event is changed, are code
-    // (services/planner/calendar-move.ts), not prose here.
-    // Then +335 (8,280 -> 8,615) for routines: `routine_add`, `routine_list` and
-    // `routine_remove` (live, 2026-11-15, "Every morning at 8, send me the
-    // weather in Zurich" became a proposed PROJECT, because the Cat had no
-    // recurring action), plus the "Not for repeats: routine_add" pointer on
-    // create_project the disambiguation test requires. ~335 characters: one
-    // clause each and four short parameter names. Reading the schedule, the
-    // zone, the once-a-day rule and the routine ask itself are code
-    // (services/cat/routine-schedule.ts, turn/in-code.ts), not prose here.
-    //
-    // Then +150 (8,615 -> 8,765, QA 2026-11-10): create_service gains `currency`
-    // and `category` (a CHF rate was stored as BTC, and no category failed the
-    // NOT NULL insert), and one line that Cat reports a draft as a draft and
-    // keeps quoted text verbatim — it had said "published" for a draft.
-    //
-    // Then +514 (8,765 -> 9,279) for `create_profile_for_person`,
-    // `add_event_co_manager` and `remove_event_co_manager` (F4: the Cat could
-    // not be asked "make a profile for my friend JD" or "JD helps me run my
-    // event" because it was never told those hands exist). One catalog line
-    // each, trimmed to the shortest description that still says what is NOT
-    // done (nothing is sent; the user sends the link). The permission rules
-    // (what a co-manager may and may not do) are code (domain/events/managers),
-    // not prose here.
-    expect(remaining).toBeLessThanOrEqual(9_290);
+    expect(remaining).toBeLessThanOrEqual(8_110);
   });
 
   it('selects by default now, and still sends everything when told to', async () => {

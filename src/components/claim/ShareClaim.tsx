@@ -17,7 +17,7 @@
 
 import { useState } from 'react';
 import { Check, Copy, Mail, MessageCircle, Send, ExternalLink } from 'lucide-react';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import Button from '@/components/ui/Button';
 import { Card, CardContent } from '@/components/ui/Card';
 import { APP_NAME } from '@/config/brand';

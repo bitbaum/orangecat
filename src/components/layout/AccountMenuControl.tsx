@@ -11,7 +11,7 @@
  */
 
 import '@bitbaum/accountkit/styles.css';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { AccountMenu, type AccountGroup } from '@bitbaum/accountkit';
