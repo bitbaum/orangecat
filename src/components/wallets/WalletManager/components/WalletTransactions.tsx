@@ -46,7 +46,16 @@ type State =
   | { kind: 'error'; message: string }
   | { kind: 'loaded'; transactions: OnchainTransaction[]; notes: Record<string, string> };
 
-export function WalletTransactions({ walletId }: { walletId: string }) {
+interface Props {
+  walletId: string;
+  /**
+   * The balance read from the chain in the same pass as the history, handed up
+   * so the card above stops showing the figure from the last manual refresh.
+   */
+  onBalanceRead?: (balanceBtc: number, readAt: string) => void;
+}
+
+export function WalletTransactions({ walletId, onBalanceRead }: Props) {
   const [state, setState] = useState<State>({ kind: 'idle' });
   const { formatAmountBtc } = useDisplayCurrency();
 
@@ -77,6 +86,9 @@ export function WalletTransactions({ walletId }: { walletId: string }) {
         // A note that failed to load is not worth failing the history for.
         notes = {};
       }
+      if (typeof body.data?.balanceBtc === 'number' && body.data?.balanceUpdatedAt) {
+        onBalanceRead?.(body.data.balanceBtc, body.data.balanceUpdatedAt);
+      }
       setState({ kind: 'loaded', transactions: body.data?.transactions ?? [], notes });
     } catch (error) {
       logger.error('Failed to load wallet transactions', { walletId, error });
@@ -93,7 +105,7 @@ export function WalletTransactions({ walletId }: { walletId: string }) {
         onClick={load}
         className="w-full min-h-11 rounded-lg border border-default px-3 py-2 text-sm font-medium text-fg-secondary transition-colors hover:border-strong hover:text-fg-primary"
       >
-        Show transactions
+        Show balance and transactions
       </button>
     );
   }

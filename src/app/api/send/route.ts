@@ -23,6 +23,7 @@ import {
   payInvoice,
   sendToRecipient,
   resolveSenderNwcUri,
+  probeSenderWallet,
 } from '@/domain/payments/sendPaymentService';
 import { PAY_MAX_BTC, PAY_MIN_BTC } from '@/config/pay';
 import { SEND_NOTE_MAX_LENGTH } from '@/config/send';
@@ -54,9 +55,12 @@ const bodySchema = z.union([
  */
 export const GET = withAuth(async (request: AuthenticatedRequest) => {
   const resolved = await resolveSenderNwcUri(request.user.id);
-  return typeof resolved === 'string'
-    ? apiSuccess({ canSend: true })
-    : apiSuccess({ canSend: false, reason: resolved.reason, message: resolved.message });
+  // A readable connection is asked whether its wallet is there: one that never
+  // answers would otherwise only be found on the final tap, thirty seconds in.
+  const failure = typeof resolved === 'string' ? await probeSenderWallet(resolved) : resolved;
+  return failure
+    ? apiSuccess({ canSend: false, reason: failure.reason, message: failure.message })
+    : apiSuccess({ canSend: true });
 });
 
 export const POST = withAuth(async (request: AuthenticatedRequest) => {

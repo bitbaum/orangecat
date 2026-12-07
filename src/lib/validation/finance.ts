@@ -275,6 +275,9 @@ export const walletCreateSchema = z
 
     // Display
     is_primary: z.boolean().optional(),
+    // Whether the wallet's page shows its balance and transactions. Left out,
+    // createWallet decides by wallet type.
+    open_accounting: z.boolean().optional(),
     force_duplicate: z.boolean().optional(),
   })
   .refine(data => (data.profile_id && !data.project_id) || (!data.profile_id && data.project_id), {
@@ -311,31 +314,12 @@ export const walletUpdateSchema = z
     goal_currency: z.enum(CURRENCY_CODES).optional().nullable(),
     goal_deadline: z.string().optional().nullable(),
     is_primary: z.boolean().optional(),
-    // Open accounting: publish this wallet's balance and recent transactions on
-    // its public page. Off unless the owner turns it on.
+    // Publish this wallet's balance and recent transactions on its public page.
+    // The owner's switch; createWallet picks the starting value.
     open_accounting: z.boolean().optional(),
   })
   .refine(data => Object.keys(data).length > 0, {
     message: 'At least one field must be provided for update',
-  });
-
-/** Schema for POST /api/wallets/transfer — transfer between wallets */
-export const walletTransferSchema = z
-  .object({
-    from_wallet_id: z.string().guid('Invalid from_wallet_id format'),
-    to_wallet_id: z.string().guid('Invalid to_wallet_id format'),
-    amount_btc: z
-      .number({
-        error: issue =>
-          issue.input === undefined ? 'amount_btc is required' : 'amount_btc must be a number',
-      })
-      .positive('Amount must be positive')
-      .max(21_000_000, 'Amount exceeds maximum BTC supply'),
-    note: z.string().max(500, 'Note cannot exceed 500 characters').optional(),
-  })
-  .refine(data => data.from_wallet_id !== data.to_wallet_id, {
-    message: 'Cannot transfer to the same wallet',
-    path: ['to_wallet_id'],
   });
 
 /**

@@ -24,7 +24,7 @@ vi.mock('@/domain/payments/addressDerivation', () => ({
 }));
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fetchWalletTransactions } from '@/domain/wallets/onchainTransactions';
+import { fetchWalletTransactions, readWalletChain } from '@/domain/wallets/onchainTransactions';
 
 const OURS = 'bc1qours';
 const THEIRS = 'bc1qtheirs';
@@ -173,6 +173,31 @@ describe('on-chain transactions', () => {
     expect(txs).toHaveLength(1);
     expect(txs[0].confirmed).toBe(false);
     expect(txs[0].netBtc).toBeCloseTo(0.0009, 8);
+  });
+
+  it('reads the balance in the same pass as the transactions', async () => {
+    // They were read apart and disagreed: a stored balance above a live list.
+    global.fetch = vi.fn(async (url: unknown) => {
+      if (String(url).endsWith('/txs')) {
+        return ok([
+          {
+            txid: 'tx1',
+            vin: [{ prevout: { scriptpubkey_address: THEIRS, value: 100_000 } }],
+            vout: [{ scriptpubkey_address: OURS, value: 60_580 }],
+            status: { confirmed: true, block_time: 1_700_000_000 },
+          },
+        ]);
+      }
+      return ok({
+        chain_stats: { funded_txo_sum: 60_580, spent_txo_sum: 0, tx_count: 1 },
+        mempool_stats: { funded_txo_sum: 1_000, spent_txo_sum: 0, tx_count: 1 },
+      });
+    }) as unknown as typeof fetch;
+
+    const chain = await readWalletChain('address', OURS);
+
+    expect(chain.balanceBtc).toBeCloseTo(0.0006158, 8);
+    expect(chain.transactions).toHaveLength(1);
   });
 
   it('throws rather than returning an empty list when the chain cannot be read', async () => {

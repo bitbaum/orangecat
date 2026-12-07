@@ -22,11 +22,51 @@ describe('fetchAddressBalance', () => {
     expect(result.balance_btc).toBeCloseTo(0.0012);
     expect(result.tx_count).toBe(3);
     expect((fetchMock.mock.calls[0] as unknown[])[1]).toMatchObject({ cache: 'no-store' });
+    // Its own connection per lookup. On a shared one the explorer refuses after
+    // about 23 requests, which is shorter than one extended-key scan.
+    expect((fetchMock.mock.calls[0] as unknown[])[1]).toMatchObject({
+      headers: { Connection: 'close' },
+    });
   });
 
-  it('reports a rate limit as RATE_LIMITED', async () => {
-    global.fetch = reply(429) as unknown as typeof fetch;
-    await expect(fetchAddressBalance('bc1q')).rejects.toThrow('RATE_LIMITED');
+  it('reports a rate limit as RATE_LIMITED once waiting has not helped', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchMock = reply(429);
+      global.fetch = fetchMock as unknown as typeof fetch;
+      const outcome = expect(fetchAddressBalance('bc1q')).rejects.toThrow('RATE_LIMITED');
+      await vi.runAllTimersAsync();
+      await outcome;
+      // The first try and three more, not one refusal and out.
+      expect(fetchMock).toHaveBeenCalledTimes(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('waits out a rate limit and answers once the explorer does', async () => {
+    // One refused lookup in the middle of an extended-key scan used to fail the
+    // whole wallet, so the wallets with the most history could not be read.
+    vi.useFakeTimers();
+    try {
+      let calls = 0;
+      global.fetch = vi.fn(async () => {
+        calls += 1;
+        return calls === 1
+          ? { status: 429, ok: false, json: async () => ({}) }
+          : {
+              status: 200,
+              ok: true,
+              json: async () => ({ chain_stats: { funded_txo_sum: 5_000, tx_count: 1 } }),
+            };
+      }) as unknown as typeof fetch;
+      const pending = fetchAddressBalance('bc1q');
+      await vi.runAllTimersAsync();
+      expect((await pending).balance_btc).toBeCloseTo(0.00005);
+      expect(calls).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('reports other failures as API_ERROR_<status>', async () => {

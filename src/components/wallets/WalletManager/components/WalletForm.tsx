@@ -85,7 +85,9 @@ export function WalletForm({
     goal_amount: initialData?.goal_amount,
     goal_currency: initialData?.goal_currency || 'USD',
     is_primary: initialData?.is_primary || false,
-    open_accounting: initialData?.open_accounting || false,
+    // Undefined until the owner touches the switch (or when editing, what is
+    // saved): a new wallet then takes the starting value for its kind.
+    open_accounting: initialData?.open_accounting,
   });
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -185,6 +187,9 @@ export function WalletForm({
       category: formData.category || 'general',
       behavior_type: formData.behavior_type || 'general',
     };
+    if (payload.open_accounting === undefined) {
+      delete payload.open_accounting;
+    }
     if (keepsSavedConnection) {
       delete payload.address_or_xpub;
       delete payload.lightning_address;
@@ -491,24 +496,28 @@ export function WalletForm({
             </div>
           )}
 
-          <div>
-            <label className="flex cursor-pointer items-center gap-2">
-              <input
-                type="checkbox"
-                checked={formData.open_accounting || false}
-                onChange={e => setFormData({ ...formData, open_accounting: e.target.checked })}
-                className="h-4 w-4 rounded border-strong text-fg-primary focus:ring-ring"
-              />
-              <span className="text-sm font-medium">Publish this wallet&apos;s ledger</span>
-            </label>
-            <p className="ml-6 mt-1 text-xs text-fg-secondary">
-              Open accounting: anyone visiting this wallet&apos;s page sees its balance, its recent
-              transactions and your note on each one. Your extended key itself is not shown, but
-              each listed transaction (and its addresses) is public on the blockchain. Off by
-              default; turning it off removes the ledger from OrangeCat, not what the blockchain
-              already shows.
-            </p>
-          </div>
+          {/* Only where there is a chain to read: a Lightning wallet has no
+              balance or history OrangeCat can look up. */}
+          {(detected === 'onchain' || detected === 'xpub') && (
+            <div>
+              <label className="flex cursor-pointer items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={formData.open_accounting ?? detected === 'onchain'}
+                  onChange={e => setFormData({ ...formData, open_accounting: e.target.checked })}
+                  className="h-4 w-4 rounded border-strong text-fg-primary focus:ring-ring"
+                />
+                <span className="text-sm font-medium">
+                  Show balance and transactions on this wallet&apos;s page
+                </span>
+              </label>
+              <p className="ml-6 mt-1 text-xs text-fg-secondary">
+                {detected === 'xpub'
+                  ? 'Anyone opening this wallet’s page would see what it holds, its recent transactions and your note on each. Off to begin with for an extended key: its history cannot be found from outside unless you show it here. The key itself is never shown.'
+                  : 'Anyone opening this wallet’s page sees what it holds, its recent transactions and your note on each, without leaving OrangeCat. All of it is already public on the blockchain for anyone who has the address. Untick to keep it off this page.'}
+              </p>
+            </div>
+          )}
         </div>
       )}
 

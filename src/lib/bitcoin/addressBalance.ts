@@ -26,7 +26,8 @@ async function fetchWithTimeout(url: string, timeoutMs: number): Promise<Respons
   try {
     // A balance someone asked to refresh must not come from a cache.
     return await fetch(url, {
-      headers: { Accept: 'application/json' },
+      // Its own connection every time: see MIN_GAP_MS for what a shared one costs.
+      headers: { Accept: 'application/json', Connection: 'close' },
       signal: controller.signal,
       cache: 'no-store',
     });
@@ -40,21 +41,80 @@ async function fetchWithTimeout(url: string, timeoutMs: number): Promise<Respons
   }
 }
 
+/** How often a rate-limited read is tried again before the caller is told. */
+const RATE_LIMIT_RETRIES = 3;
+/** The longest a single wait may be, whatever the explorer asks for. */
+const MAX_RETRY_WAIT_MS = 6_000;
+
+const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+/**
+ * The shortest gap between two explorer reads from this server.
+ *
+ * Measured 2026-12-07, from the box. mempool.space serves about 23 requests on
+ * one kept-open connection, then answers 429, and a caller that keeps asking
+ * through the 429s is left hanging and finally blocked by address for a while.
+ * Node keeps connections open by default, and an extended-key scan is forty-odd
+ * lookups: so a wallet's first read worked and the next one hung. Ninety
+ * lookups in a row pass when each uses its own connection (`Connection: close`
+ * below), at five a second. The gap keeps this server at about that rate.
+ */
+const MIN_GAP_MS = Number(process.env.EXPLORER_MIN_GAP_MS ?? 150);
+
+let nextSlot = 0;
+
+/** Wait for this caller's turn. One queue for the process: the limit is per IP. */
+async function takeTurn(): Promise<void> {
+  if (MIN_GAP_MS <= 0) {
+    return;
+  }
+  const now = Date.now();
+  const slot = Math.max(now, nextSlot);
+  nextSlot = slot + MIN_GAP_MS;
+  if (slot > now) {
+    await wait(slot - now);
+  }
+}
+
+/**
+ * One JSON read from the block explorer — the only place that talks to it for
+ * a wallet's balance or history.
+ *
+ * A 429 is waited out and tried again rather than passed straight up: one
+ * refused lookup in the middle of an extended-key scan used to fail the whole
+ * wallet with "rate limited, wait a few minutes", so the wallets with the most
+ * history were the ones that could not be read. The waits are long on purpose.
+ * Asking again at once is what turns a refusal into a block.
+ */
+export async function mempoolJson<T>(path: string): Promise<T> {
+  for (let attempt = 0; ; attempt += 1) {
+    await takeTurn();
+    const res = await fetchWithTimeout(`${MEMPOOL_API}${path}`, BITCOIN_FETCH_TIMEOUT_MS);
+    if (res.status === 429) {
+      if (attempt >= RATE_LIMIT_RETRIES) {
+        throw new Error('RATE_LIMITED');
+      }
+      const asked = Number(res.headers?.get('retry-after') ?? 0) * 1000;
+      await wait(Math.min(asked > 0 ? asked : 2_000 * (attempt + 1), MAX_RETRY_WAIT_MS));
+      continue;
+    }
+    if (!res.ok) {
+      throw new Error(`API_ERROR_${res.status}`);
+    }
+    return (await res.json()) as T;
+  }
+}
+
+interface AddressStats {
+  chain_stats?: { funded_txo_sum?: number; spent_txo_sum?: number; tx_count?: number };
+  mempool_stats?: { funded_txo_sum?: number; spent_txo_sum?: number; tx_count?: number };
+}
+
 /** Confirmed plus unconfirmed, in sats — what the address holds right now. */
 export async function fetchAddressStats(
   address: string
 ): Promise<{ balanceSats: number; txCount: number }> {
-  const res = await fetchWithTimeout(
-    `${MEMPOOL_API}/address/${encodeURIComponent(address)}`,
-    BITCOIN_FETCH_TIMEOUT_MS
-  );
-  if (res.status === 429) {
-    throw new Error('RATE_LIMITED');
-  }
-  if (!res.ok) {
-    throw new Error(`API_ERROR_${res.status}`);
-  }
-  const d = await res.json();
+  const d = await mempoolJson<AddressStats>(`/address/${encodeURIComponent(address)}`);
   const c = d?.chain_stats ?? {};
   const m = d?.mempool_stats ?? {};
   const balanceSats =

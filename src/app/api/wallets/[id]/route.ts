@@ -23,6 +23,7 @@ import {
   fetchWalletAndVerifyOwner,
   buildWalletUpdates,
   enforceSinglePrimary,
+  walletUpdateError,
 } from '@/domain/wallets/updateWallet';
 
 interface RouteContext {
@@ -79,7 +80,7 @@ export const PATCH = withAuth(async (request: AuthenticatedRequest, context: Rou
 
     if (updateError) {
       logger.error('Failed to update wallet', { walletId: id, error: updateError.message });
-      return handleSupabaseError('update wallet', updateError, { walletId: id });
+      return walletUpdateError(updateError, id);
     }
 
     await auditSuccess(AUDIT_ACTIONS.WALLET_UPDATED, user.id, 'wallet', id, {

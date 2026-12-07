@@ -276,12 +276,19 @@ export async function listPaymentRequests(
  */
 export async function closePaymentRequest(
   supabase: SupabaseClient,
+  userId: string,
   requestId: string,
   status: 'cancelled' | 'declined'
 ): Promise<{ ok: true } | RequestFailure> {
+  // Each ending belongs to one side: the asker withdraws, the asked declines.
+  // The row policy admits either party for either status, so without this the
+  // person asked could mark someone else's request "withdrawn" — and the asker
+  // would read that they had taken it back themselves.
+  const actorColumn = status === 'cancelled' ? 'requester_id' : 'payer_id';
   const { data, error } = await fromTable(supabase, DATABASE_TABLES.PAYMENT_REQUESTS)
     .update({ status, updated_at: new Date().toISOString() })
     .eq('id', requestId)
+    .eq(actorColumn, userId)
     .eq('status', 'pending')
     .select('id')
     .maybeSingle();
