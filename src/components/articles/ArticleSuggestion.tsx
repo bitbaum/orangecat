@@ -2,8 +2,8 @@
 
 import { useState } from 'react';
 import Button from '@/components/ui/Button';
-import { isRewrite, parseChartBlock, wordDiff } from '@/lib/writing-next';
-import { ArticleChart } from '@/lib/writing-next/ArticleChart';
+import { isRewrite, parseChartBlock, wordDiff } from '@bitbaum/writingkit';
+import { ArticleChart } from '@bitbaum/writingkit/react/chart';
 import type { ArticleProposal } from './useArticleAi';
 
 /** The fenced chart inside an inserted block, if that is what it is. */
