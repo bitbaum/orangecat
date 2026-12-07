@@ -4,7 +4,7 @@
  * Fetches and displays wishlist items as preset support tiers.
  * Displays amounts in user's preferred currency while transactions use BTC.
  *
- * Note: Uses "support" terminology per AGENTS.md, "Words" (not "donation").
+ * Note: Uses "support" terminology per domain-specific.md (not "donation").
  *
  * Created: 2026-01-07
  * Last Modified: 2026-01-29

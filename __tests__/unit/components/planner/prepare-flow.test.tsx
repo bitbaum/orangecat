@@ -65,9 +65,7 @@ function mockFetch(posted: unknown[]) {
     }
     if (url === '/api/planner/tasks') {
       posted.push(JSON.parse(String(init?.body)));
-      return new Response(JSON.stringify({ data: { id: `task-${posted.length}` } }), {
-        status: 201,
-      });
+      return new Response(JSON.stringify({ data: {} }), { status: 201 });
     }
     return new Response('{}', { status: 404 });
   });

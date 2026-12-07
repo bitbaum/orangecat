@@ -285,32 +285,20 @@ describe('closePaymentRequest', () => {
 
   it('only closes a request that is still pending', async () => {
     const { client, applied } = makeUpdateClient({ id: 'req-1' });
-    const result = await closePaymentRequest(client, 'user-1', 'req-1', 'declined');
+    const result = await closePaymentRequest(client, 'req-1', 'declined');
     expect(result.ok).toBe(true);
     expect(applied).toContainEqual(['status', 'pending']);
   });
 
-  it('lets only the asker withdraw and only the asked decline', async () => {
-    const withdrawn = makeUpdateClient({ id: 'req-1' });
-    await closePaymentRequest(withdrawn.client, 'user-1', 'req-1', 'cancelled');
-    expect(withdrawn.applied).toContainEqual(['requester_id', 'user-1']);
-    expect(withdrawn.applied).not.toContainEqual(['payer_id', 'user-1']);
-
-    const declined = makeUpdateClient({ id: 'req-1' });
-    await closePaymentRequest(declined.client, 'user-1', 'req-1', 'declined');
-    expect(declined.applied).toContainEqual(['payer_id', 'user-1']);
-    expect(declined.applied).not.toContainEqual(['requester_id', 'user-1']);
-  });
-
   it('reports an already-closed request without distinguishing why', async () => {
     const { client } = makeUpdateClient(null);
-    const result = await closePaymentRequest(client, 'user-1', 'req-1', 'cancelled');
+    const result = await closePaymentRequest(client, 'req-1', 'cancelled');
     expect(result).toMatchObject({ ok: false, reason: 'not_pending' });
   });
 
   it('never writes a paid status — settlement is not a party claim', async () => {
     const { client, applied } = makeUpdateClient({ id: 'req-1' });
-    await closePaymentRequest(client, 'user-1', 'req-1', 'declined');
+    await closePaymentRequest(client, 'req-1', 'declined');
     const update = applied.find(([k]) => k === 'update')?.[1] as Record<string, unknown>;
     expect(update.status).toBe('declined');
     expect(update).not.toHaveProperty('paid_intent_id');

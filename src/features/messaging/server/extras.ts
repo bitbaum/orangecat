@@ -23,15 +23,11 @@ export const REPLY_KEY = 'reply_to';
 export const PAYMENT_REQUEST_KEY = 'payment_request_id';
 /** A copy sent on from another conversation (./forward.ts). */
 export const FORWARDED_KEY = 'forwarded';
-/** Came in from the person's linked Telegram chat, through Loki
- *  (services/loki/telegram-inbound.ts): the Cat's answer goes back there. */
-export const TELEGRAM_KEY = 'telegram';
 export const SERVER_METADATA_KEYS = [
   REPLY_KEY,
   PAYMENT_REQUEST_KEY,
   'client_id',
   FORWARDED_KEY,
-  TELEGRAM_KEY,
 ] as const;
 
 /** A client's metadata without the keys only the server may write. */

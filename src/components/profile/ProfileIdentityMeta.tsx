@@ -2,9 +2,6 @@ import { Calendar, Globe, MapPin } from 'lucide-react';
 import { isLocationHidden } from '@/lib/location-privacy';
 import { APP_LOCALE } from '@/utils/locale';
 import type { ScalableProfile } from '@/services/profile/types';
-import { shortLocationLabel } from '@/lib/location-label';
-
-export { shortLocationLabel };
 
 const JOINED_DATE_FORMATTER = new Intl.DateTimeFormat(APP_LOCALE, {
   month: 'short',
@@ -15,6 +12,18 @@ const JOINED_DATE_FORMATTER = new Intl.DateTimeFormat(APP_LOCALE, {
 function formatJoinedDate(createdAt: string): string | null {
   const date = new Date(createdAt);
   return Number.isNaN(date.getTime()) ? null : JOINED_DATE_FORMATTER.format(date);
+}
+
+/**
+ * "Zurich, District Zurich, Zurich, Switzerland" (a geocoder's full path) reads
+ * as "Zurich, Switzerland": the place and the country, nothing in between.
+ */
+export function shortLocationLabel(label: string): string {
+  const parts = label
+    .split(',')
+    .map(part => part.trim())
+    .filter(Boolean);
+  return parts.length > 2 ? `${parts[0]}, ${parts[parts.length - 1]}` : parts.join(', ');
 }
 
 /** "orangecat.ch" for "https://www.orangecat.ch/". */

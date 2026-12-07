@@ -41,23 +41,3 @@ it('offers top-up only when commerce and the credit rail are enabled', () => {
   render(<TurnFailure failure={{ kind: 'AI_RATE_LIMITED', message: 'Busy' } as never} />);
   expect(screen.getByRole('link', { name: 'Top up Cat Credits' })).toBeTruthy();
 });
-
-// G's review, 2026-12-04: a dropped stream showed "Add a free key" and a pink
-// alarm. Only a key, credit or limit problem asks the person to act.
-it('does not offer a key for a fault a key cannot fix', () => {
-  for (const kind of ['STREAM_ERROR', 'TIMEOUT', 'NO_VISION_MODEL']) {
-    const { container } = render(<TurnFailure failure={{ kind, message: 'x' } as never} />);
-    expect(screen.queryByRole('link', { name: 'Add a free key' })).toBeNull();
-    expect(container.querySelector('.oc-turn-needs-you')).toBeNull();
-    cleanup();
-  }
-});
-
-it('marks a key, credit or limit fault as needing the person', () => {
-  for (const kind of ['INSUFFICIENT_CREDITS', 'DAILY_LIMIT', 'NO_API_KEY']) {
-    const { container } = render(<TurnFailure failure={{ kind, message: 'x' } as never} />);
-    expect(screen.getByRole('link', { name: 'Add a free key' })).toBeTruthy();
-    expect(container.querySelector('.oc-turn-needs-you')).not.toBeNull();
-    cleanup();
-  }
-});

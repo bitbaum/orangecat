@@ -3,7 +3,7 @@
 import { useRef } from 'react';
 import { useRequireAuth } from '@/hooks/useAuth';
 import Loading from '@/components/Loading';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { ROUTES } from '@/config/routes';
 import { accountHasNoEmail } from '@/lib/auth/account-email';
 import { SettingsFrame } from './SettingsFrame';

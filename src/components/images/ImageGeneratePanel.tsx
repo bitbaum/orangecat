@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { Key, Loader2, Sparkles } from 'lucide-react';
 import { fetchImageGenCapability, generateImage } from '@/services/images/generate-client';
 import type { StockImage } from '@/services/images/types';
@@ -9,7 +9,6 @@ import { ROUTES } from '@/config/routes';
 import { getAIProvider } from '@/data/aiProviders';
 import { IMAGE_PROVIDER_RUNTIME } from '@/config/ai-provider-runtime';
 import { IMAGE_PROMPT_LIMITS } from '@/config/images';
-import { Textarea } from '@/components/ui/Textarea';
 
 // Derived from the runtime SSOT — adding an image provider updates this copy.
 const IMAGE_PROVIDER_NAMES = Object.keys(IMAGE_PROVIDER_RUNTIME)
@@ -83,16 +82,14 @@ export default function ImageGeneratePanel({
       <div className="flex flex-col items-center gap-3 py-8 text-center">
         <Sparkles className="h-6 w-6 text-fg-tertiary" />
         <p className="max-w-xs text-sm text-fg-secondary">
-          Generating images needs an image-capable key saved in your own Settings → AI. The key Cat
-          chats on (the free OrangeCat pool, or one shared from Loki) only covers text, and
-          OrangeCat does not pay for image generation.
+          Image generation runs on your own AI key — the free OrangeCat pool is text-only.
         </p>
         <Link
           href={ROUTES.SETTINGS_AI}
           className="inline-flex items-center gap-1.5 rounded-md bg-accent-warm px-3 py-1.5 text-xs font-semibold text-on-accent transition-colors hover:bg-accent-warm/90"
         >
           <Key className="h-3.5 w-3.5" />
-          Add an image key in Settings → AI ({IMAGE_PROVIDER_NAMES})
+          Add a key ({IMAGE_PROVIDER_NAMES})
         </Link>
       </div>
     );
@@ -100,14 +97,15 @@ export default function ImageGeneratePanel({
 
   return (
     <div className="space-y-2">
-      <Textarea
+      <textarea
         value={prompt}
-        onValueChange={setPrompt}
+        onChange={e => setPrompt(e.target.value)}
         rows={3}
         maxLength={IMAGE_PROMPT_LIMITS.max}
         placeholder="Describe the image you want…"
         aria-label="Image prompt"
         disabled={busy}
+        className="w-full rounded-md border border-default bg-surface-page px-3 py-2 text-sm text-fg-primary placeholder:text-fg-tertiary focus:border-fg-primary focus:outline-none disabled:opacity-50"
       />
       <div className="flex items-center gap-2">
         <button

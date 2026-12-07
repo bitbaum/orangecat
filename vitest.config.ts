@@ -36,9 +36,6 @@ export default defineConfig({
     globals: true,
     setupFiles: ['./vitest.setup.ts'],
     testTimeout: 30000,
-    // Explorer reads are spaced out in production (lib/bitcoin/addressBalance).
-    // Against a mocked fetch the spacing is only a slower test.
-    env: { EXPLORER_MIN_GAP_MS: '0' },
     include: ['__tests__/**/*.test.{ts,tsx}', 'tests/**/*.test.{ts,tsx}'],
     exclude: [
       '**/node_modules/**',

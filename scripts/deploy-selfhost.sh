@@ -379,7 +379,6 @@ echo "=== ship ops scripts + nightly gate timers ==="
     "orangecat-cron@cat-watches.timer"
     "orangecat-cron@review-nudges.timer"
     "orangecat-cron@companion-routines.timer"
-    "orangecat-cron@task-reminders.timer"
   )
   # Units this repo USED to install. Removing a unit from UNITS does not remove
   # it from the box, so each one is disabled and deleted on every deploy until

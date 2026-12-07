@@ -22,8 +22,6 @@ export interface WalletManagerProps {
    * wallet is ready to receive.
    */
   unusableConnectionWalletIds?: string[];
-  /** Which wallet each kind of payment to the owner lands in (receive-status). */
-  receivesInto?: ReceivesInto;
   /** Open the add form straight away, for this purpose (Send's "Connect a wallet"). */
   openFor?: 'send';
 }
@@ -40,13 +38,6 @@ export interface WalletCardProps {
   onFieldFocus?: (field: WalletFieldType) => void;
   /** This wallet's stored connection can't be used — payments skip it. */
   isConnectionUnusable?: boolean;
-  receivesInto?: ReceivesInto;
-}
-
-export interface ReceivesInto {
-  lightningAddress: string | null;
-  lightningWalletId: string | null;
-  onchainWalletId: string | null;
 }
 
 export interface WalletFormProps {

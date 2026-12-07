@@ -34,8 +34,6 @@ import { logger } from '@/utils/logger';
 export type SendFailureReason =
   | 'no_sender_wallet'
   | 'wallet_unreadable'
-  /** The connection is saved and readable, and the wallet behind it is silent. */
-  | 'wallet_not_answering'
   /** Our key is missing or rotated — nothing the payer can do about it. */
   | 'sending_unavailable'
   | 'recipient_not_found'
@@ -119,42 +117,6 @@ export async function resolveSenderNwcUri(userId: string): Promise<string | Send
       'wallet_unreadable',
       'We could not read your wallet connection. Reconnect it and try again.'
     );
-  }
-}
-
-/** How long a connected wallet gets to answer "are you there". */
-const WALLET_PROBE_TIMEOUT_MS = 6_000;
-
-/**
- * Is the wallet behind this connection actually answering?
- *
- * A saved connection that decrypts says nothing about the wallet at the other
- * end. Observed 2026-12-07 on a real account: the relay accepted the
- * connection, and `get_info`, `get_balance` and `make_invoice` each ran out
- * their thirty seconds unanswered — the connection had been revoked at the
- * wallet. The send screen still offered the form, and a payment was a
- * half-minute wait ending in "could not confirm".
- *
- * Any reply counts as alive, an error reply included: a wallet that refuses
- * `get_info` is still a wallet that is there. Only silence is a failure.
- */
-export async function probeSenderWallet(nwcUri: string): Promise<SendFailure | null> {
-  const client = new NWCClient(nwcUri, { timeoutMs: WALLET_PROBE_TIMEOUT_MS });
-  try {
-    await client.connect();
-    await client.getInfo();
-    return null;
-  } catch (error) {
-    const message = error instanceof Error ? error.message : '';
-    if (!/timed out/i.test(message)) {
-      return null;
-    }
-    return fail(
-      'wallet_not_answering',
-      'Your wallet connection is not answering, so nothing can be sent from it. Open your wallet, create a new connection and paste it on your wallets page.'
-    );
-  } finally {
-    client.disconnect();
   }
 }
 

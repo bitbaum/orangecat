@@ -8,7 +8,7 @@
 'use client';
 
 import { useId } from 'react';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { createPortal } from 'react-dom';
 import FocusLock from 'react-focus-lock';
 import { ExternalLink, X } from 'lucide-react';

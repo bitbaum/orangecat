@@ -347,8 +347,6 @@ export const eventConfig = createEntityConfig<EventFormData>({
   colorTheme: 'tiffany',
   backUrl: ENTITY_REGISTRY['event'].basePath,
   successUrl: `${ENTITY_REGISTRY['event'].basePath}/[id]`,
-  // Created -> the event's own dashboard page, not a blank /create form.
-  redirectAfterCreate: true,
   pageTitle: 'Create Event',
   pageDescription: 'Organize an in-person gathering or meetup',
   formTitle: 'Event Details',

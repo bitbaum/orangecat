@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
 import { PROBLEM_SCALES, type ProblemWeSolve } from '@/config/problems-we-solve';

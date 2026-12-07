@@ -1,6 +1,6 @@
 'use client';
 
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { ROUTES } from '@/config/routes';
 import { ArrowRight, Eye, EyeOff, Loader2, Mail } from 'lucide-react';
 import Button from '@/components/ui/Button';

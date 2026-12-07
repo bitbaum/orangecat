@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Pencil, Trash2, Loader2 } from 'lucide-react';
 import { ROUTES } from '@/config/routes';

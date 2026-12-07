@@ -1,6 +1,6 @@
 import type React from 'react';
 import { ButtonHTMLAttributes, forwardRef } from 'react';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { COMPONENT_STYLES } from '@/config/design-system';
 
