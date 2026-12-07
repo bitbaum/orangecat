@@ -7,7 +7,7 @@
  * private or deleted bot is "a bot", unnamed. A listing a person made by hand
  * shows nothing.
  */
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { Face } from '@/components/companions/talk/CompanionFace';
 import { ROUTES } from '@/config/routes';
 import type { EntityType } from '@/config/entity-registry';

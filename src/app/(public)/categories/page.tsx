@@ -1,7 +1,7 @@
 'use client';
 
 import { categories } from '@/config/categories';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { Palette, Code, GraduationCap, Building2, Heart, ArrowRight } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import { PUBLIC_PAGE_WIDTH, PublicPageHeader } from '@/components/layout/PublicPageHeader';

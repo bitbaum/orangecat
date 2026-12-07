@@ -19,9 +19,7 @@ Workflows
 - `.github/workflows/cd.yml` — `workflow_dispatch` only: ships the exact CI
   artifact to the box via `scripts/deploy-selfhost.sh` (applies pending
   migrations, atomic swap, rollback)
-- No merge workflow: the fleet forge merge check (`forge/verify`) verifies each
-  PR on its merge result and merges it (the `auto-merge.yml` sweep was removed
-  in #1851)
+- `.github/workflows/auto-merge.yml` — the merge sweep + deploy reconciler
 - `.github/workflows/main-red-alert.yml`, `migration-replay.yml`, `codeql.yml`,
   `uptime.yml`
 - `.github/workflows/e2e-auth.yml` — Playwright login smoke against

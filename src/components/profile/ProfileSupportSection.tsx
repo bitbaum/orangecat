@@ -21,9 +21,6 @@ import { ReceiveCode } from '@/components/receive/ReceiveCode';
 import { useCanReceive } from './useCanReceive';
 import { PAY_COPY } from '@/config/pay';
 
-/** What the owner's own card is called: the link they hand out. */
-export const OWNER_PAY_LINK_TITLE = 'Your pay link';
-
 interface ProfileSupportSectionProps {
   username: string;
   displayName: string;
@@ -42,22 +39,6 @@ export function ProfileSupportSection({
     return null;
   }
 
-  if (isOwner) {
-    // Your own pay link, to copy or show: not a "Pay <you>" button aimed at
-    // yourself (owner's phone, 2026-11-15).
-    return (
-      <Card>
-        <CardContent className="flex flex-col gap-4 pt-6">
-          <h3 className="flex items-center gap-2 font-semibold text-fg-primary">
-            <Zap className="h-4 w-4 text-bitcoinOrange" />
-            {OWNER_PAY_LINK_TITLE}
-          </h3>
-          <ReceiveCode username={username} />
-        </CardContent>
-      </Card>
-    );
-  }
-
   return (
     <Card>
       <CardContent className="flex flex-col gap-4 pt-6">
@@ -71,6 +52,8 @@ export function ProfileSupportSection({
           </div>
           <TipButton username={username} recipientName={displayName} />
         </div>
+
+        {isOwner && <ReceiveCode username={username} />}
       </CardContent>
     </Card>
   );

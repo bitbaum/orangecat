@@ -38,7 +38,6 @@ export const WALLET_VISIBILITY_OPTIONS: readonly WalletVisibilityOption[] = [
   {
     value: 'public',
     label: 'Fully public',
-    description:
-      'Anyone also sees the supporter list, the receiving address, and where the money went: each payment made for this and what happened to it.',
+    description: 'Anyone also sees the supporter list and the receiving address.',
   },
 ] as const;

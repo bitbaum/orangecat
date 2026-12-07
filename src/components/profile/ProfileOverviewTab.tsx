@@ -2,8 +2,8 @@
 
 import type { ScalableProfile } from '@/services/profile/types';
 import { Card, CardHeader, CardContent } from '@/components/ui/Card';
-import Link from '@/components/ui/Link';
-import { ChevronRight, EyeOff, Mail, Phone } from 'lucide-react';
+import Link from 'next/link';
+import { ChevronRight, Mail, Phone } from 'lucide-react';
 import { SocialLinksDisplay } from './SocialLinksDisplay';
 import { ProfileSupportSection } from './ProfileSupportSection';
 import { useCanReceive } from './useCanReceive';
@@ -17,19 +17,6 @@ import { ROUTES } from '@/config/routes';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
 import { useDisplayCurrency } from '@/hooks/useDisplayCurrency';
 import { isHelpWantedOption } from '@/config/maker-status';
-import { getHiddenProfileFields } from '@/config/profile-privacy';
-
-/** On the owner's own view, beside what visitors do not see. */
-export const ONLY_YOU_SEE = 'Only you see this';
-
-function OnlyYouSee() {
-  return (
-    <span className="inline-flex items-center gap-1 text-xs font-normal text-fg-secondary">
-      <EyeOff className="h-3.5 w-3.5" aria-hidden />
-      {ONLY_YOU_SEE}
-    </span>
-  );
-}
 
 interface ProfileOverviewTabProps {
   profile: ScalableProfile;
@@ -85,16 +72,6 @@ export default function ProfileOverviewTab({
       ? (profile.social_links.links as SocialLink[])
       : [];
   const hasContact = !!publicContactEmail || !!profile.phone;
-  // The owner sees what they hid (their view is not redacted); say which
-  // parts a visitor will not see, so their own page does not read as public.
-  const hiddenFromVisitors = new Set<string>(
-    isOwnProfile ? getHiddenProfileFields(profile.privacy_settings) : []
-  );
-  const contactShown = [publicContactEmail && 'contact_email', profile.phone && 'phone'].filter(
-    Boolean
-  ) as string[];
-  const contactAllHidden =
-    contactShown.length > 0 && contactShown.every(key => hiddenFromVisitors.has(key));
   const hasRaised = !!stats && stats.totalRaised > 0;
   const helpTags = (profile.help_wanted || []).filter(isHelpWantedOption);
 
@@ -106,7 +83,6 @@ export default function ProfileOverviewTab({
         visibleProjects={visibleProjects}
         totalProjects={projects?.length ?? 0}
         projectsTabHref={projectsTabHref}
-        isOwnProfile={isOwnProfile}
       />
     ),
     hasRaised && (
@@ -122,10 +98,7 @@ export default function ProfileOverviewTab({
     socialLinks.length > 0 && (
       <Card key="links">
         <CardHeader className="p-4 pb-2 sm:p-6 sm:pb-2">
-          <h3 className="flex flex-wrap items-baseline justify-between gap-x-3 text-base font-semibold sm:text-lg">
-            Links
-            {hiddenFromVisitors.has('social_links') && <OnlyYouSee />}
-          </h3>
+          <h3 className="text-base font-semibold sm:text-lg">Links</h3>
         </CardHeader>
         <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
           <SocialLinksDisplay links={socialLinks} compact={true} />
@@ -135,10 +108,7 @@ export default function ProfileOverviewTab({
     hasContact && (
       <Card key="contact">
         <CardHeader className="p-4 pb-2 sm:p-6 sm:pb-2">
-          <h3 className="flex flex-wrap items-baseline justify-between gap-x-3 text-base font-semibold sm:text-lg">
-            Contact
-            {contactAllHidden && <OnlyYouSee />}
-          </h3>
+          <h3 className="text-base font-semibold sm:text-lg">Contact</h3>
         </CardHeader>
         <CardContent className="space-y-3 p-4 pt-0 sm:p-6 sm:pt-0">
           {publicContactEmail && (
@@ -148,7 +118,6 @@ export default function ProfileOverviewTab({
             >
               <Mail className="h-4 w-4 flex-shrink-0 text-fg-tertiary" aria-hidden />
               {publicContactEmail}
-              {!contactAllHidden && hiddenFromVisitors.has('contact_email') && <OnlyYouSee />}
             </a>
           )}
           {profile.phone && (
@@ -158,7 +127,6 @@ export default function ProfileOverviewTab({
             >
               <Phone className="h-4 w-4 flex-shrink-0 text-fg-tertiary" aria-hidden />
               {profile.phone}
-              {!contactAllHidden && hiddenFromVisitors.has('phone') && <OnlyYouSee />}
             </a>
           )}
         </CardContent>

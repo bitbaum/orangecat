@@ -20,8 +20,7 @@ import {
 import { withAuth, type AuthenticatedRequest } from '@/lib/api/withAuth';
 import { validateUUID, getValidationError } from '@/lib/api/validation';
 import { fetchWalletAndVerifyOwner } from '@/domain/wallets/updateWallet';
-import { readWalletChain } from '@/domain/wallets/onchainTransactions';
-import { DATABASE_TABLES } from '@/config/database-tables';
+import { fetchWalletTransactions } from '@/domain/wallets/onchainTransactions';
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -54,39 +53,12 @@ export const GET = withAuth(async (request: AuthenticatedRequest, context: Route
       return apiBadRequest('This wallet has no on-chain history — it is not an address or key');
     }
 
-    const chain = await readWalletChain(wallet.wallet_type!, wallet.address_or_xpub);
-
-    // The chain was just read, so the stored balance is brought up to date with
-    // it. Otherwise the card keeps the figure from the last manual refresh and
-    // contradicts the list it sits above. A failed write is not worth failing
-    // the history for: the response carries the fresh balance either way.
-    const balanceUpdatedAt = new Date().toISOString();
-    const { error: storeError } = await supabase
-      .from(DATABASE_TABLES.WALLETS)
-      .update({ balance_btc: chain.balanceBtc, balance_updated_at: balanceUpdatedAt })
-      .eq('id', id);
-    if (storeError) {
-      logger.warn('Could not store the balance read with the history', {
-        walletId: id,
-        error: storeError.message,
-      });
-    }
-
-    return apiSuccess(
-      { transactions: chain.transactions, balanceBtc: chain.balanceBtc, balanceUpdatedAt },
-      { cache: 'SHORT' }
-    );
+    const transactions = await fetchWalletTransactions(wallet.wallet_type!, wallet.address_or_xpub);
+    return apiSuccess({ transactions }, { cache: 'SHORT' });
   } catch (err) {
     const message = err instanceof Error ? err.message : '';
     if (message === 'RATE_LIMITED') {
       return apiRateLimited('Blockchain API rate limited. Please wait and try again.', 300);
-    }
-    if (message === 'TIMEOUT') {
-      // Its own answer: a slow explorer is worth one more try, and "could not
-      // read" gave no hint that waiting a moment would help.
-      return apiInternalError('The blockchain took too long to answer. Try again in a moment.', {
-        status: 504,
-      });
     }
     // Never fall through to an empty list: "no transactions" and "we could not
     // look" must not render identically.

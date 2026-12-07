@@ -8,7 +8,7 @@
  */
 
 import type { Metadata } from 'next';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { Ticket } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { createServerClient } from '@/lib/supabase/server';

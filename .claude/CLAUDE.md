@@ -1,1 +1,2 @@
-Read [AGENTS.md](../AGENTS.md): this repo's rules, after bitbaum/fleet `AGENTS.md`.
+Read [AGENTS.md](../AGENTS.md). It points at `bitbaum/fleet` `AGENTS.md`, which
+every agent reads; nothing here restates either.

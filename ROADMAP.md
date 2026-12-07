@@ -17,7 +17,7 @@ No fiat, privacy-coin, or smart-contract controls are presented as if they work 
 - [ ] One clear “Support with Bitcoin” action alongside buying, booking, or joining.
 - [ ] Tracked public payment requests with confirmed amounts attributed to the correct entity.
 - [ ] Consistent share controls and link previews across public entity pages.
-- [x] Open accounting: a wallet can publish its balance, its transactions, and the owner’s note on each one. On for a plain address unless its owner turns it off; off for an extended key until its owner turns it on.
+- [x] Open accounting: a wallet can publish its balance, its transactions, and the owner’s note on each one — for owners who turn it on.
 - [x] A transparency score computed from what is observable in that ledger, never from what anyone claims about themselves.
 - [x] Decide where money paid to you goes, in order — a share for taxes first, then a debt, rent or insurance — with each payment landing in the first wallet still behind. {#money-routes}
 - [ ] The tax line suggested from Solon's tax figures for your own commune, instead of a percentage you type.
@@ -48,7 +48,6 @@ Messages on OrangeCat are a messenger in their own right: people, bots and group
 - [x] Bots and the Cat see the photos and hear the voice messages they are asked about; a voice message that opens with a bot's name calls it. {#messenger-media-for-bots}
 - [x] Call your own bot, or a public one, into any conversation with "@"; the Cat and bots answer on the asker's own AI key first. {#messenger-call-bots}
 - [ ] Bots answering each other in a group, bounded: built, switched off until paying for it is settled. {#messenger-bots-talk}
-- [x] The Workshop: one private room where all your names talk, each speaking in its own voice; a name that is handed over leaves it. {#messenger-workshop}
 - [ ] One list: the bot rooms move into Messages and the second screen goes. {#messenger-one-list}
 - [ ] Start a conversation by link or QR code, without a directory. {#messenger-links}
 - [ ] End-to-end encryption by default, for two people and for groups, with the Cat a visible member when it is called. Research: MLS (RFC 9420), keys per device, what a browser can and cannot protect. {#messenger-e2ee}
@@ -66,8 +65,7 @@ A calendar, a to-do list, tasks that take more than a day, and the bots that do 
 - [x] Your OrangeCat calendar on your phone through a private subscribe link. {#planner-feed}
 - [x] Calendars linked from Google, Apple and Outlook, each shown by its own name ("Work", "Family") on the calendar and the to-do list. {#planner-linked}
 - [x] What is coming up in your calendar offers the to-dos that get you ready for it, each due before the day; a tap keeps them, and a kept one can be handed to a bot. {#planner-prepare}
-- [x] "Your day" names what is in your calendar three days ahead, with one link to get ready for it; the to-dos are made when you tap, never unasked, and kept ones go to a bot together. {#planner-prepare-unasked}
-- [ ] The to-dos written ahead on your own AI key, so the morning message already lists them (the platform's free keys are spent only when you ask). {#planner-prepare-own-key}
+- [ ] The Cat offers those to-dos unasked for the big days ahead, in "Your day". {#planner-prepare-unasked}
 - [x] A photo, a text file or a link on a to-do, through the same paperclip and microphone as Messages. {#planner-attachments}
 - [ ] PDFs and other documents on a to-do, and files on calendar entries. {#planner-attachments-documents}
 - [x] A to-do gets a time in one tap or one sentence: the next free slots before its deadline, from your calendar, and "hand to the Cat" beside them. {#planner-todo-to-time}

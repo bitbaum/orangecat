@@ -3,7 +3,6 @@ import { logger } from '@/utils/logger';
 import { TimelineVisibility } from '@/types/timeline';
 import { getTableName } from '@/config/entity-registry';
 import { STORAGE_BUCKETS } from '@/config/database-tables';
-import { storagePublicUrl } from '@/lib/media/public-url';
 import { API_ROUTES } from '@/config/api-routes';
 import { ENTITY_STATUS } from '@/config/database-constants';
 import { TIMELINE_CONTENT_LIMITS } from '@/config/timeline';
@@ -419,11 +418,10 @@ export async function fetchUserProjects(userId: string): Promise<UserProject[]> 
       if (project.project_media && project.project_media.length > 0) {
         const firstMedia = project.project_media.sort((a, b) => a.position - b.position)[0];
         if (firstMedia?.storage_path) {
-          thumbnail_url = storagePublicUrl(
-            supabase,
-            STORAGE_BUCKETS.PROJECT_MEDIA,
-            firstMedia.storage_path
-          );
+          const { data: urlData } = supabase.storage
+            .from(STORAGE_BUCKETS.PROJECT_MEDIA)
+            .getPublicUrl(firstMedia.storage_path);
+          thumbnail_url = urlData.publicUrl;
         }
       }
       const { project_media: _pm, description, contributor_count, ...rest } = project;

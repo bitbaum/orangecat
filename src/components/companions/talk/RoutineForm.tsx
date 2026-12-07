@@ -9,7 +9,6 @@ import { useState } from 'react';
 import { COMPANION_COPY } from '@/config/companions';
 import { ROUTES } from '@/config/routes';
 import Button from '@/components/ui/Button';
-import { Textarea } from '@/components/ui/Textarea';
 import {
   ROUTINE_INTERVALS,
   ROUTINE_PROMPT_MAX,
@@ -73,13 +72,16 @@ export function RoutineForm({
           />
         </label>
       )}
-      <Textarea
-        label={copy.prompt}
-        value={prompt}
-        onValueChange={setPrompt}
-        maxLength={ROUTINE_PROMPT_MAX}
-        rows={2}
-      />
+      <label className="flex flex-col gap-1 text-sm text-fg-secondary">
+        {copy.prompt}
+        <textarea
+          value={prompt}
+          onChange={e => setPrompt(e.target.value)}
+          maxLength={ROUTINE_PROMPT_MAX}
+          rows={2}
+          className="rounded-xl border border-subtle bg-surface-raised px-3 py-2 text-base text-fg-primary"
+        />
+      </label>
       {!canRun && (
         <p className="mb-0 text-sm text-fg-secondary">
           {copy.needsKey}{' '}

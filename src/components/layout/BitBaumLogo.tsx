@@ -1,6 +1,6 @@
 'use client';
 
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { ECOSYSTEM } from '@/config/ecosystem';
 
 export default function BitBaumLogo({

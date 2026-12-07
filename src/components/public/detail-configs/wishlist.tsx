@@ -11,7 +11,7 @@
 
 import Image from 'next/image';
 import { safeHref } from '@/lib/security/safeHref';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { Gift, Plus } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/Button';

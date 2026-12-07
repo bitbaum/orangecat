@@ -7,7 +7,7 @@
  * Async server component: reads event_roles under the visitor's RLS.
  */
 
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { DoorOpen, Users } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { createServerClient } from '@/lib/supabase/server';

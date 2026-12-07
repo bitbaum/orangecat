@@ -9,16 +9,9 @@
  * digest did. It is written in code, not by a model, so it arrives every
  * morning whatever model is up (the model is the brain, not the plumbing).
  * Nothing is sent on an empty day: an empty digest is spam.
- *
- * It also looks three days ahead: what is in the calendar then gets one
- * line, "Hackathon on Saturday: get ready", and a link that opens the
- * to-do list on that entry, where one tap asks for the to-dos that prepare
- * for it. A calendar says when; the list says what; three days is enough
- * time to do something about it. The morning job never asks a model: the
- * platform's free keys are spent only when a person asks.
  */
 
-import { addDays, dayLabel, formatTime, todayIn } from '@bitbaum/whenkit';
+import { dayLabel, formatTime, todayIn } from '@bitbaum/whenkit';
 import { SITE_URL } from '@/config/brand';
 import { ROUTES } from '@/config/routes';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
@@ -27,16 +20,11 @@ import { plannerZone } from '@/services/planner/zone';
 import { APP_LOCALE } from '@/utils/locale';
 import { instantToWallTime } from '@/utils/timezone';
 import type { OwnerNotice } from '@/services/loki/notify-owner';
-import { READY_PARAM, readyParam, type PrepEntry } from '@/services/planner/prepare-shape';
 
 /** Whose clock when a person never set one: OrangeCat's people are mostly in Switzerland. */
 export const FALLBACK_ZONE = 'Europe/Zurich';
 /** Lines shown at most; the rest is "+N more" and the button. */
 const LINES_MAX = 8;
-/** How far ahead the morning looks for something to get ready for. */
-export const READY_DAYS_AHEAD = 3;
-/** Entries on that day offered at most. */
-const READY_MAX = 2;
 
 export interface DayDigest {
   /** "Today: 3 in your calendar, 1 to do". */
@@ -45,8 +33,6 @@ export interface DayDigest {
   lines: string[];
   /** The day it is for, in the person's clock (also the dedupe key). */
   day: string;
-  /** What is in the calendar READY_DAYS_AHEAD from now, to get ready for. */
-  ready: PrepEntry[];
 }
 
 const isTask = (i: AgendaItem) => i.source === 'task' || i.source === 'reminder';
@@ -77,8 +63,7 @@ export function composeDayDigest(
   items: readonly AgendaItem[],
   overdue: readonly string[],
   zone: string,
-  today: string,
-  ready: readonly PrepEntry[] = []
+  today: string
 ): DayDigest | null {
   // The agenda keeps what is still running from yesterday; an all-day entry
   // only counts on its own day.
@@ -87,14 +72,13 @@ export function composeDayDigest(
     (i.start.length === 10 ? i.start : instantToWallTime(i.start, zone).slice(0, 10)) === today;
   const events = items.filter(i => !isTask(i) && onToday(i));
   const due = items.filter(isTask);
-  if (events.length === 0 && due.length === 0 && overdue.length === 0 && ready.length === 0) {
+  if (events.length === 0 && due.length === 0 && overdue.length === 0) {
     return null;
   }
   const parts = [
     events.length > 0 ? `${plural(events.length, 'thing', 'things')} in your calendar` : null,
     due.length > 0 ? `${due.length} to do` : null,
     overdue.length > 0 ? `${overdue.length} overdue` : null,
-    ready.length > 0 ? `get ready for ${ready[0].title}` : null,
   ].filter(Boolean);
   const all = [
     ...events.map(i => lineOf(i, zone)),
@@ -106,55 +90,16 @@ export function composeDayDigest(
       ? [...all.slice(0, LINES_MAX - 1), `+${all.length - (LINES_MAX - 1)} more`]
       : all;
   const label = dayLabel(today, { locale: APP_LOCALE, today });
-  return {
-    title: `${label.relative ?? label.long}: ${parts.join(', ')}`,
-    lines,
-    day: today,
-    ready: [...ready],
-  };
-}
-
-/**
- * What to get ready for: the calendar's own entries on the day
- * READY_DAYS_AHEAD from today, not the tasks (those are already things to
- * do). Pure. Each entry is offered once, on that one morning.
- */
-export function entriesToGetReadyFor(
-  items: readonly AgendaItem[],
-  zone: string,
-  day: string
-): PrepEntry[] {
-  const dayOf = (i: AgendaItem) =>
-    i.start.length === 10 ? i.start : instantToWallTime(i.start, zone).slice(0, 10);
-  return items
-    .filter(i => !isTask(i) && dayOf(i) === day)
-    .slice(0, READY_MAX)
-    .map(i => ({ title: i.title, day, time: timeOf(i, zone), location: i.location ?? null }));
-}
-
-/** The to-do list opened on one entry, ready to ask for what prepares for it. Pure. */
-export function readyPath(entry: PrepEntry): string {
-  return `${ROUTES.DASHBOARD.TASKS}?${READY_PARAM}=${encodeURIComponent(readyParam({ entry, todos: [] }))}`;
-}
-
-/** "Hackathon · Saturday: get ready" Pure. */
-function readyLine(entry: PrepEntry, today: string): string {
-  const label = dayLabel(entry.day, { locale: APP_LOCALE, today });
-  return `Get ready: ${entry.title} · ${label.relative ?? label.long}`;
+  return { title: `${label.relative ?? label.long}: ${parts.join(', ')}`, lines, day: today };
 }
 
 /** The digest as a Telegram notice through Loki: the lines, and the calendar one tap away. Pure. */
 export function dayDigestNotice(d: DayDigest): OwnerNotice {
-  const first = d.ready[0];
   return {
     source: 'cat',
     title: d.title,
-    body: [...d.lines, ...d.ready.map(e => readyLine(e, d.day))].join('\n'),
-    // With nothing else today, the one button is the thing to act on.
-    action:
-      first && d.lines.length === 0
-        ? { label: 'Get ready', path: readyPath(first) }
-        : { label: 'Open calendar', path: ROUTES.DASHBOARD.CALENDAR },
+    body: d.lines.join('\n'),
+    action: { label: 'Open calendar', path: ROUTES.DASHBOARD.CALENDAR },
     urgency: 'today',
     key: `cat-brief:day:${d.day}`,
   };
@@ -162,15 +107,12 @@ export function dayDigestNotice(d: DayDigest): OwnerNotice {
 
 /** The digest as the Cat's message in Messages: the lines, and the calendar a tap away. Pure. */
 export function dayDigestMessage(d: DayDigest, siteUrl: string = SITE_URL): string {
-  const site = siteUrl.replace(/\/$/, '');
-  const ready = d.ready.flatMap(e => [readyLine(e, d.day), `${site}${readyPath(e)}`]);
   return [
     d.title,
     '',
     ...d.lines,
-    ...(ready.length > 0 ? [...(d.lines.length > 0 ? [''] : []), ...ready] : []),
     '',
-    `Your calendar: ${site}${ROUTES.DASHBOARD.CALENDAR}`,
+    `Your calendar: ${siteUrl.replace(/\/$/, '')}${ROUTES.DASHBOARD.CALENDAR}`,
     'Reply here to change anything.',
   ].join('\n');
 }
@@ -190,13 +132,7 @@ export async function readDayDigest(
       return null;
     }
     const agenda = await readAgendaBetween(admin, userId, span.from, span.until);
-    const ahead = addDays(today, READY_DAYS_AHEAD);
-    const aheadSpan = daySpan(ahead, ahead, zone);
-    const later = aheadSpan
-      ? await readAgendaBetween(admin, userId, aheadSpan.from, aheadSpan.until)
-      : null;
-    const ready = later ? entriesToGetReadyFor(later.items, zone, ahead) : [];
-    return composeDayDigest(agenda.items, overdue, zone, today, ready);
+    return composeDayDigest(agenda.items, overdue, zone, today);
   } catch {
     return null;
   }

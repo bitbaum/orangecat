@@ -194,8 +194,6 @@ export interface BaseConfigOptions<T extends object> {
   successMessage?: string;
   /** Optional redirect delay */
   successRedirectDelay?: number;
-  /** See EntityConfig.redirectAfterCreate. */
-  redirectAfterCreate?: boolean;
   /** Optional wizard configuration for multi-step creation flow */
   wizardConfig?: WizardConfig;
   /** Optional derivation of UI-only form values from loaded data (see EntityConfig) */
@@ -252,7 +250,6 @@ export function createEntityConfig<T extends object>(
     infoBanner: options.infoBanner,
     successMessage: options.successMessage,
     successRedirectDelay: options.successRedirectDelay,
-    redirectAfterCreate: options.redirectAfterCreate,
     wizardConfig: withCoverStep(options.entityType, options.wizardConfig),
     deriveInitialValues: options.deriveInitialValues,
   };

@@ -1,5 +1,5 @@
 import Image from 'next/image';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import Button from '@/components/ui/Button';
 import { Card, CardContent } from '@/components/ui/Card';
 import { UserPlus, UserMinus, ExternalLink } from 'lucide-react';

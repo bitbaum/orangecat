@@ -10,7 +10,7 @@
 
 import { openConversationFor } from '@/features/messaging/open-conversation.client';
 import { formatRelativeTime } from '@/utils/dates';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import Image from 'next/image';
 import { Edit, Share2, MessageCircle } from 'lucide-react';
 import Button from '@/components/ui/Button';

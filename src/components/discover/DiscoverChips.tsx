@@ -1,4 +1,4 @@
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { DiscoverChipsRow } from './DiscoverChipsRow';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';

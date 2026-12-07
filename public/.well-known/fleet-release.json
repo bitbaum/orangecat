@@ -1,0 +1,47 @@
+{
+  "formatVersion": 1,
+  "repo": "bitbaum/orangecat",
+  "commit": "5eee6a80cd5a88b9c793b22c3a874348ae9128f2",
+  "project": ".",
+  "projects": [
+    "."
+  ],
+  "createdAt": "2026-11-16T13:22:31.362Z",
+  "lockSha256": "83609acc6db4a86b5bd4692e53e2c6d5fcd84c8017d58ec27e9c6965b5a1762e",
+  "artifacts": {
+    "@bitbaum/accountkit": "0.32.1",
+    "@bitbaum/ai-kit": "1.30.0",
+    "@bitbaum/bip-kit": "0.10.0",
+    "@bitbaum/chatkit": "0.43.0",
+    "@bitbaum/collective-kinds": "https://codeload.github.com/bitbaum/orangecat/tar.gz/5eee6a80cd5a88b9c793b22c3a874348ae9128f2",
+    "@bitbaum/deckkit": "https://codeload.github.com/bitbaum/orangecat/tar.gz/5eee6a80cd5a88b9c793b22c3a874348ae9128f2",
+    "@bitbaum/design-tokens": "1.7.1",
+    "@bitbaum/geo-kit": "0.8.0",
+    "@bitbaum/limitkit": "0.2.1",
+    "@bitbaum/listkit": "0.2.2",
+    "@bitbaum/mail-kit": "0.4.0",
+    "@bitbaum/paykit": "0.3.0",
+    "@bitbaum/searchkit": "0.2.3",
+    "@bitbaum/tax-model": "https://codeload.github.com/bitbaum/orangecat/tar.gz/5eee6a80cd5a88b9c793b22c3a874348ae9128f2",
+    "@bitbaum/whenkit": "0.3.3",
+    "@bitbaum/writingkit": "0.4.0"
+  },
+  "versions": {
+    "@bitbaum/accountkit": "0.32.1",
+    "@bitbaum/ai-kit": "1.30.0",
+    "@bitbaum/bip-kit": "0.10.0",
+    "@bitbaum/chatkit": "0.43.0",
+    "@bitbaum/collective-kinds": "0.2.0",
+    "@bitbaum/deckkit": "0.1.0",
+    "@bitbaum/design-tokens": "1.7.1",
+    "@bitbaum/geo-kit": "0.8.0",
+    "@bitbaum/limitkit": "0.2.1",
+    "@bitbaum/listkit": "0.2.2",
+    "@bitbaum/mail-kit": "0.4.0",
+    "@bitbaum/paykit": "0.3.0",
+    "@bitbaum/searchkit": "0.2.3",
+    "@bitbaum/tax-model": "0.11.0",
+    "@bitbaum/whenkit": "0.3.3",
+    "@bitbaum/writingkit": "0.4.0"
+  }
+}

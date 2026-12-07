@@ -512,4 +512,4 @@ p
 
 ---
 
-**Remember**: This is a quick reference. The rules are in the root `AGENTS.md`.
+**Remember**: This is a quick reference. See detailed docs in `.claude/rules/` and `.claude/CLAUDE.md`.

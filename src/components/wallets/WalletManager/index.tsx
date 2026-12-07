@@ -30,7 +30,6 @@ export function WalletManager({
   isOwner = false,
   onFieldFocus,
   unusableConnectionWalletIds,
-  receivesInto,
   openFor,
 }: WalletManagerProps) {
   const [isAdding, setIsAdding] = useState(!!openFor);
@@ -55,11 +54,7 @@ export function WalletManager({
     return <div className="oc-error-surface">Error: Entity ID not configured properly</div>;
   }
 
-  // The primary wallet leads, the rest keep the order they came in: a list that
-  // put the newest first showed the wallet you chose as your main one last.
-  const activeWallets = wallets
-    .filter(w => w.is_active)
-    .sort((a, b) => Number(b.is_primary) - Number(a.is_primary));
+  const activeWallets = wallets.filter(w => w.is_active);
   const canAddMore = activeWallets.length < maxWallets;
 
   const handleDelete = async () => {
@@ -124,7 +119,6 @@ export function WalletManager({
             }}
             onFieldFocus={onFieldFocus}
             isConnectionUnusable={unusableConnectionWalletIds?.includes(wallet.id)}
-            receivesInto={receivesInto}
           />
         ))}
       </div>

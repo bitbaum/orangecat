@@ -67,34 +67,12 @@ describe('the collapsed rail', () => {
   });
 });
 
-describe('the primary list', () => {
-  const main = sidebarSections.find(s => s.id === 'main');
-  const hrefs = main?.items.map(i => i.href) ?? [];
-
-  it('holds the bots list and Settings, each once in the whole sidebar', () => {
-    for (const href of [ROUTES.AI_ASSISTANTS.TALK, ROUTES.SETTINGS]) {
-      expect(hrefs, href).toContain(href);
-      expect(
-        allItems.filter(i => i.href === href),
-        href
-      ).toHaveLength(1);
-    }
-  });
-});
-
 describe('places under "you"', () => {
   it('are in the account menu and not repeated in the sidebar', () => {
     const sidebarHrefs = new Set(allItems.map(i => i.href));
-    // Settings is the one place in both: the owner asked for it in the primary
-    // list. It carries the account menu's name and icon, so it is one place
-    // with one name, not two.
-    for (const place of accountNavItems.filter(i => i.href !== ROUTES.SETTINGS)) {
+    for (const place of accountNavItems) {
       expect(sidebarHrefs.has(place.href)).toBe(false);
     }
-    const settings = (list: { href: string; name: string; icon?: unknown }[]) =>
-      list.find(i => i.href === ROUTES.SETTINGS);
-    expect(settings(allItems)?.name).toBe(settings(accountNavItems)?.name);
-    expect(settings(allItems)?.icon).toBe(settings(accountNavItems)?.icon);
     expect(accountNavItems.map(i => i.href)).toEqual(
       expect.arrayContaining([ROUTES.SETTINGS, ROUTES.FAQ])
     );

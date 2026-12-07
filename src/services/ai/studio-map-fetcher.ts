@@ -10,9 +10,7 @@ import { logger } from '@/utils/logger';
  * for the three pillars only). Public endpoint, no token; cached in-process
  * for a few minutes because Cat assembles context on every turn.
  *
- * Failure never throws and never erases a good map: the last good map is
- * served for up to STALE_TTL_MS after a failed fetch; with none, it is null
- * (Cat without the map is Cat as it was).
+ * Failure is null, never a throw: Cat without the map is Cat as it was.
  */
 
 export interface StudioMapProject {
@@ -45,22 +43,9 @@ export interface StudioMapSummary {
 }
 
 const CACHE_TTL_MS = 5 * 60 * 1000;
-const STALE_TTL_MS = 15 * 60 * 1000;
-const FETCH_TIMEOUT_MS = 5000;
-/** Failures are logged at debug; warn at most once per this window. */
-const WARN_WINDOW_MS = 15 * 60 * 1000;
+const FETCH_TIMEOUT_MS = 3000;
 
 let cached: { at: number; map: StudioMapSummary | null } | null = null;
-let lastGood: { at: number; map: StudioMapSummary } | null = null;
-let lastWarnAt: number | null = null;
-
-function reportFailure(message: string, meta: Record<string, unknown>, now: number): void {
-  logger.debug(message, meta);
-  if (lastWarnAt === null || now - lastWarnAt >= WARN_WINDOW_MS) {
-    lastWarnAt = now;
-    logger.warn(message, meta);
-  }
-}
 
 /** Where Loki publishes the map. Overridable like the other Loki endpoints. */
 const STUDIO_MAP_URL = process.env.LOKI_MAP_URL || 'https://loki.orangecat.ch/api/fleet/map';
@@ -96,19 +81,10 @@ export async function fetchStudioMapForCat(
         map = json;
       }
     } else {
-      reportFailure('studio map answered non-2xx', { status: res.status }, now);
+      logger.warn('studio map answered non-2xx', { status: res.status });
     }
   } catch (e) {
-    reportFailure(
-      'studio map unreachable',
-      { error: e instanceof Error ? e.message : String(e) },
-      now
-    );
-  }
-  if (map) {
-    lastGood = { at: now, map };
-  } else if (lastGood && now - lastGood.at < STALE_TTL_MS) {
-    map = lastGood.map;
+    logger.warn('studio map unreachable', { error: e instanceof Error ? e.message : String(e) });
   }
   cached = { at: now, map };
   return map;
@@ -117,6 +93,4 @@ export async function fetchStudioMapForCat(
 /** Test seam: forget the cached map. */
 export function resetStudioMapCache(): void {
   cached = null;
-  lastGood = null;
-  lastWarnAt = null;
 }

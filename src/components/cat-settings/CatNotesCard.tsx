@@ -6,7 +6,7 @@
  * percentage — a score for filling in forms is a game, not help.
  */
 
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { ChevronRight, FileText, Loader2, Plus } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useEntityList } from '@/hooks/useEntityList';

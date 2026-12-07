@@ -2,8 +2,6 @@
 
 import { Input } from './Input';
 import { MapPin } from 'lucide-react';
-import { shortLocationLabel } from '@/lib/location-label';
-import { cn } from '@/lib/utils';
 import { useLocationInput } from './useLocationInput';
 
 interface LocationData {
@@ -51,16 +49,7 @@ export function LocationInput({
     handleInputChange,
     handleSuggestionSelect,
     handleFocus,
-  } = useLocationInput(
-    // Shown short, whatever was stored: "Zurich, Switzerland".
-    shortLocationLabel(value),
-    // And picked short: the form keeps what the field shows.
-    data =>
-      onChange(
-        data ? { ...data, formattedAddress: shortLocationLabel(data.formattedAddress) } : null
-      ),
-    onFocus
-  );
+  } = useLocationInput(value, onChange, onFocus);
 
   return (
     <div className="relative">
@@ -74,12 +63,10 @@ export function LocationInput({
           value={inputValue}
           onChange={e => handleInputChange(e.target.value)}
           placeholder={placeholder}
-          // Room for the pin (and the spinner beside it) at the end: the text
-          // ran under the icon ("Switz" under the pin, owner's phone 2026-11-15).
-          className={cn(isLoading ? 'pr-16' : 'pr-10', className)}
+          className={className}
           onFocus={handleFocus}
         />
-        <div className="pointer-events-none absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-2">
+        <div className="absolute right-3 top-1/2 transform -translate-y-1/2 flex items-center gap-2">
           {isLoading && (
             <div className="w-4 h-4 border-2 border-foreground border-t-transparent rounded-full animate-spin" />
           )}

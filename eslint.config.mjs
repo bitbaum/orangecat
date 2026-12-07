@@ -267,12 +267,6 @@ const eslintConfig = [
         {
           paths: [
             {
-              // One link for the site: it does not preload its target (a
-              // preloading link cost the server ~50 requests a visit).
-              name: 'next/link',
-              message: "Import Link from '@/components/ui/Link' (it does not preload).",
-            },
-            {
               name: '@/services/currency',
               importNames: ['formatSats'],
               message:

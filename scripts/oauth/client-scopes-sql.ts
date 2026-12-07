@@ -5,25 +5,13 @@
  * in the code is live with the code. A client with no row yet gets one,
  * switched off and without a secret (clientRowInserts): it signs nobody in
  * until loki app-secrets.sh or register-client.ts gives it a secret. The
- * privacy and terms links the consent screen shows are refreshed the same way,
- * and an origin added to a spec is accepted as a redirect from that deploy on
- * (clientRedirectAdditions: it adds, it never removes).
+ * privacy and terms links the consent screen shows are refreshed the same way.
  *
  *   npx tsx scripts/oauth/client-scopes-sql.ts | psql …
  */
 
-import {
-  clientDocumentUpdates,
-  clientRedirectAdditions,
-  clientRowInserts,
-  clientScopeUpdates,
-} from './client-specs';
+import { clientDocumentUpdates, clientRowInserts, clientScopeUpdates } from './client-specs';
 
 process.stdout.write(
-  `${[
-    ...clientRowInserts(),
-    ...clientScopeUpdates(),
-    ...clientRedirectAdditions(),
-    ...clientDocumentUpdates(),
-  ].join('\n')}\n`
+  `${[...clientRowInserts(), ...clientScopeUpdates(), ...clientDocumentUpdates()].join('\n')}\n`
 );

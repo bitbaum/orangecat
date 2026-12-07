@@ -25,14 +25,8 @@ export function PublicEntityOwnerBar({
   entityId,
   entityTitle,
   ownerActions,
-  canDelete = true,
-  canPublish = true,
 }: {
   entityTitle: string;
-  /** Delete is the owner's; a co-manager edits but never deletes. */
-  canDelete?: boolean;
-  /** Publish and take-offline are the owner's too (events: not a co-manager's). */
-  canPublish?: boolean;
   /** Owner-only actions a type adds beside Edit, e.g. a project's investor room. */
   ownerActions?: ReactNode;
   isOwnerPreview: boolean;
@@ -60,10 +54,10 @@ export function PublicEntityOwnerBar({
             )}
           </span>
           <div className="flex flex-wrap items-center gap-2">
-            {canPublish && isOwnerPreview && entityStatus === 'draft' && (
+            {isOwnerPreview && entityStatus === 'draft' && (
               <PublishNowButton entityType={entityType} entityId={entityId} />
             )}
-            {canPublish && entityStatus && !canDeleteInStatus(entityType, entityStatus) && (
+            {entityStatus && !canDeleteInStatus(entityType, entityStatus) && (
               <TakeOfflineButton
                 entityType={entityType}
                 entityId={entityId}
@@ -75,14 +69,12 @@ export function PublicEntityOwnerBar({
               <Pencil className="h-3.5 w-3.5" />
               Edit
             </Button>
-            {canDelete && (
-              <DeleteEntityButton
-                entityType={entityType}
-                entityId={entityId}
-                entityTitle={entityTitle}
-                entityStatus={entityStatus}
-              />
-            )}
+            <DeleteEntityButton
+              entityType={entityType}
+              entityId={entityId}
+              entityTitle={entityTitle}
+              entityStatus={entityStatus}
+            />
           </div>
         </div>
       </div>

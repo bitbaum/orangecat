@@ -3,7 +3,7 @@
  * component under the 300-line limit. Pure, prop-driven — no state or data
  * fetching; the parent owns visibility conditions.
  */
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { ArrowRight, HandHeart } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/Card';
 import ProfileProjectCard from './ProfileProjectCard';
@@ -61,12 +61,10 @@ export function ProfileProjectsSection({
   visibleProjects,
   totalProjects,
   projectsTabHref,
-  isOwnProfile = false,
 }: {
   visibleProjects: OverviewProject[];
   totalProjects: number;
   projectsTabHref: string;
-  isOwnProfile?: boolean;
 }) {
   const ProjectIcon = ENTITY_REGISTRY.project.icon;
   return (
@@ -90,7 +88,6 @@ export function ProfileProjectsSection({
         {visibleProjects.map(p => (
           <ProfileProjectCard
             key={p.id}
-            isOwner={isOwnProfile}
             project={{
               id: p.id,
               title: p.title,

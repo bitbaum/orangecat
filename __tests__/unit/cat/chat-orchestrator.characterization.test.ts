@@ -1286,45 +1286,7 @@ describe('streaming', () => {
     });
   });
 
-  it('a credit or limit fault after content streamed, with no other link, is not retried', async () => {
-    const credit = () => Object.assign(new Error('insufficient credits'), { statusCode: 402 });
-    const a = service('A', { throwsAfter: { chunks: [{ content: 'half' }], error: credit() } });
-    (resolveProvider as Mock).mockResolvedValue(
-      resolved({ provider: 'groq', modelToUse: 'g-a', aiService: a })
-    );
-    const all = await frames(await run({ stream: true }));
-    expect(a.streamChatCompletion).toHaveBeenCalledTimes(1);
-    expect(all.at(-1)).toEqual({
-      event: 'error',
-      data: {
-        code: 'INSUFFICIENT_CREDITS',
-        error: expect.stringContaining('ran out of credit') as unknown as string,
-      },
-    });
-    expect((saveMessages as Mock).mock.calls[0][3][1].content).toBe(
-      'half\n\n[This reply stopped partway: Groq ran out of credit.]'
-    );
-  });
-
-  it('a model that restarts the broken answer is not shown twice', async () => {
-    const a = service('A', {
-      throwsAfter: { chunks: [{ content: 'Kelly gets a profile' }], error: serverErr() },
-    });
-    const b = service('B', {
-      chunks: [{ content: 'Kelly gets a profile and a claim link.' }, { done: true }],
-    });
-    (resolveProvider as Mock).mockResolvedValue(
-      resolved({ provider: 'groq', modelToUse: 'g-a', aiService: a }, [
-        { provider: 'openrouter', modelToUse: 'or-b', aiService: b },
-      ])
-    );
-    const all = await frames(await run({ stream: true }));
-    const text = all.map(f => (f as { content?: string }).content ?? '').join('');
-    expect(text).toBe('Kelly gets a profile and a claim link.');
-    expect(all.some(f => (f as { event?: string }).event === 'error')).toBe(false);
-  });
-
-  it('a failure after content streamed is continued once on the next link, keeping what streamed', async () => {
+  it('a failure after content streamed is not retried: error event, failed turn saved, alert', async () => {
     const a = service('A', { throwsAfter: { chunks: [{ content: 'half' }], error: serverErr() } });
     const b = service('B', { chunks: [{ content: 'never', done: true }] });
     (resolveProvider as Mock).mockResolvedValue(
@@ -1343,56 +1305,25 @@ describe('streaming', () => {
           "content": "half",
         },
         {
-          "fallback": {
-            "from": "groq",
-            "model": "or-b",
-            "reason": "provider_error",
-            "to": "openrouter",
+          "data": {
+            "code": "STREAM_ERROR",
+            "error": "Cat couldn’t generate a response. Try again, or add your own key in Settings → AI.",
           },
-        },
-        {
-          "model": "or-b",
-          "provider": "openrouter",
-        },
-        {
-          "content": "never",
-        },
-        {
-          "done": true,
-          "grounding": {
-            "ok": true,
-            "unsupported": [],
-          },
-          "model": "or-b",
-          "provider": "openrouter",
-          "suggestUpgrade": false,
+          "event": "error",
         },
       ]
     `);
     expect(sideEffects()).toMatchInlineSnapshot(`
       {
-        "economic": [
-          {
-            "model": "or-b",
-            "reply": "halfnever",
-            "service": "B",
-          },
-        ],
+        "economic": [],
         "events": [
           "enrich",
           "stream:A",
           "markLinkDown:groq/g-a",
-          "stream:B",
           "save:user+assistant",
+          "alert:{"userId":"11111111-1111-4111-8111-111111111111","code":"STREAM_ERROR","provider":"groq","model":"g-a"}",
         ],
-        "memories": [
-          {
-            "message": "Hello cat",
-            "model": "or-b",
-            "reply": "halfnever",
-            "service": "B",
-          },
-        ],
+        "memories": [],
         "meter": [],
         "saved": [
           [
@@ -1401,39 +1332,21 @@ describe('streaming', () => {
               "role": "user",
             },
             {
-              "content": "halfnever",
-              "model_used": "or-b",
-              "provider": "openrouter",
+              "content": "half
+
+      [This reply was cut off by a connection error.]",
+              "failure": {
+                "kind": "STREAM_ERROR",
+                "message": "Cat couldn’t generate a response. Try again, or add your own key in Settings → AI.",
+              },
+              "model_used": "g-a",
+              "provider": "groq",
               "role": "assistant",
-              "token_count": undefined,
-              "tool_calls": [],
             },
           ],
         ],
-        "served": [
-          {
-            "link": "openrouter/or-b",
-          },
-        ],
-        "warns": [
-          [
-            "Cat chat: answer broke partway, continuing it",
-            {
-              "code": null,
-              "errorClass": "Error",
-              "from": {
-                "model": "g-a",
-                "provider": "groq",
-              },
-              "status": 503,
-              "streamedChars": 4,
-              "to": {
-                "model": "or-b",
-                "provider": "openrouter",
-              },
-            },
-          ],
-        ],
+        "served": [],
+        "warns": [],
       }
     `);
   });

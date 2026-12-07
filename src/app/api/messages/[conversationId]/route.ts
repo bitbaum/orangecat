@@ -10,7 +10,6 @@
 
 import { after } from 'next/server';
 import { withAuth, type AuthenticatedRequest } from '@/lib/api/withAuth';
-import { workshopSpeaker } from '@/domain/identities/workshop-speaker';
 import { answerAfterSend } from '@/features/messaging/server/bot-answer';
 import { PAGINATION } from '@/features/messaging/lib';
 import { sendMessageSchema } from '@/features/messaging/lib/send-message-schema';
@@ -25,7 +24,6 @@ import {
   apiNotFound,
   apiForbidden,
   apiValidationError,
-  handleValidationError,
   apiRateLimited,
   handleApiError,
 } from '@/lib/api/standardResponse';
@@ -108,42 +106,43 @@ export const POST = withAuth(
         );
         return response;
       }
-      const validation = sendMessageSchema.safeParse(await req.json());
+
+      const body = await req.json();
+      const validation = sendMessageSchema.safeParse(body);
       if (!validation.success) {
-        return handleValidationError(validation.error);
+        return apiValidationError('Invalid request data', {
+          fields: validation.error.issues.map(i => ({
+            field: i.path.join('.'),
+            message: i.message,
+          })),
+        });
       }
 
-      const { content, speakAs, ...rest } = validation.data;
-      const speaker = await workshopSpeaker(req, conversationId, speakAs);
-      if (speaker === false) {
-        return apiForbidden('You can speak as that name only in your Workshop');
-      }
+      const { content, ...rest } = validation.data;
       const result = await postConversationMessage(conversationId, user.id, {
         content: content.trim(),
         ...rest,
-        speakerId: speaker,
       });
       if (!result.ok) {
         return result.code === 'forbidden'
           ? apiForbidden('Not a participant in this conversation')
           : apiValidationError(SEND_REFUSALS[result.code]);
       }
-      // A message to a bot, or naming one in a group, is owed an answer (ADR-0015 D3).
+      // A message to a bot, or one that names a bot in a group, is owed an
+      // answer (ADR-0015 D3), written after this response.
       after(() =>
-        answerAfterSend(
-          conversationId,
-          speaker ?? user.id,
-          content.trim(),
-          result.id,
-          result.called
-        )
+        answerAfterSend(conversationId, user.id, content.trim(), result.id, result.called)
       );
       return apiCreated(
         { id: result.id, attachments: result.attachments },
         { headers: rateLimitHeaders(rateLimitResult) }
       );
     } catch (error) {
-      logger.error('Messages POST error', { error, conversationId }, 'Messages');
+      logger.error(
+        'Messages POST error',
+        { error, conversationId, userId: req.user.id },
+        'Messages'
+      );
       return handleApiError(error);
     }
   }
