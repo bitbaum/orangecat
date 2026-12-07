@@ -12,6 +12,8 @@
  */
 
 import type { EntityType } from '@/config/entity-registry';
+import { DISCOVER_TYPE_SLUGS } from '@/config/discover-tabs';
+import { ROUTES } from '@/config/routes';
 
 export interface ProblemWeSolve {
   id: string;
@@ -21,10 +23,22 @@ export interface ProblemWeSolve {
   solution: string;
   /** The entity type that does it. Drives the icon, the verb and the link. */
   entityType: EntityType;
+  /**
+   * Set for the giver's side: the action is not "make one of these" but "find
+   * one to back", so it opens Discover on this type with this label.
+   */
+  browse?: string;
+}
+
+/** Where an answer's one action goes: make the thing, or — for a giver — find one. */
+export function problemAction(item: ProblemWeSolve): { href: string; label: string } | null {
+  return item.browse
+    ? { href: ROUTES.DISCOVER_TYPE(DISCOVER_TYPE_SLUGS[item.entityType]), label: item.browse }
+    : null;
 }
 
 export interface ProblemScale {
-  id: 'people' | 'society';
+  id: 'people' | 'society' | 'helping';
   title: string;
   subtitle: string;
   items: readonly ProblemWeSolve[];
@@ -133,6 +147,66 @@ export const PROBLEM_SCALES: readonly ProblemScale[] = [
         solution:
           'Set a date and a place, free or ticketed. The tickets cover the costs before anyone arrives, so the organiser isn’t left paying the difference.',
         entityType: 'event',
+      },
+    ],
+  },
+  {
+    // The other side of every problem above: someone who can help. Money comes
+    // with no strings (a gift), some strings (a loan, paid back) or more (a
+    // share in what it earns) — the spectrum the platform exists for. Each
+    // answer opens real listings to back, not a form.
+    id: 'helping',
+    title: 'To help',
+    subtitle:
+      'Share what you have: as a gift with no strings attached, a loan you get back, or a share in what it earns. Every franc goes straight from you to them.',
+    items: [
+      {
+        id: 'give-directly',
+        problem: '“I have more than I need this month, and I want it to reach someone directly.”',
+        solution:
+          'Back a person or a cause you choose, as a gift: nothing is owed back. It goes from your wallet to theirs, nobody takes a cut, and a cause can publish where every payment went.',
+        entityType: 'cause',
+        browse: 'See causes to back',
+      },
+      {
+        id: 'give-things',
+        problem: '“I’d rather give the thing than the money.”',
+        solution:
+          'A wishlist names exact things: a laptop for school, winter tyres. Pay for one and the person sees it arrive, so nobody wonders what the money became.',
+        entityType: 'wishlist',
+        browse: 'See wishlists',
+      },
+      {
+        id: 'give-to-a-goal',
+        problem: '“I want to help something get built, and see that it was.”',
+        solution:
+          'A project has a target and milestones. Back it, and follow each milestone as the team reports on it in public.',
+        entityType: 'project',
+        browse: 'See projects to back',
+      },
+      {
+        id: 'lend',
+        problem: '“I’d help, but I need the money back.”',
+        solution:
+          'Lend instead of giving. How much, for how long and how it is repaid are agreed and written where both of you can see them. Some strings: you get it back.',
+        entityType: 'loan',
+        browse: 'See who needs a loan',
+      },
+      {
+        id: 'invest',
+        problem: '“If it works out, I’d like a share.”',
+        solution:
+          'Invest in something you believe in, like a bakery’s second oven for 5% of its profits. More strings: a share of what it earns, on terms both sides agreed to.',
+        entityType: 'investment',
+        browse: 'See investments',
+      },
+      {
+        id: 'fund-a-question',
+        problem: '“I want an answer nobody is paid to find.”',
+        solution:
+          'Fund research directly, with the people who want the same answer. The findings are published for everyone.',
+        entityType: 'research',
+        browse: 'See research to fund',
       },
     ],
   },
