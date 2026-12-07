@@ -16,7 +16,7 @@ import {
   parseChartBlock,
   suggestMedia,
   type ArticleChart,
-} from '@/lib/writing-next';
+} from '@bitbaum/writingkit';
 import { callPlatformJson, parseJsonLoose } from './platform-llm';
 import type { ArticleMediaPlan } from './writing-types';
 import { logger } from '@/utils/logger';
