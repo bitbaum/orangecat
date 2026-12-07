@@ -2,7 +2,7 @@
 
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { WritingSession } from '@bitbaum/writingkit';
-import { applySuggestion, chartBlock, type Suggestion } from '@/lib/writing-next';
+import { applySuggestion, chartBlock, type Suggestion } from '@bitbaum/writingkit';
 import {
   fetchArticleDraft,
   fetchWritingTopics,

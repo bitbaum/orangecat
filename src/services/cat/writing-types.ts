@@ -1,4 +1,4 @@
-import type { ArticleChart } from '@/lib/writing-next/chart';
+import type { ArticleChart } from '@bitbaum/writingkit';
 
 /**
  * Shared writing-engine types — client-safe (no server imports), so both the
