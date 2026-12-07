@@ -5,12 +5,13 @@
  *
  * THREE DESIGN DECISIONS, and why:
  *
- * 1. LAZY, NOT EAGER. Reading history costs N requests to mempool.space — an
- *    extended key is a gap-limit scan, then one call per used address. Loading
- *    that for every card on page render would be slow and would burn the rate
- *    limit on wallets nobody looked at. So it loads when asked, once, and stays
- *    loaded. That also keeps the wallets page fast for the common case, where
- *    the owner just wants the balance.
+ * 1. READ ON OPEN, LIST FOLDED. The owner opens the wallets page to see what
+ *    their wallets hold, so the chain is read as the card appears: making them
+ *    tap "Show balance" first left every balance an em dash. The list itself
+ *    stays folded behind "Show N transactions" so the page is not twenty-five
+ *    rows per wallet. (It used to load only on request, to spare the explorer;
+ *    the explorer reads are now paced and retried on the server, see
+ *    lib/bitcoin/addressBalance.ts.)
  *
  * 2. "COULD NOT LOOK" IS NOT "NOTHING THERE". A failure renders as a failure,
  *    with a retry — never as an empty list. Collapsing those two into one blank
@@ -22,7 +23,7 @@
  *    to do with rendering a wallet's identity.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, ExternalLink, Loader2, RefreshCw } from 'lucide-react';
 import { API_ROUTES } from '@/config/api-routes';
 import { apiErrorMessage } from '@/lib/api/errorMessage';
@@ -57,6 +58,7 @@ interface Props {
 
 export function WalletTransactions({ walletId, onBalanceRead }: Props) {
   const [state, setState] = useState<State>({ kind: 'idle' });
+  const [open, setOpen] = useState(false);
   const { formatAmountBtc } = useDisplayCurrency();
 
   const load = async () => {
@@ -99,13 +101,20 @@ export function WalletTransactions({ walletId, onBalanceRead }: Props) {
     }
   };
 
+  useEffect(() => {
+    void load();
+    // Once per card: `load` is recreated each render, and re-reading the chain
+    // on every render is exactly the cost this component exists to manage.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [walletId]);
+
   if (state.kind === 'idle') {
     return (
       <button
         onClick={load}
         className="w-full min-h-11 rounded-lg border border-default px-3 py-2 text-sm font-medium text-fg-secondary transition-colors hover:border-strong hover:text-fg-primary"
       >
-        Show balance and transactions
+        Read balance and transactions
       </button>
     );
   }
@@ -141,6 +150,19 @@ export function WalletTransactions({ walletId, onBalanceRead }: Props) {
       <p className="rounded-lg border border-default px-3 py-3 text-sm text-fg-secondary">
         No transactions yet — nothing has been sent to this wallet.
       </p>
+    );
+  }
+
+  const count = state.transactions.length;
+  if (!open) {
+    return (
+      <button
+        onClick={() => setOpen(true)}
+        aria-expanded={false}
+        className="w-full min-h-11 rounded-lg border border-default px-3 py-2 text-sm font-medium text-fg-secondary transition-colors hover:border-strong hover:text-fg-primary"
+      >
+        {count === 1 ? 'Show 1 transaction' : `Show ${count} recent transactions`}
+      </button>
     );
   }
 
@@ -222,6 +244,13 @@ export function WalletTransactions({ walletId, onBalanceRead }: Props) {
           );
         })}
       </ul>
+      <button
+        onClick={() => setOpen(false)}
+        aria-expanded={true}
+        className="w-full min-h-11 border-t border-default px-3 py-2 text-sm font-medium text-fg-secondary transition-colors hover:text-fg-primary"
+      >
+        Hide transactions
+      </button>
     </div>
   );
 }

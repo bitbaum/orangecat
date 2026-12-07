@@ -89,7 +89,24 @@ async function takeTurn(): Promise<void> {
 export async function mempoolJson<T>(path: string): Promise<T> {
   for (let attempt = 0; ; attempt += 1) {
     await takeTurn();
-    const res = await fetchWithTimeout(`${MEMPOOL_API}${path}`, BITCOIN_FETCH_TIMEOUT_MS);
+    let res: Response;
+    try {
+      res = await fetchWithTimeout(`${MEMPOOL_API}${path}`, BITCOIN_FETCH_TIMEOUT_MS);
+    } catch (error) {
+      // A connection that could not be opened (ETIMEDOUT, a reset) is worth
+      // another try. With a fresh connection per lookup, one such blip among
+      // forty used to fail the whole wallet. A read that timed out is not
+      // retried: it already took the full timeout once.
+      if (
+        error instanceof Error &&
+        error.message === 'NETWORK_ERROR' &&
+        attempt < RATE_LIMIT_RETRIES
+      ) {
+        await wait(1_000 * (attempt + 1));
+        continue;
+      }
+      throw error;
+    }
     if (res.status === 429) {
       if (attempt >= RATE_LIMIT_RETRIES) {
         throw new Error('RATE_LIMITED');

@@ -104,10 +104,13 @@ describe('the database owns the invariant', () => {
 
 describe('soft delete', () => {
   it('drops is_primary in the same write that deactivates the wallet', () => {
-    // Read as source rather than exercised: the handler is wrapped in auth and
-    // audit middleware whose mocking would test the harness, not the rule. The
-    // rule is one object literal, and this is the ratchet that keeps it there.
+    // Read as source rather than exercised: the rule is one object literal, and
+    // this is the ratchet that keeps it there. It moved from the route into
+    // deactivateWallet, which the route calls; primary-moves-on-delete.test.ts
+    // exercises what happens to the flag next.
+    const domain = readFileSync(join(process.cwd(), 'src/domain/wallets/updateWallet.ts'), 'utf8');
+    expect(domain).toMatch(/is_active:\s*false,\s*is_primary:\s*false/);
     const route = readFileSync(join(process.cwd(), 'src/app/api/wallets/[id]/route.ts'), 'utf8');
-    expect(route).toMatch(/is_active:\s*false,\s*is_primary:\s*false/);
+    expect(route).toMatch(/deactivateWallet\(/);
   });
 });

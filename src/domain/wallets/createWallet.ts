@@ -131,6 +131,18 @@ export async function createWallet(
     }
   }
 
+  // One primary per owner, and the table enforces it with a unique index. A
+  // new wallet asked to be primary while another was used to hit that index
+  // and come back as a 500 "Database operation failed". The new one takes over,
+  // as it does when an existing wallet is made primary (enforceSinglePrimary).
+  const makePrimary = body.is_primary !== undefined ? body.is_primary : isFirstWallet;
+  if (makePrimary && !isFirstWallet) {
+    await supabase
+      .from(getTableName('wallet'))
+      .update({ is_primary: false })
+      .eq(entityType === 'profile' ? 'profile_id' : 'project_id', entityId);
+  }
+
   // Insert wallet
   try {
     const { data: wallet, error } = (await supabase
@@ -157,7 +169,7 @@ export async function createWallet(
         // anyone holding it can read both from the chain. An extended key stays
         // off until asked, because its history is not otherwise discoverable.
         open_accounting: body.open_accounting ?? walletType === 'address',
-        is_primary: body.is_primary !== undefined ? body.is_primary : isFirstWallet,
+        is_primary: makePrimary,
         balance_btc: 0,
       })
       .select(WALLET_CLIENT_COLUMNS)

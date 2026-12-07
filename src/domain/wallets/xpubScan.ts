@@ -44,31 +44,57 @@ export interface ScannedAddress<T> {
 }
 
 /**
+ * How many addresses are probed at once. The explorer's limit is per
+ * connection, not per second (see lib/bitcoin/addressBalance.ts), and every
+ * probe opens its own: so a few at a time is safe, and it is the difference
+ * between a key that reads in about ten seconds and one that takes a minute.
+ */
+export const SCAN_BATCH = 4;
+
+/**
  * Derive and probe addresses on both chains, returning the used ones.
  *
- * Sequential on purpose: mempool.space rate-limits by IP, and a burst of
- * parallel lookups for one wallet turns an honest scan into a 429. A probe
- * that throws propagates — "we could not look" must never become "unused".
+ * Both chains are walked together, a few addresses each at a time. The gap
+ * rule is applied to the results in index order, exactly as a one-by-one walk
+ * would: a batch can probe up to SCAN_BATCH - 1 addresses past the gap, never
+ * fewer than the walk would have. A probe that throws propagates — "we could
+ * not look" must never become "unused".
  */
 export async function scanUsedAddresses<T>(
   extendedKey: string,
   probe: (address: string) => Promise<{ used: boolean; value: T }>
 ): Promise<ScannedAddress<T>[]> {
-  const used: ScannedAddress<T>[] = [];
-
-  for (const chain of SCANNED_CHAINS) {
-    let consecutiveEmpty = 0;
-    for (let index = 0; index < MAX_SCAN_PER_CHAIN && consecutiveEmpty < GAP_LIMIT; index += 1) {
-      const address = deriveChainAddress(extendedKey, chain, index);
-      const result = await probe(address);
-      if (result.used) {
-        consecutiveEmpty = 0;
-        used.push({ address, chain, index, value: result.value });
-      } else {
-        consecutiveEmpty += 1;
+  const perChain = await Promise.all(
+    SCANNED_CHAINS.map(async chain => {
+      const found: ScannedAddress<T>[] = [];
+      let consecutiveEmpty = 0;
+      let index = 0;
+      while (index < MAX_SCAN_PER_CHAIN && consecutiveEmpty < GAP_LIMIT) {
+        const batch = Array.from(
+          { length: Math.min(SCAN_BATCH, MAX_SCAN_PER_CHAIN - index) },
+          (_, offset) => index + offset
+        );
+        const results = await Promise.all(
+          batch.map(async i => {
+            const address = deriveChainAddress(extendedKey, chain, i);
+            return { address, i, result: await probe(address) };
+          })
+        );
+        for (const { address, i, result } of results) {
+          if (consecutiveEmpty >= GAP_LIMIT) {
+            break;
+          }
+          if (result.used) {
+            consecutiveEmpty = 0;
+            found.push({ address, chain, index: i, value: result.value });
+          } else {
+            consecutiveEmpty += 1;
+          }
+        }
+        index += batch.length;
       }
-    }
-  }
-
-  return used;
+      return found;
+    })
+  );
+  return perChain.flat();
 }

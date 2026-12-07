@@ -12,7 +12,7 @@
  * lesson is already written into services/currency/rateSource.server.ts.
  */
 
-import { scanUsedAddresses } from '@/domain/wallets/xpubScan';
+import { SCAN_BATCH, scanUsedAddresses } from '@/domain/wallets/xpubScan';
 import { satsToBitcoin } from '@/services/currency';
 import { fetchAddressStats, mempoolJson } from '@/lib/bitcoin/addressBalance';
 import { logger } from '@/utils/logger';
@@ -113,8 +113,22 @@ export async function readWalletChain(
   const owned = new Set(addresses.map(a => a.address));
   const seen = new Map<string, OnchainTransaction>();
 
-  for (const { address } of addresses) {
-    const txs = await mempoolJson<MempoolTx[]>(`/address/${encodeURIComponent(address)}/txs`);
+  // A few addresses at a time, for the reason SCAN_BATCH gives; netted in
+  // address order afterwards, so the result does not depend on which came back
+  // first.
+  const histories: MempoolTx[][] = [];
+  for (let i = 0; i < addresses.length; i += SCAN_BATCH) {
+    const batch = addresses.slice(i, i + SCAN_BATCH);
+    histories.push(
+      ...(await Promise.all(
+        batch.map(({ address }) =>
+          mempoolJson<MempoolTx[]>(`/address/${encodeURIComponent(address)}/txs`)
+        )
+      ))
+    );
+  }
+
+  for (const txs of histories) {
     for (const tx of txs) {
       // A transaction can touch several of our addresses; net it once.
       if (seen.has(tx.txid)) {

@@ -24,6 +24,7 @@ import {
   buildWalletUpdates,
   enforceSinglePrimary,
   walletUpdateError,
+  deactivateWallet,
 } from '@/domain/wallets/updateWallet';
 
 interface RouteContext {
@@ -118,16 +119,7 @@ export const DELETE = withAuth(async (request: AuthenticatedRequest, context: Ro
     }
     const { wallet } = result;
 
-    // is_primary is cleared with the same write. A soft delete used to leave the
-    // flag standing, and enforceSinglePrimary only ever sweeps ACTIVE rows — so a
-    // deactivated wallet stayed "primary" permanently, out of reach of every later
-    // correction. Production accumulated four such rows while the live wallets were
-    // not primary at all, and "the primary wallet" resolved to a deleted one. A
-    // partial unique index now backs this up; keeping the two in step is the point.
-    const { error: deleteError } = await supabase
-      .from(DATABASE_TABLES.WALLETS)
-      .update({ is_active: false, is_primary: false, updated_at: new Date().toISOString() })
-      .eq('id', id);
+    const { error: deleteError, promotedWalletId } = await deactivateWallet(supabase, wallet, id);
 
     if (deleteError) {
       logger.error('Failed to delete wallet', { walletId: id, error: deleteError.message });
@@ -141,7 +133,7 @@ export const DELETE = withAuth(async (request: AuthenticatedRequest, context: Ro
     });
 
     logger.info('Wallet deleted successfully', { walletId: id, userId: user.id });
-    return apiSuccess({ success: true, message: 'Wallet deleted successfully' });
+    return apiSuccess({ success: true, message: 'Wallet deleted successfully', promotedWalletId });
   } catch (error) {
     logger.error('Unexpected error deleting wallet', { error });
     return apiInternalError('Failed to delete wallet');
