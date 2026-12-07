@@ -23,10 +23,10 @@ export default function OpenLedgerCard({ walletId }: { walletId: string }) {
           <BookOpenCheck className="h-5 w-5 text-fg-secondary" aria-hidden="true" />
         </div>
         <div className="min-w-0">
-          <h3 className="text-sm font-medium text-fg-primary">This fund publishes its ledger</h3>
+          <h3 className="text-sm font-medium text-fg-primary">This fund shows its ledger</h3>
           <p className="mt-1 text-sm text-fg-secondary">
-            Every transaction its wallet received or sent, read from the chain, with the
-            owner&apos;s note on what each one was for.
+            What its wallet holds and every transaction it received or sent, read from the chain,
+            with the owner&apos;s note where they left one.
           </p>
         </div>
       </div>

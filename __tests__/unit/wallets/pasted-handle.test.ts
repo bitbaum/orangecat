@@ -105,6 +105,18 @@ describe('the four forms a person actually has on their clipboard', () => {
     });
   }
 
+  it('accepts a bare address in capitals, the way a QR code carries it', () => {
+    // Unpacked when it arrived as `BITCOIN:BC1Q…`, refused when it arrived alone.
+    const upper = 'BC1QXY2KGDYGJRSQTZQ2N0YRF2493P83KKFJHX0WLH';
+    expect(normalizePastedHandle(upper)).toBe(upper.toLowerCase());
+    expect(validateAddressOrXpub(normalizePastedHandle(upper)).valid).toBe(true);
+  });
+
+  it('leaves a mixed-case bech32 address alone, and invalid', () => {
+    const mixed = 'bc1Qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh';
+    expect(normalizePastedHandle(mixed)).toBe(mixed);
+  });
+
   it('still routes an extended key and a connection URI correctly', () => {
     expect(classifyWalletInput(ZPUB)).toBe('xpub');
     expect(classifyWalletInput(NWC)).toBe('nwc');

@@ -9,6 +9,14 @@ reads, and [orangecat.ch/changelog](https://orangecat.ch/changelog) renders
 it from there. One `## YYYY-MM-DD` heading per day; bullets under it travel
 to the map, sub-bullets stay here for the human reader.
 
+## 2026-12-07
+
+- **A wallet shows what it holds, on its own page.** Open a Bitcoin-address wallet and you see its balance and recent transactions right there, read from the blockchain, instead of copying the address into a block explorer. A profile's wallet cards link straight to it. The owner can switch it off; a wallet given as an extended key stays private until its owner switches it on.
+- **The balance and the transaction list agree.** They are read together now. A wallet emptied since its last refresh no longer shows the old balance above the payment that emptied it, and opening your own wallet's history updates the balance on its card.
+- **Wallets with a long history can be read.** Reading an extended key used to stop halfway with "rate limited"; it now finishes.
+- **Send tells you before you start if your wallet is not answering**, instead of after a half-minute wait.
+- **Fixed:** a mistyped Lightning address could be saved and then blocked every payment to that person; removing a wallet's only address showed a server error; the person asked for money could mark the request as withdrawn by the asker; a deleted wallet could still be renamed and read; the wallets page briefly said "No wallets yet" to someone with wallets.
+
 ## 2026-12-03
 
 - **A new home page.** The first screen is now the promise and two ways on, over a slowly turning drawing of the mark; it no longer opens with a form asking for a pay-link name. Below it, one thing per screen: ask the Cat a question and get a real answer without an account, see where a payment goes (from the person paying to your wallet, with the fee in figures), find your own problem and its answer, look at what people have listed, and start. The last screen stands on the studio's chevron floor, the one bitbaum's own site is built on.

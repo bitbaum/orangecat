@@ -119,7 +119,6 @@ export const API_ROUTES = {
   },
   WALLETS: {
     BASE: ENTITY_REGISTRY['wallet'].apiEndpoint,
-    TRANSFER: '/api/wallets/transfer',
     ENTITY_VISIBILITY: '/api/wallets/entity-visibility',
     RECEIVE_STATUS: '/api/wallets/receive-status',
     /** "Can this actually be paid?" — a real probe, not a shape check. */

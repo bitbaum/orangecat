@@ -18,6 +18,16 @@ import { logger } from '@/utils/logger';
 import { routedWalletId } from '@/domain/money-routes/service';
 
 /**
+ * A stored Lightning address that can actually be resolved. A malformed one is
+ * passed over so the next wallet is tried: picked, it fails at mint time and
+ * the person cannot be paid at all while a working wallet sits one row down.
+ */
+function hasUsableLightningAddress(address: string | null | undefined): boolean {
+  // Shape only (name@host): which hosts resolve is the mint's job, not this one's.
+  return !!address && /^[^@\s]+@[^@\s]+$/.test(address);
+}
+
+/**
  * Resolve the best payment method for a given entity's seller.
  *
  * Priority: NWC > Lightning Address > On-chain BTC address
@@ -373,7 +383,7 @@ export async function resolveUserWallet(
   }
 
   // Check for Lightning Address
-  const lnWallet = wallets.find(w => w.lightning_address);
+  const lnWallet = wallets.find(w => hasUsableLightningAddress(w.lightning_address));
   if (lnWallet) {
     return {
       method: 'lightning_address',
@@ -451,7 +461,7 @@ async function resolveGroupWallet(
   }
 
   // Check for Lightning Address
-  const lnWallet = wallets.find(w => w.lightning_address);
+  const lnWallet = wallets.find(w => hasUsableLightningAddress(w.lightning_address));
   if (lnWallet) {
     return {
       method: 'lightning_address',

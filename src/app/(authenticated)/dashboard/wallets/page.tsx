@@ -91,8 +91,11 @@ export default function DashboardWalletsPage() {
     refresh: refreshReceiveStatus,
   } = useReceiveStatus(walletsSignature, !!user?.id);
 
-  // Loading state with timeout protection
-  if (authLoading || isLoading) {
+  // Loading state with timeout protection. A signed-in person whose profile
+  // has not arrived yet is still loading: the wallet list is asked for by
+  // profile id, so until then there is nothing to ask with, and the page used
+  // to say "No wallets yet · 0 of 10" to someone who has seven.
+  if (authLoading || isLoading || (!!user && !profile)) {
     return <Loading message="Loading your wallets..." />;
   }
 
