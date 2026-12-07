@@ -69,6 +69,26 @@ describe('fetchAddressBalance', () => {
     }
   });
 
+  it('tries again when a connection could not be opened', async () => {
+    vi.useFakeTimers();
+    try {
+      let calls = 0;
+      global.fetch = vi.fn(async () => {
+        calls += 1;
+        if (calls === 1) {
+          throw new TypeError('fetch failed');
+        }
+        return { status: 200, ok: true, json: async () => ({ chain_stats: { tx_count: 0 } }) };
+      }) as unknown as typeof fetch;
+      const pending = fetchAddressBalance('bc1q');
+      await vi.runAllTimersAsync();
+      expect((await pending).tx_count).toBe(0);
+      expect(calls).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('reports other failures as API_ERROR_<status>', async () => {
     global.fetch = reply(503) as unknown as typeof fetch;
     await expect(fetchAddressBalance('bc1q')).rejects.toThrow('API_ERROR_503');

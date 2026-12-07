@@ -248,7 +248,11 @@ export const walletCreateSchema = z
     nwc_connection_uri: z
       .string()
       .max(2000)
-      .refine(v => v.startsWith('nostr+walletconnect://'), {
+      // Empty means "none". The add form sends every handle field and leaves
+      // the unused ones empty, so refusing '' refused every wallet added
+      // through the form that was not a connection (found in the browser,
+      // 2026-12-07; the form has sent it since 2026-09-17).
+      .refine(v => v.trim() === '' || v.startsWith('nostr+walletconnect://'), {
         message: 'NWC URI must start with nostr+walletconnect://',
       })
       .optional()

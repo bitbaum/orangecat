@@ -12,6 +12,7 @@ import { logger } from '@/utils/logger';
 import { apiBadRequest, apiForbidden, apiNotFound } from '@/lib/api/standardResponse';
 import { handleSupabaseError } from '@/lib/wallets/errorHandling';
 import { DATABASE_TABLES, WALLET_CLIENT_COLUMNS } from '@/config/database-tables';
+import { getAdminClient } from '@/lib/supabase/admin';
 import type { z } from 'zod';
 import type { walletUpdateSchema } from '@/lib/validation/finance';
 import type { NextResponse } from 'next/server';
@@ -224,4 +225,60 @@ export function walletUpdateError(error: { code?: string; message: string }, wal
     );
   }
   return handleSupabaseError('update wallet', error, { walletId });
+}
+
+/**
+ * Delete a wallet (soft) and keep "primary" pointing at a live one.
+ *
+ * is_primary is cleared with the same write. A soft delete used to leave the
+ * flag standing, and enforceSinglePrimary only ever swept ACTIVE rows, so a
+ * deactivated wallet stayed "primary" permanently while the live ones were not
+ * primary at all. A partial unique index now backs that up.
+ *
+ * Clearing it was half the job: deleting the primary left the owner with no
+ * primary wallet, and the profile and receive surfaces that lead with "the
+ * primary" had nothing to lead with until the owner noticed and picked one. The
+ * oldest remaining active wallet takes over, the same tie-break payment
+ * resolution already uses.
+ */
+export async function deactivateWallet(
+  supabase: SupabaseClient,
+  wallet: WalletWithRelations,
+  walletId: string
+): Promise<{ error: { message: string; code?: string } | null; promotedWalletId: string | null }> {
+  const { error } = await supabase
+    .from(DATABASE_TABLES.WALLETS)
+    .update({ is_active: false, is_primary: false, updated_at: new Date().toISOString() })
+    .eq('id', walletId);
+  if (error || !wallet.is_primary) {
+    return { error, promotedWalletId: null };
+  }
+
+  // The hand-over runs with the server's own client, scoped to the owner the
+  // caller was just verified as. Observed in the browser: a session expiring
+  // between the delete and this lookup made the caller's client see no rows,
+  // so the delete succeeded and nothing became primary.
+  const db = getAdminClient() as unknown as SupabaseClient;
+  const owner = wallet.profile_id
+    ? { profile_id: wallet.profile_id }
+    : { project_id: wallet.project_id };
+  const { data: next } = await db
+    .from(DATABASE_TABLES.WALLETS)
+    .select('id')
+    .match(owner)
+    .eq('is_active', true)
+    .order('created_at', { ascending: true })
+    .limit(1);
+  const successor = (next as Array<{ id: string }> | null)?.[0];
+  if (!successor) {
+    return { error: null, promotedWalletId: null };
+  }
+  // Best effort: the delete itself succeeded, and a missing primary is the
+  // state this replaces, not a new failure.
+  const { error: promoteError } = await db
+    .from(DATABASE_TABLES.WALLETS)
+    .update({ is_primary: true })
+    .eq('id', successor.id);
+  // Named in the answer so the page can move the badge without reloading.
+  return { error: null, promotedWalletId: promoteError ? null : successor.id };
 }
