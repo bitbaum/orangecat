@@ -113,6 +113,18 @@ export async function loadCardImage(
   url: string | null | undefined,
   fetchImpl: typeof fetch = fetch
 ): Promise<string | null> {
+  const image = await loadImageBytes(url, fetchImpl);
+  return image ? `data:${image.type};base64,${image.bytes.toString('base64')}` : null;
+}
+
+/**
+ * The same guarded fetch as {@link loadCardImage} — https only, bounded wait,
+ * capped size, format read from the bytes — returning the raw bytes.
+ */
+export async function loadImageBytes(
+  url: string | null | undefined,
+  fetchImpl: typeof fetch = fetch
+): Promise<{ bytes: Buffer; type: string } | null> {
   if (!url || !/^https:\/\//i.test(url)) {
     return null;
   }
@@ -129,7 +141,7 @@ export async function loadCardImage(
     }
     // The bytes decide: a header can be generic (octet-stream) or wrong.
     const type = sniffImageType(bytes);
-    return type ? `data:${type};base64,${bytes.toString('base64')}` : null;
+    return type ? { bytes, type } : null;
   } catch {
     return null;
   }

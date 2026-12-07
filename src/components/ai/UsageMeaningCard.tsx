@@ -18,7 +18,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { ChevronDown, Lightbulb } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import { API_ROUTES } from '@/config/api-routes';

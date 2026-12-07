@@ -3,7 +3,7 @@
  * The My things list and the dashboard both render their rows through this,
  * so the two surfaces read as one product instead of two designs.
  */
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';

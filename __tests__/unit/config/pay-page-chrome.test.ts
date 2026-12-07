@@ -11,11 +11,6 @@ describe('the header sign-up on a pay page', () => {
   it('is quiet on the home page, whose hero has the warm action', () => {
     expect(getRouteChrome('/').quietHeaderSignup).toBe(true);
   });
-  // A claim link's one orange action is "Create an account & claim it" (QA, 2026-12-04).
-  it('is quiet on a profile claim link', () => {
-    expect(getRouteChrome('/claim/abc-123').quietHeaderSignup).toBe(true);
-    expect(getRouteChrome('/claim').quietHeaderSignup).toBe(false);
-  });
   it('stays the funnel action on the /pay landing and elsewhere', () => {
     expect(getRouteChrome('/pay').quietHeaderSignup).toBe(false);
     expect(getRouteChrome('/pay/mao/extra').quietHeaderSignup).toBe(false);

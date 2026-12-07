@@ -15,7 +15,7 @@ import { Breadcrumb } from '@/components/ui/Breadcrumb';
 import { Button } from '@/components/ui/Button';
 import { ROUTES } from '@/config/routes';
 
-export function WalletsPageHeader({ hasWallets = false }: { hasWallets?: boolean }) {
+export function WalletsPageHeader() {
   return (
     <div className="mb-6 lg:mb-8">
       <Breadcrumb items={[{ label: 'Wallets' }]} className="mb-4" />
@@ -30,25 +30,14 @@ export function WalletsPageHeader({ hasWallets = false }: { hasWallets?: boolean
         </Button>
       </div>
       {/* Desktop: Full description, Mobile: Shortened */}
-      {/* Two audiences, two lines. The first-time line ("Add a wallet to start
-          receiving") was also shown to people with wallets, who already
-          receive and came to see where their money is. */}
-      {hasWallets ? (
-        <p className="text-sm lg:text-base text-fg-secondary mb-3 lg:mb-4 max-w-2xl">
-          What each wallet holds, and which payments to you land in it.
-        </p>
-      ) : (
-        <>
-          <p className="hidden lg:block text-fg-secondary mb-4 max-w-2xl">
-            Wallets are how you get paid on OrangeCat. Add one to switch on your Lightning address,
-            and create separate wallets when you want to track a specific need — rent, food, medical
-            costs, or a one‑time savings goal.
-          </p>
-          <p className="lg:hidden text-sm text-fg-secondary mb-3">
-            Add a wallet to start receiving Bitcoin
-          </p>
-        </>
-      )}
+      <p className="hidden lg:block text-fg-secondary mb-4 max-w-2xl">
+        Wallets are how you get paid on OrangeCat. Add one to switch on your Lightning address, and
+        create separate wallets when you want to track a specific need — rent, food, medical costs,
+        or a one‑time savings goal.
+      </p>
+      <p className="lg:hidden text-sm text-fg-secondary mb-3">
+        Add a wallet to start receiving Bitcoin
+      </p>
 
       {/* The "About Bitcoin Wallets" banner that used to sit here repeated the
           description above it and the sidebar explainer beside it — three

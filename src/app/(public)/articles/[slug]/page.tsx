@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
-import Link from '@/components/ui/Link';
-import { notFound } from 'next/navigation';
+import Link from 'next/link';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { ArrowLeft, Clock, Lock, Users } from 'lucide-react';
 import { getArticleBySlug, isCurrentUserArticleAuthor } from '@/services/articles/get-article';
 import { ARTICLE_COPY, deriveExcerpt } from '@/config/articles';
@@ -55,10 +55,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     };
   }
 
-  // Always the share card: it carries the title AND the cover (as its picture
-  // panel), sized 1200×630 for every unfurler. A raw cover was any size and
-  // said nothing about the piece.
-  const ogImage = `${SITE_URL}/api/og/article/${encodeURIComponent(article.slug)}`;
+  // Author-supplied cover wins — served shrunk to a share-sized JPEG, never the
+  // raw upload (WhatsApp drops a heavy picture and shows a bare URL).
+  const ogImage = article.coverImage
+    ? `${SITE_URL}/api/og/article/${encodeURIComponent(article.slug)}/cover`
+    : `${SITE_URL}/api/og/article/${encodeURIComponent(article.slug)}`;
   const description = metaDescription(article.excerpt);
 
   return {
@@ -74,7 +75,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       siteName: APP_NAME,
       publishedTime: article.publishedAt,
       authors: [article.author.name],
-      images: [ogImage],
+      images: [{ url: ogImage, width: 1200, height: 630, alt: article.title }],
       url: canonical,
     },
     twitter: {
@@ -91,6 +92,11 @@ export default async function ArticlePage({ params }: PageProps) {
   const article = await getArticleBySlug(slug);
   if (!article) {
     notFound();
+  }
+  // An earlier URL of a retitled article: send readers (and search engines)
+  // to the current one so shared links keep working.
+  if (article.slug !== slug) {
+    permanentRedirect(ROUTES.ARTICLE(article.slug));
   }
 
   // ONE long-form pipeline: bip-kit typed blocks + reference renderer — the

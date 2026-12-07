@@ -43,7 +43,6 @@ import {
   createMessengerTransport,
   mentionableBots,
 } from '@/features/messaging/messenger-transport';
-import { useWorkshopVoice, WorkshopVoicePicker } from '@/components/identities/WorkshopVoice';
 import { calledIn, memberSuggestions } from '@/features/messaging/lib/named-bots';
 import type { Participant } from '@/features/messaging/types';
 import { moneyActions } from '@/features/messaging/money-actions';
@@ -97,10 +96,10 @@ export default function MessagesScreen({
     ? actors.find(a => a.actor_id === selectedActorId)
     : personalActor;
 
-  const workshop = useWorkshopVoice(conversationId);
   // Bots picked from the @ menu: handle → companion id, read at send time.
   const calledRef = useRef(new Map<string, string>());
-  // Who is in each conversation: the @ menu offers its members, nobody else.
+  // Who is in each conversation, for the @ menu: its members come first, and
+  // nobody outside a private conversation is offered (naming them does nothing).
   const membersRef = useRef(new Map<string, Participant[]>());
   const openIdRef = useRef<string | null>(conversationId ?? null);
   openIdRef.current = conversationId ?? null;
@@ -127,7 +126,6 @@ export default function MessagesScreen({
         senderActorId: () => actorRef.current,
         cat: () => catRef.current,
         calledBots: body => calledIn(calledRef.current, body),
-        speakAs: () => workshop.speakAs(),
         // The app shell's useUnreadMessagesSync owns the badge; this nudges it.
         onUnreadMayHaveChanged: announceMessagesRead,
       }),
@@ -270,27 +268,26 @@ export default function MessagesScreen({
             wrap,
             // A message typed FOR the person by a link ("Ask about this").
             initialDraft: id => takeMessageDraft(id) ?? undefined,
-            header: workshop.active ? (
-              <WorkshopVoicePicker voice={workshop} />
-            ) : openPrices.length > 0 || (actors.length > 1 && selectedActor) ? (
-              <>
-                {openPrices.map(bot => (
-                  <p key={bot.id} className="mb-0 px-3 pt-1 text-sm text-fg-secondary">
-                    {bot.name} charges {formatAmountBtc(bot.priceBtc)} per message, from your Cat
-                    Credits.
-                  </p>
-                ))}
-                {actors.length > 1 && selectedActor && (
-                  <MessageActorSelector
-                    selectedActor={selectedActor}
-                    selectedActorId={selectedActorId}
-                    personalActor={personalActor}
-                    groupActors={groupActors}
-                    onSelectActor={setSelectedActorId}
-                  />
-                )}
-              </>
-            ) : undefined,
+            header:
+              openPrices.length > 0 || (actors.length > 1 && selectedActor) ? (
+                <>
+                  {openPrices.map(bot => (
+                    <p key={bot.id} className="mb-0 px-3 pt-1 text-sm text-fg-secondary">
+                      {bot.name} charges {formatAmountBtc(bot.priceBtc)} per message, from your Cat
+                      Credits.
+                    </p>
+                  ))}
+                  {actors.length > 1 && selectedActor && (
+                    <MessageActorSelector
+                      selectedActor={selectedActor}
+                      selectedActorId={selectedActorId}
+                      personalActor={personalActor}
+                      groupActors={groupActors}
+                      onSelectActor={setSelectedActorId}
+                    />
+                  )}
+                </>
+              ) : undefined,
             labels: { voice: 'Speak your message' },
           }}
         />

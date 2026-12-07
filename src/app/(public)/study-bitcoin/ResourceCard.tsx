@@ -1,6 +1,6 @@
 'use client';
 
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { ExternalLink, ArrowRight, ChevronRight } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/Card';
 import { GRADIENTS } from '@/config/gradients';

@@ -8,7 +8,6 @@
 import type { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import {
-  IMAGE_SEARCH_BLOCKED_MESSAGE,
   IMAGE_SEARCH_DOWN_MESSAGE,
   IMAGE_SEARCH_QUERY_MAX,
   IMAGES_PER_QUERY,
@@ -22,16 +21,16 @@ import {
   apiSuccess,
 } from '@/lib/api/standardResponse';
 import { suggestImageQueries } from '@/services/images/image-suggest';
-import { ImageSearchUnavailableError, searchOpenverse } from '@/services/images/openverse';
+import { ImageSearchUnavailableError } from '@/services/images/openverse';
+import { searchFreeImages } from '@/services/images/free-images';
 import type { StockImage } from '@/services/images/types';
-import { apiInvalidInput, promptText } from '@/lib/api/ai-input';
 import { logger } from '@/utils/logger';
 
 const bodySchema = z.object({
-  title: promptText(1000).optional(),
+  title: z.string().trim().max(300).optional(),
   body: z.string().trim().max(100_000).optional(),
   /** Explicit search term — skips AI query suggestion. */
-  query: promptText(IMAGE_SEARCH_QUERY_MAX).optional(),
+  query: z.string().trim().max(IMAGE_SEARCH_QUERY_MAX).optional(),
 });
 
 /** How many AI-suggested queries to actually search, and the total image cap. */
@@ -46,10 +45,9 @@ export const POST = withAuth(async (request: AuthenticatedRequest) => {
       return createRateLimitResponse(rl) as NextResponse;
     }
 
-    const raw: unknown = await (request as NextRequest).json().catch(() => ({}));
-    const parsed = bodySchema.safeParse(raw);
+    const parsed = bodySchema.safeParse(await (request as NextRequest).json().catch(() => ({})));
     if (!parsed.success) {
-      return apiInvalidInput(parsed.error, raw, { query: 'The search term' });
+      return apiBadRequest('Invalid request', parsed.error.flatten());
     }
     const { title, body, query } = parsed.data;
 
@@ -66,17 +64,14 @@ export const POST = withAuth(async (request: AuthenticatedRequest) => {
     // that did not answer still leaves the others; only when NONE answered is
     // the search down, which is a different thing from "nothing matched".
     const settled = await Promise.allSettled(
-      queries.slice(0, QUERIES_TO_SEARCH).map(q => searchOpenverse(q, IMAGES_PER_QUERY))
+      queries.slice(0, QUERIES_TO_SEARCH).map(q => searchFreeImages(q, IMAGES_PER_QUERY))
     );
     const perQuery = settled.flatMap(r => (r.status === 'fulfilled' ? [r.value] : []));
     if (!perQuery.length) {
       const reason = settled[0]?.status === 'rejected' ? settled[0].reason : undefined;
       if (reason instanceof ImageSearchUnavailableError) {
         logger.warn('images/suggest: photo search down', { status: reason.status }, 'ImagesAPI');
-        const refused = reason.status === 401 || reason.status === 403;
-        return apiServiceUnavailable(
-          refused ? IMAGE_SEARCH_BLOCKED_MESSAGE : IMAGE_SEARCH_DOWN_MESSAGE
-        ) as NextResponse;
+        return apiServiceUnavailable(IMAGE_SEARCH_DOWN_MESSAGE) as NextResponse;
       }
       throw reason;
     }

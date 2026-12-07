@@ -1,4 +1,4 @@
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { DiscoverCard } from './DiscoverCard';
 import type { Range } from '@bitbaum/searchkit';

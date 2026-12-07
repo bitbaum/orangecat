@@ -9,7 +9,7 @@
  */
 
 import { useState } from 'react';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { Sparkles, ArrowRight, X } from 'lucide-react';
 import { ROUTES } from '@/config/routes';
 

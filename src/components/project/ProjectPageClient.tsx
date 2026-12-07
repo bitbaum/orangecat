@@ -1,6 +1,5 @@
 'use client';
 
-import type { CauseLedgerSharing } from '@/services/wallets/causeLedger';
 import { useAuth } from '@/hooks/useAuth';
 import dynamic from 'next/dynamic';
 import { Breadcrumb, PUBLIC_BREADCRUMB_ROOT } from '@/components/ui/Breadcrumb';
@@ -86,7 +85,7 @@ interface ProjectPageClientProps {
   /** Canonical product identity, roadmap and changelog rendered on the server. */
   productRecord?: ReactNode;
   /** The receiving wallet whose ledger is public, if any (services/wallets/entityOpenLedger). */
-  causeLedger?: { payments: number; sharing: CauseLedgerSharing } | null;
+  openLedgerWalletId?: string | null;
 }
 
 /**
@@ -102,7 +101,7 @@ export default function ProjectPageClient({
   lokiBuild,
   studio,
   productRecord,
-  causeLedger,
+  openLedgerWalletId,
 }: ProjectPageClientProps) {
   const { user } = useAuth();
   const [showShareDialog, setShowShareDialog] = useState(false);
@@ -224,8 +223,7 @@ export default function ProjectPageClient({
               projectId={project.id}
               isOwner={isOwner}
               lokiBuild={lokiBuild}
-              projectTitle={project.title}
-              causeLedger={causeLedger}
+              openLedgerWalletId={openLedgerWalletId}
             />
           </div>
         </div>

@@ -104,8 +104,7 @@ export const PUT = withAuth(async (request: AuthenticatedRequest, context: Route
     // Update group
     const result = await groupsService.updateGroup(
       groupResult.group.id,
-      validationResult.data as UpdateGroupInput,
-      request.supabase
+      validationResult.data as UpdateGroupInput
     );
 
     if (!result.success) {
@@ -145,7 +144,7 @@ export const DELETE = withAuth(async (request: AuthenticatedRequest, context: Ro
     }
 
     // Delete group
-    const result = await groupsService.deleteGroup(groupResult.group.id, request.supabase);
+    const result = await groupsService.deleteGroup(groupResult.group.id);
 
     if (!result.success) {
       return apiInternalError(apiErrorMessage(result, 'Failed to delete group'));

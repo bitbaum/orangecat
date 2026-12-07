@@ -10,7 +10,6 @@ import { APP_NAME } from '@/config/brand';
 import { ROUTES } from '@/config/routes';
 import { API_ROUTES } from '@/config/api-routes';
 import { publicProfilePath } from '@/config/public-profile-path';
-import { ClaimSocialLinks } from './ClaimSocialLinks';
 import type { ProfileClaimPreview } from '@/domain/profileClaims/types';
 
 interface ClaimPageClientProps {
@@ -32,7 +31,6 @@ export default function ClaimPageClient({ preview }: ClaimPageClientProps) {
   const person = draft.profile;
   // The credential, not the row id — this is what the public routes address.
   const claimToken = preview.token;
-  const handle = preview.suggestedUsername || preview.actorSlug;
 
   const handleClaim = async () => {
     setIsClaiming(true);
@@ -90,54 +88,53 @@ export default function ClaimPageClient({ preview }: ClaimPageClientProps) {
 
   return (
     <div className="min-h-[calc(100svh-4rem)] bg-surface-page">
-      {/* pb-28: the feedback tab sits at the bottom edge; at 390px it covered
-          the card's last line (QA, 2026-12-04). */}
-      <div className="mx-auto max-w-xl px-4 pb-28 pt-8 sm:pb-16 sm:pt-16">
+      <div className="mx-auto max-w-xl px-4 py-16 sm:py-24">
         <p className="text-center text-xs font-medium uppercase tracking-caps text-fg-tertiary">
           A profile is waiting for you on {APP_NAME}
         </p>
 
         <Card variant="elevated" className="mt-6 overflow-hidden">
-          <div className="h-16 bg-surface-raised sm:h-20" aria-hidden="true" />
-
-          <CardContent className="pt-6">
-            {/* In the flow, not pulled up over the banner: an absolutely placed
-                avatar sat on top of the name and bio once the name wrapped on a
-                390px screen. */}
-            <div className="flex items-center gap-4">
-              <div className="h-16 w-16 flex-none overflow-hidden rounded-full border border-border-subtle bg-surface-raised shadow-sm">
-                {person.avatarUrl ? (
-                  // Draft avatars come from an arbitrary URL a member pastes in when
-                  // creating the claim — next/image requires an allowlisted remote
-                  // host, which an arbitrary press photo won't be. Plain <img> for
-                  // this one, untrusted-source case.
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={person.avatarUrl}
-                    alt={person.name}
-                    className="h-full w-full object-cover"
-                    loading="lazy"
-                    referrerPolicy="no-referrer"
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center font-heading text-2xl text-fg-secondary">
-                    {initialOf(person.name)}
-                  </div>
-                )}
-              </div>
-              <div className="min-w-0">
-                <h1 className="mb-0 break-words font-heading text-2xl font-semibold tracking-display text-fg-primary">
-                  {person.name}
-                </h1>
-                {/* The address that becomes theirs: the handle they keep. */}
-                {handle && <p className="mb-0 mt-0.5 text-sm text-fg-secondary">@{handle}</p>}
-              </div>
+          <div className="relative h-24 bg-surface-raised">
+            <div className="absolute -bottom-8 left-6 h-16 w-16 overflow-hidden rounded-full border-4 border-surface-base bg-surface-raised shadow-sm">
+              {person.avatarUrl ? (
+                // Draft avatars come from an arbitrary URL a member pastes in when
+                // creating the claim — next/image requires an allowlisted remote
+                // host, which an arbitrary press photo won't be. Plain <img> for
+                // this one, untrusted-source case.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={person.avatarUrl}
+                  alt={person.name}
+                  className="h-full w-full object-cover"
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center font-heading text-2xl text-fg-secondary">
+                  {initialOf(person.name)}
+                </div>
+              )}
             </div>
-            {person.bio && (
-              <p className="mt-4 break-words text-sm leading-6 text-fg-secondary">{person.bio}</p>
-            )}
+          </div>
 
-            {!!person.socialLinks?.length && <ClaimSocialLinks links={person.socialLinks} />}
+          <CardContent className="pt-12">
+            <h1 className="font-heading text-2xl font-semibold tracking-display text-fg-primary">
+              {person.name}
+            </h1>
+            {person.bio && <p className="mt-2 text-sm leading-6 text-fg-secondary">{person.bio}</p>}
+
+            {!!person.socialLinks?.length && (
+              <div className="mt-4 flex flex-wrap gap-2">
+                {person.socialLinks.map(link => (
+                  <span
+                    key={`${link.platform}-${link.value}`}
+                    className="rounded-full border border-border-subtle bg-surface-page px-3 py-1 text-xs text-fg-secondary"
+                  >
+                    {link.label || link.platform}
+                  </span>
+                ))}
+              </div>
+            )}
 
             <div className="mt-6 rounded-lg border border-border-subtle bg-surface-page p-4 text-sm text-fg-secondary">
               Someone put this together for {person.name.split(' ')[0]} on {APP_NAME}. Claim it to
@@ -170,11 +167,12 @@ export default function ClaimPageClient({ preview }: ClaimPageClientProps) {
                 <Button variant="accent" size="lg" className="w-full" href={registerHref}>
                   Create an account &amp; claim it
                 </Button>
-                {/* A real button, not a 12px link: it is the way in for anyone
-                    who already has an account. */}
-                <Button variant="outline" size="lg" className="w-full" href={loginHref}>
-                  I have an account: log in to claim it
-                </Button>
+                <p className="text-center text-xs text-fg-tertiary">
+                  Already have an account?{' '}
+                  <a href={loginHref} className="font-medium text-fg-primary underline">
+                    Log in to claim it
+                  </a>
+                </p>
               </div>
             )}
 

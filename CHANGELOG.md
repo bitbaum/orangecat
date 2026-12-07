@@ -9,59 +9,8 @@ reads, and [orangecat.ch/changelog](https://orangecat.ch/changelog) renders
 it from there. One `## YYYY-MM-DD` heading per day; bullets under it travel
 to the map, sub-bullets stay here for the human reader.
 
-## 2026-12-07
-
-- **Each cause shows where its own money went, even when one wallet serves several.** A cause, research or project made fully public now has a "Where the money went" page: every payment made for it, and for each on-chain one whether the coins are still held or the transaction that spent them, with the owner's note. Lightning payments are listed and marked as not traceable. If the wallet also receives for other pages, the page says so.
-- **A cause's progress counts what was actually paid.** The bar used to read a stored total nothing updated, so every public cause said "Be the first to back this" above its own total of real payments.
-- **Choosing a wallet that already serves other pages explains what that means**, and suggests a separate account from the same backup phrase when the wallet is a single address.
-- **A wallet shows what it holds, on its own page.** Open a Bitcoin-address wallet and you see its balance and recent transactions right there, read from the blockchain, instead of copying the address into a block explorer. A profile's wallet cards link straight to it. The owner can switch it off; a wallet given as an extended key stays private until its owner switches it on.
-- **The balance and the transaction list agree.** They are read together now. A wallet emptied since its last refresh no longer shows the old balance above the payment that emptied it, and opening your own wallet's history updates the balance on its card.
-- **Wallets with a long history can be read.** Reading an extended key used to stop halfway with "rate limited"; it now finishes.
-- **Each wallet says which payments land in it.** On your wallets page, the wallet your Lightning address pays into says so, and so does the one on-chain payments arrive in.
-- **Your wallets page reads every balance when it opens**, puts your primary wallet first, and folds each transaction list behind "Show N recent transactions".
-- **Deleting your primary wallet makes your next wallet primary**, instead of leaving you with none, and the badge moves straight away.
-- **Fixed:** adding a wallet through the form failed with "Invalid input" unless it was a wallet connection; adding a wallet as primary when you already had one failed with a server error; an extended key's balance could fail on one dropped connection.
-- **Send tells you before you start if your wallet is not answering**, instead of after a half-minute wait.
-- **Fixed:** a mistyped Lightning address could be saved and then blocked every payment to that person; removing a wallet's only address showed a server error; the person asked for money could mark the request as withdrawn by the asker; a deleted wallet could still be renamed and read; the wallets page briefly said "No wallets yet" to someone with wallets.
-
-## 2026-12-03
-
-- **A new home page.** The first screen is now the promise and two ways on, over a slowly turning drawing of the mark; it no longer opens with a form asking for a pay-link name. Below it, one thing per screen: ask the Cat a question and get a real answer without an account, see where a payment goes (from the person paying to your wallet, with the fee in figures), find your own problem and its answer, look at what people have listed, and start. The last screen stands on the studio's chevron floor, the one bitbaum's own site is built on.
-
-## 2026-12-02
-
-- **Your own page is one you can send.** You see "Share your page" instead of a Pay button aimed at yourself, and "Your pay link" instead of a card asking you to pay yourself. What you can offer is a short set of small tags with "+N more", listings are compact rows with their picture, the tabs fit on one line on a phone, and contact details hidden from visitors say "Only you see this".
-- **Edit profile reads clean.** The location reads "Zurich, Switzerland" and no longer runs under its pin, the group-name option says what it does, and the Save bar never covers what you are typing.
-- **In Messages, a photo always shows** — it no longer arrives as an empty row — **and the Cat answers each message once.**
-
-## 2026-11-29
-
-- **Pages no longer load the pages they link to before you tap.** Opening the home page used to make 50 extra requests to the server for links that scrolled into view; a sister site built the same way stopped answering under a handful of readers for that reason. Following a link works as before.
-
-## 2026-11-26
-
-- **The weather comes from MET Norway, free for OrangeCat to use.** The first source allowed free use only for non-commercial apps; MET Norway's forecasts are open data (credited under every answer), and places are found with OpenStreetMap. Today and tomorrow now follow your own time zone, and a temperature just below zero reads 0°C, not "-0°C".
-
-## 2026-11-24
-
-- **Talk to the Cat from Telegram.** If you linked Telegram in Loki (Settings → Notifications), what you write or send as a photo in that chat now arrives in your conversation with the Cat in Messages, and the Cat's answer comes back to the same Telegram chat with a button to the conversation. A message the Cat cannot take gets one line in Telegram saying why. A question you type in OrangeCat is still answered in OrangeCat only.
-
-## 2026-11-19
-
-- **Your Cat can change an entry in your calendar, not only move it.** Besides a new time it can change the entry's length, title or place, and it finds an entry by its title. An entry from a linked calendar, Google, a booking or an event is not moved here: the Cat says where to change it instead.
-- **Claude can connect to Loki on its own.** Adding Loki (`https://loki.orangecat.ch/api/mcp`) as a custom connector in claude.ai with automatic registration used to stop with "registration with Loki's sign-in service failed", because OrangeCat refused the way claude.ai asks to sign in. It now accepts it and registers the app the same way as before: you always see the consent screen, the app is marked as not verified, and it gets no password of its own. Apps that sign in with their id in the request header are accepted too.
-
 ## 2026-11-15
 
-- **Your morning message gets you ready three days ahead.** "Your day" from the Cat, in Messages and on Telegram, now also names what is in your calendar three days from now ("Get ready: Hackathon · Wednesday") with a link. It opens your to-do list on that entry: tap "What should I prepare?" for the to-dos, keep them, and "Hand these to a bot" gives them all to one of your bots at once, each reporting back on its own task. A morning with nothing else on it still gets the message when something is coming. The to-dos are made only when you tap, never in the background. {#planner-prepare-unasked}
-- **Articles get pictures and charts.** "Add a cover picture" sits right under the title: search free photos, generate one or upload your own. The cover is the article's hero, its card on the timeline and in the list, and its share image on X. A picture button puts photos in the text, credited, and an article with figures can carry a chart, drawn from a small table you write.
-- **The Cat helps you write, and you decide.** Ask it to suggest a title and summary, outline an idea, tighten, fix or make a passage clearer, or suggest a picture or a chart. Every answer is a suggestion with the changes marked; "Use this" or "Keep mine". A chart it proposes uses only the numbers you wrote.
-- **Listen reads an answer aloud again.** The Listen button under a Cat answer, and under any bot's answer, relied only on your browser's own voice; in a browser with no voice installed the press did nothing and said nothing. Answers are now read by OrangeCat's own voice, and your browser's voice takes over when that one is unavailable. Answers in German are still read by your browser's voice.
-- **A web search no longer ends in "couldn't reach an AI model".** Asked for today's news, the Cat found six sources and then had no free model that would take a request that long. It now shortens the pages it read until the request fits, so you get an answer from the sources instead of an error.
-- **When a free model refuses, the Cat knows it was refused.** One provider sometimes says "too many requests" partway through its answer; the Cat used to read that as an empty reply. It now sees the refusal and moves on to the next model the right way, and the Cat's own diagnostics say which model refused and why.
-- **The Cat keeps a routine.** Say "Every morning at 8, send me the weather in Zurich" and the Cat offers to set it up as a routine, not a project; once you confirm, the answer arrives in your Messages with the Cat at that time in your time zone, every day, on weekdays or on the days you name. Ask "what routines do you run for me?" to see them and "stop the morning weather" to end one. The weather now comes from a forecast read just now, in chat as well. A routine that needs more than a forecast, the bitcoin price, a sum or your calendar runs on a model only with your own key.
-- **"Show text" under a voice message.** Tap it to read what was said instead of listening. The words are made once and kept, on your own Groq or OpenAI key if you saved one, otherwise from your daily free allowance; whoever taps after you reads the kept words at no cost.
-- **The Workshop: a room where all your names talk.** If you hold more than one name, "Writing as" above your messages now opens your Workshop: a private conversation whose only members are you and your names. Pick who speaks under the message box and write as that name: draft as your pen name, answer it as yourself. Nobody else can join it, and a name you hand over to someone leaves the room at once, so its new owner never reads it. {#messenger-workshop}
 - **When your own AI key fails, the Cat says why.** It used to say "check your keys" for every failure, even when the key was fine. It now names the provider and what happened: your key refused, the account out of credit, the request too long, the provider having trouble, or no answer in time.
 - **Your mail and calendar never hold up an answer.** When you ask the Cat about your mail or your week, each account it reads now gets 12 seconds. If one takes longer, the Cat answers with what it has and tells you which read was stopped, instead of leaving you waiting until the chat gives up. Each read that fails is now recorded by name, so the cause can be found.
 - **A sure answer is never lost to a slow model.** When the Cat has already worked something out in code (a sum, the bitcoin price, your calendar, an entry it just added) and the model it asks has not said a word in 15 seconds, the Cat gives that answer itself instead of leaving you on "Response timed out". Found asking the live Cat for the bitcoin price. The chat also no longer gives up on an answer that is still arriving: it waits for a minute of silence, not a minute in total, so a slower thinking model (your own Grok, for one) can finish, and on your own key the Cat gives it longer to set a reminder or read something.
@@ -106,7 +55,6 @@ to the map, sub-bullets stay here for the human reader.
 - **Booking a service shows only the times that are free.** Pick a day and you see the start times the provider really has open, in their time zone; a full day says so. Before, every time inside opening hours was shown and a taken one was corrected after you tapped it.
 - **Sign-in keeps what you type, however early you start.** On a slow connection the email and password typed before the page had finished loading were wiped, and the form answered "Enter your email address." They are now kept.
 - **Hand a task to a bot from the calendar too.** A task shown on a day in your calendar offers your bots, the same as on the to-do list; what the bot reports shows on the list.
-- **You can say it instead of typing it, in every text box.** Every box where you write more than a word — a profile bio, a project or product description, feedback, a review, a booking note, a task, a staff note — now has the same microphone as Messages, inside the box. Press it, speak, and your words are added to what is there; nothing is sent until you press it. The separate microphone buttons that sat beside a few boxes (feedback, /raise, /studio, onboarding, "Fill form") are gone: the one in the box replaces them. One-line fields for names, emails, amounts and searches are unchanged.
 
 ## 2026-11-14
 
@@ -286,7 +234,6 @@ to the map, sub-bullets stay here for the human reader.
 ## 2026-10-23
 
 - **Request validation uses patched parsers.** Updated runtime validation and compressed-body parsing dependencies to close denial-of-service advisories.
-- **Cat searches the same public directory as Discover.** Typo corrections and supported categories now carry through to Cat and the public search API. Semantic candidates use current public records; failed search offers Retry, and private suggestions clear when you change accounts.
 
 - **Pay from your own wallet in one tap.** If you are signed in with a wallet connected, a pay link now offers **Pay from my wallet**: it pays the invoice without leaving the page, and the receipt appears as before — the request turns Paid, and the person who was paid is told it was you by name. Paying from a wallet this way is the one case where they see who paid; scanning the code with any other wallet stays anonymous, and the page says so under the button. If your wallet says no, the code is still there to pay from another wallet. If it times out, the page keeps watching the same invoice and offers no second payment: Lightning has no cancel, so a retry could pay twice.
 - **Integrations load the right identities and recover from errors.** Acts as reads the actual API response, failed loads offer Retry, stale identities cannot create credentials, and each app stays locked during its own pending permission change. Creation forms expand on demand, with clear Read/Write choices and larger touch rows.

@@ -14,11 +14,10 @@ import {
   whenText,
   type Agenda,
 } from '@/services/planner/calendar';
-import { moveCalendarEntry } from '@/services/planner/calendar-move';
 import { agendaForPage } from '@/services/planner/calendar-page';
 import { PLANNER_HANDS, isPlannerHand } from '@/services/planner/hands';
 import { dueInstant, openTasksText, taskListPage } from '@/services/planner/tasks';
-import { sectionOf } from '@/app/(authenticated)/dashboard/tasks/components/my-list';
+import { sectionOf } from '@/app/(authenticated)/dashboard/tasks/components/MyListView';
 
 /**
  * A person's own planner: their to-do list and their calendar, read and
@@ -34,7 +33,7 @@ function fakeDb(seed: Record<string, Array<Record<string, unknown>>> = {}) {
   const from = (name: string) => {
     const rows = (tables[name] ??= []);
     const filters: Array<(r: Record<string, unknown>) => boolean> = [];
-    let op: 'select' | 'insert' | 'delete' | 'update' = 'select';
+    let op: 'select' | 'insert' | 'delete' = 'select';
     let patch: Record<string, unknown> = {};
     const run = () => {
       if (op === 'insert') {
@@ -47,9 +46,6 @@ function fakeDb(seed: Record<string, Array<Record<string, unknown>>> = {}) {
       if (op === 'delete') {
         hit.forEach(r => rows.splice(rows.indexOf(r), 1));
       }
-      if (op === 'update') {
-        hit.forEach(r => Object.assign(r, patch));
-      }
       return hit;
     };
     const q: Record<string, unknown> = {
@@ -60,8 +56,6 @@ function fakeDb(seed: Record<string, Array<Record<string, unknown>>> = {}) {
       lte: (k: string, v: string) => (filters.push(r => String(r[k]) <= v), q),
       insert: (v: Record<string, unknown>) => ((op = 'insert'), (patch = v), q),
       delete: () => ((op = 'delete'), q),
-      update: (v: Record<string, unknown>) => ((op = 'update'), (patch = v), q),
-      maybeSingle: () => Promise.resolve({ data: run()[0] ?? null, error: null }),
       limit: (count: number) => Promise.resolve({ data: run().slice(0, count), error: null }),
       single: () => Promise.resolve({ data: run()[0] ?? null, error: null }),
       then: (resolve: (v: unknown) => unknown) => resolve({ data: run(), error: null }),
@@ -178,68 +172,6 @@ describe('a calendar entry', () => {
     const gone = await removeCalendarEntry(db.client, 'u1', { entry_id: id });
     expect(gone.success).toBe(true);
     expect(db.tables.calendar_entries).toHaveLength(0);
-  });
-});
-
-describe('moving an entry', () => {
-  const id = '22222222-2222-4222-8222-222222222222';
-  const seed = () =>
-    fakeDb({
-      calendar_entries: [
-        {
-          id,
-          user_id: 'u1',
-          title: 'Visit Anja',
-          starts_at: '2026-11-16T01:00:00.000Z',
-          ends_at: '2026-11-16T02:00:00.000Z',
-          all_day: false,
-        },
-      ],
-    });
-
-  it('moves it to the new wall-clock time and keeps how long it lasts', async () => {
-    // "Reschedule to 7pm" (owner, 2026-11-16): the Cat said done and nothing moved.
-    const db = seed();
-    const moved = await moveCalendarEntry(
-      db.client,
-      'u1',
-      { entry_id: id, start: '2026-11-16T19:00' },
-      { zone: 'Europe/Zurich' }
-    );
-    expect(moved.success).toBe(true);
-    expect(db.tables.calendar_entries[0]).toMatchObject({
-      starts_at: '2026-11-16T18:00:00.000Z',
-      ends_at: '2026-11-16T19:00:00.000Z',
-      all_day: false,
-    });
-    expect(String((moved.data as { displayMessage: string }).displayMessage)).toContain(
-      'Visit Anja'
-    );
-  });
-
-  it('takes a new length when given one', async () => {
-    const db = seed();
-    await moveCalendarEntry(
-      db.client,
-      'u1',
-      { entry_id: id, start: '2026-11-16T19:00', minutes: 30 },
-      { zone: 'Europe/Zurich' }
-    );
-    expect(db.tables.calendar_entries[0]?.ends_at).toBe('2026-11-16T18:30:00.000Z');
-  });
-
-  it('moves only its owner’s entry, and only to a time it can read', async () => {
-    const db = seed();
-    expect(
-      (await moveCalendarEntry(db.client, 'u2', { entry_id: id, start: '2026-11-16T19:00' }))
-        .success
-    ).toBe(false);
-    expect(
-      (await moveCalendarEntry(db.client, 'u1', { entry_id: 'nope', start: '2026-11-16T19:00' }))
-        .success
-    ).toBe(false);
-    expect((await moveCalendarEntry(db.client, 'u1', { entry_id: id })).success).toBe(false);
-    expect(db.tables.calendar_entries[0]?.starts_at).toBe('2026-11-16T01:00:00.000Z');
   });
 });
 

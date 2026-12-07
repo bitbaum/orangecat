@@ -1,73 +1,56 @@
-import { ArrowDown, ArrowRight } from 'lucide-react';
-import Button from '@/components/ui/Button';
-import { HomeHorizon } from '@/components/home/HomeHorizon';
-import { APP_KICKER } from '@/config/brand';
-import { HOME_COPY } from '@/config/home';
-import { CTA_LABELS, HERO_COPY } from '@/config/landing-page';
+import Link from 'next/link';
+import { BrandMarkIcon } from '@/components/shell/BrandMarkIcon';
 import { ROUTES } from '@/config/routes';
-
-/** The Cat chapter's anchor: the hero's second action scrolls to it. */
-export const HOME_CAT_ANCHOR = 'cat';
+import { CTA_LABELS, HERO_COPY } from '@/config/landing-page';
+import ClaimLinkForm from './ClaimLinkForm';
 
 /**
- * The first screen: the promise over the mark's horizon, and two ways on.
+ * The first screen: the promise, then the thing it gets you.
  *
- * It fills the window under the header and holds four things: what this is
- * (the kicker), the promise, how it comes true, and the actions. The warm one
- * opens the register form; the quiet one goes down this page to the Cat,
- * where a visitor gets a real answer before any account. Three facts close
- * the screen, each a thing the product does today.
- *
- * The fold used to be a form asking for a pay-link name above a mock of the
- * page it would make: a newcomer was asked to choose an address before being
- * told what the place is (2026-12-03 owner review). All copy comes from
- * HERO_COPY, whose statement is the brand promise (config/brand.ts), and
- * HOME_COPY; this file arranges, it does not write.
+ * It used to end in "Meet your Cat", a button that named a mascot the page
+ * had not introduced, under a mark that took a third of a phone's screen, and
+ * nowhere did it show what a person would have afterwards (2026-11-13
+ * review). Now the one action is the outcome itself: type a name, claim
+ * orangecat.ch/pay/<name>, and see the page that name makes as you type.
+ * Discover and "How it works" stay one tap away, as plain links, so the fold
+ * has one button. All copy comes from HERO_COPY, whose statement is the brand
+ * promise (config/brand.ts); this file arranges, it does not write.
  */
 export default function HeroSection() {
   return (
-    <section
-      className="oc-home-hero bg-surface-public text-on-public"
-      aria-labelledby="hero-heading"
-    >
-      <div className="oc-home-hero-sky" aria-hidden="true">
-        <HomeHorizon className="oc-home-hero-disc" />
-      </div>
+    <section className="oc-public-hero" aria-labelledby="hero-heading">
+      <div className="oc-public-backdrop" aria-hidden="true" />
+      <div className="relative mx-auto flex max-w-5xl flex-col items-center px-4 pb-12 pt-10 text-center sm:px-6 sm:pb-20 sm:pt-16 lg:px-8">
+        <div className="oc-public-hero-mark">
+          <BrandMarkIcon size={56} animated />
+        </div>
 
-      <div className="oc-home-hero-body">
-        <p className="oc-home-kicker oc-home-rise text-on-public/70">
-          <span aria-hidden="true" className="oc-home-kicker-rule" />
-          {APP_KICKER}
-        </p>
-        <h1 id="hero-heading" className="oc-home-display oc-home-rise">
+        <h1 id="hero-heading" className="oc-public-hero-title">
           {HERO_COPY.headline}
         </h1>
-        <p className="oc-home-hero-lede oc-home-rise">{HERO_COPY.lede}</p>
-        <div className="oc-home-rise mt-8 flex flex-col gap-3 sm:mt-10 sm:flex-row">
-          <Button href={ROUTES.AUTH_REGISTER} variant="accent" size="xl">
-            {CTA_LABELS.primaryAction}
-            <ArrowRight className="ml-2 h-5 w-5" aria-hidden="true" />
-          </Button>
-          <Button
-            href={`#${HOME_CAT_ANCHOR}`}
-            variant="outline"
-            size="xl"
-            className="border-on-public/40 bg-transparent text-on-public hover:bg-on-public/10 hover:text-on-public"
-          >
-            {HERO_COPY.askFirst}
-            <ArrowDown className="ml-2 h-5 w-5" aria-hidden="true" />
-          </Button>
-        </div>
-      </div>
 
-      <dl className="oc-home-facts oc-home-rise">
-        {HOME_COPY.facts.map(fact => (
-          <div key={fact.label} className="oc-home-fact">
-            <dt className="oc-home-fact-label">{fact.label}</dt>
-            <dd className="oc-home-fact-figure">{fact.figure}</dd>
-          </div>
-        ))}
-      </dl>
+        <p className="oc-public-hero-lede">{HERO_COPY.lede}</p>
+
+        <ClaimLinkForm />
+
+        <nav
+          aria-label="Look around first"
+          className="mt-6 flex items-center gap-6 text-sm text-fg-secondary"
+        >
+          <Link
+            href={ROUTES.DISCOVER}
+            className="inline-flex min-h-11 items-center transition-colors hover:text-fg-primary"
+          >
+            {CTA_LABELS.discoverAction} →
+          </Link>
+          <Link
+            href={ROUTES.HOW_IT_WORKS}
+            className="inline-flex min-h-11 items-center transition-colors hover:text-fg-primary"
+          >
+            {CTA_LABELS.learnMore} →
+          </Link>
+        </nav>
+      </div>
     </section>
   );
 }

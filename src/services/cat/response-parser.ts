@@ -20,7 +20,6 @@ import {
   type CatAction,
 } from '@/types/cat';
 import { WALLET_CATEGORIES } from '@/types/wallet';
-import type { ToolCallEvent } from '@/services/cat/tool-use-types';
 
 const VALID_WALLET_CATEGORIES = Object.keys(WALLET_CATEGORIES);
 const VALID_BEHAVIOR_TYPES = ['general', 'recurring_budget', 'one_time_goal'];
@@ -131,38 +130,6 @@ export function parseActionsFromResponse(content: string): ParsedResponse {
     actions,
     quickReplies: quickReplies.length > 0 ? quickReplies : undefined,
   };
-}
-
-/** A tool call that made (or is waiting to make) the thing it was asked for. */
-const DID_ITS_WORK = new Set<ToolCallEvent['status']>([
-  'completed',
-  'pending_confirmation',
-  'unconfirmed',
-]);
-
-/**
- * The `create_entity` cards a tool in the same turn already took care of.
- * `create_project_for_person` (or `create_event`, `create_product`, …) makes
- * the thing itself; a card for the same kind beside it offers to make it a
- * SECOND time — and, for someone else's page, owned by the asker, which is
- * exactly the mistake the tool exists to avoid. Live 2026-11-20: a fallback
- * model asked to set up a friend's page proposed the claimable page AND wrote
- * a "Create Project" card under it.
- */
-export function withoutCardsToolsDid(
-  actions: CatAction[],
-  toolCalls: readonly ToolCallEvent[]
-): CatAction[] {
-  const made = new Set(
-    toolCalls
-      .filter(call => DID_ITS_WORK.has(call.status))
-      .map(call => /^create_([a-z]+)(?:_for_person)?$/.exec(call.name)?.[1])
-      .filter((kind): kind is string => Boolean(kind))
-  );
-  if (made.size === 0) {
-    return actions;
-  }
-  return actions.filter(a => !(a.type === 'create_entity' && made.has(a.entityType)));
 }
 
 /**

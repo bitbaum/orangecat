@@ -11,8 +11,6 @@ import { contentCardResponse } from '@/lib/og/content-card';
 import { APP_NAME } from '@/config/brand';
 import { APP_LOCALE } from '@/utils/locale';
 
-export const contentType = 'image/png';
-
 interface RouteContext {
   params: Promise<{ slug: string }>;
 }
