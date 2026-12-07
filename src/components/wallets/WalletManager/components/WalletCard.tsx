@@ -10,6 +10,7 @@ import { WALLET_CATEGORIES } from '@/types/wallet';
 import { WalletForm } from './WalletForm';
 import { WalletTransactions } from './WalletTransactions';
 import { WalletGoalSection } from './WalletGoalSection';
+import { PaymentsLandHere } from './PaymentsLandHere';
 import type { WalletCardProps } from '../types';
 import { truncateAddress } from '@/utils/string';
 import { getWalletReceiveHandle } from '@/lib/wallet-receive-handle';
@@ -29,6 +30,7 @@ export function WalletCard({
   onRefresh,
   onFieldFocus,
   isConnectionUnusable = false,
+  receivesInto,
 }: WalletCardProps) {
   // Before the edit-mode early return: hooks must run on every render.
   const { convertFromBTC } = useCurrencyConversion();
@@ -229,7 +231,7 @@ export function WalletCard({
                 Updated <FormattedDate value={wallet.balance_updated_at} mode="datetime" />
               </>
             ) : (
-              'Not checked yet. Open the transactions below to read it from the blockchain'
+              'Reading it from the blockchain…'
             )}
           </div>
         </div>
@@ -249,6 +251,16 @@ export function WalletCard({
 
       {/* Goal progress — tracked from the on-chain balance, so same condition. */}
       {tracksOnChainBalance && goal && <WalletGoalSection goal={goal} />}
+
+      {isOwner && (
+        <PaymentsLandHere
+          lightningAddress={
+            receivesInto?.lightningWalletId === wallet.id ? receivesInto.lightningAddress : null
+          }
+          onchain={receivesInto?.onchainWalletId === wallet.id}
+          isKey={wallet.wallet_type === 'xpub'}
+        />
+      )}
 
       {/* Receive handle (address / lightning / connection) */}
       <div className="pt-4 border-t border-default">
