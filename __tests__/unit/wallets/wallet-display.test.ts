@@ -3,11 +3,7 @@
  * wallets, and a Lightning-only wallet was warned about on-chain linkability.
  */
 import { describe, expect, it } from 'vitest';
-import {
-  reuseIsPublicOnChain,
-  sameDestinationAs,
-  walletRail,
-} from '@/components/create/wallet-selector/wallet-display';
+import { sameDestinationAs, walletRail } from '@/components/create/wallet-selector/wallet-display';
 import type { Wallet } from '@/types/wallet';
 
 const w = (over: Partial<Wallet>): Wallet =>
@@ -55,14 +51,12 @@ describe('wallet display', () => {
       address_or_xpub: 'bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh',
     });
     expect(walletRail(both).rail).toBe('lightning');
-    expect(reuseIsPublicOnChain(both)).toBe(false);
   });
 
-  it('only a plain on-chain address makes reuse public on the blockchain', () => {
-    expect(reuseIsPublicOnChain(w({ lightning_address: 'orangecat@coinos.io' }))).toBe(false);
+  it('only a plain on-chain address is the on-chain rail; a key and Lightning are not', () => {
+    expect(walletRail(w({ lightning_address: 'orangecat@coinos.io' })).rail).toBe('lightning');
     expect(
-      reuseIsPublicOnChain(w({ address_or_xpub: 'bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh' }))
-    ).toBe(true);
-    expect(reuseIsPublicOnChain(undefined)).toBe(false);
+      walletRail(w({ address_or_xpub: 'bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh' })).rail
+    ).toBe('onchain');
   });
 });

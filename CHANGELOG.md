@@ -11,6 +11,9 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-07
 
+- **Each cause shows where its own money went, even when one wallet serves several.** A cause, research or project made fully public now has a "Where the money went" page: every payment made for it, and for each on-chain one whether the coins are still held or the transaction that spent them, with the owner's note. Lightning payments are listed and marked as not traceable. If the wallet also receives for other pages, the page says so.
+- **A cause's progress counts what was actually paid.** The bar used to read a stored total nothing updated, so every public cause said "Be the first to back this" above its own total of real payments.
+- **Choosing a wallet that already serves other pages explains what that means**, and suggests a separate account from the same backup phrase when the wallet is a single address.
 - **A wallet shows what it holds, on its own page.** Open a Bitcoin-address wallet and you see its balance and recent transactions right there, read from the blockchain, instead of copying the address into a block explorer. A profile's wallet cards link straight to it. The owner can switch it off; a wallet given as an extended key stays private until its owner switches it on.
 - **The balance and the transaction list agree.** They are read together now. A wallet emptied since its last refresh no longer shows the old balance above the payment that emptied it, and opening your own wallet's history updates the balance on its card.
 - **Wallets with a long history can be read.** Reading an extended key used to stop halfway with "rate limited"; it now finishes.
