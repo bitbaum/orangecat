@@ -2,6 +2,7 @@ import React from 'react';
 import { Metadata } from 'next';
 import { Users, Zap, Heart, Globe, Code, Handshake, Bitcoin } from 'lucide-react';
 import Button from '@/components/ui/Button';
+import { SOURCE_REPO_URL } from '@/config/brand';
 import { ROUTES } from '@/config/routes';
 import { PUBLIC_PAGE_WIDTH, PublicPageHeader } from '@/components/layout/PublicPageHeader';
 import { cn } from '@/lib/utils';
@@ -25,7 +26,7 @@ export default function CareersPage() {
       title: 'Contribute code',
       description:
         'The whole platform is open source under the MIT licence. Read it, open an issue, or send a pull request.',
-      href: 'https://github.com/bitbaum/orangecat',
+      href: SOURCE_REPO_URL,
       label: 'Open the repository',
     },
     {

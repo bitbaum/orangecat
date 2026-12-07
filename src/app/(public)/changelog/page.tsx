@@ -2,6 +2,7 @@ import { linkDevelopment, type Advance, type LinkedChange } from '@bitbaum/bip-k
 import { ChevronDown } from 'lucide-react';
 import { PUBLIC_PAGE_WIDTH, PublicPageHeader } from '@/components/layout/PublicPageHeader';
 import { FormattedDate } from '@/components/ui/FormattedDate';
+import { sourceFileUrl } from '@/config/brand';
 import { ROUTES } from '@/config/routes';
 import { cn } from '@/lib/utils';
 import { forReaders, groupChangelog, splitLead } from '@/lib/development/changelog-view';
@@ -111,7 +112,7 @@ export default async function ChangelogPage() {
         ) : changes.length === 0 ? (
           <p className="rounded-lg border border-default bg-surface-base p-6 text-fg-secondary">
             This page is catching up with the record. Everything that shipped is in{' '}
-            <a href="https://github.com/bitbaum/orangecat/blob/main/CHANGELOG.md" className={LINK}>
+            <a href={sourceFileUrl('CHANGELOG.md')} className={LINK}>
               CHANGELOG.md
             </a>{' '}
             in the meantime.
@@ -143,7 +144,7 @@ export default async function ChangelogPage() {
 
         <p className="mt-16 border-t border-default pt-8 text-sm text-fg-tertiary">
           Everything here shipped to production; the record is{' '}
-          <a href="https://github.com/bitbaum/orangecat/blob/main/CHANGELOG.md" className={LINK}>
+          <a href={sourceFileUrl('CHANGELOG.md')} className={LINK}>
             CHANGELOG.md
           </a>{' '}
           in the repository. Follow along —{' '}

@@ -47,8 +47,17 @@ export const APP_EMAIL_FROM = `${APP_NAME} <notifications@${APP_DOMAIN}>`;
  */
 export const CONTACT_EMAIL = `cato@${APP_DOMAIN}`;
 
-/** OrangeCat's source code (MIT). The footer and About link here. */
-export const SOURCE_REPO_URL = 'https://github.com/bitbaum/orangecat';
+/**
+ * Where the public reads the source (MIT). GitHub has hidden the bitbaum org
+ * from anyone signed out since 2026-11-15 — every github.com/bitbaum link 404s
+ * for a visitor — so public links go to the Gitea mirror, which serves pages,
+ * raw files and `git clone` without an account. One place: change it here.
+ */
+export const SOURCE_ORG_URL = 'https://git.orangecat.ch/bitbaum';
+/** OrangeCat's source code. The footer, About and docs link here. */
+export const SOURCE_REPO_URL = `${SOURCE_ORG_URL}/orangecat`;
+/** A file in OrangeCat's source, e.g. `sourceFileUrl('CHANGELOG.md')`. */
+export const sourceFileUrl = (path: string) => `${SOURCE_REPO_URL}/src/branch/main/${path}`;
 
 /** The one orange: Bitcoin orange, the accent (globals `--public-accent` → `--bitcoin-orange`). */
 export const BRAND_ACCENT_HEX = '#f7931a';
