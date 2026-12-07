@@ -33,7 +33,6 @@ import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { fromTable } from '@/lib/supabase/untyped';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { logger } from '@/utils/logger';
-import { escapeLike } from '@/lib/db/likePattern';
 
 /** What the lookup found, distinguishing "nothing" from "the query failed". */
 export type UserActorLookup =
@@ -129,68 +128,4 @@ export async function userHoldsActor(
   }
   const ids = await getUserActorIds(supabase, userId);
   return ids.includes(actorId);
-}
-
-/** A person found by the handle someone typed: an account, or a placeholder with a claim. */
-export interface HandleActor {
-  actorId: string;
-  /** The account behind it; null for an unclaimed placeholder. */
-  userId: string | null;
-  claimed: boolean;
-}
-
-const HANDLE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
-
-/** "@Maria-K" → "maria-k"; null when it cannot be a handle (spaces, symbols). */
-export function normalizeHandle(raw: string | null | undefined): string | null {
-  const handle = (raw ?? '').trim().replace(/^@/, '').toLowerCase();
-  return HANDLE.test(handle) ? handle : null;
-}
-
-/**
- * Who a typed handle names, with or without its "@": an account's username,
- * else an unclaimed placeholder's page address (its slug, `/profiles/<slug>`).
- * Null when nobody has it. A placeholder is found so that adding "jd-test"
- * attaches the profile already made for that person instead of minting a
- * second one with a second claim link (QA, 2026-12-04).
- */
-export async function findActorByHandle(
-  supabase: AnySupabaseClient,
-  raw: string
-): Promise<HandleActor | null> {
-  const handle = normalizeHandle(raw);
-  if (!handle) {
-    return null;
-  }
-  const { data: profiles } = (await fromTable(supabase, DATABASE_TABLES.PROFILES)
-    .select('id')
-    .ilike('username', escapeLike(handle))
-    .limit(1)) as { data: Array<{ id: string }> | null };
-  const userId = profiles?.[0]?.id;
-  if (userId) {
-    const actorId = await getUserActorId(supabase, userId);
-    return actorId ? { actorId, userId, claimed: true } : null;
-  }
-  const { data: placeholders } = (await fromTable(supabase, DATABASE_TABLES.ACTORS)
-    .select('id')
-    .eq('actor_type', 'unclaimed')
-    .ilike('slug', escapeLike(handle))
-    .limit(1)) as { data: Array<{ id: string }> | null };
-  const placeholder = placeholders?.[0]?.id;
-  if (placeholder) {
-    return { actorId: placeholder, userId: null, claimed: false };
-  }
-  // A placeholder's page address is its slug, made from the NAME it was set up
-  // under; the handle the steward means for it is the claim's suggested
-  // username ("QA TEST person 2" lives at /profiles/qa-test-person-2, and is
-  // @qa-andrew-jd-test2 once claimed). Typing that handle must find the same
-  // person, not mint a second one with a second claim link.
-  const { data: claims } = (await fromTable(supabase, DATABASE_TABLES.PROFILE_CLAIMS)
-    .select('actor_id')
-    .eq('status', 'pending')
-    .eq('suggested_username', handle)
-    .order('created_at', { ascending: true })
-    .limit(1)) as { data: Array<{ actor_id: string | null }> | null };
-  const viaClaim = claims?.[0]?.actor_id;
-  return viaClaim ? { actorId: viaClaim, userId: null, claimed: false } : null;
 }

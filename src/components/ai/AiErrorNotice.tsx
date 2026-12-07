@@ -12,7 +12,7 @@
  * only how they LOOK, never what they say.
  */
 
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { X, ArrowRight, MessageSquareWarning } from 'lucide-react';
 import { useState, type MouseEvent } from 'react';
 import {

@@ -10,7 +10,7 @@
  * page renders, it does not restate.
  */
 import { Metadata } from 'next';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { ArrowRight, ExternalLink, FileSignature, ShieldCheck } from 'lucide-react';
 import { ProjectMark } from '@/components/brand/ProjectMark';
 import { StudioFleetGrid } from '@/components/ecosystem/StudioFleetGrid';

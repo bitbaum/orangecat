@@ -101,7 +101,7 @@ describe('walkSiteWithLoki', () => {
     expect(res.success).toBe(true);
     const data = res.data as { passed: boolean; displayMessage: string; steps: unknown[] };
     expect(data.passed).toBe(false);
-    expect(data.displayMessage).toContain('1 has problems');
+    expect(data.displayMessage).toContain('1 page has findings');
     expect(data.displayMessage).toContain('512px wide on a 390px screen');
     expect(data.displayMessage).toContain('Nothing was filed');
     // The picture of the failed page rides into the thread as an address.

@@ -58,13 +58,9 @@ export default function PublishBar({
           ? publishing
             ? ARTICLE_COPY.edit.saving
             : ARTICLE_COPY.edit.save
-          : visibility === 'private'
-            ? publishing
-              ? ARTICLE_COPY.new.savingPrivately
-              : ARTICLE_COPY.new.savePrivately
-            : publishing
-              ? ARTICLE_COPY.new.publishing
-              : ARTICLE_COPY.new.publish}
+          : publishing
+            ? ARTICLE_COPY.new.publishing
+            : ARTICLE_COPY.new.publish}
       </Button>
     </div>
   );

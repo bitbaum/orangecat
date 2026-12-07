@@ -10,8 +10,6 @@
 import supabase from '@/lib/supabase/browser';
 import { logger } from '@/utils/logger';
 import { STORAGE_BUCKETS } from '@/config/database-tables';
-import { publicUrlAfterUpload } from '@/lib/media/after-upload';
-import { MEDIA_KEY_PREFIX } from '@/lib/media/keys';
 import type { FileUploadResult, FileUploadProgress } from '@/types/storage';
 import type { ServiceResult } from '@/types/common';
 import { prepareImageForUpload } from '@/services/images/upload';
@@ -107,7 +105,9 @@ export class ProofStorageService {
       }
 
       // Get public URL
-      const publicUrl = await publicUrlAfterUpload(supabase, this.BUCKET_NAME, fileName);
+      const {
+        data: { publicUrl },
+      } = supabase.storage.from(this.BUCKET_NAME).getPublicUrl(fileName);
 
       logger.info(`Successfully uploaded proof ${type}`, {
         fileName,
@@ -161,17 +161,8 @@ export class ProofStorageService {
   static extractFilePathFromUrl(url: string): string | null {
     try {
       const urlObj = new URL(url);
-      // The Supabase address, or the public media bucket's copy (src/lib/media).
-      for (const marker of [
-        `/storage/v1/object/public/${this.BUCKET_NAME}/`,
-        `/${MEDIA_KEY_PREFIX}/${this.BUCKET_NAME}/`,
-      ]) {
-        const pathParts = urlObj.pathname.split(marker);
-        if (pathParts.length > 1) {
-          return pathParts[1];
-        }
-      }
-      return null;
+      const pathParts = urlObj.pathname.split('/storage/v1/object/public/proofs/');
+      return pathParts.length > 1 ? pathParts[1] : null;
     } catch {
       return null;
     }

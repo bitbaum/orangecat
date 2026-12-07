@@ -1,4 +1,4 @@
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { FormattedDate } from '@/components/ui/FormattedDate';
 import { ROUTES } from '@/config/routes';
 import { cn } from '@/lib/utils';

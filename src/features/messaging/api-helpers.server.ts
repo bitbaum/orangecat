@@ -19,7 +19,6 @@ import {
 } from '@/features/messaging/service.server';
 import type { Message, Pagination } from './types';
 import { attachmentSummary } from '@bitbaum/chatkit';
-import { writeMessage } from './server/write-message';
 import { callBotsIn, seatPricesFor, seatsOfAccounts } from './server/bot-seats';
 import {
   PAYMENT_REQUEST_KEY,
@@ -273,9 +272,6 @@ export interface SendMessageInput {
   paymentRequestId?: string;
   /** Bots picked from the @ menu (companion ids), brought in before the message. */
   callBotIds?: string[];
-  /** Another of the sender's own names says it (the Workshop), already checked
-   *  by the route (domain/identities/workshop.ts, maySpeakAs). */
-  speakerId?: string;
 }
 
 /**
@@ -349,41 +345,26 @@ export async function postConversationMessage(
     ? await callBotsIn(admin, userId, conversationId, input.callBotIds)
     : [];
 
-  const speaker = input.speakerId && input.speakerId !== userId ? input.speakerId : null;
-  const type =
-    kinds.length === 0 ? input.messageType : kinds.every(k => k === 'image') ? 'image' : 'file';
-  const preview = input.content
-    ? undefined
-    : requestPreview || attachmentSummary(kinds, ATTACHMENT_PREVIEW_LABELS);
-  const id = speaker
-    ? // One of the sender's other names, in their Workshop: written as that
-      // account, which is not the session's (as the Cat's replies are).
-      await writeMessage(admin, {
-        conversationId,
-        senderId: speaker,
-        content: input.content,
-        type,
-        metadata: Object.keys(metadata).length > 0 ? metadata : null,
-        preview,
-      })
-    : await svcSendMessage(
-        conversationId,
-        userId,
-        input.content,
-        // What older readers of `message_type` expect of a message with files.
-        type,
-        Object.keys(metadata).length > 0 ? metadata : null,
-        input.senderActorId || null,
-        // The list's second line for a message without words: what it carries
-        // ("Photo", "2 photos", "Payment request").
-        preview
-      );
+  const id = await svcSendMessage(
+    conversationId,
+    userId,
+    input.content,
+    // What older readers of `message_type` expect of a message with files.
+    kinds.length === 0 ? input.messageType : kinds.every(k => k === 'image') ? 'image' : 'file',
+    Object.keys(metadata).length > 0 ? metadata : null,
+    input.senderActorId || null,
+    // The list's second line for a message without words: what it carries
+    // ("Photo", "2 photos", "Payment request").
+    input.content
+      ? undefined
+      : requestPreview || attachmentSummary(kinds, ATTACHMENT_PREVIEW_LABELS)
+  );
   await attachToMessage(admin, userId, id, claim.rows);
 
   await noteCatMention(admin, {
     conversationId,
     messageId: id,
-    senderId: speaker ?? userId,
+    senderId: userId,
     content: input.content,
     hasMedia: claim.rows.length > 0,
   });

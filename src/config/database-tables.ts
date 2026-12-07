@@ -20,7 +20,6 @@ export const DATABASE_TABLES = {
   PROFILES: 'profiles',
   PROFILE_CLAIMS: 'profile_claims',
   IDENTITY_LINKS: 'identity_links',
-  IDENTITY_WORKSHOPS: 'identity_workshops',
   IDENTITY_HANDOVERS: 'identity_handovers',
   PROFILE_USERNAME_HISTORY: 'profile_username_history',
   FOLLOWS: 'follows',
@@ -185,8 +184,6 @@ export const DATABASE_TABLES = {
   COMPANION_ROOM_MEMBERS: 'companion_room_members',
   COMPANION_ROOM_MESSAGES: 'companion_room_messages',
   CAT_WATCHES: 'cat_watches',
-  /** What the Cat does on its own each day at the person's time (cat_routines migration). */
-  CAT_ROUTINES: 'cat_routines',
   CAT_INTERESTS: 'cat_interests',
   USER_ECONOMIC_PROFILE: 'user_economic_profile',
   USER_ECONOMIC_PROFILE_PUBLIC: 'user_economic_profile_public',
@@ -231,7 +228,6 @@ export const DATABASE_TABLES = {
   // Collaboration
   PROJECT_ROLES: 'project_roles',
   EVENT_ROLES: 'event_roles',
-  EVENT_MANAGERS: 'event_managers',
   EVENT_ATTENDEES: 'event_attendees',
   EVENT_PAYOUTS: 'event_payouts',
 

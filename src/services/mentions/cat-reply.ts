@@ -15,7 +15,6 @@
 import { CAT_CONTEXT_MESSAGE_WINDOW, CAT_DISPLAY_NAME, CAT_MENTION } from '@/config/cat-identity';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { isAloneWithCat } from '@/services/mentions/cat-direct';
-import { catActs, guardUnbackedClaim } from '@/services/mentions/cat-acts';
 import { catThinks } from '@/services/mentions/cat-think';
 import {
   mediaForAgent,
@@ -24,7 +23,6 @@ import {
 } from '@/features/messaging/server/attachment-media';
 import { excerpt, replyOf } from '@/features/messaging/server/extras';
 import { writeMessage } from '@/features/messaging/server/write-message';
-import { sendCatReplyToTelegram, telegramMarkOf } from '@/services/loki/telegram-reply';
 import { logger } from '@/utils/logger';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -44,7 +42,6 @@ export function systemPrompt(direct: boolean): string {
     'Be brief and concrete — this is a chat, not an essay. Two or three sentences unless asked for more.',
     'Never repeat the conversation back to them. Never mention that you are an AI model.',
     'If the question needs information you do not have, say so plainly and say what would answer it.',
-    'Never say you did, changed or scheduled something unless a tool result in this turn says it was done.',
     'A voice message reads as its transcript in brackets; a photo you are shown is attached to the newest message.',
     'Plain text only. Do not write your name or a label in front of your answer.',
   ].join('\n');
@@ -56,55 +53,6 @@ export interface ConversationMessage {
   content: string;
   created_at: string;
   metadata?: Record<string, unknown> | null;
-}
-
-/**
- * Where a Cat answer records how far into the conversation it had read: the
- * newest message in the window it was given. One answer covers every message
- * up to that point, so a message it covered is never answered a second time.
- */
-export const ANSWERED_THROUGH_KEY = 'answered_through';
-
-/**
- * Has the Cat already answered this message, by an answer that had read it?
- *
- * The Cat answered the same question twice in a row (owner's phone,
- * 2026-11-15, a conversation with a person): two messages owed an answer —
- * two tags, or a tag and a follow-up — and each answer was written from the
- * whole window, so both answered the newest question. The queue was already
- * one row per message; what was missing is that one answer can pay several
- * rows. An answer from before this rule existed carries no mark: it counts as
- * having read what was written before it.
- */
-export async function alreadyAnswered(
-  admin: SupabaseClient,
-  params: { conversationId: string; catId: string; sourceMessageId: string }
-): Promise<boolean> {
-  const { data: source } = await admin
-    .from(DATABASE_TABLES.MESSAGES)
-    .select('created_at')
-    .eq('id', params.sourceMessageId)
-    .maybeSingle();
-  const askedAt = (source as { created_at?: string } | null)?.created_at;
-  if (!askedAt) {
-    return false;
-  }
-  const { data: answers } = await admin
-    .from(DATABASE_TABLES.MESSAGES)
-    .select('created_at, metadata')
-    .eq('conversation_id', params.conversationId)
-    .eq('sender_id', params.catId)
-    .eq('is_deleted', false)
-    .gt('created_at', askedAt)
-    .order('created_at', { ascending: true })
-    .limit(20);
-  const asked = Date.parse(askedAt);
-  return ((answers ?? []) as Array<{ created_at: string; metadata: unknown }>).some(answer => {
-    const meta = (answer.metadata ?? {}) as Record<string, unknown>;
-    const through = meta[ANSWERED_THROUGH_KEY];
-    const read = typeof through === 'string' ? Date.parse(through) : Date.parse(answer.created_at);
-    return Number.isFinite(read) && read >= asked;
-  });
 }
 
 /**
@@ -169,28 +117,9 @@ export function buildPrompt(
  */
 export async function replyToConversationMention(
   admin: SupabaseClient,
-  params: {
-    conversationId: string;
-    requesterId: string;
-    catId: string;
-    /** The message that owes the answer. With it, one message gets at most one answer. */
-    messageId?: string;
-  }
+  params: { conversationId: string; requesterId: string; catId: string; messageId?: string }
 ): Promise<boolean> {
-  const { conversationId, requesterId, catId, messageId } = params;
-
-  // Paid already, by an answer that had read this message: nothing to write,
-  // and nothing failed — the row is done.
-  if (
-    messageId &&
-    // A check that cannot run must not silence the Cat: answering twice is
-    // better than not answering, so a failed lookup counts as "not yet".
-    (await alreadyAnswered(admin, { conversationId, catId, sourceMessageId: messageId }).catch(
-      () => false
-    ))
-  ) {
-    return true;
-  }
+  const { conversationId, requesterId, catId } = params;
 
   const context = await loadConversationContext(admin, conversationId);
   if (context.length === 0) {
@@ -234,45 +163,21 @@ export async function replyToConversationMention(
   if (unheard) {
     reply = unheardWords(unheard.reason);
   } else {
-    // Alone with the Cat, the person's own Cat acts for them: "reschedule to
-    // 7pm" moves the entry (cat-acts.ts). null = this turn has no tools; it
-    // is answered as before, and told it cannot claim a change.
-    const acted = direct
-      ? await catActs(admin, {
-          requesterId,
-          systemPrompt: systemPrompt(direct),
-          prompt,
-          message: asked?.content ?? '',
-        }).catch(error => {
-          logger.error(
-            'Cat could not act from Messages',
-            { conversationId, error: error instanceof Error ? error.message : String(error) },
-            'CatReply'
-          );
-          return null;
-        })
-      : null;
-    const thought = acted
-      ? { reply: acted.reply }
-      : await catThinks(admin, {
-          requesterId,
-          catId,
-          systemPrompt: systemPrompt(direct),
-          prompt,
-          images: media?.images,
-        }).catch(error => {
-          logger.error(
-            'Cat reply generation failed',
-            { conversationId, error: error instanceof Error ? error.message : String(error) },
-            'CatReply'
-          );
-          return null;
-        });
+    const thought = await catThinks(admin, {
+      requesterId,
+      catId,
+      systemPrompt: systemPrompt(direct),
+      prompt,
+      images: media?.images,
+    }).catch(error => {
+      logger.error(
+        'Cat reply generation failed',
+        { conversationId, error: error instanceof Error ? error.message : String(error) },
+        'CatReply'
+      );
+      return null;
+    });
     reply = thought ? ('reply' in thought ? thought.reply : thought.refusal) : '';
-    // Without hands nothing changed this turn, whatever the model says.
-    if (!acted) {
-      reply = guardUnbackedClaim(reply, []);
-    }
   }
 
   if (!reply) {
@@ -290,18 +195,8 @@ export async function replyToConversationMention(
     // `requested_by`: an agent's words are never unattributed in a shared
     // room — the thread shows "Cat · for <the person who tagged it>". Alone
     // with one person there is nobody else it could have answered for.
-    metadata: {
-      is_cat_reply: true,
-      ...(direct ? {} : { requested_by: requesterId }),
-      [ANSWERED_THROUGH_KEY]: context[context.length - 1]!.created_at,
-    },
+    metadata: direct ? { is_cat_reply: true } : { is_cat_reply: true, requested_by: requesterId },
   });
-  // Asked from the person's Telegram (through Loki): the answer goes back
-  // there too. Best-effort — the answer above is already theirs in Messages.
-  const mark = telegramMarkOf(asked?.metadata);
-  if (mark) {
-    await sendCatReplyToTelegram({ mark, conversationId, text: reply });
-  }
   return true;
 }
 

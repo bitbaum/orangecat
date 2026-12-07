@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  composeDayDigest,
-  dayDigestMessage,
-  dayDigestNotice,
-  entriesToGetReadyFor,
-} from '@/services/cat/day-digest';
-import { READY_PARAM, readReady } from '@/services/planner/prepare-shape';
+import { composeDayDigest, dayDigestNotice } from '@/services/cat/day-digest';
 import type { AgendaItem } from '@/services/planner/calendar';
 
 const zone = 'Europe/Zurich';
@@ -48,7 +42,6 @@ describe('Your day, the morning message', () => {
         'To do: Call the bank',
         'Overdue: File the tax return',
       ],
-      ready: [],
     });
   });
 
@@ -102,46 +95,5 @@ describe('Your day as the Cat’s message in Messages', () => {
         'Reply here to change anything.',
       ].join('\n')
     );
-  });
-});
-
-describe('the morning looks three days ahead', () => {
-  const ahead = '2026-11-19';
-
-  it('offers the calendar’s own entries on that day, never the tasks', () => {
-    const ready = entriesToGetReadyFor(
-      [
-        entry('Hackathon', '2026-11-19T08:00:00.000Z', { location: 'Zurich' }),
-        { source: 'task', title: 'Pay rent', start: '2026-11-19T22:59:00.000Z', allDay: false },
-        entry('Lunch the day before', '2026-11-18T11:00:00.000Z'),
-      ],
-      zone,
-      ahead
-    );
-    expect(ready).toEqual([
-      { title: 'Hackathon', day: ahead, time: '9:00 AM', location: 'Zurich' },
-    ]);
-  });
-
-  it('sends a message for it even on an otherwise empty day, with the link to get ready', () => {
-    const d = composeDayDigest([], [], zone, today, [{ title: 'Hackathon', day: ahead }]);
-    expect(d?.title).toMatch(/get ready for Hackathon$/);
-    const message = dayDigestMessage(d!, 'https://orangecat.ch');
-    const link = message.split('\n').find(l => l.includes('?ready='))!;
-    expect(message).toContain('Get ready: Hackathon');
-    expect(readReady(new URL(link).searchParams.get(READY_PARAM))).toEqual({
-      entry: { title: 'Hackathon', day: ahead },
-      todos: [],
-    });
-    // With nothing else that day, the one button is the thing to act on.
-    expect(dayDigestNotice(d!).action?.label).toBe('Get ready');
-  });
-
-  it('keeps the calendar as the button when the day has its own entries', () => {
-    const d = composeDayDigest([entry('Dentist', '2026-11-16T08:00:00.000Z')], [], zone, today, [
-      { title: 'Hackathon', day: ahead },
-    ]);
-    expect(dayDigestNotice(d!).action?.label).toBe('Open calendar');
-    expect(dayDigestNotice(d!).body).toContain('Get ready: Hackathon');
   });
 });

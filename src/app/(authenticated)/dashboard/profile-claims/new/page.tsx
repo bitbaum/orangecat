@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { Plus, Copy, Check } from 'lucide-react';
+import { Plus, Trash2, Copy, Check } from 'lucide-react';
 import EntityListShell from '@/components/entity/EntityListShell';
 import { Card, CardContent } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
@@ -13,10 +13,11 @@ import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
 import { ROUTES } from '@/config/routes';
 import { API_ROUTES } from '@/config/api-routes';
 import { logger } from '@/utils/logger';
-import { apiErrorMessage } from '@/lib/api/errorMessage';
-import { apiFieldErrors } from '@/lib/api/fieldErrors';
-import { ClaimLinkRows, type SocialLinkField } from '@/components/claim/ClaimLinkRows';
-import { suggestedUsernameProblem } from '@/components/claim/claimFormFields';
+
+interface SocialLinkField {
+  platform: string;
+  value: string;
+}
 
 const EMPTY_LINK: SocialLinkField = { platform: '', value: '' };
 
@@ -32,18 +33,6 @@ export default function NewProfileClaimPage() {
   const [links, setLinks] = useState<SocialLinkField[]>([EMPTY_LINK]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [claimUrl, setClaimUrl] = useState<string | null>(null);
-  // Field name (as the API names it) -> what is wrong with it, shown beside the input.
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-
-  const clearFieldError = (field: string) =>
-    setFieldErrors(prev => {
-      if (!(field in prev)) {
-        return prev;
-      }
-      const rest = { ...prev };
-      delete rest[field];
-      return rest;
-    });
 
   const updateLink = (index: number, field: keyof SocialLinkField, value: string) => {
     setLinks(prev => prev.map((link, i) => (i === index ? { ...link, [field]: value } : link)));
@@ -51,28 +40,12 @@ export default function NewProfileClaimPage() {
 
   const removeLink = (index: number) => {
     setLinks(prev => prev.filter((_, i) => i !== index));
-    // Rows below this one change number, so their errors no longer line up.
-    setFieldErrors(prev =>
-      Object.fromEntries(Object.entries(prev).filter(([key]) => !key.startsWith('socialLinks.')))
-    );
   };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (isSubmitting) {
-      return;
-    }
-    const problems: Record<string, string> = {};
     if (!name.trim()) {
-      problems.name = 'Give the profile a name first.';
-    }
-    const usernameProblem = suggestedUsernameProblem(suggestedUsername);
-    if (usernameProblem) {
-      problems.suggestedUsername = usernameProblem;
-    }
-    setFieldErrors(problems);
-    if (Object.keys(problems).length > 0) {
-      document.getElementById(`claim-${Object.keys(problems)[0]}`)?.focus();
+      toast.error('Give the profile a name first.');
       return;
     }
 
@@ -94,17 +67,9 @@ export default function NewProfileClaimPage() {
           socialLinks: socialLinks.length ? socialLinks : undefined,
         }),
       });
-      const body = await res.json().catch(() => null);
-      if (!res.ok || !body?.success) {
-        // A 422 names the fields at fault: put each beside its input. The toast
-        // alone ("Invalid request") left the person to guess which one.
-        const fromApi = apiFieldErrors(body);
-        if (Object.keys(fromApi).length > 0) {
-          setFieldErrors(fromApi);
-          document.getElementById(`claim-${Object.keys(fromApi)[0]}`)?.focus();
-        } else {
-          toast.error(apiErrorMessage(body, 'Could not create the claim link.'));
-        }
+      const body = await res.json();
+      if (!res.ok || !body.success) {
+        toast.error(body?.error?.message || 'Could not create the claim link.');
         return;
       }
 
@@ -162,74 +127,40 @@ export default function NewProfileClaimPage() {
       title="Draft a profile for someone"
       description="Fill in what you know — they'll see a preview and can claim it with their own account."
     >
-      <form onSubmit={handleSubmit} noValidate className="max-w-xl space-y-6">
+      <form onSubmit={handleSubmit} className="max-w-xl space-y-6">
         <Card>
           <CardContent className="space-y-4 pt-6">
             <Input
-              id="claim-name"
               label="Name"
               required
               value={name}
-              error={fieldErrors.name}
-              onChange={e => {
-                setName(e.target.value);
-                clearFieldError('name');
-              }}
+              onChange={e => setName(e.target.value)}
               placeholder="How they're known publicly"
             />
             <Input
-              id="claim-suggestedUsername"
               label="Suggested username"
               value={suggestedUsername}
-              error={fieldErrors.suggestedUsername}
-              onChange={e => {
-                setSuggestedUsername(e.target.value);
-                clearFieldError('suggestedUsername');
-              }}
-              onBlur={() => {
-                const problem = suggestedUsernameProblem(suggestedUsername);
-                if (problem) {
-                  setFieldErrors(prev => ({ ...prev, suggestedUsername: problem }));
-                }
-              }}
+              onChange={e => setSuggestedUsername(e.target.value)}
               placeholder="lila"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              description="At least 3 characters, e.g. jd-zurich — it becomes their Lightning address. They can change it. Left blank, OrangeCat assigns one."
+              description="They can change this. Left blank, OrangeCat assigns one automatically."
             />
             <Textarea
-              id="claim-bio"
               label="Bio"
               value={bio}
-              error={fieldErrors.bio}
-              onChange={e => {
-                setBio(e.target.value);
-                clearFieldError('bio');
-              }}
+              onChange={e => setBio(e.target.value)}
               placeholder="A couple of sentences for their profile"
               rows={4}
             />
             <Input
-              id="claim-avatarUrl"
               label="Avatar image URL"
               value={avatarUrl}
-              error={fieldErrors.avatarUrl}
-              onChange={e => {
-                setAvatarUrl(e.target.value);
-                clearFieldError('avatarUrl');
-              }}
+              onChange={e => setAvatarUrl(e.target.value)}
               placeholder="https://…"
             />
             <Input
-              id="claim-website"
               label="Website"
               value={website}
-              error={fieldErrors.website}
-              onChange={e => {
-                setWebsite(e.target.value);
-                clearFieldError('website');
-              }}
+              onChange={e => setWebsite(e.target.value)}
               placeholder="https://…"
             />
           </CardContent>
@@ -238,15 +169,33 @@ export default function NewProfileClaimPage() {
         <Card>
           <CardContent className="space-y-3 pt-6">
             <p className={'text-sm font-medium text-fg-primary'}>Links</p>
-            <ClaimLinkRows
-              links={links}
-              errors={fieldErrors}
-              onChange={(index, field, value) => {
-                updateLink(index, field, value);
-                clearFieldError(`socialLinks.${index}.${field}`);
-              }}
-              onRemove={removeLink}
-            />
+            {links.map((link, index) => (
+              <div key={index} className="flex items-end gap-2">
+                <Input
+                  label={index === 0 ? 'Platform' : undefined}
+                  value={link.platform}
+                  onChange={e => updateLink(index, 'platform', e.target.value)}
+                  placeholder="Instagram"
+                  className="w-32 flex-none"
+                />
+                <Input
+                  label={index === 0 ? 'Link or handle' : undefined}
+                  value={link.value}
+                  onChange={e => updateLink(index, 'value', e.target.value)}
+                  placeholder="https://…"
+                  className="flex-1"
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => removeLink(index)}
+                  aria-label="Remove link"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+            ))}
             <Button
               type="button"
               variant="ghost"
@@ -259,7 +208,7 @@ export default function NewProfileClaimPage() {
           </CardContent>
         </Card>
 
-        <Button type="submit" size="lg" isLoading={isSubmitting} disabled={isSubmitting}>
+        <Button type="submit" size="lg" isLoading={isSubmitting}>
           Create claim link
         </Button>
       </form>

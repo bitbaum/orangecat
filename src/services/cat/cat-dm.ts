@@ -67,9 +67,7 @@ export async function catWritesTo(
   admin: SupabaseClient,
   userId: string,
   content: string,
-  key: string,
-  /** What the message is, kept on it: the morning digest, or a routine's answer. */
-  kind: 'cat_brief' | 'cat_routine' = 'cat_brief'
+  key: string
 ): Promise<CatDmOutcome> {
   try {
     const cat = await ensureCatAccount(admin);
@@ -90,7 +88,7 @@ export async function catWritesTo(
       conversationId,
       senderId: cat.id,
       content,
-      metadata: { is_cat_reply: true, kind, key },
+      metadata: { is_cat_reply: true, kind: 'cat_brief', key },
     });
     return 'sent';
   } catch {

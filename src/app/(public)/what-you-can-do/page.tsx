@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { PUBLIC_PAGE_WIDTH, PublicPageHeader } from '@/components/layout/PublicPageHeader';
 import { CapabilityMap } from '@/components/map/CapabilityMap';
 import { PublicStartBand } from '@/components/layout/PublicStartBand';

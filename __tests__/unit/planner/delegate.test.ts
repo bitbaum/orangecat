@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  DELEGATE_ALLOWANCE_USED,
   DELEGATE_NOTE_MAX,
   delegateNote,
   delegatePrompt,
@@ -100,15 +99,6 @@ describe('handing a task to a bot', () => {
       expect(writes[0].row.delegate_state).toBe('failed');
       expect(String(writes[0].row.delegate_note)).toMatch(/could not be run/);
     }
-  });
-
-  // No own AI key no longer refuses the handover (owner, 2026-11-19): the turn
-  // runs on the free allowance, and when that is used up the task says so.
-  it('a used-up free allowance is named on the task, not a vague failure', async () => {
-    const { client, writes } = recordingClient();
-    const send = async () => ({ code: 'RATE_LIMITED', message: 'Daily limit reached.' });
-    expect(await runDelegation(client, 'u1', 'b1', started, send as never)).toBe('failed');
-    expect(writes[0].row.delegate_note).toBe(DELEGATE_ALLOWANCE_USED);
   });
 
   it('the list carries who has a task and what came back', () => {

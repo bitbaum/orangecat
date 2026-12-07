@@ -11,7 +11,7 @@
  */
 
 import { useState } from 'react';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';

@@ -21,20 +21,9 @@ import type { AuthenticatedRequest } from '@/lib/api/withAuth';
 import { applyRateLimitHeaders, type RateLimitResult } from '@/lib/rate-limit';
 import { prepareCatChat } from '@/services/cat/chat-prepare';
 import { enforceGrounding } from '@/services/cat/grounding';
-import {
-  parseActionsFromResponse,
-  stripLeakedToolCall,
-  withoutCardsToolsDid,
-} from '@/services/cat/response-parser';
+import { parseActionsFromResponse, stripLeakedToolCall } from '@/services/cat/response-parser';
 import { saveMessages } from '@/services/cat/conversation-history';
 import { buildFailedTurnMessages } from '@/services/cat/failed-turn';
-import {
-  CONTINUATION_HOLD_CHARS,
-  CONTINUE_INSTRUCTION,
-  continuationDelta,
-  describeStreamFailure,
-  errorClassOf,
-} from '@/services/cat/stream-failure';
 import { alertCatChatFailure } from '@/services/cat/failure-alert';
 import { resolveProvider, type FallbackProvider } from '@/services/cat/provider-resolver';
 import { afterModel, beforeModel, type BeforeModel } from '@/services/turn/in-code';
@@ -57,7 +46,6 @@ import { markLinkDown } from '@/services/ai/link-health';
 import { getGroqDailyPoolReturnsAt, isGroqDailyPoolSpent } from '@/services/ai/groq-capacity';
 import { EmptyCompletion, hasUsableContent } from '@/services/cat/empty-completion';
 import { promptFitsGroqOnDemand, GROQ_CHAT_MAX_TOKENS } from '@/services/ai/groq';
-import { fitToolResults } from '@/services/cat/fit-tool-results';
 import { getGroqTpmLimit, recordOpenRouterRateLimit } from '@/services/ai/groq-capacity';
 import { CHAT_IMAGE_MAX_COUNT, chatImageSchema, withImages } from '@/services/cat/chat-images';
 import { storeChatImages } from '@/services/cat/chat-image-store';
@@ -142,12 +130,7 @@ function overflowsPlatformGroq(
   if (isGroqDailyPoolSpent(model)) {
     return true;
   }
-  return !promptFitsGroqOnDemand(fitForGroq(messages, model), model);
-}
-
-/** The turn's tool results cut down until the prompt fits this Groq model (fit-tool-results.ts). */
-function fitForGroq(messages: ToolAugmentedMessage[], model: string): ToolAugmentedMessage[] {
-  return fitToolResults(messages, m => promptFitsGroqOnDemand(m, model));
+  return !promptFitsGroqOnDemand(messages, model);
 }
 
 /**
@@ -508,14 +491,6 @@ interface StreamState {
   streamStarted: boolean;
   /** The answer done in code was given; a model still working is ignored. */
   cutOff?: boolean;
-  /**
-   * A model picking up an answer that broke partway: its first words are held
-   * until they show whether it repeats what was already said
-   * (stream-failure.ts, continuationDelta). Set once per turn.
-   */
-  continuation?: { base: string; held: string; released: boolean };
-  /** This turn's tool calls, so a card never offers what a tool already did. */
-  toolCalls: readonly ToolCallEvent[];
 }
 
 /**
@@ -575,7 +550,6 @@ function streamCatChat(turn: CatTurn, rl: RateLimitResult): Response {
 /** The whole streamed turn: the stream is always closed, success or failure. */
 async function runStreamingTurn(turn: CatTurn, out: SseOut): Promise<void> {
   const { provider, modelToUse, aiService, hasByok } = turn.resolved;
-  const streamedToolCalls: ToolCallEvent[] = [];
   const state: StreamState = {
     attemptedFallback: false,
     activeProvider: provider,
@@ -585,8 +559,8 @@ async function runStreamingTurn(turn: CatTurn, out: SseOut): Promise<void> {
     fullContent: '',
     usage: undefined,
     streamStarted: false,
-    toolCalls: streamedToolCalls,
   };
+  const streamedToolCalls: ToolCallEvent[] = [];
   // While a slow model thinks, the browser hears nothing and gives up after a
   // minute of silence (useCatTransport). A small frame every 15s says the
   // turn is alive; the browser ignores it beyond resetting its clock.
@@ -782,9 +756,7 @@ async function emitDone(
     correctedContent = mailed;
   }
 
-  const parsed = parseActionsFromResponse(state.fullContent);
-  const actions = withoutCardsToolsDid(parsed.actions, state.toolCalls);
-  const { quickReplies } = parsed;
+  const { actions, quickReplies } = parseActionsFromResponse(state.fullContent);
   const execResults = await runExecActions(supabase, user.id, turn.actorId, actions);
   sendData(out, {
     done: true,
@@ -840,14 +812,6 @@ async function consumeStream(
         }
         content = kind === 'answer' ? prefix : '';
       }
-      const cont = state.continuation;
-      if (content && cont && !cont.released) {
-        cont.held += content;
-        content = '';
-        if (cont.held.length >= CONTINUATION_HOLD_CHARS) {
-          content = releaseHeld(cont);
-        }
-      }
       if (content) {
         state.streamStarted = true;
         state.fullContent += content;
@@ -858,7 +822,6 @@ async function consumeStream(
       if (!state.streamStarted) {
         throw new EmptyCompletion(activeProvider, activeModel);
       }
-      flushHeld(out, state);
       await emitDone(turn, out, state, webEvidence);
       doneEmitted = true;
       logServed(activeProvider, activeModel);
@@ -872,90 +835,7 @@ async function consumeStream(
     if (!state.streamStarted) {
       throw new EmptyCompletion(activeProvider, activeModel);
     }
-    flushHeld(out, state);
     await emitDone(turn, out, state, webEvidence);
-  }
-}
-
-/** The held words of a continuation, minus what repeats the broken answer. */
-function releaseHeld(cont: NonNullable<StreamState['continuation']>): string {
-  cont.released = true;
-  return continuationDelta(cont.base, cont.held);
-}
-
-/** A continuation shorter than the hold ended: send what is new in it. */
-function flushHeld(out: SseOut, state: StreamState): void {
-  const cont = state.continuation;
-  if (cont && !cont.released) {
-    const content = releaseHeld(cont);
-    if (content) {
-      state.fullContent += content;
-      sendData(out, { content });
-    }
-  }
-}
-
-/**
- * An answer broke after words had streamed. Once per turn, another link (or
- * the same one, when the fault was the connection or a slow answer) is asked
- * to continue from where it stopped: the person keeps what they have read and
- * never reads it twice. A key, credit or limit fault is not retried on the
- * same link. Returns the error that is left, or null when the answer finished.
- */
-async function continueAfterBreak(
-  turn: CatTurn,
-  out: SseOut,
-  state: StreamState,
-  messages: ToolAugmentedMessage[],
-  webEvidence: string[],
-  untried: readonly FallbackProvider[],
-  err: unknown
-): Promise<unknown> {
-  const cause = describeStreamFailure(err, getAIProvider(state.activeProvider)?.name ?? '');
-  const next = untried.find(
-    f => !overflowsPlatformGroq(f.provider, f.hasByok, f.modelToUse, messages)
-  );
-  if (!next && !cause.transient) {
-    return err;
-  }
-  markFailedLink(state.activeIsPlatform, state.activeProvider, state.activeModel, err);
-  const from = state.activeProvider;
-  logger.warn(
-    'Cat chat: answer broke partway, continuing it',
-    {
-      ...errorClassOf(err),
-      from: { provider: from, model: state.activeModel },
-      to: next ? { provider: next.provider, model: next.modelToUse } : 'same link',
-      streamedChars: state.fullContent.length,
-    },
-    'cat/chat'
-  );
-  const link = next ?? {
-    provider: state.activeProvider,
-    hasByok: !state.activeIsPlatform,
-    modelToUse: state.activeModel,
-  };
-  if (next) {
-    state.attemptedFallback = true;
-    state.activeIsPlatform = !next.hasByok;
-    state.activeProvider = next.provider;
-    state.activeModel = next.modelToUse;
-    state.activeService = next.aiService;
-    const reason = isAiRateLimitError(err) ? 'rate_limit' : 'provider_error';
-    sendData(out, { fallback: { from, to: next.provider, model: next.modelToUse, reason } });
-    sendData(out, { model: state.activeModel, provider: state.activeProvider });
-  }
-  state.continuation = { base: state.fullContent, held: '', released: false };
-  const asked: ToolAugmentedMessage[] = [
-    ...messagesFor(turn, link, messages),
-    { role: 'assistant', content: state.fullContent },
-    { role: 'user', content: CONTINUE_INSTRUCTION },
-  ];
-  try {
-    await consumeStream(turn, out, state, asked, webEvidence);
-    return null;
-  } catch (again) {
-    return again;
   }
 }
 
@@ -984,16 +864,11 @@ function markFailedLink(isPlatform: boolean, provider: string, model: string, er
  */
 function messagesFor(
   turn: CatTurn,
-  link: { provider: string; hasByok: boolean; modelToUse?: string },
+  link: { provider: string; hasByok: boolean },
   messages: ToolAugmentedMessage[]
 ): ToolAugmentedMessage[] {
   const whole = turn.prepared.wholeSystemPrompt;
   const first = messages[0];
-  if (link.provider === 'groq' && !link.hasByok && link.modelToUse) {
-    // The free Groq link keeps the shrunk prompt, and the turn's page reads
-    // are cut to fit rather than the link being skipped.
-    return fitForGroq(messages, link.modelToUse);
-  }
   if (!whole || (link.provider === 'groq' && !link.hasByok) || first?.role !== 'system') {
     return messages;
   }
@@ -1028,7 +903,7 @@ async function walkStreamingChain(
         turn,
         out,
         state,
-        messagesFor(turn, { provider, hasByok, modelToUse }, messages),
+        messagesFor(turn, { provider, hasByok }, messages),
         webEvidence
       );
     } catch (err) {
@@ -1073,17 +948,6 @@ async function walkStreamingChain(
     } catch (nextErr) {
       lastErr = nextErr;
     }
-  }
-  if (lastErr && state.streamStarted && !state.cutOff && !state.continuation) {
-    lastErr = await continueAfterBreak(
-      turn,
-      out,
-      state,
-      messages,
-      webEvidence,
-      fallbacks.slice(fallbackIndex),
-      lastErr
-    );
   }
   if (state.cutOff) {
     return;
@@ -1254,15 +1118,8 @@ function streamErrorPayload(
   err: unknown,
   hasByok: boolean,
   attemptedFallback: boolean,
-  activeProvider = '',
-  streamStarted = false
-): { error: string; code: string; cause?: string } {
-  // Words already streamed: the chain could not swap links, so say what
-  // actually stopped the reply instead of the pre-stream catch-all.
-  if (streamStarted) {
-    const c = describeStreamFailure(err, getAIProvider(activeProvider)?.name ?? '');
-    return { error: c.error, code: c.code, cause: c.short };
-  }
+  activeProvider = ''
+): { error: string; code: string } {
   const own = hasByok && !isAiRateLimitError(err) ? ownKeyFailure(err, activeProvider) : null;
   if (own) {
     return { error: own, code: attemptedFallback ? 'ALL_PROVIDERS_DOWN' : 'STREAM_ERROR' };
@@ -1286,9 +1143,10 @@ function streamErrorPayload(
       code: 'ALL_PROVIDERS_DOWN',
     };
   }
-  // The last word: what actually happened, not "couldn't generate a response".
-  const c = describeStreamFailure(err, getAIProvider(activeProvider)?.name ?? '', false);
-  return { error: c.error, code: c.code };
+  return {
+    error: 'Cat couldn’t generate a response. Try again, or add your own key in Settings → AI.',
+    code: 'STREAM_ERROR',
+  };
 }
 
 /** End a failed stream honestly: log, persist the turn, alert, send an error event. */
@@ -1303,35 +1161,12 @@ async function failStreamedTurn(
   const { hasByok } = turn.resolved;
   const { attemptedFallback, activeProvider, activeModel } = state;
   recordCatCompletionFailure();
-  // A warn line that cannot fail to print: the error's class, status and code,
-  // never its text or the prompt. The error line below carries the object; on
-  // 2026-12-04 a failed turn left no Cat line at all in the journal.
-  logger.warn(
-    'Cat chat: answer failed',
-    {
-      ...errorClassOf(err),
-      streamStarted: state.streamStarted,
-      streamedChars: state.fullContent.length,
-      continued: !!state.continuation,
-      attemptedFallback,
-      hasByok,
-      provider: activeProvider,
-      model: activeModel,
-    },
-    'cat/chat'
-  );
   logger.error(
     'Cat chat stream error',
     { err, attemptedFallback, hasByok, provider: activeProvider, model: activeModel },
     'cat/chat'
   );
-  const errPayload = streamErrorPayload(
-    err,
-    hasByok,
-    attemptedFallback,
-    activeProvider,
-    state.streamStarted
-  );
+  const errPayload = streamErrorPayload(err, hasByok, attemptedFallback, activeProvider);
   // Persist the turn even though it failed. The success path saves
   // only `if (fullContent)`, so before this a total provider failure
   // threw away the user's own words: they reloaded to an empty thread
@@ -1354,7 +1189,6 @@ async function failStreamedTurn(
         partialContent: state.fullContent,
         errorText: errPayload.error,
         errorCode: errPayload.code,
-        cause: errPayload.cause,
         toolCalls,
         model: activeModel,
         provider: activeProvider,
@@ -1376,7 +1210,7 @@ async function failStreamedTurn(
     model: activeModel,
   });
   out.controller.enqueue(out.encoder.encode(`event: error\n`));
-  sendData(out, { error: errPayload.error, code: errPayload.code });
+  sendData(out, errPayload);
 }
 
 // ==================== NON-STREAMING ====================
@@ -1415,10 +1249,7 @@ async function walkCompletionChain(
     try {
       result = await aiService.chatCompletion({
         model: modelToUse,
-        messages: withImages(
-          messagesFor(turn, { provider, hasByok, modelToUse }, messages),
-          images
-        ),
+        messages: withImages(messagesFor(turn, { provider, hasByok }, messages), images),
         temperature: 0.7,
       });
       // `while (!result && ...)` below treats any object as an answer, so an
@@ -1552,9 +1383,7 @@ async function answerCatChat(turn: CatTurn, rl: RateLimitResult): Promise<Respon
   // Same completion guarantee as the streaming path: never hand the client an
   // empty reply (it renders as a hang, not as an answer).
   const rawContent = result.content?.trim() ? result.content : EMPTY_REPLY_FALLBACK;
-  const parsed = parseActionsFromResponse(rawContent);
-  const { message: cleanedMessage, quickReplies } = parsed;
-  const actions = withoutCardsToolsDid(parsed.actions, collectedToolCalls);
+  const { message: cleanedMessage, actions, quickReplies } = parseActionsFromResponse(rawContent);
   const execResults = await runExecActions(supabase, user.id, turn.actorId, actions);
 
   if (conversationId) {

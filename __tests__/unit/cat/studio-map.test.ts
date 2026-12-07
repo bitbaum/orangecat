@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { logger } from '@/utils/logger';
 import { renderStudioMap } from '@/services/ai/context-sections';
 import {
   fetchStudioMapForCat,
@@ -8,9 +7,7 @@ import {
   type StudioMapSummary,
 } from '@/services/ai/studio-map-fetcher';
 
-vi.mock('@/utils/logger', () => ({
-  logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() },
-}));
+vi.mock('@/utils/logger', () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 
 const map: StudioMapSummary = {
   generatedAt: '2026-09-14T01:00:00.000Z',
@@ -91,11 +88,7 @@ describe('renderStudioMap', () => {
 });
 
 describe('fetchStudioMapForCat', () => {
-  beforeEach(() => {
-    resetStudioMapCache();
-    vi.mocked(logger.warn).mockClear();
-    vi.mocked(logger.debug).mockClear();
-  });
+  beforeEach(() => resetStudioMapCache());
 
   it('reads the map from Loki and caches it', async () => {
     const fetchImpl = vi.fn(async () => new Response(JSON.stringify(map), { status: 200 }));
@@ -121,44 +114,5 @@ describe('fetchStudioMapForCat', () => {
       async () => new Response(JSON.stringify({ rows: [] }), { status: 200 })
     );
     expect(await fetchStudioMapForCat(fetchImpl as unknown as typeof fetch, 1_000)).toBeNull();
-  });
-
-  it('serves the last good map when a later fetch fails, and keeps it', async () => {
-    const ok = vi.fn(async () => new Response(JSON.stringify(map), { status: 200 }));
-    const down = vi.fn(async () => {
-      throw new Error('timeout');
-    });
-    const first = await fetchStudioMapForCat(ok as unknown as typeof fetch, 1_000);
-    const afterTtl = 1_000 + 5 * 60 * 1000 + 1;
-    expect(await fetchStudioMapForCat(down as unknown as typeof fetch, afterTtl)).toBe(first);
-    // the failure did not replace the good map with null in the cache
-    expect(await fetchStudioMapForCat(down as unknown as typeof fetch, afterTtl + 1)).toBe(first);
-    expect(down).toHaveBeenCalledTimes(1);
-  });
-
-  it('stops serving the last good map once it is too old', async () => {
-    const ok = vi.fn(async () => new Response(JSON.stringify(map), { status: 200 }));
-    const down = vi.fn(async () => {
-      throw new Error('timeout');
-    });
-    await fetchStudioMapForCat(ok as unknown as typeof fetch, 1_000);
-    expect(
-      await fetchStudioMapForCat(down as unknown as typeof fetch, 1_000 + 16 * 60 * 1000)
-    ).toBeNull();
-  });
-
-  it('warns at most once per window; every failure goes to debug', async () => {
-    const down = vi.fn(async () => {
-      throw new Error('timeout');
-    });
-    const f = down as unknown as typeof fetch;
-    const ttl = 5 * 60 * 1000;
-    await fetchStudioMapForCat(f, 1_000);
-    await fetchStudioMapForCat(f, 1_000 + ttl);
-    expect(down).toHaveBeenCalledTimes(2);
-    expect(logger.debug).toHaveBeenCalledTimes(2);
-    expect(logger.warn).toHaveBeenCalledTimes(1);
-    await fetchStudioMapForCat(f, 1_000 + 3 * ttl);
-    expect(logger.warn).toHaveBeenCalledTimes(2);
   });
 });

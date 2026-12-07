@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { ExternalLink } from 'lucide-react';
 import { TimelineDisplayEvent, getPostImage } from '@/types/timeline';
 import { renderMarkdownToReact } from '@/utils/markdown';

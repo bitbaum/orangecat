@@ -3,7 +3,7 @@ import type { DictationError } from '@/hooks/useDictation';
 /**
  * What a failed dictation says — one copy for every mic in OrangeCat.
  *
- * The old DictationButton and VoiceCreate each kept their own, and both told the
+ * DictationButton and VoiceCreate each kept their own, and both told the
  * person to "check your connection" for any failed transcription, including
  * the server answering that it was busy. A failed transcription now says it
  * failed, adds the server's own words when there are any, and the recording is

@@ -3,16 +3,13 @@
   "name": "OrangeCat Messages",
   "short_name": "Messages",
   "description": "Private messages with people, groups and your bots.",
-  "start_url": "/messages?app=messages",
+  "start_url": "/messages",
   "scope": "/messages",
   "display": "standalone",
   "background_color": "#0a0a0a",
   "theme_color": "#0a0a0a",
   "lang": "en",
-  "categories": [
-    "social",
-    "communication"
-  ],
+  "categories": ["social", "communication"],
   "icons": [
     {
       "src": "/icons/messages-192.png",

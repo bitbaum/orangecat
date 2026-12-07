@@ -16,7 +16,7 @@
  *                   surfaces shown.
  */
 
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { AppWindow, KeyRound, LogIn, Webhook } from 'lucide-react';
 import { useRequireAuth } from '@/hooks/useAuth';
 import { useMessagingActors } from '@/features/messaging/hooks/useMessagingActors';

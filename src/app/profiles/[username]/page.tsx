@@ -2,7 +2,6 @@ import { Metadata } from 'next';
 import { createServerClient } from '@/lib/supabase/server';
 import { notFound, redirect, permanentRedirect } from 'next/navigation';
 import ProfilePageClient from '@/components/profile/ProfilePageClient';
-import CoManagedEvents from '@/components/profile/CoManagedEvents';
 import { DATABASE_TABLES, PUBLIC_PROFILES_VIEW, OWN_PROFILE_VIEW } from '@/config/database-tables';
 import { getTableName } from '@/config/entity-registry';
 import { fetchProfileListingCounts } from '@/services/profile/listingCounts';
@@ -417,7 +416,6 @@ export default async function PublicProfilePage({ params }: PageProps) {
           entityCounts,
         }}
       />
-      <CoManagedEvents actorId={ownerActor.id} />
     </>
   );
 }

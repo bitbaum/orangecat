@@ -15,12 +15,12 @@ import {
   apiSuccess,
   apiError,
   apiBadRequest,
+  apiValidationError,
   apiRateLimited,
   apiInternalError,
 } from '@/lib/api/standardResponse';
 import { generateFormPrefill } from '@/lib/ai/form-prefill-service';
 import { resolveAiAssistTarget } from '@/lib/ai/assist-target';
-import { apiInvalidInput } from '@/lib/api/ai-input';
 import { logger } from '@/utils/logger';
 import { rateLimitWriteAsync, retryAfterSeconds } from '@/lib/rate-limit';
 import { AI_ASSIST_MIN_INPUT_LENGTH } from '@/config/ai-form-assist';
@@ -82,14 +82,11 @@ export const POST = withAuth(async (req: AuthenticatedRequest) => {
 
   try {
     // Parse and validate request body
-    const body: unknown = await req.json().catch(() => ({}));
+    const body = await req.json();
     const parseResult = requestSchema.safeParse(body);
 
     if (!parseResult.success) {
-      return apiInvalidInput(parseResult.error, body, {
-        description: 'Your description',
-        formType: 'The form type',
-      });
+      return apiValidationError('Invalid request', parseResult.error.flatten().fieldErrors);
     }
 
     const { description, existingData, intent } = parseResult.data;

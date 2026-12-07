@@ -1,6 +1,6 @@
 'use client';
 
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/Card';
 import { ORDER_COPY, ORDER_STATUS_LABEL } from '@/config/orders';
 import { ROUTES } from '@/config/routes';

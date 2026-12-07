@@ -7,7 +7,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { API_ROUTES } from '@/config/api-routes';
 import { ROUTES } from '@/config/routes';
 import { useAuth } from '@/hooks/useAuth';
@@ -107,17 +107,14 @@ export function HandOver({
   bots,
   busy,
   onPick,
-  label = HAND_OVER_COPY.label,
 }: {
   bots: Bot[] | null;
   busy: boolean;
   onPick: (bot: Bot) => void;
-  /** "Hand these 3 to a bot" when it is more than one task. */
-  label?: string;
 }) {
   return (
-    <section aria-label={label} className="flex flex-col gap-2">
-      <h3 className="mb-0 text-sm font-medium text-fg-primary">{label}</h3>
+    <section aria-label={HAND_OVER_COPY.label} className="flex flex-col gap-2">
+      <h3 className="mb-0 text-sm font-medium text-fg-primary">{HAND_OVER_COPY.label}</h3>
       {bots && bots.length === 0 ? (
         <p className="mb-0 text-sm text-fg-secondary">
           {HAND_OVER_COPY.none}{' '}

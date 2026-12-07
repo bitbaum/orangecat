@@ -66,3 +66,9 @@ export function sameDestinationAs(wallets: Wallet[]): Map<string, string[]> {
   }
   return out;
 }
+
+/** Whether reusing this wallet links pages on the blockchain — only a plain
+ *  on-chain address does. Lightning and xpub wallets do not. */
+export function reuseIsPublicOnChain(wallet: Wallet | undefined): boolean {
+  return !!wallet && walletRail(wallet).rail === 'onchain';
+}
