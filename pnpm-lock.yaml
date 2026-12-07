@@ -48,8 +48,8 @@ importers:
         specifier: ^0.10.0
         version: 0.10.0(katex@0.18.11)(mermaid@11.17.2)(react@19.3.1)(shiki@4.4.3)
       '@bitbaum/chartkit':
-        specifier: ^0.8.0
-        version: 0.8.0(react@19.3.1)
+        specifier: ^0.10.0
+        version: 0.10.0(react@19.3.1)
       '@bitbaum/chatkit':
         specifier: ^0.45.0
         version: 0.45.0(react@19.3.1)
@@ -84,8 +84,8 @@ importers:
         specifier: ^0.3.3
         version: 0.3.3(react@19.3.1)
       '@bitbaum/writingkit':
-        specifier: ^0.4.0
-        version: 0.4.0(@bitbaum/chartkit@0.8.0(react@19.3.1))(@bitbaum/chatkit@0.45.0(react@19.3.1))(react@19.3.1)
+        specifier: ^0.5.0
+        version: 0.5.0(@bitbaum/chartkit@0.10.0(react@19.3.1))(@bitbaum/chatkit@0.45.0(react@19.3.1))(react@19.3.1)
       '@hono/node-server':
         specifier: ^2.1.1
         version: 2.1.1(hono@4.13.13)
@@ -693,8 +693,8 @@ packages:
       shiki:
         optional: true
 
-  '@bitbaum/chartkit@0.8.0':
-    resolution: {integrity: sha512-dAuIGmpmHpHf+EsFOsJPyQlL5LFpp/dIQCiPIk2jWD6JjTT7LDGGUT1L/X5SNXz/lFMfYcnyxdig9Go3iaQaSQ==}
+  '@bitbaum/chartkit@0.10.0':
+    resolution: {integrity: sha512-hwGVVD3c//k2ZaLDl6J+R6CmGi5Y+RewOsMLL0mjuJVvIHqMiQkXVf0/n4RxxKM6/emcr+rH/LeazmHn3KpM+A==}
     engines: {node: '>=20'}
     peerDependencies:
       react: '>=18'
@@ -762,11 +762,11 @@ packages:
     peerDependencies:
       react: '>=18'
 
-  '@bitbaum/writingkit@0.4.0':
-    resolution: {integrity: sha512-ROQa+BVDj9cvVq00wUa/DeMmMIcC8R/qun9igT+1n6XFWKLllTI4b/bNijnGZ76rwHPSYhNw5g14uQI9czwhzA==}
+  '@bitbaum/writingkit@0.5.0':
+    resolution: {integrity: sha512-r0KbTYll3SCgLkaghG2lY9lCddQvq6UyM5cUqwMo/sYerLPTZ7Bj7fDa13KOv2qSWeMDcjFI4W8vw5cZbDT8zw==}
     engines: {node: '>=20'}
     peerDependencies:
-      '@bitbaum/chartkit': ^0.8.0
+      '@bitbaum/chartkit': ^0.10.0
       '@bitbaum/chatkit': ^0.23.0
       react: '>=18'
     peerDependenciesMeta:
@@ -7323,7 +7323,7 @@ snapshots:
       mermaid: 11.17.2
       shiki: 4.4.3
 
-  '@bitbaum/chartkit@0.8.0(react@19.3.1)':
+  '@bitbaum/chartkit@0.10.0(react@19.3.1)':
     dependencies:
       react: 19.3.1
 
@@ -7357,9 +7357,9 @@ snapshots:
     dependencies:
       react: 19.3.1
 
-  '@bitbaum/writingkit@0.4.0(@bitbaum/chartkit@0.8.0(react@19.3.1))(@bitbaum/chatkit@0.45.0(react@19.3.1))(react@19.3.1)':
+  '@bitbaum/writingkit@0.5.0(@bitbaum/chartkit@0.10.0(react@19.3.1))(@bitbaum/chatkit@0.45.0(react@19.3.1))(react@19.3.1)':
     optionalDependencies:
-      '@bitbaum/chartkit': 0.8.0(react@19.3.1)
+      '@bitbaum/chartkit': 0.10.0(react@19.3.1)
       '@bitbaum/chatkit': 0.45.0(react@19.3.1)
       react: 19.3.1
 

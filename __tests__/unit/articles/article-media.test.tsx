@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { CHART_TEMPLATE } from '@bitbaum/writingkit';
 import { parseLongform } from '@/lib/longform/parse';
 import { toSegments } from '@/lib/longform/DeepBlock';
-import { ArticleChartBlock } from '@/lib/writing-next/ArticleChart';
+import { ArticleChartBlock } from '@bitbaum/writingkit/react/chart';
 import { deriveExcerpt } from '@/config/articles';
 
 /**

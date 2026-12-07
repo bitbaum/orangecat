@@ -3,7 +3,7 @@ import { MermaidBlock } from '@bitbaum/bip-kit/react/mermaid';
 import { parseContentBlocks, normalizeMarkdown } from '@bitbaum/bip-kit';
 import type { ContentBlock } from '@bitbaum/bip-kit';
 import '@bitbaum/chartkit/styles.css';
-import { ArticleChartBlock } from '@/lib/writing-next/ArticleChart';
+import { ArticleChartBlock } from '@bitbaum/writingkit/react/chart';
 import { CHART_CODE_LANG, protectChartFences } from './parse';
 
 /**
