@@ -318,9 +318,6 @@
        in both theme blocks because the band is: --text-inverted flips to
        near-black in dark and vanished on it (1.1:1). */
     --on-public: 0 0% 98%;
-    /* The chevron floor's light tile: bone, not white. The studio's floor
-       (bitbaum.orangecat.ch) is bone on ink in both themes, and so is this. */
-    --floor-bone: 41 32% 88%;
     /* Border tier */
     --border-default: 0 0% 82%;
     /* The account menu (@bitbaum/accountkit) draws its dividers in
@@ -367,9 +364,6 @@
      * is the safe value). 4.5rem left every sticky bar over the tabs. */
     --mobile-nav-height: 5.0625rem;
     --mobile-nav-clearance: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px));
-    /* The profile editor's Cancel / Save bar on a phone: 44px buttons + 12px
-     * above and below + 1px border. The form ends in a spacer this tall. */
-    --profile-save-bar-height: 4.3125rem;
   }
   .dark {
     --bitcoin-orange-text: var(--bitcoin-orange);
@@ -436,9 +430,6 @@
     --surface-drawer: 0 0% 9%;
     --surface-public: 0 0% 4%;
     --on-public: 0 0% 98%;
-    /* The chevron floor's light tile: bone, not white. The studio's floor
-       (bitbaum.orangecat.ch) is bone on ink in both themes, and so is this. */
-    --floor-bone: 41 32% 88%;
     --border-default: 0 0% 20%;
     --border-interactive: 0 0% 60%;
     --accent-primary: var(--public-accent);
@@ -714,11 +705,17 @@
     }
   }
 
-  /* ── Public backdrop (the sign-in panel) ──────────────────────────────
-     A quiet depth behind one statement: two soft radial glows (ink, then the
-     warm accent low and faint) and a dot grid that fades out before it
-     reaches the edges. Every value is a token, so it survives light mode: the
-     glows are the text colour at low alpha, not a dark overlay. */
+  /* ── Public fold (home, /ecosystem) ───────────────────────────────────
+     The same discipline as Loki's and Solon's first screens: one centred
+     statement, the mark alive above it, a quiet depth behind it, everything
+     else below the fold. Depth is two soft radial glows (ink, then the warm
+     accent low and faint) and a dot grid that fades out before it reaches
+     the edges — no gradients of colour, no imagery, nothing that competes
+     with the headline. Every value is a token, so the fold survives light
+     mode: the glows are the text colour at low alpha, not a dark overlay. */
+  .oc-public-hero {
+    @apply relative overflow-hidden bg-surface-page;
+  }
   .oc-public-backdrop {
     @apply pointer-events-none absolute inset-0 overflow-hidden;
     background:
@@ -741,266 +738,32 @@
     mask-image: radial-gradient(ellipse 68% 72% at 50% 42%, black 18%, transparent 74%);
     -webkit-mask-image: radial-gradient(ellipse 68% 72% at 50% 42%, black 18%, transparent 74%);
   }
-  /* ── Home page (components/home) ──────────────────────────────────────
-     Six screens. The first and last are the near-black band in both themes
-     (the public band and its own ink, set in the components); the chapters between sit on the
-     page surface or the band, and all open the same way (HomeChapterHead).
-     Sizes are viewport-relative clamps: a headline on a phone, a billboard on
-     a desk. Every colour is a token. */
-  .oc-home-shell {
-    @apply mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8;
+  /* The mark, alive: drawn in once, then breathing. Sized by the fold, not
+     by the chrome — this is the one place the coil is the subject. */
+  .oc-public-hero-mark {
+    @apply mb-6 text-fg-primary sm:mb-8;
+    animation: oc-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
-  .oc-home-hero {
-    @apply relative isolate flex flex-col justify-end overflow-hidden;
-    min-height: calc(100svh - var(--public-nav-height));
-  }
-  /* The horizon: the disc is wider than the screen and hangs off its right
-     and lower edges, so what shows is an arc. A scrim on the reading side
-     keeps the words on plain black. */
-  .oc-home-hero-sky {
-    @apply pointer-events-none absolute inset-0 -z-10 overflow-hidden text-on-public;
-  }
-  .oc-home-hero-sky::after {
-    content: '';
-    @apply absolute inset-0;
-    background:
-      linear-gradient(
-        to top,
-        hsl(var(--surface-public)) 0%,
-        hsl(var(--surface-public) / 0.72) 34%,
-        transparent 68%
-      ),
-      radial-gradient(ellipse 90% 70% at 50% 110%, hsl(var(--on-public) / 0.06), transparent 70%);
-  }
-  .oc-home-hero-disc {
-    @apply absolute;
-    width: 210vw;
-    left: 50%;
-    top: 4%;
-    translate: -50% 0;
-  }
-  @media (min-width: 1024px) {
-    .oc-home-hero-sky::after {
-      background: linear-gradient(
-        to right,
-        hsl(var(--surface-public)) 0%,
-        hsl(var(--surface-public) / 0.8) 30%,
-        transparent 66%
-      );
-    }
-    .oc-home-hero-disc {
-      width: max(96vw, 150vh);
-      left: auto;
-      right: -30vw;
-      top: 50%;
-      translate: 0 -50%;
-    }
-  }
-  .oc-home-horizon {
-    transform-box: view-box;
-    transform-origin: 500px 500px;
-    animation: oc-home-turn 240s linear infinite;
-  }
-  .oc-home-payment {
-    animation: oc-home-turn linear infinite;
-  }
-  @keyframes oc-home-turn {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-  .oc-home-hero-body {
-    @apply mx-auto w-full max-w-6xl px-4 pb-10 pt-16 sm:px-6 sm:pb-14 lg:px-8;
-  }
-  .oc-home-kicker {
-    @apply mb-0 flex items-center gap-3 font-mono text-xs font-medium uppercase;
-    letter-spacing: 0.18em;
-  }
-  .oc-home-kicker-rule {
-    @apply inline-block h-px w-8 bg-current opacity-60;
-  }
-  .oc-home-display {
-    @apply mb-0 mt-5 max-w-4xl font-heading font-bold text-on-public;
-    font-size: clamp(2.75rem, 9.2vw, 6.5rem);
-    line-height: 0.94;
-    letter-spacing: -0.045em;
-    text-wrap: balance;
-  }
-  .oc-home-hero-lede {
-    @apply mb-0 mt-6 max-w-xl text-lg leading-snug text-on-public/70 sm:mt-8 sm:text-2xl sm:leading-snug;
-    text-wrap: pretty;
-  }
-  /* Three facts along the foot of the first screen, ruled off like the
-     readout under a launch feed. */
-  .oc-home-facts {
-    @apply mx-auto mb-0 grid w-full max-w-6xl grid-cols-3 border-t border-on-public/20 px-4 sm:px-6 lg:px-8;
-  }
-  .oc-home-fact {
-    @apply flex min-w-0 flex-col-reverse justify-end gap-1 py-4 pr-3 sm:py-6;
-  }
-  .oc-home-fact-figure {
-    @apply mb-0 font-heading text-2xl font-bold leading-none tracking-display text-on-public sm:text-4xl;
-  }
-  .oc-home-fact-label {
-    @apply text-xs leading-snug text-on-public/70 sm:text-sm;
-  }
-
-  .oc-home-chapter {
-    @apply border-t border-default py-16 sm:py-28;
-  }
-  .oc-home-chapter-public {
-    @apply border-on-public/10;
-  }
-  .oc-home-title {
-    @apply mb-0 mt-5 font-heading font-bold;
-    font-size: clamp(2rem, 5.6vw, 4rem);
-    line-height: 1;
+  /* Viewport-relative display size: a headline on a phone, a billboard on a
+     desk. */
+  .oc-public-hero-title {
+    @apply max-w-4xl font-heading font-bold text-fg-primary;
+    font-size: clamp(2.5rem, 10vw, 5.25rem);
+    line-height: 0.96;
     letter-spacing: -0.04em;
     text-wrap: balance;
+    animation: oc-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
   }
-  .oc-home-lede {
-    @apply mb-0 mt-5 max-w-2xl text-lg leading-relaxed sm:text-xl;
+  .oc-public-hero-lede {
+    @apply mx-auto mt-5 max-w-2xl text-lg leading-snug tracking-tight text-fg-secondary sm:mt-7 sm:text-2xl sm:leading-tight;
     text-wrap: pretty;
+    animation: oc-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.18s both;
   }
-  /* The Cat's door on the home page: the composer in a frame of its own, so
-     the one thing on the page a visitor can use reads as an object. */
-  .oc-home-door {
-    @apply min-w-0 rounded-xl border border-default bg-surface-base p-4 sm:p-6;
-  }
-  .oc-home-door-head {
-    @apply mb-0 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-border-subtle pb-4 text-base text-fg-primary;
-  }
-  .oc-home-more {
-    @apply inline-flex min-h-11 items-center gap-2 whitespace-nowrap text-base font-medium underline decoration-current/40 underline-offset-4 transition-colors hover:decoration-current;
-  }
-
-  /* "They pay ——— Your wallet": two ends, one line, a payment crossing it. */
-  .oc-home-wire {
-    @apply relative mt-12 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 pb-9 sm:mt-16 sm:gap-6;
-  }
-  .oc-home-wire-end {
-    @apply rounded-full border border-on-public/30 px-4 py-2.5 font-heading text-sm font-semibold text-on-public sm:px-6 sm:py-3 sm:text-lg;
-  }
-  .oc-home-wire-line {
-    @apply relative block h-px bg-on-public/30;
-  }
-  .oc-home-wire-payment {
-    @apply absolute top-1/2 block h-2.5 w-2.5 rounded-full bg-bitcoinOrange;
-    translate: -50% -50%;
-    box-shadow: 0 0 0 6px rgb(var(--bitcoin-orange-channels) / 0.2);
-    animation: oc-home-cross 3.2s cubic-bezier(0.65, 0, 0.35, 1) infinite;
-  }
-  @keyframes oc-home-cross {
-    0% {
-      left: 0%;
-      opacity: 0;
-    }
-    12%,
-    88% {
-      opacity: 1;
-    }
-    100% {
-      left: 100%;
-      opacity: 0;
-    }
-  }
-  .oc-home-wire-note {
-    @apply absolute inset-x-0 bottom-0 text-center font-mono text-xs uppercase text-on-public/70;
-    letter-spacing: 0.18em;
-  }
-  .oc-home-figures {
-    @apply mb-0 mt-12 grid gap-px overflow-hidden border-y border-on-public/20 sm:mt-16 sm:grid-cols-3;
-  }
-  .oc-home-figure {
-    @apply flex flex-col-reverse justify-end gap-2 border-on-public/20 py-6 sm:py-10 sm:pr-6 [&+&]:border-t sm:[&+&]:border-l sm:[&+&]:border-t-0 sm:[&+&]:pl-8;
-  }
-  .oc-home-figure-number {
-    @apply mb-0 font-heading font-bold text-on-public;
-    font-size: clamp(3.5rem, 11vw, 7rem);
-    line-height: 0.9;
-    letter-spacing: -0.05em;
-  }
-  .oc-home-figure-label {
-    @apply text-sm text-on-public/70 sm:text-base;
-  }
-
-  .oc-home-final {
-    @apply relative isolate flex items-center overflow-hidden border-t border-on-public/10 pb-56 pt-24 sm:pb-72 sm:pt-32;
-    min-height: 92svh;
-  }
-  /* The floor the last screen stands on: the studio's chevron floor, the
-     same construction as bitbaum.orangecat.ch (four gradients a tile, laid
-     back in perspective), bone on ink in both themes, fading at its far and
-     near edges so it is a pool of lit floor and not a strip. */
-  .oc-home-floor {
-    --tile: 58px;
-    @apply pointer-events-none absolute bottom-0 -z-10;
-    left: -30%;
-    right: -30%;
-    height: 30svh;
-    transform-origin: 50% 100%;
-    transform: perspective(540px) rotateX(64deg);
-    background:
-      linear-gradient(135deg, hsl(var(--floor-bone)) 25%, transparent 25%) calc(var(--tile) / -2)
-        0 / var(--tile) var(--tile),
-      linear-gradient(225deg, hsl(var(--floor-bone)) 25%, transparent 25%) calc(var(--tile) / -2)
-        0 / var(--tile) var(--tile),
-      linear-gradient(315deg, hsl(var(--floor-bone)) 25%, transparent 25%) 0 0 / var(--tile)
-        var(--tile),
-      linear-gradient(45deg, hsl(var(--floor-bone)) 25%, transparent 25%) 0 0 / var(--tile)
-        var(--tile),
-      hsl(var(--surface-public));
-    mask-image:
-      linear-gradient(to top, transparent 0, black 22%, black 55%, transparent 100%),
-      linear-gradient(to right, transparent 0, black 16%, black 84%, transparent 100%);
-    mask-composite: intersect;
-    -webkit-mask-image:
-      linear-gradient(to top, transparent 0, black 22%, black 55%, transparent 100%),
-      linear-gradient(to right, transparent 0, black 16%, black 84%, transparent 100%);
-    -webkit-mask-composite: source-in;
-    opacity: 0.9;
-  }
-  @media (min-width: 640px) {
-    .oc-home-floor {
-      --tile: 96px;
-      height: 42svh;
-    }
-  }
-
-  /* Arrival. The first screen rises once on load; chapters rise as they
-     scroll into view where the browser can tie an animation to scroll
-     position, and simply stand there where it cannot. */
-  .oc-home-rise {
-    animation: oc-rise 0.8s cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-  .oc-home-rise:nth-child(2) {
-    animation-delay: 0.08s;
-  }
-  .oc-home-rise:nth-child(3) {
-    animation-delay: 0.16s;
-  }
-  .oc-home-rise:nth-child(4),
-  .oc-home-facts.oc-home-rise {
-    animation-delay: 0.24s;
-  }
-  @supports (animation-timeline: view()) {
-    .oc-home-reveal {
-      animation: oc-rise linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 38%;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .oc-home-horizon,
-    .oc-home-payment,
-    .oc-home-rise,
-    .oc-home-reveal {
-      animation: none;
-    }
-    .oc-home-wire-payment {
-      animation: none;
-      left: 50%;
-    }
+  /* The claim: the pay-link field and its one warm action, then the page
+     it makes. Arrives last, like the actions it replaced. */
+  .oc-public-hero-claim {
+    @apply mt-8 w-full max-w-xl sm:mt-10;
+    animation: oc-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.26s both;
   }
   @keyframes oc-rise {
     from {
@@ -1239,6 +1002,15 @@
   /* A searched-for word inside a result: weight, not colour. */
   .oc-search-mark {
     @apply bg-transparent font-semibold text-fg-primary underline decoration-fg-primary/50 decoration-2 underline-offset-2;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .oc-public-hero-mark,
+    .oc-public-hero-title,
+    .oc-public-hero-lede,
+    .oc-public-hero-claim {
+      animation: none;
+    }
   }
 
   /* Professional Form Elements - fast, subtle transitions */
@@ -1777,15 +1549,6 @@ html[data-mobile-action-bar] .app-fab-anchor {
   transition: top 200ms ease;
 }
 
-/* A target that scrolls into view lands BELOW the fixed header, not under it.
-   Without this, "scroll the Upload tab into view" parks it beneath the header
-   and the header receives the click (live dogfood 2026-12-03: the event cover
-   picker's Upload tab needed a forced click). Put it on anything a person or a
-   test is sent to by scrolling. */
-.scroll-clear-header {
-  scroll-margin-top: calc(var(--app-header-height) + var(--header-banner-height, 0px) + 1rem);
-}
-
 /* Room under the fixed header for page content: the header row plus the
    email banner it may carry (EmailConfirmationBanner sets the variable). */
 .app-header-offset {
@@ -1878,11 +1641,6 @@ body:has(.oc-messages) {
 }
 .oc-planner-times .wk-chip {
   flex: none;
-}
-.oc-article-pile {
-  /* In-app, so "Write the article" is ink, not the accent (AGENTS.md, "One orange"). */
-  --ck-accent: hsl(var(--text-primary));
-  --ck-on-accent: hsl(var(--text-inverted));
 }
 .oc-messages {
   /* Inside the app the one action is monochrome (AGENTS.md, "One orange"):
@@ -2114,9 +1872,6 @@ body:has(.oc-messages) {
 .oc-raise-box {
   transition: box-shadow 0.2s ease;
 }
-.oc-raise-box .ck-field {
-  border-radius: 1.5rem;
-}
 .oc-raise-box:focus-within {
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-primary) 18%, transparent);
 }
@@ -2203,73 +1958,13 @@ body:has(.oc-messages) {
 .oc-chat-app > .ck-app {
   flex: 1;
 }
-/* The header is solid: chatkit fades it so words pass under, and at the top of
-   a long answer they showed through the title and the buttons. */
-.oc-chat-app .ck-screen-header {
-  background: var(--ck-page);
-}
-.oc-chat-app .ck-glass {
-  background: var(--ck-bg);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-.oc-chat-app .ck-glass:hover {
-  background: var(--ck-raised);
-}
-/* "Try again" is a button, not pale text: a border and ink make it read as
-   the one thing to press. Copy, Listen, Share and the thumbs carry an
-   aria-label; Try again is the only action without one. */
-.oc-chat-app .ck-turn-answer .ck-action:not([aria-label]):not(.ck-action-on) {
-  border: 1px solid var(--ck-line-2);
-  background: var(--ck-bg);
-  color: var(--ck-fg);
-  font-weight: 500;
-  padding-inline: 0.875rem;
-}
-.oc-chat-app .ck-turn-answer .ck-action:not([aria-label]):not(.ck-action-on):hover {
-  background: var(--ck-raised);
-}
-/* A failed turn is a calm note unless the person must act (add a key, top up,
-   fix a local model: TurnFailure marks those `oc-turn-needs-you`). A dropped
-   connection was a full-width pink alarm with nothing to do but Try again. */
-.oc-chat-app .ck-turn-answer:not(:has(.oc-turn-needs-you)) .ck-failed {
-  border-color: var(--ck-line);
-  background: var(--ck-raised);
-  color: var(--ck-fg-2);
-}
-/* Reply actions (Copy, Listen, Share) are hidden until hover only on devices
-   that hover. A touch screen, or a tablet that reports no hover, always sees
-   them. */
-@media (hover: none), (pointer: coarse) {
-  .oc-chat-app .ck-turn-answer .ck-turn-actions {
-    opacity: 1;
-  }
-}
-/* The header is chatkit's four controls (Chats · title · New chat · "…").
-   On a phone the row sits closer to the edges and the controls closer to each
-   other, so the title keeps the width: 222 of 390px, against about 50 when
-   six round buttons shared the row. Notched phones keep their side insets. */
-@media (max-width: 40rem) {
-  .oc-chat-app .ck-screen-header {
-    padding-inline: max(0.75rem, env(safe-area-inset-left, 0px))
-      max(0.75rem, env(safe-area-inset-right, 0px));
-  }
-  .oc-chat-app .ck-screen-header-row {
-    gap: 0.25rem;
-  }
-}
-/* The Cat's own places in the chat drawer (CatDrawerPlaces): rows, not links
-   in a sentence, set off from the conversations under them. */
-.oc-chat-app .ck-history-slot .oc-chat-places {
+/* The Cat's own header controls sit in ChatApp's row as its own pills. */
+.oc-chat-header-end {
   display: flex;
-  flex-direction: column;
-  gap: 0.125rem;
-  padding-bottom: 0.5rem;
-  border-bottom: 1px solid var(--ck-line);
-}
-.oc-chat-app .ck-history-slot .oc-chat-places a {
-  color: var(--ck-fg);
-  text-decoration: none;
+  flex: none;
+  min-width: 0;
+  align-items: center;
+  gap: 0.5rem;
 }
 /* Over the composer: actions waiting for a yes, what one just did, what the
    Cat noted — where the person is looking, never under the fold. */
@@ -2302,14 +1997,6 @@ body:has(.oc-messages) {
 /* In-app actions are monochrome; orange is Bitcoin's. Send, the voice
    button and the Messenger's own primary buttons were the package's orange. */
 .ck-msgr {
-  --ck-accent: hsl(var(--text-primary));
-  --ck-on-accent: hsl(var(--text-inverted));
-}
-
-/* Every text box (Textarea → chatkit's DictationField). UNLAYERED, like
-   .oc-chat-app: chatkit's stylesheet is unlayered. In-app actions are ink;
-   orange is Bitcoin's. */
-.oc-field {
   --ck-accent: hsl(var(--text-primary));
   --ck-on-accent: hsl(var(--text-inverted));
 }

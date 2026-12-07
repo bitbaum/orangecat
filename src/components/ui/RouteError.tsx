@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AlertCircle, RefreshCw, Home } from 'lucide-react';
 import { logger } from '@/utils/logger';

@@ -16,7 +16,7 @@
  * Last updated: 2026-09-30
  */
 
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import {
   ArrowLeft,
   CornerDownLeft,

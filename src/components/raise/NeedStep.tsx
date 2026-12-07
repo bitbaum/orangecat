@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import { RAISE_EXAMPLES, RAISE_LIMITS } from '@/config/raise';
-import { Textarea } from '@/components/ui/Textarea';
+import { DictationButton } from '@/components/ui/DictationButton';
 import type { RaiseFlow } from '@/hooks/useRaiseFlow';
 
 /** What the Cat is doing while it prices — said, so the wait reads as work. */
@@ -34,12 +34,14 @@ export function NeedStep({ flow }: { flow: RaiseFlow }) {
           void flow.priceIt();
         }}
       >
-        <div className="oc-raise-box rounded-3xl">
-          <Textarea
+        <div className="oc-raise-box rounded-3xl border border-default bg-surface-base p-2 transition-colors focus-within:border-interactive">
+          <label htmlFor="raise-need" className="sr-only">
+            What do you need?
+          </label>
+          <textarea
             id="raise-need"
-            aria-label="What do you need?"
             value={flow.need}
-            onValueChange={flow.setNeed}
+            onChange={e => flow.setNeed(e.target.value)}
             onKeyDown={e => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
@@ -50,11 +52,18 @@ export function NeedStep({ flow }: { flow: RaiseFlow }) {
             rows={3}
             disabled={planning}
             placeholder="A second oven for my bakery so I can bake on weekdays too"
+            className="block w-full resize-none bg-transparent px-4 pt-3 text-lg text-fg-primary placeholder:text-fg-tertiary focus:outline-none"
           />
-          <div className="mt-2 flex items-center justify-between gap-3 px-2 pb-1">
-            <span className="mr-auto text-xs text-fg-secondary">
+          <div className="flex items-center justify-between gap-3 px-2 pb-1">
+            <span className="text-xs text-fg-secondary">
               Know the price? Say it — “about CHF 4,000”.
             </span>
+            <DictationButton
+              ariaLabel="Say what you need"
+              disabled={planning}
+              className="ml-auto shrink-0"
+              onTranscript={t => flow.setNeed(flow.need ? `${flow.need} ${t}` : t)}
+            />
             <button
               type="submit"
               disabled={planning || flow.need.trim().length < RAISE_LIMITS.needMin}

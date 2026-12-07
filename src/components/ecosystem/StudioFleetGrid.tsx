@@ -1,4 +1,4 @@
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import { formatRelativeTime } from '@/utils/dates';
 import { ProjectMark } from '@/components/brand/ProjectMark';

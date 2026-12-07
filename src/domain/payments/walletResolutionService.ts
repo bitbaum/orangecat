@@ -18,16 +18,6 @@ import { logger } from '@/utils/logger';
 import { routedWalletId } from '@/domain/money-routes/service';
 
 /**
- * A stored Lightning address that can actually be resolved. A malformed one is
- * passed over so the next wallet is tried: picked, it fails at mint time and
- * the person cannot be paid at all while a working wallet sits one row down.
- */
-function hasUsableLightningAddress(address: string | null | undefined): boolean {
-  // Shape only (name@host): which hosts resolve is the mint's job, not this one's.
-  return !!address && /^[^@\s]+@[^@\s]+$/.test(address);
-}
-
-/**
  * Resolve the best payment method for a given entity's seller.
  *
  * Priority: NWC > Lightning Address > On-chain BTC address
@@ -383,7 +373,7 @@ export async function resolveUserWallet(
   }
 
   // Check for Lightning Address
-  const lnWallet = wallets.find(w => hasUsableLightningAddress(w.lightning_address));
+  const lnWallet = wallets.find(w => w.lightning_address);
   if (lnWallet) {
     return {
       method: 'lightning_address',
@@ -392,26 +382,26 @@ export async function resolveUserWallet(
     };
   }
 
-  const onchainWallet = pickOnchainWallet(wallets);
-  return onchainWallet ? onchainResolution(onchainWallet.id, onchainWallet.address_or_xpub) : null;
-}
-
-/**
- * The wallet an on-chain payment to this person goes to, from their active
- * wallets in resolution order (primary first, then oldest). A key or an
- * explicitly on-chain wallet first; failing that, the first wallet holding any
- * on-chain destination. One rule for the payment and for the wallets page that
- * tells the owner where that payment lands.
- */
-export function pickOnchainWallet<
-  T extends { id: string; address_or_xpub?: string | null; wallet_type?: string | null },
->(wallets: T[]): T | undefined {
-  const payable = wallets.filter(w => onchainResolution(w.id, w.address_or_xpub));
-  return (
-    payable.find(
-      w => w.wallet_type === 'onchain' || w.wallet_type === 'both' || w.wallet_type === 'xpub'
-    ) ?? payable[0]
+  // Check for on-chain destination (a plain address, or an xpub that
+  // materializeOnchainAddress will derive from at invoice time).
+  const onchainWallet = wallets.find(
+    w =>
+      onchainResolution(w.id, w.address_or_xpub) &&
+      (w.wallet_type === 'onchain' || w.wallet_type === 'both' || w.wallet_type === 'xpub')
   );
+  if (onchainWallet) {
+    return onchainResolution(onchainWallet.id, onchainWallet.address_or_xpub);
+  }
+
+  // Fallback: the first wallet holding any on-chain destination.
+  for (const w of wallets) {
+    const resolved = onchainResolution(w.id, w.address_or_xpub);
+    if (resolved) {
+      return resolved;
+    }
+  }
+
+  return null;
 }
 
 /**
@@ -461,7 +451,7 @@ async function resolveGroupWallet(
   }
 
   // Check for Lightning Address
-  const lnWallet = wallets.find(w => hasUsableLightningAddress(w.lightning_address));
+  const lnWallet = wallets.find(w => w.lightning_address);
   if (lnWallet) {
     return {
       method: 'lightning_address',

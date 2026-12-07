@@ -29,8 +29,6 @@ import { walletCreateSchema } from '@/lib/validation/finance';
 import { encrypt } from '@/domain/payments/encryptionService';
 import type { z } from 'zod';
 import { apiErrorMessage } from '@/lib/api/errorMessage';
-import { normalizePastedHandle } from '@/lib/wallets/pastedHandle';
-import { isValidLightningAddress } from '@/lib/validation/base';
 
 type WalletCreateInput = z.infer<typeof walletCreateSchema>;
 
@@ -60,23 +58,6 @@ export async function createWallet(
 
   // Sanitize and validate address
   const sanitized = sanitizeWalletInput(body);
-  // A Lightning address was stored exactly as typed. "nope" became a wallet,
-  // then the account's receiving rail, and every invoice for that person failed
-  // with "could not create a payment request" — the edit form refused the same
-  // value all along.
-  const lightningAddress = normalizePastedHandle(body.lightning_address ?? '');
-  if (lightningAddress && !isValidLightningAddress(lightningAddress)) {
-    return {
-      response: apiError(
-        'Lightning address must look like name@wallet.com',
-        'INVALID_ADDRESS',
-        400,
-        {
-          field: 'lightning_address',
-        }
-      ),
-    };
-  }
   const walletType = sanitized.address_or_xpub
     ? detectWalletType(sanitized.address_or_xpub)
     : 'lightning';
@@ -131,18 +112,6 @@ export async function createWallet(
     }
   }
 
-  // One primary per owner, and the table enforces it with a unique index. A
-  // new wallet asked to be primary while another was used to hit that index
-  // and come back as a 500 "Database operation failed". The new one takes over,
-  // as it does when an existing wallet is made primary (enforceSinglePrimary).
-  const makePrimary = body.is_primary !== undefined ? body.is_primary : isFirstWallet;
-  if (makePrimary && !isFirstWallet) {
-    await supabase
-      .from(getTableName('wallet'))
-      .update({ is_primary: false })
-      .eq(entityType === 'profile' ? 'profile_id' : 'project_id', entityId);
-  }
-
   // Insert wallet
   try {
     const { data: wallet, error } = (await supabase
@@ -162,14 +131,9 @@ export async function createWallet(
         goal_amount: sanitized.goal_amount || null,
         goal_currency: sanitized.goal_currency || null,
         goal_deadline: sanitized.goal_deadline || null,
-        lightning_address: lightningAddress || null,
+        lightning_address: body.lightning_address?.trim() || null,
         nwc_connection_uri: encryptedNwc,
-        // A plain address shows its balance and transactions on its page unless
-        // the owner says otherwise: the address is already printed there, and
-        // anyone holding it can read both from the chain. An extended key stays
-        // off until asked, because its history is not otherwise discoverable.
-        open_accounting: body.open_accounting ?? walletType === 'address',
-        is_primary: makePrimary,
+        is_primary: body.is_primary !== undefined ? body.is_primary : isFirstWallet,
         balance_btc: 0,
       })
       .select(WALLET_CLIENT_COLUMNS)

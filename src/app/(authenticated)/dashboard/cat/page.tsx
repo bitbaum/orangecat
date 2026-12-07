@@ -15,11 +15,7 @@ import { useRequireAuth } from '@/hooks/useAuth';
 import Loading from '@/components/Loading';
 import { ModernChatPanel } from '@/components/ai-chat/ModernChatPanel/index';
 import { useCatQuota } from '@/components/ai-chat/ModernChatPanel/hooks/useCatQuota';
-import { CatDrawerPlaces } from '@/components/ai-chat/CatChatToolbar';
-import {
-  QuotaMeter,
-  isQuotaWorthShowing,
-} from '@/components/ai-chat/ModernChatPanel/components/QuotaMeter';
+import { CatHeaderEnd, CatHeaderStart } from '@/components/ai-chat/CatChatToolbar';
 import { CAT_HUB_COPY, CAT_HUB_TAB_HREFS } from '@/config/cat-hub';
 import { CAT_QUERY_PARAM } from '@/config/cat-door';
 import { APP_CONTENT_HEIGHT_CLASS } from '@/config/layout-chrome';
@@ -55,11 +51,8 @@ export default function CatHubPage() {
       <h1 className="sr-only">{CAT_HUB_COPY.title}</h1>
       <ModernChatPanel
         className="min-h-0 min-w-0 flex-1"
-        // The header is chatkit's: Chats, title, New chat, "…". The Cat's own
-        // places sit in the chat drawer, and the budget under the composer,
-        // where it is read while typing (G's review, 2026-12-04).
-        historySlot={<CatDrawerPlaces />}
-        footnote={isQuotaWorthShowing(quota) ? <QuotaMeter quota={quota} /> : undefined}
+        headerStart={<CatHeaderStart />}
+        headerEnd={<CatHeaderEnd quota={quota} />}
         deepLinkParam={CAT_QUERY_PARAM}
         isNewUser={searchParams?.get('welcome') === 'true'}
         onTurnSettled={refreshQuota}

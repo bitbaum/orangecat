@@ -9,7 +9,7 @@
  * be trusted to add one without a tap where publishing something may not.
  */
 
-import { FALLBACK_ZONE, plannerZone } from './zone';
+import { plannerZone } from './zone';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { getBotSettings } from '@/services/companions/rules';
 import { addCalendarEntry, agendaText, readAgenda, removeCalendarEntry } from './calendar';
@@ -34,9 +34,7 @@ export type PlannerHand = (
 
 /** The person's own time zone, when they set one (Settings → bot rules). */
 async function zoneOf(supabase: AnySupabaseClient, userId: string): Promise<string | null> {
-  // A person who never set one is not in UTC: a time the model writes with no
-  // offset was stored as UTC and showed an hour late in Zurich (dogfooded 2026-12-03).
-  return (await getBotSettings(supabase, userId).catch(() => null))?.timeZone ?? FALLBACK_ZONE;
+  return (await getBotSettings(supabase, userId).catch(() => null))?.timeZone ?? null;
 }
 
 const said = (text: string): PlannerOutcome => ({
@@ -77,7 +75,6 @@ export const PLANNER_HANDS: Readonly<Record<string, PlannerHand>> = {
       madeBy: madeBy ?? 'cat',
       zone: await zoneOf(supabase, userId),
     }),
-  /** Only an own entry moves; one from a linked calendar, Google, a booking or an event says where. */
   calendar_move: async (supabase, userId, params) =>
     moveCalendarEntry(supabase, userId, params, { zone: await zoneOf(supabase, userId) }),
   calendar_remove: (supabase, userId, params) => removeCalendarEntry(supabase, userId, params),

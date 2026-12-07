@@ -25,7 +25,6 @@ import { resolvePublishStatus } from '@/config/entity-status';
 import { ENTITY_STATUS } from '@/config/database-constants';
 import { SellerWalletBanner } from '@/components/payment/SellerWalletBanner';
 import { useAuth } from '@/hooks/useAuth';
-import { Textarea } from '@/components/ui/Textarea';
 import { useSellerPaymentMethods } from '@/hooks/useSellerPaymentMethods';
 import { getEntityConfig } from '@/config/entity-configs/get-config';
 import type { PrefillProposal } from '../types';
@@ -358,13 +357,16 @@ export function PrefilledFormCard({ proposal }: PrefilledFormCardProps) {
             className="mt-1 w-full rounded-md border border-subtle bg-surface-base px-3 py-2 text-sm text-fg-primary focus:border-fg-primary focus:outline-none"
           />
         </label>
-        <Textarea
-          label="Description"
-          value={description}
-          onValueChange={setDescription}
-          disabled={saving}
-          rows={2}
-        />
+        <label className="block">
+          <span className="text-xs uppercase tracking-wide text-fg-tertiary">Description</span>
+          <textarea
+            value={description}
+            onChange={e => setDescription(e.target.value)}
+            disabled={saving}
+            rows={2}
+            className="mt-1 w-full resize-y rounded-md border border-subtle bg-surface-base px-3 py-2 text-sm text-fg-primary focus:border-fg-primary focus:outline-none"
+          />
+        </label>
         {hasPrice && (
           <label className="block">
             <span className="text-xs uppercase tracking-wide text-fg-tertiary">Price</span>

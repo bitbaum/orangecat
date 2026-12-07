@@ -3,14 +3,12 @@
  * Displays a single wallet with balance, actions, and address
  */
 
-import { useState } from 'react';
 import { Pencil, Trash2, Star, RefreshCw, Copy, AlertTriangle, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { WALLET_CATEGORIES } from '@/types/wallet';
 import { WalletForm } from './WalletForm';
 import { WalletTransactions } from './WalletTransactions';
 import { WalletGoalSection } from './WalletGoalSection';
-import { PaymentsLandHere } from './PaymentsLandHere';
 import type { WalletCardProps } from '../types';
 import { truncateAddress } from '@/utils/string';
 import { getWalletReceiveHandle } from '@/lib/wallet-receive-handle';
@@ -20,7 +18,7 @@ import { useDisplayCurrency } from '@/hooks/useDisplayCurrency';
 import { FormattedDate } from '@/components/ui/FormattedDate';
 
 export function WalletCard({
-  wallet: storedWallet,
+  wallet,
   isOwner,
   isEditing,
   onEdit,
@@ -30,18 +28,10 @@ export function WalletCard({
   onRefresh,
   onFieldFocus,
   isConnectionUnusable = false,
-  receivesInto,
 }: WalletCardProps) {
   // Before the edit-mode early return: hooks must run on every render.
   const { convertFromBTC } = useCurrencyConversion();
   const { formatAmountBtc } = useDisplayCurrency();
-  // Opening the history reads the balance too. Show that reading rather than
-  // the stored one beside it, unless the stored one is newer (a refresh since).
-  const [chainRead, setChainRead] = useState<{ balanceBtc: number; readAt: string } | null>(null);
-  const wallet =
-    chainRead && chainRead.readAt > (storedWallet.balance_updated_at ?? '')
-      ? { ...storedWallet, balance_btc: chainRead.balanceBtc, balance_updated_at: chainRead.readAt }
-      : storedWallet;
 
   if (isEditing && isOwner) {
     return (
@@ -231,7 +221,7 @@ export function WalletCard({
                 Updated <FormattedDate value={wallet.balance_updated_at} mode="datetime" />
               </>
             ) : (
-              'Reading it from the blockchain…'
+              'Not checked yet — refresh to read it from the blockchain'
             )}
           </div>
         </div>
@@ -242,25 +232,12 @@ export function WalletCard({
           publish on someone else's behalf. */}
       {tracksOnChainBalance && isOwner && (
         <div className="mb-4">
-          <WalletTransactions
-            walletId={wallet.id}
-            onBalanceRead={(balanceBtc, readAt) => setChainRead({ balanceBtc, readAt })}
-          />
+          <WalletTransactions walletId={wallet.id} />
         </div>
       )}
 
       {/* Goal progress — tracked from the on-chain balance, so same condition. */}
       {tracksOnChainBalance && goal && <WalletGoalSection goal={goal} />}
-
-      {isOwner && (
-        <PaymentsLandHere
-          lightningAddress={
-            receivesInto?.lightningWalletId === wallet.id ? receivesInto.lightningAddress : null
-          }
-          onchain={receivesInto?.onchainWalletId === wallet.id}
-          isKey={wallet.wallet_type === 'xpub'}
-        />
-      )}
 
       {/* Receive handle (address / lightning / connection) */}
       <div className="pt-4 border-t border-default">

@@ -17,7 +17,6 @@ import { Loader2, Shuffle, Upload } from 'lucide-react';
 import { newDiscToken } from '@/config/companion-avatars';
 import { COMPANION_COPY } from '@/config/companions';
 import Button from '@/components/ui/Button';
-import { Textarea } from '@/components/ui/Textarea';
 import { useAuth } from '@/hooks/useAuth';
 import { fetchImageGenCapability, generateImage } from '@/services/images/generate-client';
 import {
@@ -199,14 +198,17 @@ export function PicturePicker({
                 <Face name={name || '?'} avatarUrl={value.url} size={96} />
               </div>
             )}
-            <Textarea
+            <label htmlFor="bot-picture-prompt" className="sr-only">
+              {copy.tabs.describe}
+            </label>
+            <textarea
               id="bot-picture-prompt"
-              aria-label={copy.tabs.describe}
               value={prompt}
-              onValueChange={setPrompt}
+              onChange={e => setPrompt(e.target.value)}
               placeholder={copy.describePlaceholder}
               rows={3}
               maxLength={500}
+              className="w-full rounded-xl border border-subtle bg-surface-base p-3 text-base text-fg-primary placeholder:text-fg-tertiary"
             />
             <p className="mb-0 text-sm text-fg-secondary">{copy.describeHint}</p>
             <Button

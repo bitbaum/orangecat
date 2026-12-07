@@ -38,7 +38,7 @@ export const PATCH = withAuth(
         return apiBadRequest('Invalid request', parsed.error.flatten());
       }
 
-      const result = await closePaymentRequest(supabase, user.id, id, parsed.data.status);
+      const result = await closePaymentRequest(supabase, id, parsed.data.status);
       if (!result.ok) {
         return apiBadRequest(result.message, { reason: result.reason });
       }

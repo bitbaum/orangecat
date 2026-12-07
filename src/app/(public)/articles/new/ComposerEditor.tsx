@@ -1,27 +1,19 @@
 'use client';
 
 import type { RefObject } from 'react';
-import { ImagePlus } from 'lucide-react';
 import Input from '@/components/ui/Input';
 import Textarea from '@/components/ui/Textarea';
-import { COMPONENT_STYLES } from '@/config/design-system';
-import { cn } from '@/lib/utils';
 import { ARTICLE_COPY, ARTICLE_LIMITS } from '@/config/articles';
 import MarkdownToolbar from '@/components/articles/MarkdownToolbar';
 import type { useMarkdownTextarea } from '@/components/articles/useMarkdownTextarea';
-import ArticlePile from '@/components/articles/ArticlePile';
 import ArticleWritingTools from '@/components/articles/ArticleWritingTools';
 import CoverImageUpload from '@/components/articles/CoverImageUpload';
 import ImageSuggestPicker from '@/components/images/ImageSuggestPicker';
 import type { StockImage } from '@/services/images/types';
-import type { ArticleMediaPlan } from '@/services/cat/writing-types';
 
 /**
- * AI-first: an empty article leads with "Write with Cat" (throw everything in,
- * Cat writes it); title, cover and body follow for typing it yourself. The
- * cover is one row until it is chosen (search, generate or upload, in one
- * picker); the summary stays folded. Pictures and charts go into the text
- * from the toolbar.
+ * The writing surface leads with title and body. Optional metadata and AI
+ * tools stay available without pushing the first paragraph off the phone.
  */
 export default function ComposerEditor({
   title,
@@ -43,14 +35,7 @@ export default function ComposerEditor({
   onApplied,
   draftKey,
   onBusyChange,
-  pictureIdeas,
-  onFindPicture,
-  onInsertChart,
 }: {
-  /** Cat's picture idea, when the picker was opened from it. */
-  pictureIdeas?: ArticleMediaPlan;
-  onFindPicture: (target: 'cover' | 'inline', plan: ArticleMediaPlan) => void;
-  onInsertChart: () => void;
   onApplied: () => void;
   draftKey: string;
   onBusyChange: (busy: boolean) => void;
@@ -71,22 +56,8 @@ export default function ComposerEditor({
   onPickImage: (img: StockImage) => void;
   onBodyKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
 }) {
-  const empty = !title.trim() && !body.trim();
   return (
     <div className="space-y-4">
-      {empty && !publishing && (
-        <ArticlePile
-          userId={userId}
-          onComposed={article => {
-            setTitle(article.title);
-            setBody(article.body);
-            if (article.excerpt) {
-              setExcerpt(article.excerpt);
-            }
-            onApplied();
-          }}
-        />
-      )}
       <Input
         value={title}
         onChange={e => setTitle(e.target.value)}
@@ -96,39 +67,6 @@ export default function ComposerEditor({
         aria-label="Article title"
         className="min-h-12 !text-xl !font-semibold"
       />
-      <div className="space-y-2">
-        {coverImage ? (
-          <CoverImageUpload
-            value={coverImage}
-            onChange={setCoverImage}
-            userId={userId}
-            disabled={publishing}
-            onSuggest={() => setImagePicker(imagePicker === 'cover' ? null : 'cover')}
-          />
-        ) : (
-          imagePicker !== 'cover' && (
-            <button
-              type="button"
-              disabled={publishing}
-              onClick={() => setImagePicker('cover')}
-              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-dashed border-default px-3 text-sm font-medium text-fg-primary transition-colors hover:bg-surface-raised disabled:opacity-50"
-            >
-              <ImagePlus className="h-4 w-4 text-fg-secondary" aria-hidden="true" />
-              Add a cover picture
-            </button>
-          )
-        )}
-        {imagePicker === 'cover' && (
-          <ImageSuggestPicker
-            title={title}
-            body={body}
-            heading="Choose a cover picture"
-            ideas={pictureIdeas}
-            onPick={onPickImage}
-            onClose={() => setImagePicker(null)}
-          />
-        )}
-      </div>
       <div>
         <ArticleWritingTools
           key={draftKey}
@@ -144,34 +82,20 @@ export default function ComposerEditor({
           onApplied={onApplied}
           onBusyChange={onBusyChange}
           onInsertImage={() => setImagePicker(imagePicker === 'inline' ? null : 'inline')}
-          onFindPicture={onFindPicture}
         />
         {imagePicker === 'inline' && (
           <div className="mb-2">
             <ImageSuggestPicker
               title={title}
               body={body}
-              heading="Insert a picture"
-              ideas={pictureIdeas}
+              heading="Insert an image"
               onPick={onPickImage}
               onClose={() => setImagePicker(null)}
             />
           </div>
         )}
-        <MarkdownToolbar
-          actions={md}
-          disabled={publishing}
-          onImage={() => setImagePicker(imagePicker === 'inline' ? null : 'inline')}
-          onChart={onInsertChart}
-        />
-        {/* The article body stays a plain markdown text area: the toolbar edits
-            it through bodyRef, and the article editor is @bitbaum/writingkit's
-            job (it brings its own microphone), not chatkit's DictationField. */}
-        <label htmlFor="article-body" className={COMPONENT_STYLES.field.label}>
-          Article body
-        </label>
-        <textarea
-          id="article-body"
+        <MarkdownToolbar actions={md} disabled={publishing} />
+        <Textarea
           ref={bodyRef}
           value={body}
           onChange={e => setBody(e.target.value)}
@@ -179,18 +103,19 @@ export default function ComposerEditor({
           placeholder={ARTICLE_COPY.new.bodyPlaceholder}
           rows={6}
           maxLength={ARTICLE_LIMITS.body}
+          label="Article body"
           aria-label="Article body"
-          className={cn(
-            COMPONENT_STYLES.field.control,
-            'flex min-h-20 resize-none overflow-hidden rounded-t-none px-3 py-2 font-sans text-base leading-7'
-          )}
+          className="resize-none overflow-hidden rounded-t-none font-sans text-base leading-7"
         />
       </div>
-      <details className="rounded-md border border-default px-3" open={!!excerpt}>
+      <details
+        className="rounded-md border border-default px-3"
+        open={!!coverImage || imagePicker === 'cover'}
+      >
         <summary className="min-h-11 cursor-pointer py-2.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          Summary (optional)
+          Summary and cover image (optional)
         </summary>
-        <div className="pb-3">
+        <div className="space-y-4 pb-3">
           <Textarea
             value={excerpt}
             onChange={e => setExcerpt(e.target.value)}
@@ -200,6 +125,22 @@ export default function ComposerEditor({
             label="Summary"
             aria-label="Excerpt"
           />
+          <CoverImageUpload
+            value={coverImage}
+            onChange={setCoverImage}
+            userId={userId}
+            disabled={publishing}
+            onSuggest={() => setImagePicker(imagePicker === 'cover' ? null : 'cover')}
+          />
+          {imagePicker === 'cover' && (
+            <ImageSuggestPicker
+              title={title}
+              body={body}
+              heading="Choose a cover image"
+              onPick={onPickImage}
+              onClose={() => setImagePicker(null)}
+            />
+          )}
         </div>
       </details>
     </div>

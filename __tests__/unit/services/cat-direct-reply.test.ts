@@ -111,10 +111,7 @@ describe('the Cat’s reply', () => {
     expect(prompt).toContain('Reply to their most recent message.');
     expect(written.write).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({
-        senderId: 'cat-id',
-        metadata: { is_cat_reply: true, answered_through: '2026-11-14T10:00:00Z' },
-      })
+      expect.objectContaining({ senderId: 'cat-id', metadata: { is_cat_reply: true } })
     );
   });
 
@@ -129,13 +126,7 @@ describe('the Cat’s reply', () => {
     expect(prompt).toContain('most recent message that tagged @cat');
     expect(written.write).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({
-        metadata: {
-          is_cat_reply: true,
-          requested_by: 'u1',
-          answered_through: '2026-11-14T10:00:00Z',
-        },
-      })
+      expect.objectContaining({ metadata: { is_cat_reply: true, requested_by: 'u1' } })
     );
   });
 

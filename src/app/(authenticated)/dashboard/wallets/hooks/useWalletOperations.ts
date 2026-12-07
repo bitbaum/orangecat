@@ -96,15 +96,7 @@ export function useWalletOperations({ userId, profileId, setWallets }: UseWallet
       if (result === null) {
         return;
       }
-      // The server hands "primary" on when the primary is deleted; mirror it
-      // here, or the badge only appears after a reload.
-      const promoted = (result as { data?: { promotedWalletId?: string | null } }).data
-        ?.promotedWalletId;
-      setWallets(prev =>
-        prev
-          .filter(w => w.id !== walletId)
-          .map(w => (promoted && w.id === promoted ? { ...w, is_primary: true } : w))
-      );
+      setWallets(prev => prev.filter(w => w.id !== walletId));
       toast.success('Wallet deleted successfully');
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to delete wallet');

@@ -2,10 +2,9 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Button from '@/components/ui/Button';
-import { Textarea } from '@/components/ui/Textarea';
 import { TimelineDisplayEvent } from '@/types/timeline';
 import AvatarLink from '@/components/ui/AvatarLink';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { formatRelativeTime } from '@/utils/dates';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { TIMELINE_CONTENT_LIMITS, TIMELINE_SURFACE } from '@/config/timeline';
@@ -49,7 +48,7 @@ export function RepostModal({
   currentUser,
 }: RepostModalProps) {
   const [quoteText, setQuoteText] = useState('');
-  const textareaRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const cleanText = (text?: string | null) =>
     (text || '')
@@ -153,14 +152,23 @@ export function RepostModal({
                 size={40}
                 className="flex-shrink-0"
               />
-              <Textarea
+              <textarea
                 id="quote-text"
                 ref={textareaRef}
                 value={quoteText}
-                onValueChange={setQuoteText}
-                onSubmit={handleQuoteRepost}
+                onChange={e => setQuoteText(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                    e.preventDefault();
+                    handleQuoteRepost();
+                  }
+                }}
                 rows={4}
-                className="w-full"
+                // Borderless: the dialog is already the container, so a second
+                // box around the text just draws a frame inside a frame. The
+                // avatar beside it and the quoted post beneath are what say
+                // "this is the thing you are writing".
+                className="w-full resize-none border-none bg-transparent px-0 py-1 text-base text-fg-primary placeholder:text-fg-secondary focus:outline-none focus:ring-0"
                 placeholder="Add a comment"
                 maxLength={QUOTE_MAX_LENGTH}
                 aria-label="Add your comment before reposting"

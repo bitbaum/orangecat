@@ -56,11 +56,10 @@ export interface NotFoundLink {
  * ("See all products"); anything else leads to Discover.
  */
 export function notFoundBrowse(kind: NotFoundKind = 'page'): NotFoundLink {
-  const listed = DISCOVER_ORDER.find(candidate => candidate === kind);
-  if (listed) {
+  if (kind !== 'page' && DISCOVER_ORDER.includes(kind)) {
     return {
-      href: ROUTES.DISCOVER_TYPE(DISCOVER_TYPE_SLUGS[listed]),
-      label: `See all ${names(listed).namePlural.toLowerCase()}`,
+      href: ROUTES.DISCOVER_TYPE(DISCOVER_TYPE_SLUGS[kind]),
+      label: `See all ${names(kind).namePlural.toLowerCase()}`,
     };
   }
   return { href: ROUTES.DISCOVER, label: DISCOVER_HERO.title };

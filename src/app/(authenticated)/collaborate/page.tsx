@@ -13,7 +13,6 @@ import { Plus } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { useAuth } from '@/hooks/useAuth';
 import Button from '@/components/ui/Button';
-import { Textarea } from '@/components/ui/Textarea';
 import { NoRolesYet } from '@/components/collaborate/NoRolesYet';
 import { Card, CardContent } from '@/components/ui/Card';
 import { API_ROUTES } from '@/config/api-routes';
@@ -205,11 +204,11 @@ export default function CollaboratePage() {
                   </option>
                 ))}
               </select>
-              <Textarea
-                aria-label="What you're looking for (optional)"
+              <textarea
+                className="w-full rounded-btn border border-border-default bg-surface-base px-3 py-2 text-sm"
                 placeholder="What you're looking for (optional)"
                 value={description}
-                onValueChange={setDescription}
+                onChange={e => setDescription(e.target.value)}
                 rows={3}
                 maxLength={1000}
               />

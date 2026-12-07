@@ -13,7 +13,6 @@ import { lokiTaskHandlers } from './loki-task';
 import { lokiAskHandlers } from './loki-ask';
 import { connectorHandlers } from './connectors';
 import { plannerHandlers } from './planner';
-import { routineHandlers } from './routines';
 import { lokiSessionsHandlers } from './loki-sessions';
 import { lokiFindingHandlers } from './loki-findings';
 import { promotionHandlers } from './promotion';
@@ -39,7 +38,6 @@ export const ACTION_HANDLERS: Partial<Record<string, ActionHandler>> = {
   ...lokiSessionsHandlers,
   ...connectorHandlers,
   ...plannerHandlers,
-  ...routineHandlers,
   ...lokiFindingHandlers,
   ...promotionHandlers,
   ...civicSplitHandlers,

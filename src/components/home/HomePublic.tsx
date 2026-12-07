@@ -1,35 +1,26 @@
 import HeroSection from '@/components/home/sections/HeroSection';
-import FirstAnswerSection from '@/components/home/sections/FirstAnswerSection';
-import DirectSection from '@/components/home/sections/DirectSection';
-import ProblemsSection from '@/components/home/sections/ProblemsSection';
 import MakersSection from '@/components/home/sections/MakersSection';
-import FinalSection from '@/components/home/sections/FinalSection';
+import FirstAnswerSection from '@/components/home/sections/FirstAnswerSection';
+import ProblemsSection from '@/components/home/sections/ProblemsSection';
 
 /**
- * Public home page: six screens, each saying one thing.
+ * Public home page: the outcome, the proof, a first answer, then what it solves.
  *
- *   the promise        what this is and the one start action
- *   01 the Cat         a real answer to the visitor's own sentence
- *   02 the money       payer to wallet, nothing between, the fee in figures
- *   03 what it solves  the problems in a person's own words, each with its action
- *   04 made here       what people have listed, from Discover (absent when empty)
- *   the start          the same action again, with what it costs
- *
- * A stranger should be able to stop after any screen and know more than
- * before it, and the order is the order of their questions: what is it, does
- * it work, where does my money go, is it for me, is anyone here, how do I
- * begin. The studio's own products are on /ecosystem and the longer
+ * The fold is the promise and the one action that delivers it (claim your pay
+ * link). Under it, what people have actually listed, from Discover. Then the
+ * Cat's door, where a visitor's own sentence gets one real answer before any
+ * account. "What it solves" follows for the visitor who needs to know what
+ * this is for, and ends on the one start action. The studio's own products
+ * used to stand here as the proof; they are on /ecosystem, and the longer
  * explanation (steps, comparison) is on /how-it-works.
  */
 export default function HomePublic() {
   return (
     <div className="min-h-screen">
       <HeroSection />
-      <FirstAnswerSection />
-      <DirectSection />
-      <ProblemsSection />
       <MakersSection />
-      <FinalSection />
+      <FirstAnswerSection />
+      <ProblemsSection />
     </div>
   );
 }

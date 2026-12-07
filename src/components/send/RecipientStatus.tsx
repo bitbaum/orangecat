@@ -10,7 +10,7 @@
  * only one of those is a somewhere we can name.
  */
 
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react';
 import { AddWalletNudge } from '@/components/money/AddWalletNudge';
 import { StatusNote } from '@/components/money/StatusNote';

@@ -148,20 +148,3 @@
 .bp-deep-body > .bp-article > :last-child {
   margin-bottom: 0.75rem;
 }
-
-/* A chart inside an article (writingkit's ```chart, drawn by chartkit).
-   Its second series is ink-grey, not orange: orange is Bitcoin's. */
-.oc-article-chart {
-  --ck-accent: hsl(var(--text-secondary));
-}
-.oc-article-chart .wk-chart {
-  margin: 1.75rem 0;
-}
-.oc-article-chart .wk-chart-problem {
-  margin: 1rem 0;
-  padding: 0.75rem;
-  border: 1px dashed hsl(var(--border-default));
-  border-radius: var(--radius-md, 0.375rem);
-  color: hsl(var(--text-secondary));
-  font-size: 0.875rem;
-}

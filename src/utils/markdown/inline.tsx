@@ -5,7 +5,7 @@
  * (headings, quotes, fences, lists, tables) lives in ./blocks.
  */
 import React from 'react';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { parseMentionCandidates } from '@/domain/mentions/parse';
 import { displayUrl } from '@/lib/unfurl/internal-link';
 

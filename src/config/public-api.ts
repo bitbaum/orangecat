@@ -81,27 +81,6 @@ export const PUBLIC_API_INTEGRATION_ENDPOINTS = [
     endpoint: `${PUBLIC_API_BASE}/pay/{entity_type}/{entity_id}`,
   },
   {
-    // Change an event the caller manages. Needs `event.write`; PATCH takes only
-    // the fields to change, PUT a whole event.
-    name: 'events.update',
-    methods: ['PUT', 'PATCH'] as const,
-    endpoint: `${PUBLIC_API_BASE}/events/{id}`,
-  },
-  {
-    // One picture in, a public URL out, for an event's banner/thumbnail/images.
-    // Needs `event.write`; JPEG/PNG/WebP/GIF up to 5 MB.
-    name: 'media.upload',
-    methods: ['POST'] as const,
-    endpoint: `${PUBLIC_API_BASE}/media`,
-  },
-  {
-    // A profile for someone who is not here yet; returns the link they claim it
-    // with, to the caller only. Needs `identity.write` (never a default grant).
-    name: 'profile-claims.create',
-    methods: ['POST'] as const,
-    endpoint: `${PUBLIC_API_BASE}/profile-claims`,
-  },
-  {
     name: 'timeline.publish',
     methods: ['POST'] as const,
     endpoint: `${PUBLIC_API_BASE}/timeline/publish`,

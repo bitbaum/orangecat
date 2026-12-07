@@ -6,7 +6,7 @@
  * be built. Three equal cells, each a link that carries the task's own words.
  */
 
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { askCatHref, planHref } from '@/components/planner/task-actions';
 
 export const NEXT_STEPS_COPY = {
