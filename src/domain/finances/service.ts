@@ -132,6 +132,9 @@ export function valueIncome(
   return { totalBtc, atReceipt, unvaluedBtc, unvaluedCount };
 }
 
+/** The loan states in which money is still owed. */
+const OWED_LOAN_STATUSES = [STATUS.LOANS.ACTIVE, STATUS.LOANS.DEFAULTED];
+
 async function debtsOf(supabase: AnySupabaseClient, actorIds: string[]): Promise<Debt[]> {
   if (actorIds.length === 0) {
     return [];
@@ -143,6 +146,10 @@ async function debtsOf(supabase: AnySupabaseClient, actorIds: string[]): Promise
     .in('actor_id', actorIds)
     .is('paid_off_at', null)
     .gt('remaining_balance', 0)
+    // A cancelled, completed, paid-off or refinanced loan is owed by nobody.
+    // Without this, two loans cancelled a year ago showed on the owner's money
+    // page as "You owe CHF 2,906,977" (review 2026-12-07, M2).
+    .in('status', OWED_LOAN_STATUSES)
     .order('remaining_balance', { ascending: false })
     .limit(50);
   return (

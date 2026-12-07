@@ -13,6 +13,8 @@ interface FormFieldGroupsProps<T extends Record<string, unknown>> {
   handleFieldFocus: (name: string) => void;
   handleFieldBlur: (name: string) => void;
   aiGeneratedFields: AIGeneratedFields;
+  /** The saved entity on edit; custom sections act on it (funding visibility). */
+  entity?: { type: string; id: string };
 }
 
 export function FormFieldGroups<T extends Record<string, unknown>>({
@@ -24,6 +26,7 @@ export function FormFieldGroups<T extends Record<string, unknown>>({
   handleFieldFocus,
   handleFieldBlur,
   aiGeneratedFields,
+  entity,
 }: FormFieldGroupsProps<T>) {
   return (
     <>
@@ -44,6 +47,7 @@ export function FormFieldGroups<T extends Record<string, unknown>>({
                 formData={formState.data as Record<string, unknown>}
                 onFieldChange={(field, value) => handleFieldChange(field as keyof T, value)}
                 disabled={formState.isSubmitting}
+                entity={entity}
               />
             </div>
           );

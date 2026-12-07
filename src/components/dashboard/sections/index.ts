@@ -10,5 +10,6 @@
 export { DashboardHeader } from './DashboardHeader';
 export { DashboardInviteCTA } from './DashboardInviteCTA';
 export { DashboardJourney } from './DashboardJourney';
+export { DashboardNameCard } from './DashboardNameCard';
 export { DashboardSection } from './DashboardSection';
 export { DashboardProjects } from './DashboardProjects';

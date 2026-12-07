@@ -263,8 +263,11 @@ export default async function PublicEntityDetailPage({
         })()}
 
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          {/* On a phone the columns dissolve (`contents`) into one list and the
+              pay block moves first, right under the title: it used to come
+              after the owner card, share and every CTA. Desktop is unchanged. */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-2 space-y-6">
+            <div className="contents lg:col-span-2 lg:block lg:space-y-6">
               {config.renderLead?.(entity, isOwner, !!user)}
               {entity.description && (
                 <Card>
@@ -282,7 +285,7 @@ export default async function PublicEntityDetailPage({
               {config.renderDetails?.(entity, !!sellerReceive, isOwner, !!user)}
             </div>
 
-            <div className="space-y-6">
+            <div className="contents lg:block lg:space-y-6">
               {owner && (
                 <PublicEntityOwnerCard
                   owner={owner}
@@ -322,7 +325,7 @@ export default async function PublicEntityDetailPage({
               {config.renderSidebarExtra?.(entity, isOwner, !!user, contactHref)}
 
               {showPayment && (
-                <div id="pay">
+                <div id="pay" className="order-first lg:order-none">
                   <PublicEntityPaymentSection
                     entityType={config.entityType}
                     entityId={id}

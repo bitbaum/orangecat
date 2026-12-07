@@ -148,32 +148,16 @@ describe('server failures', () => {
   });
 });
 
-describe('where a sign-in lands (auth-firstrun #1)', () => {
-  it('a new person meets the Cat, whichever button they used', () => {
-    expect(
-      landingAfterSignIn({ from: null, isNewAccount: true, onboardingCompleted: undefined })
-    ).toBe(ROUTES.DASHBOARD.CAT_WELCOME);
-    expect(
-      landingAfterSignIn({ from: null, isNewAccount: false, onboardingCompleted: false })
-    ).toBe(ROUTES.DASHBOARD.CAT_WELCOME);
-  });
-
-  it('a returning person gets their dashboard', () => {
-    expect(landingAfterSignIn({ from: null, isNewAccount: false, onboardingCompleted: true })).toBe(
-      ROUTES.DASHBOARD.HOME
-    );
+describe('where a sign-in lands (auth-firstrun #1, journey review N1)', () => {
+  it('everyone lands on Home, the one home — not a second welcome on the Cat page', () => {
+    expect(landingAfterSignIn({ from: null })).toBe(ROUTES.DASHBOARD.HOME);
+    expect(landingAfterSignIn({ from: undefined })).toBe(ROUTES.DASHBOARD.HOME);
+    expect(landingAfterSignIn({ from: null })).not.toContain('/dashboard/cat');
   });
 
   it('honours an own-origin `from` and refuses another site', () => {
-    expect(
-      landingAfterSignIn({
-        from: '/dashboard/store',
-        isNewAccount: true,
-        onboardingCompleted: false,
-      })
-    ).toBe('/dashboard/store');
-    expect(
-      landingAfterSignIn({ from: '//evil.example', isNewAccount: false, onboardingCompleted: true })
-    ).toBe(ROUTES.DASHBOARD.HOME);
+    expect(landingAfterSignIn({ from: '/dashboard/store' })).toBe('/dashboard/store');
+    expect(landingAfterSignIn({ from: '//evil.example' })).toBe(ROUTES.DASHBOARD.HOME);
+    expect(landingAfterSignIn({ from: 'https://evil.example' })).toBe(ROUTES.DASHBOARD.HOME);
   });
 });

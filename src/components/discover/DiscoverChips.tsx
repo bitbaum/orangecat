@@ -1,6 +1,8 @@
 import Link from '@/components/ui/Link';
 import { cn } from '@/lib/utils';
 import { DiscoverChipsRow } from './DiscoverChipsRow';
+import { DiscoverMoreChips } from './DiscoverMoreChips';
+import { splitChipTypes } from '@/services/discover/chips';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
 import { discoverHref } from '@/services/discover/params';
 import { presentTypes, type TypeCounts } from '@/services/discover/view';
@@ -13,7 +15,8 @@ export function pluralLabel(type: PublicHitType): string {
 /**
  * One row of kinds, each with how many there are — for the query when there
  * is one. Kinds with nothing are left out: a chip that leads to an empty
- * page is a dead end. Scrolls sideways on a phone.
+ * page is a dead end. Kinds with a single item wait behind "More"
+ * (splitChipTypes). Scrolls sideways on a phone.
  */
 export function DiscoverChips({
   counts,
@@ -26,10 +29,10 @@ export function DiscoverChips({
   q: string;
   total: number;
 }) {
-  const types = presentTypes(counts);
-  if (types.length === 0) {
+  if (presentTypes(counts).length === 0) {
     return null;
   }
+  const { shown, more } = splitChipTypes(counts, active);
   const chip = (label: string, count: number | null, type: PublicHitType | null) => (
     <Link
       key={type ?? 'all'}
@@ -45,7 +48,12 @@ export function DiscoverChips({
   return (
     <DiscoverChipsRow>
       {chip('Everything', total, null)}
-      {types.map(type => chip(pluralLabel(type), counts[type] ?? 0, type))}
+      {shown.map(type => chip(pluralLabel(type), counts[type] ?? 0, type))}
+      {more.length > 0 && (
+        <DiscoverMoreChips>
+          {more.map(type => chip(pluralLabel(type), counts[type] ?? 0, type))}
+        </DiscoverMoreChips>
+      )}
     </DiscoverChipsRow>
   );
 }

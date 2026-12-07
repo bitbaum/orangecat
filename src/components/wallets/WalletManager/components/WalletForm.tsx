@@ -43,6 +43,10 @@ import { ReceiveVerdict } from './ReceiveVerdict';
 const WALLET_FORM_COPY = {
   receiveHeading: 'Get paid in Bitcoin',
   receiveBody: 'Add where you want the money to land. You can change this anytime.',
+  editBody: 'Change its name, or where its money lands.',
+  /** Said when an edit replaces the address: what moves and what does not. */
+  addressChanged:
+    'From now on payments land at the new address. Balance and history start again from it; what the old address holds stays in your old wallet.',
   sendHeading: 'Connect a wallet to send',
   sendBody:
     "Paste the wallet connection link from your Lightning wallet's Connect screen. Your keys stay in your wallet.",
@@ -99,7 +103,9 @@ export function WalletForm({
       !!initialData?.nwc_connection_uri ||
       hasSavedConnection
   );
-  const [showDetails, setShowDetails] = useState(false);
+  // Editing shows the name straight away: renaming is the commonest edit, and
+  // it was folded under "Name and details" (review 2026-12-07, O4).
+  const [showDetails, setShowDetails] = useState(!!initialData);
   const [showGetWallet, setShowGetWallet] = useState(false);
   const [scanning, setScanning] = useState(false);
   // Each label names its control, so a screen reader reads "Your wallet", not
@@ -216,7 +222,11 @@ export function WalletForm({
             {forSend ? WALLET_FORM_COPY.sendHeading : title}
           </h4>
           <p className="mb-4 text-sm text-fg-secondary">
-            {forSend ? WALLET_FORM_COPY.sendBody : WALLET_FORM_COPY.receiveBody}
+            {forSend
+              ? WALLET_FORM_COPY.sendBody
+              : initialData
+                ? WALLET_FORM_COPY.editBody
+                : WALLET_FORM_COPY.receiveBody}
           </p>
         </>
       )}
@@ -292,38 +302,49 @@ export function WalletForm({
           />
         )}
 
-        <button
-          type="button"
-          onClick={() => setShowGetWallet(v => !v)}
-          className={cn('min-h-11 text-xs font-medium', COMPONENT_STYLES.link.text)}
-        >
-          Don&apos;t have a wallet? Get one free →
-        </button>
-        {showGetWallet && (
-          <div className="mt-2 space-y-2 rounded-md border border-subtle bg-surface-base p-3 text-xs">
-            <p className="text-fg-secondary">
-              Pick one, create a free account, then copy your <strong>Lightning address</strong>{' '}
-              back into the box above:
-            </p>
-            {/* Same list the Cat reads, so chat and form never recommend
+        {/* Someone editing a wallet already has one. */}
+        {!initialData && (
+          <>
+            <button
+              type="button"
+              onClick={() => setShowGetWallet(v => !v)}
+              className={cn('min-h-11 text-xs font-medium', COMPONENT_STYLES.link.text)}
+            >
+              Don&apos;t have a wallet? Get one free →
+            </button>
+            {showGetWallet && (
+              <div className="mt-2 space-y-2 rounded-md border border-subtle bg-surface-base p-3 text-xs">
+                <p className="text-fg-secondary">
+                  Pick one, create a free account, then copy your <strong>Lightning address</strong>{' '}
+                  back into the box above:
+                </p>
+                {/* Same list the Cat reads, so chat and form never recommend
                 different wallets — see @/config/wallet-providers. */}
-            {LIGHTNING_ADDRESS_PROVIDERS.map(provider => (
-              <a
-                key={provider.id}
-                href={provider.website}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-between rounded border border-subtle px-2.5 py-1.5 text-fg-primary hover:border-strong"
-              >
-                <span>
-                  <strong>{provider.name}</strong> — {provider.oneLiner}
-                  {provider.custody === 'custodial' && ' (the app holds the funds for you)'}
-                </span>
-                <ExternalLink className="h-3 w-3 flex-shrink-0 text-fg-tertiary" />
-              </a>
-            ))}
-          </div>
+                {LIGHTNING_ADDRESS_PROVIDERS.map(provider => (
+                  <a
+                    key={provider.id}
+                    href={provider.website}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-between rounded border border-subtle px-2.5 py-1.5 text-fg-primary hover:border-strong"
+                  >
+                    <span>
+                      <strong>{provider.name}</strong> — {provider.oneLiner}
+                      {provider.custody === 'custodial' && ' (the app holds the funds for you)'}
+                    </span>
+                    <ExternalLink className="h-3 w-3 flex-shrink-0 text-fg-tertiary" />
+                  </a>
+                ))}
+              </div>
+            )}
+          </>
         )}
+        {initialData &&
+          (initialData.address_or_xpub || initialData.lightning_address || '') !==
+            walletInput.trim() &&
+          walletInput.trim() !== '' && (
+            <p className="mt-2 text-xs text-fg-secondary">{WALLET_FORM_COPY.addressChanged}</p>
+          )}
       </div>
 
       {/* Advanced rails: on-chain address / xpub + Nostr Wallet Connect */}

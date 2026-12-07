@@ -1,9 +1,14 @@
 /**
  * "Pay into" cards (2026-10-07): two rows for one Coinos account read as two
- * wallets, and a Lightning-only wallet was warned about on-chain linkability.
+ * wallets (2026-12-07: now one card per destination), and a Lightning-only wallet was warned about on-chain linkability.
  */
 import { describe, expect, it } from 'vitest';
-import { sameDestinationAs, walletRail } from '@/components/create/wallet-selector/wallet-display';
+import {
+  LINKED_WALLET_FIELD,
+  linkedWalletOf,
+  oneCardPerDestination,
+  walletRail,
+} from '@/components/create/wallet-selector/wallet-display';
 import type { Wallet } from '@/types/wallet';
 
 const w = (over: Partial<Wallet>): Wallet =>
@@ -27,22 +32,45 @@ describe('wallet display', () => {
     ).toBe('onchain');
   });
 
-  it('tells two rows for one account apart as the same place', () => {
+  it('two rows for one account are one card, standing for the primary row', () => {
     const a = w({
       id: 'a',
       label: 'Coinos platform (fallback)',
       lightning_address: 'orangecat@coinos.io',
+      created_at: '2026-01-01T00:00:00Z',
     });
     const b = w({
       id: 'b',
       label: 'Coinos (NWC send + LN receive)',
       lightning_address: 'OrangeCat@coinos.io ',
+      is_primary: true,
+      created_at: '2026-02-01T00:00:00Z',
     });
     const c = w({ id: 'c', label: 'Other', lightning_address: 'me@getalby.com' });
-    const same = sameDestinationAs([a, b, c]);
-    expect(same.get('a')).toEqual(['Coinos (NWC send + LN receive)']);
-    expect(same.get('b')).toEqual(['Coinos platform (fallback)']);
-    expect(same.has('c')).toBe(false);
+    const cards = oneCardPerDestination([a, b, c]);
+    expect(cards.map(d => d.wallet.id)).toEqual(['b', 'c']);
+    expect(cards[0].memberIds).toEqual(['a', 'b']);
+  });
+
+  it('without a primary the oldest row stands for the destination', () => {
+    const newer = w({ id: 'n', lightning_address: 'x@y.z', created_at: '2026-03-01T00:00:00Z' });
+    const older = w({ id: 'o', lightning_address: 'x@y.z', created_at: '2026-01-01T00:00:00Z' });
+    expect(oneCardPerDestination([newer, older]).map(d => d.wallet.id)).toEqual(['o']);
+  });
+
+  it('rows with no receive handle are never merged', () => {
+    const cards = oneCardPerDestination([w({ id: 'p' }), w({ id: 'q' })]);
+    expect(cards).toHaveLength(2);
+  });
+
+  it('reads the saved link, defaulting an unknown visibility to private', () => {
+    expect(linkedWalletOf({})).toBeNull();
+    expect(
+      linkedWalletOf({ [LINKED_WALLET_FIELD]: { walletId: 'a', visibility: 'public' } })
+    ).toEqual({ walletId: 'a', visibility: 'public' });
+    expect(linkedWalletOf({ [LINKED_WALLET_FIELD]: { walletId: 'a', visibility: 'odd' } })).toEqual(
+      { walletId: 'a', visibility: 'private' }
+    );
   });
 
   it('a wallet with both rails is paid over Lightning, and says so', () => {
