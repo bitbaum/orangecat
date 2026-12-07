@@ -9,10 +9,7 @@
 
 import type { CreateOwner } from '@/components/create/owner';
 import { z } from 'zod';
-import {
-  executeEntityFormSubmit,
-  newSubmitGuard,
-} from '@/components/create/EntityForm/hooks/entityFormSubmitAction';
+import { executeEntityFormSubmit } from '@/components/create/EntityForm/hooks/entityFormSubmitAction';
 import type { EntityConfig } from '@/components/create/types';
 
 import type { Mock } from 'vitest';
@@ -344,126 +341,5 @@ describe('executeEntityFormSubmit', () => {
         'DELETE /api/entity-wallets/link-old',
       ]);
     });
-  });
-});
-
-describe('executeEntityFormSubmit: one Create, one row (live dogfood 2026-12-03)', () => {
-  // Create returned 201 but the page stayed on /create with a blank form and a
-  // spinner, so the person could — and did — create the event twice.
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
-
-  const eventConfig = () =>
-    makeConfig({ redirectAfterCreate: true, successUrl: '/dashboard/events/[id]' });
-
-  it("goes to the new row's own page on 201 and keeps the button busy until it gets there", async () => {
-    global.fetch = mockFetchOk({ id: 'ev-1', title: 'Meetup' }) as unknown as typeof fetch;
-    const params = makeParams({ config: eventConfig(), guard: newSubmitGuard() });
-
-    await executeEntityFormSubmit(params);
-
-    expect(params.router.push).toHaveBeenCalledWith('/dashboard/events/ev-1');
-    expect(params.onEntityCreated).not.toHaveBeenCalled();
-    expect(params.setSubmitting).toHaveBeenCalledWith(true);
-    expect(params.setSubmitting).not.toHaveBeenCalledWith(false);
-  });
-
-  it('drops a second submit while the first is still in flight', async () => {
-    let release!: (r: unknown) => void;
-    global.fetch = vi.fn().mockReturnValue(
-      new Promise(resolve => {
-        release = resolve;
-      })
-    ) as unknown as typeof fetch;
-    const guard = newSubmitGuard();
-    const first = executeEntityFormSubmit(makeParams({ config: eventConfig(), guard }));
-    const second = executeEntityFormSubmit(makeParams({ config: eventConfig(), guard }));
-    await second;
-    expect(global.fetch).toHaveBeenCalledTimes(1);
-
-    release({
-      ok: true,
-      json: () => Promise.resolve({ success: true, data: { id: 'ev-1' } }),
-      clone() {
-        return this;
-      },
-    });
-    await first;
-  });
-
-  it('refuses to create again once the row exists and the page is leaving', async () => {
-    global.fetch = mockFetchOk({ id: 'ev-1' }) as unknown as typeof fetch;
-    const guard = newSubmitGuard();
-    await executeEntityFormSubmit(makeParams({ config: eventConfig(), guard }));
-    await executeEntityFormSubmit(makeParams({ config: eventConfig(), guard }));
-    expect(global.fetch).toHaveBeenCalledTimes(1);
-  });
-
-  it('sends one Idempotency-Key per body: the same on a retry, new when the form changes', async () => {
-    global.fetch = vi
-      .fn()
-      .mockResolvedValueOnce({
-        ok: false,
-        status: 500,
-        json: async () => ({}),
-        clone() {
-          return this;
-        },
-      })
-      .mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve({ success: true, data: { id: 'ev-1' } }),
-        clone() {
-          return this;
-        },
-      }) as unknown as typeof fetch;
-    const guard = newSubmitGuard();
-    const keyOf = (n: number) =>
-      ((global.fetch as Mock).mock.calls[n][1].headers as Record<string, string>)[
-        'Idempotency-Key'
-      ];
-
-    await executeEntityFormSubmit(makeParams({ guard })); // fails
-    await executeEntityFormSubmit(makeParams({ guard })); // retry, same body
-    expect(keyOf(0)).toBeTruthy();
-    expect(keyOf(1)).toBe(keyOf(0));
-
-    const other = newSubmitGuard();
-    other.key = guard.key;
-    await executeEntityFormSubmit(makeParams({ guard: other, formStateData: { title: 'Edited' } }));
-    expect(keyOf(2)).not.toBe(keyOf(0));
-  });
-
-  it('does not send an Idempotency-Key on edit (PUT is already idempotent)', async () => {
-    global.fetch = mockFetchOk({ id: 'x' }) as unknown as typeof fetch;
-    await executeEntityFormSubmit(
-      makeParams({ mode: 'edit', entityId: 'x', guard: newSubmitGuard() })
-    );
-    expect((global.fetch as Mock).mock.calls[0][1].headers['Idempotency-Key']).toBeUndefined();
-  });
-
-  it('bounds the wallet link request so a hung side request cannot freeze the form', async () => {
-    const calls: Array<[string, RequestInit]> = [];
-    global.fetch = vi.fn((url: string, init: RequestInit) => {
-      calls.push([url, init]);
-      return Promise.resolve({
-        ok: true,
-        status: 201,
-        json: () => Promise.resolve({ success: true, data: { id: 'ev-1' } }),
-        clone() {
-          return this;
-        },
-      });
-    }) as unknown as typeof fetch;
-    await executeEntityFormSubmit(
-      makeParams({
-        config: eventConfig(),
-        formStateData: { title: 'x', _wallet_id: 'w1' },
-        guard: newSubmitGuard(),
-      })
-    );
-    const walletCall = calls.find(([url]) => url === '/api/entity-wallets');
-    expect(walletCall?.[1].signal).toBeInstanceOf(AbortSignal);
   });
 });

@@ -1,6 +1,6 @@
 'use client';
 
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { APP_NAME } from '@/config/brand';
 import { ROUTES } from '@/config/routes';
 import { cn } from '@/lib/utils';

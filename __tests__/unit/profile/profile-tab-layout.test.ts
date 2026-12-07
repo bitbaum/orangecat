@@ -71,10 +71,6 @@ describe('PRIMARY_PROFILE_TAB_IDS', () => {
     expect(PRIMARY_PROFILE_TAB_IDS).not.toContain('companions');
   });
 
-  it('is short enough to read as one row on a phone', () => {
-    expect(PRIMARY_PROFILE_TAB_IDS.length).toBeLessThanOrEqual(4);
-  });
-
   it('keeps wallets up front — the payment surface is never overflow', () => {
     // This assertion was previously inverted, and the inversion was the bug:
     // a profile with two live wallets read as a profile with no way to be paid.

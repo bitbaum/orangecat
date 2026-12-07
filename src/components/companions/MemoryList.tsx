@@ -10,7 +10,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { API_ROUTES } from '@/config/api-routes';
 import { COMPANION_COPY } from '@/config/companions';
 import Button from '@/components/ui/Button';
-import { Textarea } from '@/components/ui/Textarea';
 import { logger } from '@/utils/logger';
 
 interface Memory {
@@ -131,13 +130,13 @@ export function MemoryList({ companionId, name }: MemoryListProps) {
                     void write(draft.trim(), m.id);
                   }}
                 >
-                  <Textarea
+                  <textarea
                     value={draft}
-                    onValueChange={setDraft}
+                    onChange={e => setDraft(e.target.value)}
                     maxLength={240}
                     rows={2}
                     aria-label={copy.edit}
-                    className="w-full"
+                    className="w-full rounded-xl border border-subtle bg-surface-raised p-3 text-base text-fg-primary"
                   />
                   <div className="flex gap-2">
                     <Button type="submit" size="sm" disabled={busy || draft.trim().length < 3}>

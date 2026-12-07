@@ -2,7 +2,7 @@
 # Instance of the generic orangecat-cron@.service template (curls
 # /api/cron/companion-routines with CRON_SECRET). Bots that write first:
 # every 15 minutes, the routines whose time has come run on their owner's
-# own key. The Cat's own routines (cat_routines) run on the same tick.
+# own key.
 [Unit]
 Description=OrangeCat companion routines (every 15 minutes)
 

@@ -1,6 +1,6 @@
 /**
- * `tasks_read`, `calendar_read`, `calendar_add`, `calendar_remove` and
- * `calendar_move`: the person's own to-do list and calendar.
+ * `tasks_read`, `calendar_read`, `calendar_add` and `calendar_remove`: the
+ * person's own to-do list and calendar.
  *
  * The bodies are services/planner/hands.ts, shared with a bot's own work
  * loop. (create_task, complete_task and update_task are the planner's too;
@@ -18,6 +18,5 @@ export const plannerHandlers: Record<string, ActionHandler> = {
   tasks_read: viaPlanner('tasks_read'),
   calendar_read: viaPlanner('calendar_read'),
   calendar_add: viaPlanner('calendar_add'),
-  calendar_move: viaPlanner('calendar_move'),
   calendar_remove: viaPlanner('calendar_remove'),
 };

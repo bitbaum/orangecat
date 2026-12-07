@@ -8,13 +8,6 @@ import { ENTITY_REGISTRY } from '@/config/entity-registry';
 export const API_ROUTES = {
   /** Browser-side crash reports (see lib/errors/report-client-error). */
   CLIENT_ERRORS: '/api/client-errors',
-  /** Public pictures on the public media bucket (src/lib/media). */
-  MEDIA: {
-    /** POST {bucket, path}: copy a just-uploaded public picture there. */
-    MIRROR: '/api/media/mirror',
-    /** GET with the image optimizer's query: redirect to R2, or to the optimizer. */
-    OBJECT: '/api/media/object',
-  },
   /** OrangeCat's MCP server — AI apps connect here (see services/mcp). */
   MCP: '/api/mcp',
   CAT: {
@@ -119,6 +112,7 @@ export const API_ROUTES = {
   },
   WALLETS: {
     BASE: ENTITY_REGISTRY['wallet'].apiEndpoint,
+    TRANSFER: '/api/wallets/transfer',
     ENTITY_VISIBILITY: '/api/wallets/entity-visibility',
     RECEIVE_STATUS: '/api/wallets/receive-status',
     /** "Can this actually be paid?" — a real probe, not a shape check. */
@@ -227,7 +221,6 @@ export const API_ROUTES = {
       TOPICS: '/api/ai/writing/topics',
       DRAFT: '/api/ai/writing/draft',
       REVISE: '/api/ai/writing/revise',
-      COMPOSE: '/api/ai/writing/compose',
     },
   },
   AUTH: {
@@ -281,8 +274,6 @@ export const API_ROUTES = {
   },
   INTEGRATIONS: {
     LOKI_BUILD_INTENTS: '/api/integrations/loki/build-intents',
-    /** Loki hands over a message from the person's linked Telegram chat — signed. */
-    LOKI_TELEGRAM_INBOUND: '/api/integrations/loki/telegram-inbound',
     /** DELETE disconnects GitHub from Cat. */
     GITHUB: '/api/integrations/github',
     /** GET (full-page) starts the GitHub App authorisation. */
@@ -339,7 +330,6 @@ export const API_ROUTES = {
       `${ENTITY_REGISTRY['event'].apiEndpoint}/${eventId}/ticket/purchase`,
     CHECK_IN: (eventId: string) => `${ENTITY_REGISTRY['event'].apiEndpoint}/${eventId}/check-in`,
     ROLES: (eventId: string) => `${ENTITY_REGISTRY['event'].apiEndpoint}/${eventId}/roles`,
-    MANAGERS: (eventId: string) => `${ENTITY_REGISTRY['event'].apiEndpoint}/${eventId}/managers`,
     ROLE: (roleId: string) => `/api/event-roles/${roleId}`,
     PAY_CREW: (roleId: string) => `/api/event-roles/${roleId}/pay`,
     REFUNDS: (eventId: string) => `${ENTITY_REGISTRY['event'].apiEndpoint}/${eventId}/refunds`,
@@ -380,8 +370,6 @@ export const API_ROUTES = {
     HANDOVER: (id: string) => `/api/identities/${id}/handover`,
     /** Accept a hand-over link. No session needed: the link is the credential. */
     HANDOVER_ACCEPT: '/api/identities/handover/accept',
-    /** GET: the caller's Workshop, if they have one. POST: open it (made the first time). */
-    WORKSHOP: '/api/identities/workshop',
   },
   WAITLIST: '/api/waitlist',
   AI_ASSISTANTS: {

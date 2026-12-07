@@ -15,32 +15,20 @@ import type { MockedFunction } from 'vitest';
 
 vi.mock('@/domain/payments/walletResolutionService', () => ({
   resolveUserWallet: vi.fn(),
-  pickOnchainWallet: (rows: Array<{ id: string }>) => rows[0],
 }));
 vi.mock('@/domain/payments/encryptionService', () => ({
   canDecrypt: vi.fn(),
 }));
 
 const nwcRows: Array<{ id: string; nwc_connection_uri: string | null }> = [];
-const onchainRows: Array<{ id: string }> = [];
 
 vi.mock('@/lib/supabase/admin', () => ({
   getAdminClient: () => ({
-    from: () => {
-      // Two reads: the unusable-connection scan ends in .not(), the on-chain
-      // wallet lookup in its second .order().
-      let orders = 0;
-      const q = {
-        select: vi.fn().mockReturnThis(),
-        eq: vi.fn().mockReturnThis(),
-        not: vi.fn().mockResolvedValue({ data: nwcRows, error: null }),
-        order: vi.fn(() => {
-          orders += 1;
-          return orders < 2 ? q : Promise.resolve({ data: onchainRows, error: null });
-        }),
-      };
-      return q;
-    },
+    from: () => ({
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      not: vi.fn().mockResolvedValue({ data: nwcRows, error: null }),
+    }),
   }),
 }));
 
@@ -50,7 +38,6 @@ const mockCanDecrypt = canDecrypt as MockedFunction<typeof canDecrypt>;
 beforeEach(() => {
   vi.clearAllMocks();
   nwcRows.length = 0;
-  onchainRows.length = 0;
   mockCanDecrypt.mockReturnValue(true);
 });
 
@@ -63,28 +50,6 @@ describe('getOwnerReceiveStatus', () => {
       unusableConnectionWalletIds: [],
       arrivesAt: null,
       checkFailed: false,
-      lightningWalletId: 'w1',
-      onchainWalletId: null,
-    });
-  });
-
-  it('names the wallet each kind of payment lands in', async () => {
-    mockResolve.mockResolvedValue({
-      method: 'lightning_address',
-      wallet_id: 'w-ln',
-      lightning_address: 'me@wallet.com',
-    });
-    onchainRows.push({ id: 'w-key' });
-    await expect(getOwnerReceiveStatus('u1')).resolves.toMatchObject({
-      lightningWalletId: 'w-ln',
-      onchainWalletId: 'w-key',
-    });
-  });
-
-  it('names no Lightning wallet when payments only arrive on-chain', async () => {
-    mockResolve.mockResolvedValue({ method: 'onchain', wallet_id: 'w-key', onchain_xpub: 'zpub' });
-    await expect(getOwnerReceiveStatus('u1')).resolves.toMatchObject({
-      lightningWalletId: null,
     });
   });
 

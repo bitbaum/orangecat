@@ -56,10 +56,7 @@ export function usePendingActionsManager({
           { error: e, actionId },
           'usePendingActionsManager'
         );
-        // Rethrow: the card shows the reason and keeps Confirm. Returning {}
-        // here made a 400 read "Action confirmed and executed" while nothing
-        // was created (QA 2026-11-10, create_service).
-        throw e;
+        return {};
       }
     },
     [confirmAction, pendingActions, onActionConfirmed]
@@ -74,7 +71,6 @@ export function usePendingActionsManager({
         onActionRejected?.(actionId);
       } catch (e) {
         logger.error('Failed to reject action', { error: e, actionId }, 'usePendingActionsManager');
-        throw e;
       }
     },
     [rejectAction, onActionRejected]

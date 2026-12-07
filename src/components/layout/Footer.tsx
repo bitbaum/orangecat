@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { footerNavigation } from '@/config/navigation';
 import { getRouteSurface, type RouteSurface } from '@/config/routes';
 import Logo from './Logo';

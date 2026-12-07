@@ -9,7 +9,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { AlertCircle, Link2 } from 'lucide-react';
 import { API_ROUTES } from '@/config/api-routes';
 import { ROUTES } from '@/config/routes';

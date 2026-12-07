@@ -7,7 +7,7 @@
  * which account, which app, what it can do (the risky part first), where they
  * are sent, how long it lasts and how to undo it, and whose rules apply.
  */
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { AlertTriangle, Check } from 'lucide-react';
 import { ROUTES } from '@/config/routes';
 import { PROFILE_CLAIMS } from '@/lib/oauth/config';

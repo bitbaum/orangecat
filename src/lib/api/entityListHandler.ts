@@ -66,11 +66,6 @@ interface EntityListHandlerConfig {
   requireAuth?: boolean;
   /** Select specific columns (default: '*') */
   selectColumns?: string;
-  /**
-   * Rows the signed-in person runs without owning, listed with their own
-   * (an event they co-manage). Only for their own list, never another's.
-   */
-  alsoManagedIds?: (userId: string) => Promise<string[]>;
 }
 
 // ==================== HANDLER FACTORY ====================
@@ -224,13 +219,7 @@ export function createEntityListHandler(config: EntityListHandlerConfig) {
           const actor = await getOrCreateUserActor(userId);
           filterValue = actor.id;
         }
-        const managed =
-          config.alsoManagedIds && userId === authenticatedUserId
-            ? await config.alsoManagedIds(userId)
-            : [];
-        query = managed.length
-          ? query.or(`${userIdField}.eq.${filterValue},id.in.(${managed.join(',')})`)
-          : query.eq(userIdField, filterValue);
+        query = query.eq(userIdField, filterValue);
         // For own items, only filter by status if includeOwnDrafts is false
         if (!includeOwnDrafts) {
           query = query.in('status', publicStatuses);

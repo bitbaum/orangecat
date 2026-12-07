@@ -12,8 +12,6 @@ import { generateImageWithKey } from '@/services/images/generate';
 import { IMAGE_MIME_EXT } from '@/services/images/types';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { STORAGE_BUCKETS } from '@/config/database-tables';
-import { mirrorPublicObject } from '@/lib/media/mirror';
-import { storagePublicUrl } from '@/lib/media/public-url';
 import { logger } from '@/utils/logger';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 
@@ -73,19 +71,10 @@ export async function generateAndStoreImage(
       error: 'Could not save the generated image. Please try again.',
     };
   }
-  const url =
-    (await mirrorPublicObject(
-      {
-        bucket: STORAGE_BUCKETS.BANNERS,
-        path,
-        bytes: result.image.bytes,
-        contentType: result.image.mimeType,
-      },
-      { storage: admin.storage }
-    )) ?? storagePublicUrl(admin, STORAGE_BUCKETS.BANNERS, path);
+  const { data } = admin.storage.from(STORAGE_BUCKETS.BANNERS).getPublicUrl(path);
   return {
     ok: true,
-    url,
+    url: data.publicUrl,
     provider: imageKey.provider,
     model: runtime.defaultImageModel,
   };

@@ -2,7 +2,7 @@
  * Public-facing economic-profile read — the only accessor safe to use for a
  * viewer who might not be the profile's owner. Split out from
  * economic-profile.ts to keep that file under its service-file line budget
- * (scripts/check-file-sizes.js); the two stayed one file at first because
+ * (.claude/rules/code-quality.md); the two stayed one file at first because
  * the type they share is trivially derived, but the accessor itself has
  * nothing to do with the private read/write/extraction logic there.
  */

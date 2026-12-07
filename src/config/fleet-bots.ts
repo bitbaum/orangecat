@@ -1,8 +1,8 @@
 /**
  * The fleet's own bots in the companions' room — SSOT.
  *
- * Diplodoctor reads a medical report with you; Causius does legal work on a
- * case file. Each lives in its own product and its own repository, with its
+ * Diplodoctor reads a medical report with you; Causius helps people work through
+ * disputes and legal matters. Each lives in its own product and its own repository, with its
  * own rules about what it may say. The room does not copy any of that: it
  * ASKS the product, over the one contract the fleet's bots share —
  *
@@ -62,11 +62,11 @@ export const FLEET_BOTS: Readonly<Record<string, FleetBotContract>> = {
   causius: {
     locales: ['en', 'de', 'fr', 'it'],
     opening: {
-      line: 'Send me a letter, a contract or a question about Swiss law, and I will say what it means for you and what to do next.',
+      line: 'Tell me what happened or share a document. I can help you make sense of it and figure out what to do next.',
       starters: [
-        'My landlord wants to raise the rent. Can they?',
-        'What notice period applies if I quit my job?',
-        'Is the non-compete in my contract valid?',
+        'I got a bill I did not expect. What should I check?',
+        'I still have not received my refund. What can I do?',
+        'I received an official letter. Can you help me understand it?',
       ],
     },
   },

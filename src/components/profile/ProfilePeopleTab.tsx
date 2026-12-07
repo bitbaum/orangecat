@@ -4,7 +4,7 @@ import { fetchFollowList } from '@/services/social/followList';
 import { extractProfiles, type Connection, type FollowWithProfile } from './followProfiles';
 
 import { useState, useEffect } from 'react';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import Image from 'next/image';
 import { Users } from 'lucide-react';
 import { Button } from '@/components/ui/Button';

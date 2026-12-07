@@ -1,7 +1,7 @@
 import { BrandMarkIcon } from '@/components/shell/BrandMarkIcon';
 import React from 'react';
 import { Metadata } from 'next';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { Zap, Lock } from 'lucide-react';
 import { APP_DESCRIPTION, CONTACT_EMAIL, SOURCE_REPO_URL } from '@/config/brand';
 import { ECOSYSTEM } from '@/config/ecosystem';

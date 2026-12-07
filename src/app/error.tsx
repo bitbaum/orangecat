@@ -10,7 +10,7 @@ import {
 } from '@/lib/errors/deploy-skew';
 import { reportClientError } from '@/lib/errors/report-client-error';
 import { useRouter } from 'next/navigation';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { AlertTriangle, Home, RefreshCw, ArrowLeft } from 'lucide-react';
 import { ROUTES } from '@/config/routes';
 

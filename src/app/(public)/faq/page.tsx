@@ -1,4 +1,4 @@
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { Faq } from '@bitbaum/bip-kit/react';
 import '@bitbaum/bip-kit/styles.css';
 import '@/lib/longform/longform.css';

@@ -11,10 +11,7 @@ vi.mock('@/services/ai/vendor-spend-cap', async importOriginal => {
   return { ...real, reservePlatformCall: vi.fn(async () => undefined) };
 });
 
-import { embedTexts, EMBEDDINGS_DIM } from '@/services/ai/embeddings';
-
-// A vector of the column's width: a shorter one is rejected as malformed.
-const vector = Array.from({ length: EMBEDDINGS_DIM }, () => 0.5);
+import { embedTexts } from '@/services/ai/embeddings';
 import { reservePlatformCall, VendorCapReached } from '@/services/ai/vendor-spend-cap';
 
 let seen: UsageEvent[] = [];
@@ -40,11 +37,11 @@ it('an answered call is one served line at the vendor, marked paid', async () =>
     vi.fn(
       async () =>
         new Response(
-          JSON.stringify({ data: [{ index: 0, embedding: vector }], usage: { prompt_tokens: 7 } })
+          JSON.stringify({ data: [{ index: 0, embedding: [1, 2] }], usage: { prompt_tokens: 7 } })
         )
     )
   );
-  expect(await embedTexts(['hello'])).toEqual([vector]);
+  expect(await embedTexts(['hello'])).toEqual([[1, 2]]);
   expect(seen).toHaveLength(1);
   expect(seen[0]).toMatchObject({
     app: 'ORANGECAT',
@@ -84,7 +81,7 @@ it('a server on this machine is not a vendor and writes no line', async () => {
   process.env.EMBEDDINGS_BASE_URL = 'http://127.0.0.1:11434/v1';
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => new Response(JSON.stringify({ data: [{ index: 0, embedding: vector }] })))
+    vi.fn(async () => new Response(JSON.stringify({ data: [{ index: 0, embedding: [3] }] })))
   );
   await embedTexts(['local']);
   expect(seen).toHaveLength(0);

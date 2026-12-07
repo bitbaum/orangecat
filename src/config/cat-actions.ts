@@ -142,27 +142,15 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
       { name: 'description', type: 'string', required: false, description: 'Service description' },
       {
         name: 'hourly_rate',
-        type: 'number',
+        type: 'btc',
         required: false,
-        description: 'Hourly rate in `currency`',
+        description: 'Hourly rate in BTC (e.g., 0.001)',
       },
       {
         name: 'fixed_price',
-        type: 'number',
+        type: 'btc',
         required: false,
-        description: 'Fixed price in `currency`',
-      },
-      {
-        name: 'currency',
-        type: 'string',
-        required: false,
-        description: `${CURRENCY_CODES.join('/')} (default: the user's)`,
-      },
-      {
-        name: 'category',
-        type: 'string',
-        required: false,
-        description: 'e.g. Teaching & Tutoring, Consulting (default: Other)',
+        description: 'Fixed price in BTC (e.g., 0.005)',
       },
       {
         name: 'duration_minutes',
@@ -190,9 +178,7 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
   create_project: {
     id: 'create_project',
     name: 'Create Project',
-    description:
-      'Create a community-funded project with a funding goal. Not for repeats: routine_add.',
-    summary: 'Create a project with a funding goal.',
+    description: 'Create a community-funded project with a funding goal',
     category: 'entities',
     icon: Rocket,
     riskLevel: 'medium',
@@ -1053,37 +1039,6 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     enabled: true,
   },
 
-  calendar_move: {
-    id: 'calendar_move',
-    name: 'Move in Calendar',
-    description:
-      'Move or change an own calendar entry, by entry_id: time, length, title or place. Keeps its length.',
-    summary: 'Move or change an entry in your own calendar: its time, length, title or place.',
-    category: 'context',
-    icon: Calendar,
-    riskLevel: 'low',
-    requiresConfirmation: false,
-    parameters: [
-      {
-        name: 'entry_id',
-        type: 'string',
-        required: true,
-        description: 'From calendar_read, or its title',
-      },
-      {
-        name: 'start',
-        type: 'string',
-        required: false,
-        description: 'New time, as for calendar_add',
-      },
-      { name: 'minutes', type: 'number', required: false, description: 'New length' },
-      { name: 'title', type: 'string', required: false, description: 'New title' },
-      { name: 'location', type: 'string', required: false, description: 'New place' },
-    ],
-    examples: ['Move the dentist to 10', 'Reschedule Visit Anja to 7pm'],
-    enabled: true,
-  },
-
   calendar_remove: {
     id: 'calendar_remove',
     name: 'Remove from Calendar',
@@ -1112,57 +1067,6 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     requiresConfirmation: false,
     parameters: [],
     examples: ['What is on my to-do list?', 'What is overdue?'],
-    enabled: true,
-  },
-
-  routine_add: {
-    id: 'routine_add',
-    name: 'Add Routine',
-    description: 'Repeat on a schedule ("every morning at 8…", "each Monday"). NOT create_project.',
-    summary: 'Do something for you on its own at a time of day, and send it to you in Messages.',
-    category: 'context',
-    icon: Calendar,
-    riskLevel: 'low',
-    requiresConfirmation: true,
-    parameters: [
-      { name: 'instruction', type: 'string', required: true, description: 'What to do each time' },
-      { name: 'time', type: 'string', required: true, description: 'HH:MM, their time' },
-      { name: 'days', type: 'string', required: false, description: 'daily|weekdays|mon,thu' },
-    ],
-    examples: [
-      'Every morning at 8, send me the weather in Zurich',
-      'Each Monday at 9, list my week',
-    ],
-    enabled: true,
-  },
-
-  routine_list: {
-    id: 'routine_list',
-    name: 'Read Routines',
-    description: "The user's routines, with routine_id. Read-only.",
-    summary: 'Read the routines your Cat keeps for you. Read-only.',
-    category: 'context',
-    icon: Calendar,
-    riskLevel: 'low',
-    requiresConfirmation: false,
-    parameters: [],
-    examples: ['What routines do you run for me?'],
-    enabled: true,
-  },
-
-  routine_remove: {
-    id: 'routine_remove',
-    name: 'Remove Routine',
-    description: 'Stop a routine by routine_id.',
-    summary: 'Stop one of the routines your Cat keeps for you.',
-    category: 'context',
-    icon: Calendar,
-    riskLevel: 'low',
-    requiresConfirmation: true,
-    parameters: [
-      { name: 'routine_id', type: 'string', required: true, description: 'From routine_list' },
-    ],
-    examples: ['Stop the morning weather'],
     enabled: true,
   },
 
@@ -1320,111 +1224,6 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
       "Create a page for my mother's bakery, she does not use computers",
     ],
     apiEndpoint: API_ROUTES.PROFILE_CLAIMS.BASE,
-    enabled: true,
-  },
-
-  create_profile_for_person: {
-    id: 'create_profile_for_person',
-    name: 'Make a Profile for Someone',
-    description:
-      'Profile only (no project) for someone with no account, e.g. "JD"; returns the claim link the USER sends. Sends nothing.',
-    summary:
-      'Make a profile for someone who is not on OrangeCat yet and give you the link they claim it with. Nothing is sent to them; you send the link yourself.',
-    category: 'entities',
-    icon: Gift,
-    riskLevel: 'medium',
-    requiresConfirmation: true,
-    parameters: [
-      {
-        name: 'person_name',
-        type: 'string',
-        required: true,
-        description: 'Their display name, e.g. "JD"',
-      },
-    ],
-    examples: [
-      'Make a profile for my friend JD, he will claim it later',
-      'Create a page for my sister Anna so she can take it over',
-    ],
-    apiEndpoint: API_ROUTES.PROFILE_CLAIMS.BASE,
-    enabled: true,
-  },
-
-  add_event_co_manager: {
-    id: 'add_event_co_manager',
-    name: 'Add an Event Co-manager',
-    description:
-      'Let someone help run YOUR event (edit, crew, door; not delete, refunds, payouts). By username, or a new name (makes a profile + claim link).',
-    summary:
-      'Let a person help run one of your events. They can edit it, change its status and work the crew and door, but not delete it, refund or take payouts.',
-    category: 'entities',
-    icon: Users,
-    riskLevel: 'medium',
-    requiresConfirmation: true,
-    parameters: [
-      {
-        name: 'event_id',
-        type: 'string',
-        required: false,
-        description: 'The event id (title works too)',
-      },
-      {
-        name: 'event_title',
-        type: 'string',
-        required: false,
-        description: 'Title of the event, when the id is not known',
-      },
-      {
-        name: 'username',
-        type: 'string',
-        required: false,
-        description: 'Their OrangeCat username, if they have one',
-      },
-      {
-        name: 'person_name',
-        type: 'string',
-        required: false,
-        description:
-          'A name for someone with no account, e.g. "JD"; makes a claim link for the user to send',
-      },
-    ],
-    examples: [
-      'Add @maria as a co-manager of my Winter Night event',
-      'My friend JD helps me run the meetup, he is not on OrangeCat yet',
-    ],
-    enabled: true,
-  },
-
-  remove_event_co_manager: {
-    id: 'remove_event_co_manager',
-    name: 'Remove an Event Co-manager',
-    description: 'Take a co-manager off YOUR event.',
-    summary: 'Take someone off the people who help run your event.',
-    category: 'entities',
-    icon: Users,
-    riskLevel: 'medium',
-    requiresConfirmation: true,
-    parameters: [
-      {
-        name: 'event_id',
-        type: 'string',
-        required: false,
-        description: 'The event id (title works too)',
-      },
-      {
-        name: 'event_title',
-        type: 'string',
-        required: false,
-        description: 'Title of the event, when the id is not known',
-      },
-      {
-        name: 'who',
-        type: 'string',
-        required: true,
-        description: 'Their username or the name shown',
-      },
-    ],
-    examples: ['Remove JD from the co-managers of my meetup'],
     enabled: true,
   },
 

@@ -3,7 +3,7 @@
  * Shown when no wallets exist
  */
 
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
 import { Wallet as WalletIcon, ArrowRight } from 'lucide-react';
 import { ROUTES } from '@/config/routes';

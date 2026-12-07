@@ -16,7 +16,7 @@
  * thumb far more often than a cursor.
  */
 
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { haptic } from '@/lib/haptics';

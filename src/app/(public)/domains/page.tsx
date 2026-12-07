@@ -1,5 +1,5 @@
 import React from 'react';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { Metadata } from 'next';
 import { Globe, ShieldCheck, Server } from 'lucide-react';
 import Button from '@/components/ui/Button';

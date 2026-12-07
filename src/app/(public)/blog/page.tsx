@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { Rss } from 'lucide-react';
 import { getPublishedPosts } from '@/lib/blog';
 import BlogIndex from '@/components/blog/BlogIndex';

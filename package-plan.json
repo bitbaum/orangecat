@@ -55,7 +55,7 @@
           "symbols": ["WritingSession"]
         }
       ],
-      "notes": "WritingKit owns operation/revision safety. OrangeCat owns fields, selection, Undo, device/account draft storage, writing context and publishing. ai-kit and the existing article APIs still own model/HTTP execution. The ```chart spec, suggestions (applySuggestion, wordDiff) and media hints are writingkit 0.3 core, carried in src/lib/writing-next/ until 0.3.0 is published."
+      "notes": "WritingKit owns operation/revision safety. OrangeCat owns fields, selection, Undo, device/account draft storage, writing context and publishing. ai-kit and the existing article APIs still own model/HTTP execution."
     },
     "payments": {
       "package": "@bitbaum/paykit",
@@ -107,16 +107,6 @@
         }
       ],
       "notes": "Every share surface (wall posts, articles, profiles, projects, entities, blog posts) is bip-kit's ShareRow: order, services, restricted-audience behaviour and layout are the package's. OrangeCat supplies the URL, the words, the cross-post (repost in place, sign-up, /share) and the token mapping in src/lib/longform/longform.css."
-    },
-    "charts": {
-      "package": "@bitbaum/chartkit",
-      "bindings": [
-        {
-          "file": "src/lib/writing-next/ArticleChart.tsx",
-          "symbols": ["BarChart", "ColumnChart", "LineChart"]
-        }
-      ],
-      "notes": "Charts inside articles: a ```chart block (writingkit's spec) drawn by chartkit, through the stand-in for writingkit 0.3's ArticleChart until that release is published."
     }
   }
 }

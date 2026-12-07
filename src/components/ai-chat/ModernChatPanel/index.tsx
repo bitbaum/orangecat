@@ -28,7 +28,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import {
   ChatApp,
   type ChatAppHandle,
@@ -37,7 +37,6 @@ import {
 } from '@bitbaum/chatkit/react';
 import '@bitbaum/chatkit/styles.css';
 import { CAT_SEND_EVENT, type CatSendDetail } from '@/lib/chat/cat-send-event';
-import { usePendingCatAsk } from './hooks/usePendingCatAsk';
 import { postChatFeedback } from '@/lib/chat/feedback';
 import { catConversationStore } from '@/lib/chat/cat-conversation-store';
 import { refChip, type CatMessage } from '@/lib/chat/cat-messages';
@@ -46,8 +45,6 @@ import { ENTITY_REGISTRY } from '@/config/entity-registry';
 import type { CatPageDescriptor } from '@/config/cat-page-context';
 import type { CatReference } from '@/config/cat-prompts';
 import { CHAT_VOICE } from '@/hooks/useDictation';
-import { useListenSpeaker } from '@/hooks/useListenSpeaker';
-import { useDisplayDate } from '@/hooks/useDisplayDate';
 import { cn } from '@/lib/utils';
 import { useSuggestions, usePendingActionsManager, useMemoryNotes } from './hooks';
 import { useCatTransport } from './hooks/useCatTransport';
@@ -97,8 +94,6 @@ interface ModernChatPanelProps {
   headerEnd?: ReactNode;
   /** One quiet line under the composer. */
   footnote?: ReactNode;
-  /** In the chat drawer under the conversations: the app's other places. */
-  historySlot?: ReactNode;
   /** After every turn, answered or not (the page's quota meter). */
   onTurnSettled?: () => void;
   /** The page draws the chat list in its own sidebar (the talk home's one
@@ -121,7 +116,6 @@ export function ModernChatPanel({
   headerStart,
   headerEnd,
   footnote,
-  historySlot,
   onTurnSettled,
   hostList,
   onListChange,
@@ -129,9 +123,6 @@ export function ModernChatPanel({
   className,
 }: ModernChatPanelProps) {
   const router = useRouter();
-  // chatkit writes the chat list's dates ("Thu", "20 Nov") in this locale; with none
-  // it used the browser's, which printed German dates in an English interface.
-  const { locale: dateLocale } = useDisplayDate();
 
   // The model picked in the composer, remembered across reloads (incl. custom ids).
   const [model, setModel] = useState('auto');
@@ -194,11 +185,8 @@ export function ModernChatPanel({
 
   const settledRef = useRef(onTurnSettled);
   settledRef.current = onTurnSettled;
-  // Who answered the last reply — the composer names that, not the setting.
-  const [answeredOn, setAnsweredOn] = useState<{ provider?: string; model?: string } | null>(null);
   const { transport, endTemporary } = useCatTransport({
     model,
-    onAnswered: setAnsweredOn,
     pageContext,
     takeReferences,
     onSettled: () => {
@@ -216,8 +204,6 @@ export function ModernChatPanel({
   // (lib/chat/cat-send-event) — go through ChatApp's own send, so they take
   // exactly the path typing does (new chat, queue, Stop).
   const chatRef = useRef<ChatAppHandle>(null);
-  // Listen reads in the server voice, the browser's own as the fallback.
-  const listenSpeaker = useListenSpeaker();
   const setChatRef = useCallback(
     (h: ChatAppHandle | null) => {
       chatRef.current = h;
@@ -245,7 +231,6 @@ export function ModernChatPanel({
     window.addEventListener(CAT_SEND_EVENT, onSend);
     return () => window.removeEventListener(CAT_SEND_EVENT, onSend);
   }, []);
-  usePendingCatAsk(() => (chatRef.current ? t => void chatRef.current?.send(t, []) : null));
 
   const attachExtras = useMemo(() => yourThingsRows({ openThings: () => setThingsOpen(true) }), []);
 
@@ -333,7 +318,6 @@ export function ModernChatPanel({
         // carry: the person already said it once, where they came from.
         deepLinkAutoSend={!!deepLinkParam}
         chipsFor={() => referencesRef.current.map(refChip)}
-        locale={dateLocale}
         railQuery={railQuery}
         hostList={hostList}
         onListChange={onListChange}
@@ -352,7 +336,6 @@ export function ModernChatPanel({
         headerStart={headerStart}
         headerEnd={headerEnd}
         footnote={footnote}
-        historySlot={historySlot}
         composer={{
           attach: { ...CAT_ATTACH_LIMITS, readFile: readCatFile },
           attachExtras,
@@ -367,15 +350,7 @@ export function ModernChatPanel({
                 onRemove={ref => setReferences(list => list.filter(r => r !== ref))}
               />
             ) : undefined,
-          tools: (
-            <ModelSelector
-              selectedModel={model}
-              onSelect={pickModel}
-              answeredOn={answeredOn}
-              openUp
-              subtle
-            />
-          ),
+          tools: <ModelSelector selectedModel={model} onSelect={pickModel} openUp subtle />,
           labels: {
             voice: 'Dictate your message',
             attachNotes: { wrongType: () => ATTACHMENT_UNSUPPORTED_COPY },
@@ -384,7 +359,6 @@ export function ModernChatPanel({
         thread={{
           renderLink: renderAnswerLink,
           share: { title: CAT_AGENT.name },
-          speaker: listenSpeaker,
           labels: { working: CAT_HUB_COPY.thinking },
           onFeedback: ({ conversationId: id, ...feedback }) => {
             if (id) {

@@ -3,9 +3,7 @@
  * Covers action block extraction, entity type validation, and group name normalisation.
  */
 
-import { parseActionsFromResponse, withoutCardsToolsDid } from '@/services/cat/response-parser';
-import type { CatAction } from '@/types/cat';
-import type { ToolCallEvent } from '@/services/cat/tool-use-types';
+import { parseActionsFromResponse } from '@/services/cat/response-parser';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -268,42 +266,5 @@ describe('parseActionsFromResponse — quick_replies', () => {
     );
     expect(quickReplies).toBeUndefined();
     expect(message).toBe('Want a draft?');
-  });
-});
-
-describe('withoutCardsToolsDid — a card never offers what a tool already did', () => {
-  const card = {
-    type: 'create_entity',
-    entityType: 'project',
-    prefill: { title: 'Sourdough Oven Fund' },
-  } as CatAction;
-  const wallet = { type: 'suggest_wallet', prefill: { label: 'Oven' } } as CatAction;
-
-  it('drops the project card when the tool proposed the page for someone else', () => {
-    // Live 2026-11-20: the claimable page AND a "Create Project" card under it.
-    const calls: ToolCallEvent[] = [
-      { id: 'c1', name: 'create_project_for_person', status: 'pending_confirmation' },
-    ];
-    expect(withoutCardsToolsDid([card, wallet], calls)).toEqual([wallet]);
-  });
-
-  it('drops it when the plain create tool already made one', () => {
-    const calls: ToolCallEvent[] = [
-      { id: 'c1', name: 'create_project', status: 'completed', resultCount: 1, results: [] },
-    ];
-    expect(withoutCardsToolsDid([card], calls)).toEqual([]);
-  });
-
-  it('keeps it when the tool failed, or made a different kind', () => {
-    expect(
-      withoutCardsToolsDid([card], [{ id: 'c1', name: 'create_project', status: 'failed' }])
-    ).toEqual([card]);
-    expect(
-      withoutCardsToolsDid(
-        [card],
-        [{ id: 'c1', name: 'create_event', status: 'pending_confirmation' }]
-      )
-    ).toEqual([card]);
-    expect(withoutCardsToolsDid([card], [])).toEqual([card]);
   });
 });
