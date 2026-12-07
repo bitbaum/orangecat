@@ -9,24 +9,16 @@
 import { z } from 'zod';
 import { webUrl } from '@/lib/validation/base';
 import { DISC_TOKEN_RE, discPath, legacyDiscToken } from '@/config/companion-avatars';
-import { MEDIA_KEY_PREFIX } from '@/lib/media/keys';
-import { mediaPublicBase } from '@/lib/media/public-url';
 
-/**
- * Our public storage prefixes: Supabase's, and the public media bucket's
- * where one is configured (src/lib/media). Empty where the app has no storage.
- */
-function publicStoragePrefixes(): string[] {
+/** Our storage's public prefix, or null where the app has no storage set. */
+function publicStoragePrefix(): string | null {
   const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const media = mediaPublicBase();
-  return [
-    ...(base ? [`${base.replace(/\/+$/, '')}/storage/v1/object/public/`] : []),
-    ...(media ? [`${media}/${MEDIA_KEY_PREFIX}/`] : []),
-  ];
+  return base ? `${base.replace(/\/+$/, '')}/storage/v1/object/public/` : null;
 }
 
 export function isOwnPictureUrl(url: string): boolean {
-  if (!publicStoragePrefixes().some(prefix => url.startsWith(prefix))) {
+  const prefix = publicStoragePrefix();
+  if (!prefix || !url.startsWith(prefix)) {
     return false;
   }
   try {

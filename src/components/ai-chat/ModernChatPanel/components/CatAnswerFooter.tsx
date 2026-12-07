@@ -18,7 +18,6 @@
  * shows the links that fix it (its reason is in the bubble).
  */
 
-import { Markdown } from '@bitbaum/chatkit/react';
 import { getModelDisplayName } from '@/config/ai-models';
 import { getAIProvider } from '@/data/aiProviders';
 import { getModelCapabilities } from '@/config/model-capability';
@@ -164,7 +163,7 @@ export function CatAnswerFooter({ message, isLatest, onAction, answered }: CatAn
         {message.content && message.content !== message.failure?.message && (
           <details className="mt-3 text-sm text-fg-secondary">
             <summary className="min-h-11 cursor-pointer">View partial reply</summary>
-            <Markdown text={message.content} />
+            <p className="whitespace-pre-wrap">{message.content}</p>
           </details>
         )}
       </>

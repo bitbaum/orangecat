@@ -22,8 +22,6 @@ const ACTION_LABELS: Record<string, string> = {
   create_task: 'Task',
   complete_task: 'Task',
   update_task: 'Task',
-  routine_add: 'Routine',
-  routine_remove: 'Routine',
   // Communication
   post_to_timeline: 'Timeline post',
   send_message: 'Message',

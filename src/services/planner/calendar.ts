@@ -21,7 +21,6 @@ import { readLinkedCalendars } from './feeds';
 import { getGoogleConnection } from '@/services/google/connection';
 import { hasUtcOffset, instantToWallTime, isValidTimeZone, wallTimeToUtc } from '@/utils/timezone';
 import type { PlannerOutcome } from './tasks';
-import { recentTwin } from './calendar-twin';
 import { parseReminderDate } from './when';
 
 export const AGENDA_DAYS_DEFAULT = 7;
@@ -93,9 +92,7 @@ export async function addCalendarEntry(
   if (!title) {
     return { success: false, error: 'A calendar entry needs a title.' };
   }
-  // A zone named with the entry ("12:00 Zurich time") is the one its clock is in.
-  const named = typeof params.zone === 'string' ? params.zone.trim() : '';
-  const zone = (isValidTimeZone(named) ? named : null) ?? opts.zone ?? null;
+  const zone = opts.zone ?? null;
   const startsAt = parseWhen(params.start, zone);
   if (!startsAt) {
     return {
@@ -118,19 +115,6 @@ export async function addCalendarEntry(
     params.all_day === true ||
     params.all_day === 'true' ||
     (typeof params.start === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(params.start.trim()));
-  const location = clean(params.location, 300);
-  // The Cat's code and the model both hold calendar_add: the same entry
-  // asked for twice in one turn is one entry, not two.
-  const twin = await recentTwin(supabase, userId, title, startsAt);
-  if (twin) {
-    return {
-      success: true,
-      data: {
-        ...twin,
-        displayMessage: `Already in your calendar: "${title}" on ${whenText(twin.starts_at, allDay, zone)} [entry_id: ${twin.id}]`,
-      },
-    };
-  }
   const { data, error } = await fromTable(supabase, DATABASE_TABLES.CALENDAR_ENTRIES)
     .insert({
       user_id: userId,
@@ -138,7 +122,7 @@ export async function addCalendarEntry(
       starts_at: startsAt,
       ends_at: endsAt,
       all_day: allDay,
-      location,
+      location: clean(params.location, 300),
       notes: clean(params.notes, 2000),
       made_by: (opts.madeBy ?? 'me').slice(0, 64),
     })
@@ -157,10 +141,7 @@ export async function addCalendarEntry(
   };
 }
 
-/**
- * Take an own entry out. An id that is not this person's entry removes nothing.
- * Moving or changing one is calendar-move.ts (`calendar_move`).
- */
+/** Take an own entry out. An id that is not this person's entry removes nothing. */
 export async function removeCalendarEntry(
   supabase: AnySupabaseClient,
   userId: string,

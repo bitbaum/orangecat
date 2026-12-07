@@ -18,7 +18,6 @@ import EntityShare from '@/components/sharing/EntityShare';
 import { PublicSupportPanel } from '@/components/payment/PublicSupportPanel';
 import { NoWalletYetNotice } from '@/components/payment/NoWalletYetNotice';
 import { STATUS } from '@/config/database-constants';
-import { DeleteEntityButton } from '@/components/entity/DeleteEntityButton';
 
 /** The tab strip's anchor, so "Go to Wallets" can bring it into view on a phone. */
 const GROUP_TABS_ID = 'group-tabs';
@@ -87,19 +86,15 @@ export function GroupDetail({ groupSlug, canReceive }: GroupDetailProps) {
     );
   }
 
-  // SSOT edit convention: createPath?edit=<id>. Delete is the same
-  // DeleteEntityButton every other entity's own page uses: before it, an
-  // organization could be created and never removed by anyone.
+  // SSOT edit convention: createPath?edit=<id> (the old
+  // /groups/[slug]/settings route never existed — dead link).
   // A visitor lands on the Overview tab, so Join sits in the header, not only
   // inside the Members tab where nobody arriving from a link would look.
   const headerActions = isOwner ? (
-    <div className="flex flex-wrap items-center gap-2">
-      <Button href={`${ENTITY_REGISTRY['group'].createPath}?edit=${group.id}`} variant="outline">
-        <Settings className="h-4 w-4 mr-2" />
-        Edit Group
-      </Button>
-      <DeleteEntityButton entityType="group" entityId={group.id} entityTitle={group.name} />
-    </div>
+    <Button href={`${ENTITY_REGISTRY['group'].createPath}?edit=${group.id}`} variant="outline">
+      <Settings className="h-4 w-4 mr-2" />
+      Edit Group
+    </Button>
   ) : (
     <GroupJoinButton
       groupId={group.id}

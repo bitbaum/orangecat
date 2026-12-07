@@ -37,15 +37,8 @@ await build({
   external: ['react', 'react-dom', 'next', 'lucide-react', 'next/*'],
   jsx: 'automatic',
 });
-const {
-  OWN_APPS,
-  ownAppFullName,
-  ownAppIconPath,
-  ownAppLaunchUrl,
-  ownAppManifestPath,
-  ICON_STYLE,
-  iconSvg,
-} = await import(pathToFileURL(outfile).href);
+const { OWN_APPS, ownAppFullName, ownAppIconPath, ownAppManifestPath, ICON_STYLE, iconSvg } =
+  await import(pathToFileURL(outfile).href);
 rmSync(dir, { recursive: true, force: true });
 
 const write = (path, text) => {
@@ -74,7 +67,7 @@ for (const app of Object.values(OWN_APPS)) {
     name: ownAppFullName(app),
     short_name: app.name,
     description: app.description,
-    start_url: ownAppLaunchUrl(app),
+    start_url: app.startUrl,
     scope: app.scope,
     display: 'standalone',
     background_color: ICON_STYLE.canvas,

@@ -19,7 +19,7 @@
  * over.
  */
 
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { KeyRound, Sparkles } from 'lucide-react';
 import { ROUTES } from '@/config/routes';
 import { CAT_UPSELL } from '@/config/cat-plans';

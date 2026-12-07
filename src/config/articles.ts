@@ -46,9 +46,6 @@ export const ARTICLE_COPY = {
     coverLabel: 'Cover image URL (optional)',
     publish: 'Publish',
     publishing: 'Publishing…',
-    /** "Only me" publishes nothing: the button must not say Publish. */
-    savePrivately: 'Save for me only',
-    savingPrivately: 'Saving…',
     cancel: 'Cancel',
     /** "Also post on" — the walls of the writer's own projects. */
     projects: {
@@ -111,6 +108,48 @@ export function buildArticleSlug(title: string, suffix: string): string {
   return `${slugifyTitle(title)}-${suffix}`;
 }
 
+/** The unique suffix token of an article slug, if the slug carries a valid one. */
+export function articleSlugToken(slug: string): string | null {
+  const token = slug.slice(slug.lastIndexOf('-') + 1);
+  return slug.includes('-') && /^[a-z0-9]{4,12}$/.test(token) ? token : null;
+}
+
+/**
+ * The slug an article should have after its title changes: the new title's
+ * base with the SAME token. The token is the article's identity, so every
+ * earlier URL still resolves through it (see `getArticleBySlug`) and redirects
+ * here — the URL follows the title without breaking a single shared link.
+ */
+export function retitledArticleSlug(slug: string, title: string): string {
+  const token = articleSlugToken(slug);
+  return token ? buildArticleSlug(title, token) : slug;
+}
+
+/**
+ * True when a stored excerpt is just the one derived from the body — the author
+ * never wrote their own. The editor treats such an excerpt as "automatic" and
+ * re-derives it on save; otherwise an edited article kept the summary of its
+ * FIRST version forever, because the editor sent the stale derived text back
+ * as if the author had typed it.
+ */
+export function isDerivedExcerpt(excerpt: string, body: string): boolean {
+  return excerpt.trim() === deriveExcerpt(body.trim());
+}
+
+/**
+ * The excerpt to seed the editor with: an edited article's own excerpt, or
+ * empty (= automatic) when it was only derived; otherwise the import prefill.
+ */
+export function editableExcerpt(
+  article: { excerpt: string; body: string } | undefined,
+  prefill = ''
+): string {
+  if (!article) {
+    return prefill;
+  }
+  return isDerivedExcerpt(article.excerpt, article.body) ? '' : article.excerpt;
+}
+
 /** A short, URL-safe random token for slug uniqueness. */
 export function shortToken(length = 6): string {
   const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -126,12 +165,7 @@ export function shortToken(length = 6): string {
  * paragraph, markdown stripped, clamped to the excerpt limit.
  */
 export function deriveExcerpt(body: string): string {
-  // A fenced block (a chart, code) or a lone picture is not the opening line.
-  const prose = body.replace(/^(```|~~~)[^\n]*\n[\s\S]*?^\1[ \t]*$/gm, '');
-  const firstBlock =
-    prose
-      .split(/\n\s*\n/)
-      .find(b => b.trim().length > 0 && !/^\s*!\[[^\]]*\]\([^)]*\)\s*$/.test(b)) ?? '';
+  const firstBlock = body.split(/\n\s*\n/).find(b => b.trim().length > 0) ?? '';
   const plain = firstBlock
     .replace(/[#>*_`~]/g, '')
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1') // links/images → text

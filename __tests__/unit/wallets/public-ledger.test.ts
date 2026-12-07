@@ -13,18 +13,17 @@ let walletRow: Record<string, unknown> | null = null;
 let noteRows: Array<{ txid: string; note: string }> = [];
 let transactions: unknown[] = [];
 let throwOnChainRead = false;
-let chainBalanceBtc = 0.0006058;
 
 vi.mock('@/utils/logger', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
 vi.mock('@/domain/wallets/onchainTransactions', () => ({
-  readWalletChain: async () => {
+  fetchWalletTransactions: async () => {
     if (throwOnChainRead) {
       throw new Error('API_ERROR_502');
     }
-    return { balanceBtc: chainBalanceBtc, transactions };
+    return transactions;
   },
 }));
 
@@ -73,7 +72,6 @@ beforeEach(() => {
   noteRows = [];
   transactions = [tx()];
   throwOnChainRead = false;
-  chainBalanceBtc = 0.0006058;
 });
 
 describe('readPublicLedger', () => {
@@ -96,30 +94,12 @@ describe('readPublicLedger', () => {
     expect(ledger?.couldNotRead).toBe(false);
   });
 
-  it('shows what the chain holds now, not the figure stored at the last refresh', async () => {
-    // Observed on a real wallet: 60,580 sats stored in September, spent a week
-    // later, and the stored number still on show above the spend.
-    chainBalanceBtc = 0;
-    const ledger = await readPublicLedger('w1');
-    expect(ledger?.balanceBtc).toBe(0);
-    expect(ledger?.balanceUpdatedAt).not.toBe('2026-09-17T08:00:00.000Z');
-  });
-
   it('reports an unchecked balance as unknown, never as zero', async () => {
     // The rule #946 set for wallet cards, applied to the public ledger: a
     // balance nobody has read is an em dash, and `null` is what carries that.
-    // With the chain unreadable there is no live figure to fall back on.
     walletRow = { ...walletRow, balance_btc: 0, balance_updated_at: null };
-    throwOnChainRead = true;
     const ledger = await readPublicLedger('w1');
     expect(ledger?.balanceBtc).toBeNull();
-  });
-
-  it('falls back to the stored balance when the chain cannot be read', async () => {
-    throwOnChainRead = true;
-    const ledger = await readPublicLedger('w1');
-    expect(ledger?.balanceBtc).toBeCloseTo(0.0006058, 8);
-    expect(ledger?.balanceUpdatedAt).toBe('2026-09-17T08:00:00.000Z');
   });
 
   it('attaches the owner note to the transaction it belongs to', async () => {

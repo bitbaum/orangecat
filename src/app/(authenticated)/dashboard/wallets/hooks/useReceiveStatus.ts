@@ -19,9 +19,6 @@ export interface ReceiveStatus {
   unusableConnectionWalletIds: string[];
   arrivesAt: string | null;
   checkFailed?: boolean;
-  /** Which wallet each kind of payment lands in. */
-  lightningWalletId?: string | null;
-  onchainWalletId?: string | null;
 }
 
 export function useReceiveStatus(walletsSignature: string, enabled: boolean) {

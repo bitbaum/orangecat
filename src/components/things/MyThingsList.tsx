@@ -3,7 +3,7 @@
  * owner works on it. Rows render through ThingRow, which reads the registry
  * and getStatusInfo, so a new type or a status recolour lands here unchanged.
  */
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { TheDoor } from '@/components/map/TheDoor';
 import { DOOR_EXAMPLES } from '@/config/cat-door';

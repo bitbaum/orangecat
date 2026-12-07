@@ -9,11 +9,8 @@
 
 import { getArticleBySlug } from '@/services/articles/get-article';
 import { loadCardImage, makerName } from '@/lib/og/card-parts';
-import { COVER_PANEL, contentCardResponse } from '@/lib/og/content-card';
-import { coverForCard } from '@/lib/og/cover-image';
+import { contentCardResponse } from '@/lib/og/content-card';
 import { APP_LOCALE } from '@/utils/locale';
-
-export const contentType = 'image/png';
 
 interface RouteContext {
   params: Promise<{ slug: string }>;
@@ -33,11 +30,9 @@ export async function GET(_req: Request, { params }: RouteContext) {
     day: 'numeric',
   });
 
-  // A picture that will not load is null, never a broken card. The cover is a
-  // URL the writer chose (any host), so it is fetched the guarded way and
-  // cropped to the panel; the face is our own storage.
+  // A picture that will not load (WebP, a slow host) is null, never a broken card.
   const [cover, face] = await Promise.all([
-    coverForCard(article.coverImage, COVER_PANEL),
+    loadCardImage(article.coverImage),
     loadCardImage(article.author.avatarUrl),
   ]);
 

@@ -33,31 +33,18 @@ export const taskMove = (taskId: string, day: string | null) =>
   );
 
 /** Add a task; `attachments` are what chatkit's paperclip staged, in its wire shape. */
-/**
- * Add a task; `attachments` are what chatkit's paperclip staged, in its wire
- * shape. Resolves to the new task's id (so it can be handed to a bot at
- * once), or null when it was not added.
- */
-export async function taskAdd(
-  title: string,
-  day: string | null,
-  attachments: Attachment[] = []
-): Promise<string | null> {
-  const res = await fetch(API_ROUTES.PLANNER_TASKS.BASE, {
-    method: 'POST',
-    ...json({
-      title,
-      day,
-      zone: browserTimeZone(),
-      ...(attachments.length ? { attachments } : {}),
-    }),
-  }).catch(() => null);
-  if (!res?.ok) {
-    return null;
-  }
-  const body = (await res.json().catch(() => null)) as { data?: { id?: unknown } } | null;
-  return typeof body?.data?.id === 'string' ? body.data.id : null;
-}
+export const taskAdd = (title: string, day: string | null, attachments: Attachment[] = []) =>
+  ok(
+    fetch(API_ROUTES.PLANNER_TASKS.BASE, {
+      method: 'POST',
+      ...json({
+        title,
+        day,
+        zone: browserTimeZone(),
+        ...(attachments.length ? { attachments } : {}),
+      }),
+    })
+  );
 
 /** The words the calendar opens its add sheet with: `?plan=<title>&day=<day>`. */
 export const PLAN_PARAM = 'plan';

@@ -10,7 +10,7 @@ import { looseClient } from '@/lib/supabase/untyped';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { logger } from '@/utils/logger';
-import { ARTICLE_METADATA_FLAG } from '@/config/articles';
+import { ARTICLE_METADATA_FLAG, articleSlugToken } from '@/config/articles';
 import { bylineName } from '@/utils/byline';
 import type { Article, ArticleMetadataPayload } from './types';
 
@@ -70,6 +70,28 @@ function rowToArticle(row: EnrichedArticleRow): Article | null {
   };
 }
 
+async function findBySlugToken(
+  supabase: AnySupabaseClient,
+  slug: string
+): Promise<EnrichedArticleRow | null> {
+  const token = articleSlugToken(slug);
+  if (!token) {
+    return null;
+  }
+  const { data } = await supabase
+    .from(ENRICHED_VIEW)
+    .select(ARTICLE_COLUMNS)
+    .like('metadata->article->>slug', `%-${token}`)
+    .eq('is_deleted', false)
+    .limit(2)
+    .returns<EnrichedArticleRow[]>();
+  // Exactly one article may own a token; anything else is not a match.
+  const matches = (data ?? []).filter(
+    r => articleSlugToken(r.metadata?.article?.slug ?? '') === token
+  );
+  return matches.length === 1 ? matches[0] : null;
+}
+
 /**
  * Fetch a single article by slug. Non-public articles are returned only to their
  * author or an eligible follower (the server client carries session cookies).
@@ -89,11 +111,15 @@ export const getArticleBySlug = cache(async (slug: string): Promise<Article | nu
       .limit(1)
       .maybeSingle<EnrichedArticleRow>();
 
-    if (error || !data) {
+    // Not found under this exact slug: it may be an earlier URL of a retitled
+    // article. The token suffix is the article's identity, so resolve by it;
+    // the caller sees `article.slug !== slug` and redirects to the current URL.
+    const row = data ?? (error ? null : await findBySlugToken(supabase, slug));
+    if (error || !row) {
       return null;
     }
 
-    const article = rowToArticle(data);
+    const article = rowToArticle(row);
     if (!article) {
       return null;
     }

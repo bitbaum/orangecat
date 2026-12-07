@@ -5,7 +5,6 @@ import { Search, Loader2, X, ImageOff, Sparkles, Upload, KeyRound } from 'lucide
 import { suggestImages } from '@/services/images/suggest-client';
 import ImageGeneratePanel from '@/components/images/ImageGeneratePanel';
 import ImageUploadPanel from '@/components/images/ImageUploadPanel';
-import { ModeTab } from '@/components/images/ModeTab';
 import { fetchImageGenCapability } from '@/services/images/generate-client';
 import { IMAGE_SEARCH_QUERY_MAX } from '@/config/images';
 import type { StockImage } from '@/services/images/types';
@@ -24,6 +23,33 @@ function loadSavedMode(): PickerMode {
   return saved === 'generate' || saved === 'upload' ? saved : 'search';
 }
 
+function ModeTab({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={active}
+      onClick={onClick}
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors',
+        active
+          ? 'border-default bg-surface-raised font-medium text-fg-primary'
+          : 'border-subtle text-fg-secondary hover:border-default hover:text-fg-primary'
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
 /**
  * Image picker with three modes: Search (Openverse CC0/public-domain, AI
  * turns the given text into search terms), Generate (the user's OWN
@@ -35,26 +61,23 @@ export default function ImageSuggestPicker({
   title,
   body,
   heading = 'Add an image',
-  ideas,
   onPick,
   onClose,
 }: {
   title: string;
   body: string;
   heading?: string;
-  /** Cat's idea: search phrases (the first searched at once) and a generation prompt. */
-  ideas?: { searchTerms: string[]; prompt: string };
   onPick: (image: StockImage) => void;
   onClose: () => void;
 }) {
-  const [mode, setMode] = useState<PickerMode>(() => (ideas ? 'search' : loadSavedMode()));
+  const [mode, setMode] = useState<PickerMode>(loadSavedMode);
   const [searchStarted, setSearchStarted] = useState(false);
   const [canGenerate, setCanGenerate] = useState<boolean | null>(null);
   const [images, setImages] = useState<StockImage[]>([]);
   const [queries, setQueries] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [manual, setManual] = useState(ideas?.searchTerms[0] ?? '');
+  const [manual, setManual] = useState('');
   const [lastQuery, setLastQuery] = useState<string | undefined>(undefined);
 
   const load = useCallback(
@@ -65,16 +88,14 @@ export default function ImageSuggestPicker({
       try {
         const result = await suggestImages(query ? { query } : { title, body });
         setImages(result.images);
-        setQueries(
-          query && ideas?.searchTerms.includes(query) ? ideas.searchTerms : result.queries
-        );
+        setQueries(result.queries);
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Could not load images. Try again.');
       } finally {
         setLoading(false);
       }
     },
-    [title, body, ideas]
+    [title, body]
   );
   const searchManual = () => {
     if (manual.trim()) {
@@ -87,9 +108,9 @@ export default function ImageSuggestPicker({
   useEffect(() => {
     if (mode === 'search' && !searchStarted) {
       setSearchStarted(true);
-      void load(ideas?.searchTerms[0]);
+      void load();
     }
-  }, [mode, searchStarted, load, ideas]);
+  }, [mode, searchStarted, load]);
 
   // Cached capability probe (generate-client) so the Generate tab can show a
   // key hint up front instead of a dead-end panel.
@@ -115,7 +136,7 @@ export default function ImageSuggestPicker({
   }
 
   return (
-    <div className="scroll-clear-header relative z-0 rounded-lg border border-default bg-surface-raised/30 p-3">
+    <div className="rounded-lg border border-default bg-surface-raised/30 p-3">
       <div className="mb-2 flex items-center justify-between">
         <span className="text-sm font-semibold text-fg-primary">{heading}</span>
         <button
@@ -128,11 +149,7 @@ export default function ImageSuggestPicker({
         </button>
       </div>
 
-      <div
-        className="scroll-clear-header mb-2 flex flex-wrap gap-1.5"
-        role="tablist"
-        aria-label="Image source"
-      >
+      <div className="mb-2 flex flex-wrap gap-1.5" role="tablist" aria-label="Image source">
         <ModeTab active={mode === 'search'} onClick={() => switchMode('search')}>
           <Search className="h-3.5 w-3.5" />
           Search free photos
@@ -154,7 +171,7 @@ export default function ImageSuggestPicker({
       {mode === 'upload' ? (
         <ImageUploadPanel onPick={onPick} />
       ) : mode === 'generate' ? (
-        <ImageGeneratePanel initialPrompt={ideas?.prompt || title || body} onPick={onPick} />
+        <ImageGeneratePanel initialPrompt={title || body} onPick={onPick} />
       ) : (
         <>
           {/* Not a <form>: the picker also sits inside entity forms, where a
@@ -269,7 +286,7 @@ export default function ImageSuggestPicker({
           )}
 
           <p className="mt-2 text-2xs text-fg-tertiary">
-            Free to use (CC0 / public domain) via Openverse.
+            Free to use (CC0 / public domain) via Openverse or Wikimedia Commons.
           </p>
         </>
       )}

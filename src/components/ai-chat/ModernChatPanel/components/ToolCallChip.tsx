@@ -17,7 +17,7 @@
  */
 
 import { useState } from 'react';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import {
   Search,
   Check,

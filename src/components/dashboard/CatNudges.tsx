@@ -7,7 +7,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { X, ArrowRight } from 'lucide-react';
 import { DashboardSection } from '@/components/dashboard/sections/DashboardSection';
 import { NUDGE_POLICY } from '@/services/cat/nudge-policy';

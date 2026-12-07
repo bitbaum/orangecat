@@ -126,12 +126,6 @@ const studioLimiter = slidingWindow({ limit: 6, windowMs: 10 * 60_000 });
 // The page gives each visitor one; three an hour lets a household or an office
 // behind one address each have theirs, and makes it useless as a free chat.
 const firstAnswerLimiter = slidingWindow({ limit: 3, windowMs: 60 * 60_000 });
-// Listen (/api/voice/speak), per signed-in person. An answer is read in pieces
-// of about 200 characters, one request each, so a long answer is a dozen
-// requests in a few seconds: the write budget (30/min) would cut it off
-// mid-sentence. 120 pieces in ten minutes is several long answers read aloud;
-// it is flat for a script turning the route into free speech synthesis.
-const listenLimiter = slidingWindow({ limit: 120, windowMs: 10 * 60_000 });
 
 // ==================== RATE LIMIT FUNCTIONS ====================
 //
@@ -313,11 +307,6 @@ export async function rateLimitOAuthRegistration(request: RequestLike): Promise<
 /** MCP requests per signed-in person: 120 per minute. */
 export async function rateLimitMcp(userId: string): Promise<RateLimitResult> {
   return toRateLimitResult(mcpLimiter.check(`mcp:${userId}`));
-}
-
-/** Listen pieces read aloud per signed-in person: 120 per 10 minutes. */
-export async function rateLimitListen(userId: string): Promise<RateLimitResult> {
-  return toRateLimitResult(listenLimiter.check(`listen:${userId}`));
 }
 
 /** "@cat <instruction>" actions taken from posts, per tagger: 10 per 10 minutes. */

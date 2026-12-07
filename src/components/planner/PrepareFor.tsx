@@ -11,9 +11,8 @@ import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Check, Loader2, Plus, Sparkles } from 'lucide-react';
 import { API_ROUTES } from '@/config/api-routes';
-import type { PrepEntry, PrepTodo } from '@/services/planner/prepare-shape';
+import type { PrepEntry, PrepTodo } from '@/services/planner/prepare';
 import { dayChip } from './days';
-import { HandOver, handOver, useMyBots, type Bot } from './HandOver';
 import { taskAdd } from './task-actions';
 
 export const PREPARE_COPY = {
@@ -27,9 +26,6 @@ export const PREPARE_COPY = {
   keepAll: 'Add all',
   added: (n: number) => (n === 1 ? 'Added to your list.' : `${n} to-dos added to your list.`),
   notAdded: 'That could not be added. Try again.',
-  handLabel: (n: number) => (n === 1 ? 'Hand it to a bot' : `Hand these ${n} to a bot`),
-  handed: (n: number, bot: string) =>
-    n === 1 ? `${bot} is working on it.` : `${bot} is working on all ${n}.`,
 } as const;
 
 export function PrepareFor({
@@ -37,23 +33,15 @@ export function PrepareFor({
   today,
   existing = [],
   onAdded,
-  initialTodos,
 }: {
   entry: PrepEntry;
   today: string;
-  /** Suggestions already made (the Cat's morning message): shown at once, no asking. */
-  initialTodos?: PrepTodo[];
   /** Titles already on the list: a suggestion that matches one shows as kept. */
   existing?: readonly string[];
   /** A to-do was added: the list reads again. */
   onAdded?: () => void;
 }) {
-  const [todos, setTodos] = useState<PrepTodo[] | null>(initialTodos ?? null);
-  /** The tasks this block put on the list, so they can be handed to a bot together. */
-  const [addedIds, setAddedIds] = useState<string[]>([]);
-  const bots = useMyBots();
-  const [handing, setHanding] = useState(false);
-  const [handedTo, setHandedTo] = useState<string | null>(null);
+  const [todos, setTodos] = useState<PrepTodo[] | null>(null);
   const [state, setState] = useState<'idle' | 'asking' | 'failed'>('idle');
   const [added, setAdded] = useState<string[]>([]);
   const kept = useMemo(
@@ -83,7 +71,6 @@ export function PrepareFor({
     const fresh = list.filter(t => !kept.has(t.title.toLowerCase()));
     const results = await Promise.all(fresh.map(t => taskAdd(t.title, t.day)));
     const done = fresh.filter((_, i) => results[i]);
-    setAddedIds(ids => [...ids, ...results.filter((id): id is string => Boolean(id))]);
     if (done.length < fresh.length) {
       toast.error(PREPARE_COPY.notAdded);
     }
@@ -92,21 +79,6 @@ export function PrepareFor({
       toast.success(PREPARE_COPY.added(done.length));
       onAdded?.();
     }
-  }
-
-  /** Give every to-do this block added to one bot; each reports back on its own task. */
-  async function handAll(bot: Bot) {
-    setHanding(true);
-    const refusals = await Promise.all(addedIds.map(id => handOver(id, bot.id)));
-    setHanding(false);
-    const refused = refusals.find((r): r is string => r !== null);
-    if (refused) {
-      toast.error(refused);
-      return;
-    }
-    setHandedTo(bot.title);
-    toast.success(PREPARE_COPY.handed(addedIds.length, bot.title));
-    onAdded?.();
   }
 
   if (!todos) {
@@ -173,19 +145,6 @@ export function PrepareFor({
           {PREPARE_COPY.keepAll}
         </button>
       )}
-      {addedIds.length > 0 &&
-        (handedTo ? (
-          <p className="mb-0 text-sm text-fg-secondary">
-            {PREPARE_COPY.handed(addedIds.length, handedTo)}
-          </p>
-        ) : (
-          <HandOver
-            bots={bots}
-            busy={handing}
-            onPick={bot => void handAll(bot)}
-            label={PREPARE_COPY.handLabel(addedIds.length)}
-          />
-        ))}
     </section>
   );
 }

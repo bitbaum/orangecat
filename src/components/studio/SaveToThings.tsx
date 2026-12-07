@@ -1,5 +1,5 @@
 'use client';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { Check, FolderPlus } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';

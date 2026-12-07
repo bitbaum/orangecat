@@ -2,7 +2,7 @@
 
 import { useState, ReactNode, useEffect, useRef, useCallback } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { ChevronDown, MoreHorizontal } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   DropdownMenu,
@@ -149,9 +149,9 @@ export default function ProfileViewTabs({
   const activeInOverflow = overflowTabs.some(tab => tab.id === activeTab);
 
   return (
-    <div className={cn('w-full min-w-0 max-w-full', className)}>
+    <div className={cn('w-full', className)}>
       {/* Tab Navigation - X/Twitter-style horizontal scroll on mobile, flex on desktop */}
-      <div className="border-b border-default mb-4 sm:mb-6 relative min-w-0 max-w-full">
+      <div className="border-b border-default mb-4 sm:mb-6 relative">
         {/* Fade affordances — shown on ALL viewports when the strip overflows, so
             it's clear there are more tabs to scroll to (many entity tabs overflow
             on desktop too, where the scrollbar is hidden). */}
@@ -164,7 +164,7 @@ export default function ProfileViewTabs({
         <nav
           ref={navRef}
           onScroll={updateScrollIndicators}
-          className="-mb-px flex min-w-0 max-w-full space-x-0 sm:space-x-3 md:space-x-6 lg:space-x-8 overflow-x-auto scrollbar-hide motion-safe:scroll-smooth touch-pan-x"
+          className="-mb-px flex space-x-0 sm:space-x-3 md:space-x-6 lg:space-x-8 overflow-x-auto scrollbar-hide motion-safe:scroll-smooth touch-pan-x"
           aria-label="Tabs"
           style={{
             WebkitOverflowScrolling: 'touch',
@@ -180,7 +180,7 @@ export default function ProfileViewTabs({
                 ref={isActive ? activeTabRef : null}
                 onClick={() => handleTabClick(tab.id)}
                 className={cn(
-                  'group inline-flex items-center justify-center sm:justify-start py-2.5 sm:py-3 lg:py-4 px-2 sm:px-1 md:px-2 border-b-2 font-medium text-sm sm:text-sm transition-colors whitespace-nowrap touch-manipulation min-h-11 flex-shrink-0',
+                  'group inline-flex items-center justify-center sm:justify-start py-2.5 sm:py-3 lg:py-4 px-3 sm:px-1 md:px-2 border-b-2 font-medium text-sm sm:text-sm transition-colors whitespace-nowrap touch-manipulation min-h-11 flex-shrink-0',
                   isActive
                     ? 'border-fg-primary text-fg-primary'
                     : 'border-transparent text-fg-secondary hover:text-fg-primary hover:border-strong dark:hover:border-default'
@@ -190,9 +190,7 @@ export default function ProfileViewTabs({
                 {tab.icon && (
                   <span
                     className={cn(
-                      // Words alone on a phone: the icons made the row wider
-                      // than the screen.
-                      'hidden sm:inline-flex mr-1.5 sm:mr-2 transition-colors flex-shrink-0',
+                      'mr-1.5 sm:mr-2 transition-colors flex-shrink-0',
                       isActive
                         ? 'text-fg-primary'
                         : 'text-fg-tertiary group-hover:text-fg-secondary dark:group-hover:text-fg-primary'
@@ -205,7 +203,7 @@ export default function ProfileViewTabs({
                 {tab.badge !== undefined && (
                   <span
                     className={cn(
-                      'ml-1 sm:ml-2 py-0.5 px-1.5 sm:px-2 rounded-full text-xs font-medium flex-shrink-0',
+                      'ml-1.5 sm:ml-2 py-0.5 px-1.5 sm:px-2 rounded-full text-xs font-medium flex-shrink-0',
                       isActive
                         ? 'bg-fg-primary text-fg-inverted'
                         : 'bg-surface-raised text-fg-secondary'
@@ -224,7 +222,7 @@ export default function ProfileViewTabs({
                 <button
                   ref={activeInOverflow ? activeTabRef : null}
                   className={cn(
-                    'group inline-flex items-center justify-center sm:justify-start py-2.5 sm:py-3 lg:py-4 px-2 sm:px-1 md:px-2 border-b-2 font-medium text-sm transition-colors whitespace-nowrap touch-manipulation min-h-11 min-w-11 flex-shrink-0 focus:outline-none',
+                    'group inline-flex items-center justify-center sm:justify-start py-2.5 sm:py-3 lg:py-4 px-3 sm:px-1 md:px-2 border-b-2 font-medium text-sm transition-colors whitespace-nowrap touch-manipulation min-h-11 flex-shrink-0 focus:outline-none',
                     activeInOverflow
                       ? 'border-fg-primary text-fg-primary'
                       : 'border-transparent text-fg-secondary hover:text-fg-primary hover:border-strong dark:hover:border-default'
@@ -232,10 +230,8 @@ export default function ProfileViewTabs({
                   aria-label="More profile tabs"
                   aria-current={activeInOverflow ? 'page' : undefined}
                 >
-                  {/* "…" on a phone, where four tabs and the word did not fit one row. */}
-                  <MoreHorizontal className="h-5 w-5 flex-shrink-0 sm:hidden" aria-hidden />
-                  <span className="hidden truncate sm:inline">More</span>
-                  <ChevronDown className="ml-1 hidden h-4 w-4 flex-shrink-0 sm:block" aria-hidden />
+                  <span className="truncate">More</span>
+                  <ChevronDown className="ml-1 h-4 w-4 flex-shrink-0" aria-hidden />
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-[10rem]">

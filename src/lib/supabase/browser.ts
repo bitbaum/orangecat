@@ -4,7 +4,6 @@ import { createBrowserClient } from '@supabase/ssr';
 import { Database } from '@/types/database';
 import { logger } from '@/utils/logger';
 import { DATABASE_TABLES } from '@/config/database-tables';
-import { timeoutFetch } from './timeoutFetch';
 
 // Environment variables (must be present; no client-side fallbacks)
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -59,9 +58,30 @@ const supabase = createBrowserClient<Database>(supabaseUrl, supabaseAnonKey, {
     // through lib/auth/passkeys-availability before offering a button.
     experimental: { passkey: true },
   },
-  // 20 s for API calls, longer for file uploads — see timeoutFetch.
+  // Fixed: Increased timeout to match auth operations (20s)
   global: {
-    fetch: timeoutFetch,
+    fetch: (url: RequestInfo | URL, options: RequestInit = {}) => {
+      // Create timeout controller
+      const timeoutController = new AbortController();
+      const timeoutId = setTimeout(() => timeoutController.abort(), 20000);
+
+      // Combine with existing signal if present
+      const combinedSignal = timeoutController.signal;
+      if (options.signal) {
+        // If there's an existing signal, abort our timeout when the existing signal aborts
+        options.signal.addEventListener('abort', () => {
+          clearTimeout(timeoutId);
+          timeoutController.abort();
+        });
+      }
+
+      return fetch(url, {
+        ...options,
+        signal: combinedSignal,
+      }).finally(() => {
+        clearTimeout(timeoutId);
+      });
+    },
   },
   // Add database configuration
   db: {
@@ -107,7 +127,28 @@ export const createSupabaseClient = () =>
       debug: enableAuthDebug, // Controlled by NEXT_PUBLIC_SUPABASE_DEBUG env var
     },
     global: {
-      fetch: timeoutFetch,
+      fetch: (url: RequestInfo | URL, options: RequestInit = {}) => {
+        // Create timeout controller
+        const timeoutController = new AbortController();
+        const timeoutId = setTimeout(() => timeoutController.abort(), 20000);
+
+        // Combine with existing signal if present
+        const combinedSignal = timeoutController.signal;
+        if (options.signal) {
+          // If there's an existing signal, abort our timeout when the existing signal aborts
+          options.signal.addEventListener('abort', () => {
+            clearTimeout(timeoutId);
+            timeoutController.abort();
+          });
+        }
+
+        return fetch(url, {
+          ...options,
+          signal: combinedSignal,
+        }).finally(() => {
+          clearTimeout(timeoutId);
+        });
+      },
     },
     db: {
       schema: 'public',

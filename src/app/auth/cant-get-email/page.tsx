@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { ArrowLeft, KeyRound, LifeBuoy, Mail } from 'lucide-react';
 import { OAUTH_PROVIDERS } from '@/app/auth/OAuthIcons';
 import { ROUTES } from '@/config/routes';

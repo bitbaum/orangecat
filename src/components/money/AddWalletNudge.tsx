@@ -9,7 +9,7 @@
  * Send and on the public pay page, so the two cannot drift apart.
  */
 
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { ROUTES } from '@/config/routes';
 import { SEND_COPY } from '@/config/send';
 

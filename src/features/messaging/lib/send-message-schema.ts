@@ -36,9 +36,6 @@ export const sendMessageSchema = z
     /** Bots picked from the @ menu (companion ids). Each is brought into the
      *  conversation if the sender may call it: their own, or a public one. */
     callBotIds: z.array(z.string().guid()).max(3).optional(),
-    /** In the Workshop: which of the sender's own names says it (the server
-     *  checks it is one of theirs and that this is their Workshop). */
-    speakAs: z.string().guid().optional(),
   })
   .refine(
     body =>

@@ -27,6 +27,9 @@ export default async function EditArticlePage({ params }: PageProps) {
   if (!article || user.id !== article.authorProfileId) {
     notFound();
   }
+  if (article.slug !== slug) {
+    redirect(`${ROUTES.ARTICLE(article.slug)}/edit`);
+  }
 
   return (
     <ArticleComposer

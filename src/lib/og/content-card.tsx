@@ -16,6 +16,7 @@
 import { ImageResponse } from 'next/og';
 import { APP_NAME, APP_KICKER } from '@/config/brand';
 import { OG_SIZE, OG_COLOR, BrandFooter, BrandMarkSvg } from '@/lib/og/branding';
+import { cardAsShareJpeg } from '@/lib/og/share-photo';
 
 export interface ContentCardProps {
   /** Small uppercase label above the title, e.g. "Blog" or "Article". */
@@ -35,9 +36,6 @@ export interface ContentCardProps {
 }
 
 const COVER_WIDTH = 440;
-
-/** The picture panel beside the text: what `coverForCard` crops a cover to. */
-export const COVER_PANEL = { width: COVER_WIDTH, height: 630 } as const;
 
 /** Long headlines shrink rather than overflow the fixed canvas. */
 export function contentTitleSize(title: string, narrow: boolean): number {
@@ -110,7 +108,7 @@ function Byline({
 }
 
 /** Render the 1200×630 share card as an ImageResponse (PNG). */
-export function contentCardResponse({
+export async function contentCardResponse({
   kicker,
   title,
   dek = null,
@@ -119,13 +117,13 @@ export function contentCardResponse({
   bylineFace = null,
   bylineName = null,
   cover = null,
-}: ContentCardProps) {
+}: ContentCardProps): Promise<Response> {
   const narrow = Boolean(cover);
   const line = clipDek(dek, narrow ? 120 : 150);
   // The byline carries the author; the meta line keeps what is left.
   const metaLine = meta.filter(m => m && m !== bylineName).join('  ·  ');
 
-  return new ImageResponse(
+  const card = new ImageResponse(
     <div
       style={{
         display: 'flex',
@@ -235,4 +233,7 @@ export function contentCardResponse({
     </div>,
     { ...OG_SIZE, headers: { 'cache-control': 'public, max-age=3600, s-maxage=3600' } }
   );
+  // A photo makes the PNG heavier than WhatsApp will show (894 KB measured);
+  // text-only cards stay small PNGs.
+  return cover ? cardAsShareJpeg(card, OG_COLOR.surface) : card;
 }

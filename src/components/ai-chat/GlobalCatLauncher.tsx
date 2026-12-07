@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import FocusLock from 'react-focus-lock';
 import { X, Maximize2 } from 'lucide-react';
