@@ -18,6 +18,7 @@ import {
   ArrowDownToLine,
   ArrowUpFromLine,
   HandCoins,
+  HandHeart,
   Landmark,
   type LucideIcon,
 } from 'lucide-react';
@@ -35,6 +36,8 @@ export interface Capability extends PlainCopy {
   mineHref?: string;
   /** Set for registry-backed capabilities, so a consumer can reach the type's metadata. */
   entityType?: EntityType;
+  /** Listed first in its section: the door its heading promises. */
+  leads?: boolean;
 }
 
 export interface CapabilitySection {
@@ -47,6 +50,23 @@ export interface CapabilitySection {
  * entity does, so a card on the map is one shape whatever it is backed by.
  */
 export const FEATURE_CAPABILITIES: readonly Capability[] = [
+  {
+    // The giver's door. "Give & raise" listed only ways to ASK for money, so
+    // someone who came to help found nothing addressed to them.
+    id: 'give',
+    intent: 'fund',
+    icon: HandHeart,
+    leads: true,
+    verb: 'Help someone directly',
+    what: 'Find a person, a cause or a wishlist and give — straight to their wallet, nothing taken in between, nothing owed back.',
+    example: 'A neighbour’s vet bill, a soup kitchen, a laptop for school.',
+    steps: [
+      'Find them on Discover, or open their page',
+      'Choose an amount in your currency',
+      'Pay from your wallet — it lands in theirs',
+    ],
+    startHref: ROUTES.DISCOVER,
+  },
   {
     id: 'receive',
     intent: 'money',
@@ -139,13 +159,17 @@ export function buildCapabilityMap(): CapabilitySection[] {
   const all = allCapabilities();
   return INTENT_LIST.map(intent => ({
     intent,
-    capabilities: all.filter(c => c.intent === intent.id),
+    capabilities: leadsFirst(all.filter(c => c.intent === intent.id)),
   }));
 }
 
 /** The capabilities under one intent — for a surface that shows a single group. */
 export function capabilitiesFor(intent: IntentId): Capability[] {
-  return allCapabilities().filter(c => c.intent === intent);
+  return leadsFirst(allCapabilities().filter(c => c.intent === intent));
+}
+
+function leadsFirst(list: Capability[]): Capability[] {
+  return [...list.filter(c => c.leads), ...list.filter(c => !c.leads)];
 }
 
 export const CAPABILITY_MAP_PAGE = {

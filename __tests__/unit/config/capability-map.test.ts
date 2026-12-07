@@ -8,8 +8,12 @@ import { allCapabilities, buildCapabilityMap, FEATURE_CAPABILITIES } from '@/con
 import { ENTITY_REGISTRY, ENTITY_TYPES } from '@/config/entity-registry';
 import { INTENT_IDS, INTENT_LIST } from '@/config/intents';
 
-/** Words the terminology guide bans (docs/design/TERMINOLOGY.md). */
-const BANNED = /\b(donat\w*|tip|tips|crypto|campaign\w*|charit\w*|sats|satoshis?)\b/i;
+/**
+ * The two words the map may not use: Bitcoin is not "crypto", and its unit
+ * here is BTC, never "sats". Giving words (donate, charity, gift, tip) were
+ * banned until 2026-12-07 and are not any more — see entity-cta-terminology.
+ */
+const BANNED = /\b(crypto|sats|satoshis?)\b/i;
 
 function copyOf(c: { verb: string; what: string; example: string; steps: readonly string[] }) {
   return [c.verb, c.what, c.example, ...c.steps];

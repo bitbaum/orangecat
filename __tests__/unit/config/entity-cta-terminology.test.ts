@@ -1,23 +1,18 @@
 /**
  * The primary CTA is the single most-read sentence on a public entity page —
- * it is the label on the button a stranger presses to part with money. Our
- * terminology guide bans a specific set of words there, for a reason that is
- * about product positioning rather than style:
+ * it is the label on the button a stranger presses to part with money.
  *
- *  - "donate"/"donation" frames the payer as a charity's benefactor. OrangeCat
- *    spans gift → loan → investment; the giving end of that range is still an
- *    economic relationship, not alms.
- *  - "tip" frames the payment as optional garnish.
- *  - "crypto" is a category we are not in — this is Bitcoin.
- *  - "campaign" is crowdfunding vocabulary we deliberately left behind.
- *
- * A `cause` shipped as "Donate" for months and nothing caught it, so this is
- * the check rather than a note in a doc.
+ * Only one word is banned there: "crypto". It is a category we are not in —
+ * this is Bitcoin. "donate", "charity", "gift" and "tip" used to be banned too,
+ * to keep the site from reading as a crowdfunding site; the owner lifted that
+ * on 2026-12-07 ("I'm not a fan of banning words"). Giving with no strings
+ * attached is one end of what OrangeCat is for, and it may be called what
+ * people call it. "Back" stays the preferred button verb by choice, not by rule.
  */
 
 import { ENTITY_PRIMARY_CTA } from '@/config/entity-cta';
 
-const BANNED = ['donate', 'donation', 'tip', 'crypto', 'campaign', 'charity'];
+const BANNED = ['crypto'];
 
 describe('entity primary CTA terminology', () => {
   it.each(Object.entries(ENTITY_PRIMARY_CTA))('%s: "%s" avoids banned wording', (_type, label) => {
