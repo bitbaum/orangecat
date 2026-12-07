@@ -14,6 +14,10 @@ to the map, sub-bullets stay here for the human reader.
 - **A wallet shows what it holds, on its own page.** Open a Bitcoin-address wallet and you see its balance and recent transactions right there, read from the blockchain, instead of copying the address into a block explorer. A profile's wallet cards link straight to it. The owner can switch it off; a wallet given as an extended key stays private until its owner switches it on.
 - **The balance and the transaction list agree.** They are read together now. A wallet emptied since its last refresh no longer shows the old balance above the payment that emptied it, and opening your own wallet's history updates the balance on its card.
 - **Wallets with a long history can be read.** Reading an extended key used to stop halfway with "rate limited"; it now finishes.
+- **Each wallet says which payments land in it.** On your wallets page, the wallet your Lightning address pays into says so, and so does the one on-chain payments arrive in.
+- **Your wallets page reads every balance when it opens**, puts your primary wallet first, and folds each transaction list behind "Show N recent transactions".
+- **Deleting your primary wallet makes your next wallet primary**, instead of leaving you with none, and the badge moves straight away.
+- **Fixed:** adding a wallet through the form failed with "Invalid input" unless it was a wallet connection; adding a wallet as primary when you already had one failed with a server error; an extended key's balance could fail on one dropped connection.
 - **Send tells you before you start if your wallet is not answering**, instead of after a half-minute wait.
 - **Fixed:** a mistyped Lightning address could be saved and then blocked every payment to that person; removing a wallet's only address showed a server error; the person asked for money could mark the request as withdrawn by the asker; a deleted wallet could still be renamed and read; the wallets page briefly said "No wallets yet" to someone with wallets.
 

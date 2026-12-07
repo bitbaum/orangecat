@@ -29,14 +29,27 @@ const ZPUB =
 
 let inserted: Array<Record<string, unknown>> = [];
 
-/** A client with no wallets yet that records what createWallet inserts. */
+let existing: Array<{ id: string }> = [];
+let cleared: Array<[string, unknown]> = [];
+
+/** A client that records what createWallet inserts, with `existing` wallets. */
 function makeClient() {
   const client = {
     from: () => {
       const b: Record<string, unknown> = {};
       let insertedRow: Record<string, unknown> | null = null;
+      let clearing = false;
       b.select = () => b;
-      b.eq = () => b;
+      b.update = (payload: Record<string, unknown>) => {
+        clearing = payload.is_primary === false;
+        return b;
+      };
+      b.eq = (k: string, v: unknown) => {
+        if (clearing) {
+          cleared.push([k, v]);
+        }
+        return b;
+      };
       b.insert = (row: Record<string, unknown>) => {
         insertedRow = row;
         inserted.push(row);
@@ -47,7 +60,7 @@ function makeClient() {
           data: insertedRow ? { id: 'w-new', ...insertedRow } : null,
           error: null,
         });
-      b.then = (resolve: (v: unknown) => unknown) => resolve({ data: [], error: null });
+      b.then = (resolve: (v: unknown) => unknown) => resolve({ data: existing, error: null });
       return b;
     },
   } as unknown as SupabaseClient;
@@ -65,6 +78,8 @@ const create = (body: Record<string, unknown>) =>
 
 beforeEach(() => {
   inserted = [];
+  existing = [];
+  cleared = [];
 });
 
 describe('createWallet', () => {
@@ -92,6 +107,20 @@ describe('createWallet', () => {
   it('never shows a ledger for a Lightning wallet by default', async () => {
     await create({ lightning_address: 'alice@wallet.com' });
     expect(inserted[0].open_accounting).toBe(false);
+  });
+
+  it('hands primary to a new wallet asked to be primary, instead of failing', async () => {
+    existing = [{ id: 'w-old' }];
+    await create({ lightning_address: 'alice@wallet.com', is_primary: true });
+    expect(cleared).toContainEqual(['profile_id', USER]);
+    expect(inserted[0].is_primary).toBe(true);
+  });
+
+  it('leaves the current primary alone when a new wallet is not asked to be primary', async () => {
+    existing = [{ id: 'w-old' }];
+    await create({ lightning_address: 'alice@wallet.com' });
+    expect(cleared).toHaveLength(0);
+    expect(inserted[0].is_primary).toBe(false);
   });
 
   it("takes the owner's choice over the starting value, both ways", async () => {

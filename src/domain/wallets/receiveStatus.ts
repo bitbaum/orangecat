@@ -17,7 +17,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { getAdminClient } from '@/lib/supabase/admin';
-import { resolveUserWallet } from '@/domain/payments/walletResolutionService';
+import { pickOnchainWallet, resolveUserWallet } from '@/domain/payments/walletResolutionService';
 import { isLightningCapable } from '@/domain/lightning-address/lnurl-service';
 import { canDecrypt } from '@/domain/payments/encryptionService';
 import type { ResolvedWallet } from '@/domain/payments/types';
@@ -45,6 +45,14 @@ export interface OwnerReceiveStatus {
    * up a wallet" asked people who had one to paste it again.
    */
   checkFailed: boolean;
+  /**
+   * Which of the owner's wallets each kind of payment lands in, so the wallets
+   * page can say so on the wallet itself. Asked "where does money sent to my
+   * Lightning address land?", the page had no answer: it listed four wallets and
+   * named none of them as the one.
+   */
+  lightningWalletId: string | null;
+  onchainWalletId: string | null;
 }
 
 /**
@@ -57,12 +65,13 @@ export async function getOwnerReceiveStatus(userId: string): Promise<OwnerReceiv
   const admin = getAdminClient() as unknown as SupabaseClient;
 
   let checkFailed = false;
-  const [wallet, unusableConnectionWalletIds] = await Promise.all([
+  const [wallet, unusableConnectionWalletIds, onchainWalletId] = await Promise.all([
     resolveUserWallet(admin, userId).catch(() => {
       checkFailed = true;
       return null;
     }),
     findUnusableConnections(admin, userId),
+    findOnchainWalletId(admin, userId),
   ]);
 
   return {
@@ -71,7 +80,29 @@ export async function getOwnerReceiveStatus(userId: string): Promise<OwnerReceiv
     unusableConnectionWalletIds,
     arrivesAt: publicDestination(wallet),
     checkFailed,
+    lightningWalletId:
+      wallet && (wallet.method === 'nwc' || wallet.method === 'lightning_address')
+        ? wallet.wallet_id
+        : null,
+    onchainWalletId,
   };
+}
+
+async function findOnchainWalletId(admin: SupabaseClient, userId: string): Promise<string | null> {
+  // Same rows, same order as resolveUserWallet.
+  const { data } = await admin
+    .from(DATABASE_TABLES.WALLETS)
+    .select('id, address_or_xpub, wallet_type')
+    .eq('profile_id', userId)
+    .eq('is_active', true)
+    .order('is_primary', { ascending: false })
+    .order('created_at', { ascending: true });
+  const rows = (data ?? []) as Array<{
+    id: string;
+    address_or_xpub: string | null;
+    wallet_type: string | null;
+  }>;
+  return pickOnchainWallet(rows)?.id ?? null;
 }
 
 /** Where the coins land. An extended public key is not itself an address. */
