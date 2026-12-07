@@ -6,7 +6,7 @@
  * deep links from AI error notices keep landing on their category anchor.
  */
 
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { ROUTES } from '@/config/routes';
 import { useRequireAuth } from '@/hooks/useAuth';

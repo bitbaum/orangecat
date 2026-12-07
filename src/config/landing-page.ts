@@ -18,6 +18,8 @@ import { BrandMarkIcon } from '@/components/shell/BrandMarkIcon';
 import { LucideIcon, Globe, Lock, Wallet, TrendingUp } from 'lucide-react';
 import { APP_NAME, APP_PROMISE, APP_PROMISE_HOW } from '@/config/brand';
 import { CAT_FREE_DAILY_LIMIT } from '@/config/cat-plans';
+import { PAY_LINK_PLACEHOLDER, payLinkDisplay } from '@/config/pay';
+import { USERNAME_MAX_LENGTH, USERNAME_MIN_LENGTH } from '@/config/usernames';
 
 // The "what you can do" grid used to be a hand-written list here, a second
 // copy of the entity registry that drifted from it. The capability map
@@ -273,19 +275,32 @@ export const CTA_LABELS = {
 
 /**
  * First-fold copy. The statement and its "how" are the brand promise
- * (config/brand.ts), not a second wording of it. Under them two ways on: the
- * one start action, and the Cat's door further down the page for the visitor
- * who wants an answer before an account.
- *
- * The fold used to ask for a pay-link name and draw the page that name would
- * make (2026-12-03 owner review: a newcomer saw a form about "some link"
- * before knowing what this is). The promise now stands alone.
+ * (config/brand.ts), not a second wording of it. Under them the one action:
+ * claim your pay link.
  */
 export const HERO_COPY = {
   headline: APP_PROMISE,
   lede: APP_PROMISE_HOW,
-  /** The second action: down to the Cat's door on this page. */
-  askFirst: 'Ask the Cat first',
+  claim: {
+    label: 'The name for your pay link',
+    /** Shown before the field: the address the name completes. */
+    prefix: payLinkDisplay(''),
+    placeholder: PAY_LINK_PLACEHOLDER,
+    submit: 'Claim your link',
+    checking: 'Checking the name…',
+    /**
+     * What happens next, said before the tap: the account comes first, and the
+     * Cat (the assistant in every account) renames the page to the name typed.
+     */
+    hint: 'Free. You create an account, and your Cat, the assistant that comes with it, puts your page at this address.',
+    invalid: `Use ${USERNAME_MIN_LENGTH} to ${USERNAME_MAX_LENGTH} letters, numbers, hyphens or underscores.`,
+    unavailable: 'That name is taken. Try another.',
+    /** The sentence the Cat is handed after sign-up; it renames the handle (update_profile). */
+    catSentence: (name: string) => `Make my pay link ${payLinkDisplay(name)}`,
+  },
+  preview: {
+    caption: 'What someone sees when they open your link',
+  },
 } as const;
 
 /**

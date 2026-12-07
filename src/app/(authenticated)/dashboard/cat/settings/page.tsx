@@ -18,7 +18,7 @@
  */
 
 import { Suspense } from 'react';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { ROUTES } from '@/config/routes';
 import { useRequireAuth } from '@/hooks/useAuth';

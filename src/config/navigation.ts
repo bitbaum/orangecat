@@ -16,7 +16,6 @@
 
 import { ComponentType, SVGProps } from 'react';
 import { BrandMarkIcon } from '@/components/shell/BrandMarkIcon';
-import { COMPANION_COPY } from './companions';
 import { ROUTES } from './routes';
 import { ENTITY_REGISTRY, ENTITY_TYPES } from './entity-registry';
 import { XBrandIcon, GitHubIcon } from '@/components/icons/BrandIcons';
@@ -352,6 +351,13 @@ const moneyAndWorkSection: NavSection = {
       requiresAuth: true,
     },
     {
+      name: 'To-do',
+      href: ROUTES.DASHBOARD.TASKS,
+      icon: ClipboardList,
+      description: 'Your list',
+      requiresAuth: true,
+    },
+    {
       name: 'Bookings',
       href: ROUTES.DASHBOARD.BOOKINGS,
       icon: CalendarCheck,
@@ -418,14 +424,21 @@ const simplifiedSections: NavSection[] = [
         name: 'Cat',
         href: ROUTES.DASHBOARD.CAT,
         icon: BrandMarkIcon,
-        description: 'Your AI agent',
+        description: 'Ask questions and get help with tasks',
+        requiresAuth: true,
+      },
+      {
+        name: 'Bots',
+        href: ROUTES.AI_ASSISTANTS.TALK,
+        icon: ENTITY_REGISTRY['ai_assistant'].icon,
+        description: 'Chat with specialists and your own bots',
         requiresAuth: true,
       },
       {
         name: 'Home',
         href: ROUTES.DASHBOARD.HOME,
         icon: Home,
-        description: 'Your dashboard',
+        description: 'See what needs your attention',
         requiresAuth: true,
       },
       {
@@ -449,18 +462,7 @@ const simplifiedSections: NavSection[] = [
         name: 'Calendar',
         href: ROUTES.DASHBOARD.CALENDAR,
         icon: CalendarDays,
-        description: 'Your days, and the calendars you linked',
-        requiresAuth: true,
-      },
-      {
-        // The list a person checks every day. Under "Money and work" it was
-        // one collapsed group away, and the owner could not find his own
-        // to-do on 2026-11-19. Top level, right after Calendar; the
-        // analytics view and the team view stay one link away on the page.
-        name: 'To-do',
-        href: ROUTES.DASHBOARD.TASKS,
-        icon: ClipboardList,
-        description: 'Your list',
+        description: 'See your events and to-do list',
         requiresAuth: true,
       },
       {
@@ -470,7 +472,7 @@ const simplifiedSections: NavSection[] = [
         name: 'Studio',
         href: ROUTES.STUDIO,
         icon: Sparkles,
-        description: 'Make music, writing and art from a feeling',
+        description: 'Make music, write, and create art',
         requiresAuth: false,
       },
       {
@@ -502,60 +504,34 @@ const simplifiedSections: NavSection[] = [
         name: 'Messages',
         href: ROUTES.MESSAGES,
         icon: MessageSquare,
-        description: 'Private messages',
+        description: 'Chat privately with people',
         requiresAuth: true,
         counter: 'messages',
-      },
-      {
-        // The bots list (the Cat, the fleet's specialists, your own): it sat
-        // under "More", collapsed, so a person who had made a bot could not
-        // find the list again. Moved here, not copied: one destination, one row.
-        name: COMPANION_COPY.talk.title,
-        href: ROUTES.AI_ASSISTANTS.TALK,
-        icon: ENTITY_REGISTRY['ai_assistant'].icon,
-        description: 'The Cat, the fleet’s specialists and your own bots, one list',
-        requiresAuth: true,
-      },
-      {
-        // Also in the account menu (accountNavItems), by the same name and
-        // icon. The owner asked for it one tap away on a phone's drawer too.
-        name: 'Settings',
-        href: ROUTES.SETTINGS,
-        icon: Settings,
-        description: 'Preferences',
-        requiresAuth: true,
       },
     ],
   },
   peopleSection,
   moneyAndWorkSection,
   {
-    // Few rows, not ten: Profile and Help moved to the account menu (Settings
-    // is in both, by the owner's ask); Bots to the main list; Timeline and
-    // Community to People; Finances and Deals to Money and work.
-    id: 'more',
-    title: 'More',
+    id: 'help',
+    title: 'Help and about',
     priority: 7,
-    defaultExpanded: false, // Collapsed by default
+    defaultExpanded: true,
     collapsible: true,
     requiresAuth: false,
     items: [
+      {
+        name: 'What you can do',
+        href: ROUTES.WHAT_YOU_CAN_DO,
+        icon: Map,
+        description: 'Find tools and learn where to start',
+        requiresAuth: false,
+      },
       {
         name: 'About',
         href: ROUTES.ABOUT,
         icon: Info,
         description: 'About OrangeCat',
-        requiresAuth: false,
-      },
-      {
-        // The map. Every capability in plain words with a Start button. It moved
-        // to More on 2026-11-19 so To-do could sit at the top level without the
-        // primary list growing past nine rows; the Cat and the search still
-        // answer "what can I even do here?" from every screen.
-        name: 'What you can do',
-        href: ROUTES.WHAT_YOU_CAN_DO,
-        icon: Map,
-        description: 'Everything here, explained',
         requiresAuth: false,
       },
     ],

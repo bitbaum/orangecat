@@ -10,7 +10,6 @@
 import supabase from '@/lib/supabase/browser';
 import { logger } from '@/utils/logger';
 import { STORAGE_BUCKETS } from '@/config/database-tables';
-import { publicUrlAfterUpload } from '@/lib/media/after-upload';
 import type { FileUploadResult, FileUploadProgress } from '@/types/storage';
 import type { ServiceResult } from '@/types/common';
 import { prepareImageForUpload } from '@/services/images/upload';
@@ -109,7 +108,9 @@ export class ProfileStorageService {
       }
 
       // Get public URL
-      const publicUrl = await publicUrlAfterUpload(supabase, bucketName, fileName);
+      const {
+        data: { publicUrl },
+      } = supabase.storage.from(bucketName).getPublicUrl(fileName);
 
       logger.info(`Successfully uploaded ${type}`, { fileName, url: publicUrl });
 

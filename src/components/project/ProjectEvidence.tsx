@@ -3,11 +3,10 @@
 import dynamic from 'next/dynamic';
 import { ROUTES } from '@/config/routes';
 import type { LokiProjectLink } from '@/services/loki/project-link';
-import type { CauseLedgerSharing } from '@/services/wallets/causeLedger';
 
 const LokiBuildCta = dynamic(() => import('@/components/integrations/LokiBuildCta'));
 const LokiBuildRecordCard = dynamic(() => import('@/components/integrations/LokiBuildRecordCard'));
-const CauseLedgerCard = dynamic(() => import('@/components/wallets/CauseLedgerCard'));
+const OpenLedgerCard = dynamic(() => import('@/components/wallets/OpenLedgerCard'));
 
 /**
  * The two records a reader deciding whether to fund a project can check for
@@ -19,26 +18,16 @@ export default function ProjectEvidence({
   projectId,
   isOwner,
   lokiBuild,
-  projectTitle,
-  causeLedger,
+  openLedgerWalletId,
 }: {
   projectId: string;
   isOwner: boolean;
   lokiBuild?: LokiProjectLink | null;
-  projectTitle: string;
-  causeLedger?: { payments: number; sharing: CauseLedgerSharing } | null;
+  openLedgerWalletId?: string | null;
 }) {
   return (
     <>
-      {causeLedger && (
-        <CauseLedgerCard
-          entityType="project"
-          entityId={projectId}
-          entityTitle={projectTitle}
-          payments={causeLedger.payments}
-          sharing={causeLedger.sharing}
-        />
-      )}
+      {openLedgerWalletId && <OpenLedgerCard walletId={openLedgerWalletId} />}
 
       {/* Two states, never both. A project already building in Loki shows its
           build record; a project that is not shows the owner how to start one.

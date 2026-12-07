@@ -10,15 +10,14 @@ import { withAuth, type AuthenticatedRequest } from '@/lib/api/withAuth';
 import { createRateLimitResponse, rateLimitWriteAsync } from '@/lib/rate-limit';
 import { apiBadRequest, apiError, apiInternalError, apiSuccess } from '@/lib/api/standardResponse';
 import { draftArticle, draftPost, draftReply } from '@/services/cat/writing-engine';
-import { apiInvalidInput, promptText } from '@/lib/api/ai-input';
 import { logger } from '@/utils/logger';
 
 const bodySchema = z.object({
   mode: z.enum(['post', 'article', 'reply']),
-  topic: promptText().optional(),
-  focus: promptText().optional(),
+  topic: z.string().trim().max(300).optional(),
+  focus: z.string().trim().max(200).optional(),
   // Reply mode: the post being answered + how to engage it.
-  parentText: promptText().optional(),
+  parentText: z.string().trim().max(4000).optional(),
   parentAuthor: z.string().trim().max(120).optional(),
   intent: z.enum(['thoughtful', 'add', 'question', 'agree', 'pushback']).optional(),
 });
@@ -31,10 +30,9 @@ export const POST = withAuth(async (request: AuthenticatedRequest) => {
       return createRateLimitResponse(rl) as NextResponse;
     }
 
-    const raw: unknown = await (request as NextRequest).json().catch(() => ({}));
-    const parsed = bodySchema.safeParse(raw);
+    const parsed = bodySchema.safeParse(await (request as NextRequest).json().catch(() => ({})));
     if (!parsed.success) {
-      return apiInvalidInput(parsed.error, raw, { topic: 'Your topic', focus: 'Your topic' });
+      return apiBadRequest('Invalid request', parsed.error.flatten());
     }
 
     const { mode, topic, focus, parentText, parentAuthor, intent } = parsed.data;
@@ -58,7 +56,7 @@ export const POST = withAuth(async (request: AuthenticatedRequest) => {
 
     if (!draft) {
       return apiError(
-        'Writing assistance is temporarily unavailable. Try again, or continue writing in the editor.',
+        'The AI writer is busy right now. Try again in a moment, or add your own free Groq key in Settings → AI.',
         'AI_UNAVAILABLE',
         503
       ) as NextResponse;

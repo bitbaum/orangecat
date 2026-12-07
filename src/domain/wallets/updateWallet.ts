@@ -10,9 +10,7 @@ import { isValidLightningAddress } from '@/lib/validation/base';
 import { encrypt } from '@/domain/payments/encryptionService';
 import { logger } from '@/utils/logger';
 import { apiBadRequest, apiForbidden, apiNotFound } from '@/lib/api/standardResponse';
-import { handleSupabaseError } from '@/lib/wallets/errorHandling';
 import { DATABASE_TABLES, WALLET_CLIENT_COLUMNS } from '@/config/database-tables';
-import { getAdminClient } from '@/lib/supabase/admin';
 import type { z } from 'zod';
 import type { walletUpdateSchema } from '@/lib/validation/finance';
 import type { NextResponse } from 'next/server';
@@ -57,10 +55,7 @@ export async function fetchWalletAndVerifyOwner(
 
   const wallet = walletData as WalletWithRelations | null;
 
-  // A deleted wallet is gone to its owner too. It is only switched off in the
-  // table, and with no check here it could still be renamed, have its history
-  // read and be "deleted" again with a success each time.
-  if (fetchError || !wallet || wallet.is_active === false) {
+  if (fetchError || !wallet) {
     logger.error(`Wallet not found for ${action}`, { walletId, error: fetchError?.message });
     return { wallet: null, error: apiNotFound('Wallet not found') };
   }
@@ -209,76 +204,4 @@ export async function enforceSinglePrimary(
     .update({ is_primary: false })
     .neq('id', walletId)
     .match(entityFilter);
-}
-
-/**
- * The table refuses a wallet with no way left to be paid. That is the person's
- * own edit, not a database failure, and it used to come back as a 500
- * "Database operation failed". Read from the write's error rather than checked
- * before it: the saved connection is a secret the caller's client cannot read,
- * so only the database knows whether one remains.
- */
-export function walletUpdateError(error: { code?: string; message: string }, walletId: string) {
-  if (error.code === '23514' && error.message.includes('wallet_has_payment_method')) {
-    return apiBadRequest(
-      'A wallet needs an address to be paid at. Enter the new one, or delete the wallet instead.'
-    );
-  }
-  return handleSupabaseError('update wallet', error, { walletId });
-}
-
-/**
- * Delete a wallet (soft) and keep "primary" pointing at a live one.
- *
- * is_primary is cleared with the same write. A soft delete used to leave the
- * flag standing, and enforceSinglePrimary only ever swept ACTIVE rows, so a
- * deactivated wallet stayed "primary" permanently while the live ones were not
- * primary at all. A partial unique index now backs that up.
- *
- * Clearing it was half the job: deleting the primary left the owner with no
- * primary wallet, and the profile and receive surfaces that lead with "the
- * primary" had nothing to lead with until the owner noticed and picked one. The
- * oldest remaining active wallet takes over, the same tie-break payment
- * resolution already uses.
- */
-export async function deactivateWallet(
-  supabase: SupabaseClient,
-  wallet: WalletWithRelations,
-  walletId: string
-): Promise<{ error: { message: string; code?: string } | null; promotedWalletId: string | null }> {
-  const { error } = await supabase
-    .from(DATABASE_TABLES.WALLETS)
-    .update({ is_active: false, is_primary: false, updated_at: new Date().toISOString() })
-    .eq('id', walletId);
-  if (error || !wallet.is_primary) {
-    return { error, promotedWalletId: null };
-  }
-
-  // The hand-over runs with the server's own client, scoped to the owner the
-  // caller was just verified as. Observed in the browser: a session expiring
-  // between the delete and this lookup made the caller's client see no rows,
-  // so the delete succeeded and nothing became primary.
-  const db = getAdminClient() as unknown as SupabaseClient;
-  const owner = wallet.profile_id
-    ? { profile_id: wallet.profile_id }
-    : { project_id: wallet.project_id };
-  const { data: next } = await db
-    .from(DATABASE_TABLES.WALLETS)
-    .select('id')
-    .match(owner)
-    .eq('is_active', true)
-    .order('created_at', { ascending: true })
-    .limit(1);
-  const successor = (next as Array<{ id: string }> | null)?.[0];
-  if (!successor) {
-    return { error: null, promotedWalletId: null };
-  }
-  // Best effort: the delete itself succeeded, and a missing primary is the
-  // state this replaces, not a new failure.
-  const { error: promoteError } = await db
-    .from(DATABASE_TABLES.WALLETS)
-    .update({ is_primary: true })
-    .eq('id', successor.id);
-  // Named in the answer so the page can move the badge without reloading.
-  return { error: null, promotedWalletId: promoteError ? null : successor.id };
 }

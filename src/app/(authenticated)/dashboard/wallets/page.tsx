@@ -35,7 +35,7 @@ import { WalletsMobileGuidance } from './components/WalletsMobileGuidance';
  * Last Modified Summary: Refactored to use extracted hooks and components
  */
 export default function DashboardWalletsPage() {
-  const { user, isLoading: authLoading } = useRequireAuth();
+  const { user, profile, isLoading: authLoading } = useRequireAuth();
   const _router = useRouter();
   const [focusedField, setFocusedField] = useState<WalletFieldType>(null);
   const [showMobileGuidance, setShowMobileGuidance] = useState(false);
@@ -51,11 +51,7 @@ export default function DashboardWalletsPage() {
   // Custom hooks
   const { isDesktop } = useResponsiveLayout();
   const { wallets, isLoading, loadingError, refreshWallets } = useWallets({
-    // A person's wallets are filed under their account id (profiles.id IS the
-    // auth user id). Waiting for the profile row instead left the page saying
-    // "No wallets yet · 0 of 10" to someone with seven until it arrived, and
-    // with a dead session it never arrives.
-    profileId: user?.id,
+    profileId: profile?.id,
     authLoading,
   });
 
@@ -77,7 +73,7 @@ export default function DashboardWalletsPage() {
     duplicateDialog,
   } = useWalletOperations({
     userId: user?.id,
-    profileId: user?.id,
+    profileId: profile?.id,
     setWallets: setWalletsState,
   });
 
@@ -95,7 +91,7 @@ export default function DashboardWalletsPage() {
     refresh: refreshReceiveStatus,
   } = useReceiveStatus(walletsSignature, !!user?.id);
 
-  // Loading state with timeout protection.
+  // Loading state with timeout protection
   if (authLoading || isLoading) {
     return <Loading message="Loading your wallets..." />;
   }
@@ -120,7 +116,7 @@ export default function DashboardWalletsPage() {
     <div className={cn(GRADIENTS.pageBg, 'min-h-screen')}>
       <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-8">
         {/* Page Header */}
-        <WalletsPageHeader hasWallets={walletsState.some(w => w.is_active)} />
+        <WalletsPageHeader />
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Desktop: Guidance Sidebar */}
@@ -157,18 +153,9 @@ export default function DashboardWalletsPage() {
                 onDelete={handleDeleteWallet}
                 onRefresh={handleRefreshWallet}
                 maxWallets={10}
-                isOwner={!!user?.id}
+                isOwner={!!user?.id && !!profile?.id}
                 onFieldFocus={setFocusedField}
                 unusableConnectionWalletIds={receiveStatus?.unusableConnectionWalletIds}
-                receivesInto={
-                  receiveStatus
-                    ? {
-                        lightningAddress: receiveStatus.lightningAddress,
-                        lightningWalletId: receiveStatus.lightningWalletId ?? null,
-                        onchainWalletId: receiveStatus.onchainWalletId ?? null,
-                      }
-                    : undefined
-                }
                 openFor={openFor}
               />
             </div>

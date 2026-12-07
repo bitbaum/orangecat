@@ -2,9 +2,6 @@ import { ArticleBody } from '@bitbaum/bip-kit/react';
 import { MermaidBlock } from '@bitbaum/bip-kit/react/mermaid';
 import { parseContentBlocks, normalizeMarkdown } from '@bitbaum/bip-kit';
 import type { ContentBlock } from '@bitbaum/bip-kit';
-import '@bitbaum/chartkit/styles.css';
-import { ArticleChartBlock } from '@/lib/writing-next/ArticleChart';
-import { CHART_CODE_LANG, protectChartFences } from './parse';
 
 /**
  * A technical section the reader opens if they want it.
@@ -34,39 +31,22 @@ export function deepTitle(lang: string): string {
 }
 
 export function deepBlocks(text: string): ContentBlock[] {
-  return parseContentBlocks(normalizeMarkdown(protectChartFences(text)));
+  return parseContentBlocks(normalizeMarkdown(text));
 }
 
-/**
- * A ```chart fence (writingkit's chart spec, carried as CHART_CODE_LANG — see
- * parse.ts) is lifted out the same way and drawn by chartkit.
- */
-export function chartSource(block: ContentBlock): string | null {
-  return block.type === 'code' && block.lang.trim() === CHART_CODE_LANG ? block.text : null;
-}
-
-/** The block stream with every ```deep and ```chart fence lifted into its own segment. */
+/** The block stream with every ```deep fence lifted into its own segment. */
 export type LongformSegment =
   | { kind: 'article'; blocks: ContentBlock[] }
-  | { kind: 'deep'; title: string; blocks: ContentBlock[] }
-  | { kind: 'chart'; source: string };
+  | { kind: 'deep'; title: string; blocks: ContentBlock[] };
 
 export function toSegments(blocks: ContentBlock[]): LongformSegment[] {
   const segments: LongformSegment[] = [];
   let current: ContentBlock[] = [];
   const flush = () => {
-    if (current.length > 0) {
-      segments.push({ kind: 'article', blocks: current });
-    }
+    if (current.length > 0) segments.push({ kind: 'article', blocks: current });
     current = [];
   };
   for (const block of blocks) {
-    const chart = chartSource(block);
-    if (chart !== null) {
-      flush();
-      segments.push({ kind: 'chart', source: chart });
-      continue;
-    }
     if (isDeepBlock(block)) {
       flush();
       segments.push({ kind: 'deep', title: deepTitle(block.lang), blocks: deepBlocks(block.text) });
@@ -76,18 +56,6 @@ export function toSegments(blocks: ContentBlock[]): LongformSegment[] {
   }
   flush();
   return segments;
-}
-
-/**
- * A chart in the article. The writer previewing (`showProblem`) is told why a
- * block cannot be drawn; a reader is shown nothing broken.
- */
-export function LongformChart({ source, showProblem }: { source: string; showProblem?: boolean }) {
-  return (
-    <div className="bp-article oc-article-chart">
-      <ArticleChartBlock source={source} showProblem={showProblem} />
-    </div>
-  );
 }
 
 export function DeepBlock({ title, blocks }: { title: string; blocks: ContentBlock[] }) {

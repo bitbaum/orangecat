@@ -32,12 +32,6 @@ vi.mock('@/hooks/useGlobalSearch', () => ({
     enabled ? search.state : { results: [], total: 0, loading: false },
 }));
 
-// The palette's own items come from a query (useOwnSearchThings); this file is
-// about the keyboard, so they are empty — search-query-safety.test.tsx covers them.
-vi.mock('@/hooks/useOwnSearchThings', () => ({
-  useOwnSearchThings: () => ({ things: [], loading: false, error: null, retry: () => {} }),
-}));
-
 const auth = vi.hoisted(() => ({ user: null as null | { id: string } }));
 vi.mock('@/stores/auth', () => ({
   useAuthStore: (select: (s: typeof auth) => unknown) => select(auth),

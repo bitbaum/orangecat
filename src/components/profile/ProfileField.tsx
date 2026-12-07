@@ -1,5 +1,5 @@
 'use client';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { Edit as EditIcon, EyeOff } from 'lucide-react';
 
 interface ProfileFieldProps {

@@ -13,9 +13,7 @@ banners, project-media, proofs, documents, project-files, and — since 2026-11-
 `message-attachments` bucket (files on direct messages; see "Message attachments" below). We repointed the storage **backend**
 from the box's local disk to **Cloudflare R2**. No app code changed; no DB rewrite. Public
 URLs (`…/storage/v1/object/public/<bucket>/<path>`) are unchanged — they're served _through_
-storage-api, which now reads from R2. Existing DB URLs stayed valid. Since 2026-11-26 the app
-can serve public pictures straight from a separate public bucket instead; see "Public
-pictures straight from R2" below.
+storage-api, which now reads from R2. Existing DB URLs stayed valid.
 
 ## Key facts verified from the live box
 
@@ -77,8 +75,7 @@ docker run --rm -v /opt/supabase/docker/volumes/storage/stub:/data:ro rclone/rcl
 docker compose -p supabase -f docker-compose.yml up -d --no-deps storage
 ```
 
-Original disk data is **retained** under `/opt/supabase/docker/volumes/storage/` as a backup;
-see "The pre-move disk copy" below.
+Original disk data is **retained** under `/opt/supabase/docker/volumes/storage/` as a backup.
 
 ## Verify
 
@@ -131,65 +128,6 @@ the R2 setup changes for it; what differs from the public buckets:
   files of deleted messages, objects first and rows after.
 - **storage-api's global `FILE_SIZE_LIMIT`** on the box must stay at or above 52428800
   (50 MB), or the bucket's own limit is never reached.
-
-## Public pictures straight from R2 (fleet-media)
-
-Storage on R2 did not take public pictures off the box: every
-`supabase.orangecat.ch/storage/v1/object/public/…` request is still answered by storage-api on
-the box, and `next/image` fetched, resized and cached those pictures on the box as well
-(`images` in `next.config.js`). The app can now serve them from R2 directly.
-
-**Two buckets, on purpose.** `orangecat-media` holds private files too (`message-attachments`,
-the Cat's chat photos in `documents`), so it must **never** get a public domain. Public pictures
-are copied to the separate public bucket `fleet-media` (the one Solon's place photographs use),
-under `orangecat/<bucket>/<path>`, and served from its public domain, given by
-`MEDIA_PUBLIC_BASE` (planned: `https://media.orangecat.ch`).
-
-**What is copied.** Only the buckets in `PUBLIC_MEDIA_BUCKETS` (`src/lib/media/keys.ts`:
-`avatars`, `banners`, `project-media`, `proofs`) **and** marked public in `storage.buckets`.
-A private bucket is never read.
-
-**How** (`src/lib/media/`):
-
-- `publicMediaUrl` (`public-url.ts`) is the one URL helper: the direct address when the
-  object is known to be in `fleet-media` (a listing refreshed every 10 minutes, plus this
-  process's own copies), otherwise the Supabase address.
-- New uploads: server-side ones (generated images, a Cat chat photo made public) are written
-  to `fleet-media` as they are stored; a browser upload asks `POST /api/media/mirror` to copy
-  it. Either way the stored URL is the direct one, or the Supabase one if the copy failed.
-- Older pictures: a background copy (`backfill.ts`, started from `src/instrumentation.ts`)
-  a minute after start and every 6 hours, at `MEDIA_BACKFILL_KBPS` (512 KB/s), one process at a
-  time under a lease taken with a Postgres advisory lock (migration
-  `20261126120000_public_pictures_are_copied_to_the_media_bucket.sql`). Idempotent: present
-  with the same size is skipped. A complete run also removes copies whose original was deleted,
-  never more than a tenth of the bucket at once.
-- `next/image`: with the base set at build, a custom loader draws `fleet-media` pictures as
-  they are (unoptimized) and sends Supabase public pictures to `/api/media/object`, which
-  redirects to R2 once copied and otherwise to the optimizer, as before. No bytes pass
-  through the app either way.
-- Private files the app shows people (message attachments, Cat chat photos) were already
-  redirects to short-lived signed storage links. The remaining `download()` calls on private
-  buckets read the bytes for a model (transcription, vision) or copy a chat photo to a public
-  bucket, so they stay.
-
-**Switch it on:** create `fleet-media`'s public domain, then put `MEDIA_PUBLIC_BASE`,
-`PHOTOS_S3_ENDPOINT`, `PHOTOS_S3_BUCKET`, `PHOTOS_S3_ACCESS_KEY_ID` and
-`PHOTOS_S3_SECRET_ACCESS_KEY` in the app's env (`.env.example`). `MEDIA_PUBLIC_BASE` is read
-at **build** time, so the environment that builds the app needs it too. Any one missing: all
-as before. Kill switch for the copy: `MEDIA_BACKFILL=0`.
-
-**Rollback:** unset the variables and rebuild. URLs stored as direct addresses while it was on
-keep working as long as `fleet-media`'s domain serves them; they would not pass through the
-default `next/image` optimizer, whose `remotePatterns` do not list that host.
-
-## The pre-move disk copy
-
-`/opt/supabase/docker/volumes/storage/` on the box still holds the disk copy from before the
-2026-06-19 move to R2 (see "How it was migrated"). Nothing reads it: storage-api's backend is
-`s3`. Once R2 is verified (the checks under "Verify", and `orangecat-media` holding every key
-under `stub/`), an operator may remove that directory by hand. No script deletes it, and none
-should: it is also the only copy the "Rollback" section above can return to, so remove it only
-when rolling back to disk is no longer wanted.
 
 ## Follow-ups (optional)
 

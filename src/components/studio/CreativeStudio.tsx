@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { ROUTES } from '@/config/routes';
 import { StudioComposer } from './StudioComposer';
 import { WorkView } from './WorkView';

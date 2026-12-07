@@ -6,7 +6,7 @@
  * services/cat/today-lines; this file only lays it out.
  */
 
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { ArrowUpRight, Check, ChevronRight } from 'lucide-react';
 import type { CatToday } from '@/config/cat-prompts';
 

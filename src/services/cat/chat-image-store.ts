@@ -15,8 +15,6 @@
 import { randomUUID } from 'crypto';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { STORAGE_BUCKETS } from '@/config/database-tables';
-import { mirrorPublicObject } from '@/lib/media/mirror';
-import { storagePublicUrl } from '@/lib/media/public-url';
 import { logger } from '@/utils/logger';
 import type { ChatImage } from './chat-images';
 
@@ -120,12 +118,7 @@ export async function publishChatImage(path: string, userId: string): Promise<st
     logger.warn('Cat chat: could not publish a photo', { error: upErr.message }, 'cat/chat');
     return null;
   }
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  const direct = await mirrorPublicObject(
-    { bucket: PUBLIC_BUCKET, path: target, bytes, contentType: blob.type || undefined },
-    { storage: admin.storage }
-  );
-  return direct ?? storagePublicUrl(admin, PUBLIC_BUCKET, target);
+  return admin.storage.from(PUBLIC_BUCKET).getPublicUrl(target).data.publicUrl;
 }
 
 /**

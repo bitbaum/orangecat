@@ -6,7 +6,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { timelineService } from '@/services/timeline';
 import { TimelineFeedResponse, TimelineDisplayEvent } from '@/types/timeline';
 import { logger } from '@/utils/logger';
-import { dedupeTimelineEvents, filterOptimisticEvents } from '@/utils/timeline';
+import { filterOptimisticEvents } from '@/utils/timeline';
 
 interface UseTimelineViewParams {
   feedType: 'journey' | 'community' | 'profile' | 'project';
@@ -44,7 +44,7 @@ export function useTimelineView({
       return optimisticEvents;
     }
     const filteredOptimistic = filterOptimisticEvents(optimisticEvents, feed.events);
-    return dedupeTimelineEvents([...filteredOptimistic, ...feed.events]);
+    return [...filteredOptimistic, ...feed.events];
   }, [feed?.events, optimisticEvents]);
 
   const mergedFeed = React.useMemo(() => {

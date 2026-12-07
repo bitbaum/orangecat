@@ -1,7 +1,8 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/badge';
-import EntityFunding from '@/components/public/EntityFunding';
-import EntityCauseLedger from '@/components/public/EntityCauseLedger';
+import FundingProgress from '@/components/public/FundingProgress';
+import EntityLedgerTotal from '@/components/public/EntityLedgerTotal';
+import EntityOpenLedger from '@/components/public/EntityOpenLedger';
 import ResearchOpenScience from '@/components/public/ResearchOpenScience';
 import ResearchReviews from '@/components/public/ResearchReviews';
 import { researchMilestoneProposal } from '@/domain/research/governance';
@@ -47,20 +48,11 @@ export const researchDetailConfig: EntityDetailConfig = {
 
     return (
       <>
-        {/* "Raised" from settled payments when the owner made the total
-            public; the stored figure otherwise. */}
-        <EntityFunding
-          entityType="research"
-          entityId={String(entity.id)}
-          goal={fundingGoal}
-          currency="BTC"
-          storedRaised={fundingRaised}
-        />
-        <EntityCauseLedger
-          entityType="research"
-          entityId={String(entity.id)}
-          entityTitle={String(entity.title ?? '')}
-        />
+        <FundingProgress raised={fundingRaised} goal={fundingGoal} currency="BTC" />
+        {/* Honest, ledger-derived BTC total — renders only when the owner has
+            opted the fundraise into transparency (public/total). */}
+        <EntityLedgerTotal entityType="research" entityId={String(entity.id)} />
+        <EntityOpenLedger entityType="research" entityId={String(entity.id)} />
 
         {/* Research Details */}
         <Card>

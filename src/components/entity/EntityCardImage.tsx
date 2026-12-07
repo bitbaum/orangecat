@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import Image from 'next/image';
 import { EntityCoverPlaceholder } from '@/components/entity/EntityCoverPlaceholder';
 import { cn } from '@/lib/utils';

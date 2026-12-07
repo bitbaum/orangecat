@@ -21,7 +21,6 @@ import { useEffect } from 'react';
 import FocusLock from 'react-focus-lock';
 import { ContextSwitcher } from './ContextSwitcher';
 import { SidebarNavigation } from './SidebarNavigation';
-import { dropTabBarItems } from './drawer-items';
 import type { NavSection, NavItem } from '@/hooks/useNavigation';
 import type { Profile } from '@/types/database';
 import { navigationLabels } from '@/config/navigation';
@@ -105,10 +104,6 @@ export function Sidebar({
     ? !navigationState.isSidebarCollapsed
     : navigationState.isSidebarOpen;
 
-  // On a phone with the tab bar showing, the drawer holds only what the bar
-  // does not (drawer-items.ts).
-  const drawerSections = !isDesktop && aboveMobileNav ? dropTabBarItems(sections) : sections;
-
   return (
     <>
       {/* Mobile overlay backdrop — always rendered so opacity can transition smoothly */}
@@ -147,7 +142,7 @@ export function Sidebar({
 
             {/* Navigation Sections */}
             <SidebarNavigation
-              sections={drawerSections}
+              sections={sections}
               bottomItems={bottomItems}
               isExpanded={isExpanded}
               collapsedSections={navigationState.collapsedSections}

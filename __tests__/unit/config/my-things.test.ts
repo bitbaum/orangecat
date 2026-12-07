@@ -53,9 +53,15 @@ describe('the sidebar after the fold', () => {
   const main = sidebarSections.find(s => s.id === 'main');
   const hrefs = main?.items.map(i => i.href) ?? [];
 
-  it('lists My things and To-do in the primary section', () => {
+  it('keeps My things and Bots in the primary section', () => {
     expect(hrefs).toContain(ROUTES.DASHBOARD.THINGS);
-    expect(hrefs).toContain(ROUTES.DASHBOARD.TASKS);
+    expect(hrefs).toContain(ROUTES.AI_ASSISTANTS.TALK);
+  });
+
+  it('shows the tool guide in Help and about by default', () => {
+    const help = sidebarSections.find(s => s.id === 'help');
+    expect(help?.defaultExpanded).toBe(true);
+    expect(help?.items.some(item => item.href === ROUTES.WHAT_YOU_CAN_DO)).toBe(true);
   });
 
   // Seven since Discover moved up from "More" (full-path review 2026-11-13):
@@ -64,13 +70,8 @@ describe('the sidebar after the fold', () => {
   // "Money and work", a new person could not find their calendar.
   // Nine since the Studio got its own row (2026-11-15): reachable only from a
   // tile inside Create, the owner could not find it again after using it.
-  // Still nine with To-do at the top (2026-11-19, the owner could not find
-  // his list): the map, What you can do, moved to More to make room.
-  // Eleven since Bots and Settings were added on the owner's ask (2026-12-02):
-  // the bots list was collapsed under More, and Settings was only in the
-  // avatar menu. Bots moved up from More, so no destination is listed twice.
   it('keeps the primary section short enough to read at a glance', () => {
-    expect(hrefs.length).toBeLessThanOrEqual(11);
+    expect(hrefs.length).toBeLessThanOrEqual(9);
   });
 
   it('no longer lists entity types one by one', () => {

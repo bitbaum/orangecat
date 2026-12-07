@@ -10,7 +10,7 @@
 
 import { useEffect, useState } from 'react';
 import { API_ROUTES } from '@/config/api-routes';
-import Link from '@/components/ui/Link';
+import Link from 'next/link';
 import { eventZone, formatEventShort } from '@/domain/events/time';
 import { LocateFixed, MapPin, Music, Search } from 'lucide-react';
 import Button from '@/components/ui/Button';

@@ -24,16 +24,6 @@ export function generateActionDescription(
       const who = String(parameters.person_name ?? 'them');
       return `Set up "${parameters.title}" for ${who} as a public page, owned by ${who} — you get a link to send; ${who} takes it over by signing up, and nothing can receive money until then`;
     }
-    case 'create_profile_for_person': {
-      const who = String(parameters.person_name ?? 'them');
-      return `Make a profile for ${who} — you get a link to send; ${who} takes it over by signing up. Nothing is sent to ${who} from here`;
-    }
-    case 'add_event_co_manager': {
-      const who = String(parameters.username ?? parameters.person_name ?? 'them');
-      return `Let ${who} help run "${String(parameters.event_title ?? 'your event')}": edit it, change its status, work the crew and the door. Not delete, refunds or payouts`;
-    }
-    case 'remove_event_co_manager':
-      return `Take ${String(parameters.who ?? 'them')} off the people who help run "${String(parameters.event_title ?? 'your event')}"`;
     case 'save_investor_room':
       return `Update investor room for project ${parameters.project_id}: ${Object.keys((parameters.content ?? {}) as object).join(', ')}`;
     case 'create_investor_room_link':
@@ -89,20 +79,8 @@ export function generateActionDescription(
       return `Put "${String(parameters.title ?? '').slice(0, 120)}" in your calendar for ${String(parameters.start ?? 'a time to be set').slice(0, 40)}`;
     case 'calendar_remove':
       return 'Take an entry out of your calendar';
-    case 'calendar_move':
-      return parameters.start
-        ? `Move an entry in your calendar to ${String(parameters.start).slice(0, 40)}`
-        : 'Change an entry in your calendar';
     case 'tasks_read':
       return 'Read what is open on your to-do list';
-    case 'routine_add': {
-      const days = String(parameters.days ?? 'every day').slice(0, 40);
-      return `Every time (${days}, at ${String(parameters.time ?? 'a time to be set').slice(0, 10)} your time): "${String(parameters.instruction ?? '').slice(0, 200)}", sent to you in Messages`;
-    }
-    case 'routine_list':
-      return 'Read your routines';
-    case 'routine_remove':
-      return 'Stop one of your routines';
     case 'loki_run_status':
       return `Read where Loki run ${String(parameters.run_id ?? '').slice(0, 8)} is`;
     case 'send_task_to_loki': {

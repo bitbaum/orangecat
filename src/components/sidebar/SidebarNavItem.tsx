@@ -16,8 +16,8 @@
 
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
-import Link from '@/components/ui/Link';
+import { useState, useRef } from 'react';
+import Link from 'next/link';
 import type { NavItem } from '@/hooks/useNavigation';
 import { navigationLabels } from '@/config/navigation';
 import { SIDEBAR_COLORS, SIDEBAR_SPACING } from '@/constants/sidebar';
@@ -41,24 +41,6 @@ interface SidebarNavItemProps {
 export function SidebarNavItem({ item, isActive, isExpanded, onNavigate }: SidebarNavItemProps) {
   const [isHovered, setIsHovered] = useState(false);
   const itemRef = useRef<HTMLDivElement>(null);
-  // A finger has no hover: pressing a collapsed rail item shows its name (and
-  // its count) for a moment while the tap goes through.
-  const touchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (touchTimer.current) {
-        clearTimeout(touchTimer.current);
-      }
-    },
-    []
-  );
-  const showOnTouch = () => {
-    setIsHovered(true);
-    if (touchTimer.current) {
-      clearTimeout(touchTimer.current);
-    }
-    touchTimer.current = setTimeout(() => setIsHovered(false), 2000);
-  };
   // Counter source is config-driven (item.counter='messages') instead
   // of comparing href. Adding a new counter (e.g. notifications dot) is
   // a NavItem-config change, not a SidebarNavItem change. useUnreadCount
@@ -98,9 +80,6 @@ export function SidebarNavItem({ item, isActive, isExpanded, onNavigate }: Sideb
       className="relative overflow-visible"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      onTouchStart={isExpanded ? undefined : showOnTouch}
-      onFocus={() => setIsHovered(true)}
-      onBlur={() => setIsHovered(false)}
     >
       <Link
         href={item.href || '#'}
@@ -113,25 +92,24 @@ export function SidebarNavItem({ item, isActive, isExpanded, onNavigate }: Sideb
 
         {/* Collapsed (desktop): tiny unread dot for Messages */}
         {showMessagesBadge && count > 0 && !isExpanded && (
-          <span
-            className="absolute right-1 top-1 flex h-2.5 w-2.5 items-center justify-center rounded-sm border-2 border-surface-page bg-fg-primary pointer-coarse:h-5 pointer-coarse:w-auto pointer-coarse:min-w-5 pointer-coarse:px-1 pointer-coarse:text-xs pointer-coarse:leading-none pointer-coarse:font-medium pointer-coarse:text-fg-inverted"
-            aria-hidden="true"
-          >
-            <span className="hidden pointer-coarse:inline">{count > 99 ? '99+' : count}</span>
-          </span>
+          <span className="absolute right-1 top-1 h-2.5 w-2.5 rounded-sm border-2 border-surface-page bg-fg-primary"></span>
         )}
 
-        {/* Expanded: one line per row, the name only. The description stays
-            in the config for the palette; under every row it doubled the
-            list's height and mostly repeated the name. */}
         {isExpanded && (
-          <span className="ml-3 block min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap">
-            {item.name}
+          <span className="ml-3 min-w-0 flex-1">
+            <span className="block">{item.name}</span>
+            {item.description && (
+              <span className="block text-xs font-normal text-fg-secondary">
+                {item.description}
+              </span>
+            )}
           </span>
         )}
 
-        {/* No dot for the open page: the row's fill and its edge bar already say
-            it, and an unlabelled dot read as a notification (Settings). */}
+        {/* Active indicator - only visible on mobile expanded */}
+        {isActive && isExpanded && (
+          <div className="absolute right-3 h-2 w-2 rounded-sm bg-fg-primary" />
+        )}
 
         {/* Coming soon badge - mobile only */}
         {item.comingSoon && isExpanded && (
@@ -178,6 +156,11 @@ export function SidebarNavItem({ item, isActive, isExpanded, onNavigate }: Sideb
               </span>
             )}
           </div>
+          {item.description && (
+            <p className="mt-1 max-w-52 whitespace-normal text-xs text-fg-secondary">
+              {item.description}
+            </p>
+          )}
         </FlyoutTooltip>
       )}
     </div>
