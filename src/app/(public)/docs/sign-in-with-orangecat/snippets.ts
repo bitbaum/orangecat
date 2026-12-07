@@ -56,7 +56,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return token;
     },
     session({ session, token }) {
-      session.actorId = token.actorId as string | undefined;
+      if (typeof token.actorId === "string") session.actorId = token.actorId;
       return session;
     },
   },

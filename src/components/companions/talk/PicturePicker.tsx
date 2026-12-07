@@ -47,7 +47,11 @@ export function PicturePicker({
   const copy = COMPANION_COPY.talk.picture;
   const { user } = useAuth();
   const [tab, setTab] = useState<Tab>(value && 'url' in value ? 'upload' : 'generated');
-  const [tokens, setTokens] = useState<string[]>(fresh);
+  // Drawn once mounted, never during render: the sheet holding this picker is
+  // server-rendered (closed) with the talk home, and random discs drawn on
+  // both sides hydrated as different SVGs — React #418 on /companions/talk.
+  const [tokens, setTokens] = useState<string[]>([]);
+  useEffect(() => setTokens(fresh()), []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [prompt, setPrompt] = useState('');

@@ -14,7 +14,7 @@ import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { Card, CardContent, CardHeader } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Textarea from '@/components/ui/Textarea';
@@ -43,7 +43,8 @@ function AddWishlistItemForm() {
   if (!wishlistId) {
     return (
       <div className="text-center py-12">
-        <p className="text-fg-secondary mb-4">No wishlist selected.</p>
+        <h1 className="mb-2 text-lg font-semibold text-fg-primary">No wishlist selected</h1>
+        <p className="mb-4 text-fg-secondary">Open a wishlist and choose Add Item there.</p>
         <Button onClick={() => router.push(wishlistMeta.basePath)}>Back to Wishlists</Button>
       </div>
     );
@@ -93,7 +94,8 @@ function AddWishlistItemForm() {
       />
       <Card>
         <CardHeader>
-          <CardTitle>Add Item</CardTitle>
+          {/* The page's one heading: CardTitle is an h3, and nothing above it was a heading. */}
+          <h1 className="text-lg font-semibold leading-tight text-fg-primary">Add Item</h1>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-5">
