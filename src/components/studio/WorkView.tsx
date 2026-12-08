@@ -45,7 +45,7 @@ export function WorkView({ studio, work }: { studio: CreativeStudioState; work: 
   }
 
   return (
-    <article className="rounded-2xl border border-default bg-surface-base p-5 sm:p-6">
+    <article className="rounded-lg border border-default bg-surface-base p-5 sm:p-6">
       <p className="mb-0 text-xs text-fg-tertiary">
         {CREATIVE_FORMS[work.form].label}
         {version > 1 ? ` · version ${version}` : ''} · {work.source}

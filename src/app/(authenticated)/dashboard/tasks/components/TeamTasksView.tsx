@@ -5,6 +5,7 @@ import { useRequireAuth } from '@/hooks/useAuth';
 import Loading from '@/components/Loading';
 import { ROUTES } from '@/config/routes';
 import EntityListShell from '@/components/entity/EntityListShell';
+import { PlanTabs } from '@/components/planner/PlanTabs';
 import Button from '@/components/ui/Button';
 import { toast } from 'sonner';
 import { logger } from '@/utils/logger';
@@ -182,6 +183,9 @@ export default function TeamTasksView() {
 
   return (
     <EntityListShell title="Tasks" description={TASKS_PAGE_SCOPE} headerActions={headerActions}>
+      <div className="mb-6">
+        <PlanTabs />
+      </div>
       {/* Quick Stats — not four zeros above an empty list. */}
       {tasks.length > 0 && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">

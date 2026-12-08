@@ -59,7 +59,7 @@ export default async function FinancesPage() {
 
   return (
     <div className="oc-page">
-      <div className="oc-page-container oc-page-stack pb-20 sm:pb-8">
+      <div className="oc-page-container oc-page-stack pb-8">
         <header>
           <PageHeading>{FINANCES_PAGE.title}</PageHeading>
           <MoneyTabs className="mt-4 max-w-xl" />

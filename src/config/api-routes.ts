@@ -370,6 +370,8 @@ export const API_ROUTES = {
       `${ENTITY_REGISTRY['group'].apiEndpoint}/${slug}/wallets/${walletId}/refresh`,
     ACTIVITIES: (slug: string) => `${ENTITY_REGISTRY['group'].apiEndpoint}/${slug}/activities`,
     INVITATIONS: (slug: string) => `${ENTITY_REGISTRY['group'].apiEndpoint}/${slug}/invitations`,
+    JOIN: (token: string) =>
+      `${ENTITY_REGISTRY['group'].apiEndpoint}/join/${encodeURIComponent(token)}`,
   },
   /** Answer (POST {action}) or revoke (DELETE) one group invitation. */
   INVITATION: (id: string) => `/api/invitations/${id}`,

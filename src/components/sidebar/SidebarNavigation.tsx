@@ -67,7 +67,7 @@ function RailMoreButton({ onExpand }: { onExpand: () => void }) {
         type="button"
         onClick={onExpand}
         aria-label={navigationLabels.SIDEBAR_MORE}
-        className="mx-2 flex min-h-11 w-[calc(100%-1rem)] items-center justify-center rounded-md text-fg-secondary transition-colors duration-150 hover:bg-surface-raised hover:text-fg-primary"
+        className="mx-2 flex min-h-11 w-[calc(100%-1rem)] items-center justify-center rounded-md text-fg-secondary transition-colors duration-150 hover:bg-surface-overlay hover:text-fg-primary"
       >
         <MoreHorizontal className="h-5 w-5 shrink-0" aria-hidden="true" />
       </button>

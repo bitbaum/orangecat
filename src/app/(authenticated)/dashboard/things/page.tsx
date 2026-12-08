@@ -32,7 +32,7 @@ export default async function MyThingsPage() {
       {/* One column, the dashboard's width: this is a list, not a grid. The
           shared page header, and an in-app primary action (the warm accent is
           for bringing someone in, not for actions inside the app). */}
-      <div className="oc-page-container oc-page-stack mx-auto max-w-2xl pb-20 sm:pb-8">
+      <div className="oc-page-container oc-page-stack mx-auto max-w-2xl pb-8">
         <PageHeader
           title={THINGS_PAGE.title}
           subtitle={THINGS_PAGE.lede}
