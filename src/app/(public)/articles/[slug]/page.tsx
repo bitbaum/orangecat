@@ -6,6 +6,7 @@ import { getArticleBySlug, isCurrentUserArticleAuthor } from '@/services/article
 import { ARTICLE_COPY, deriveExcerpt } from '@/config/articles';
 import { ROUTES } from '@/config/routes';
 import { metaDescription } from '@/lib/og/share-line';
+import { OG_SIZE } from '@/lib/og/branding';
 import { JsonLdScript } from '@/lib/seo/structured-data';
 import { APP_NAME, SITE_URL } from '@/config/brand';
 import { Toc, ReadingProgress } from '@bitbaum/bip-kit/react';
@@ -59,6 +60,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // panel), sized 1200×630 for every unfurler. A raw cover was any size and
   // said nothing about the piece.
   const ogImage = `${SITE_URL}/api/og/article/${encodeURIComponent(article.slug)}`;
+  const images = [{ url: ogImage, ...OG_SIZE, alt: article.title }];
   const description = metaDescription(article.excerpt);
 
   return {
@@ -74,14 +76,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       siteName: APP_NAME,
       publishedTime: article.publishedAt,
       authors: [article.author.name],
-      images: [ogImage],
+      images,
       url: canonical,
     },
     twitter: {
       card: 'summary_large_image',
       title: article.title,
       description,
-      images: [ogImage],
+      images,
     },
   };
 }

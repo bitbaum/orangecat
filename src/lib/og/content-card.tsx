@@ -233,6 +233,11 @@ export function contentCardResponse({
         />
       )}
     </div>,
-    { ...OG_SIZE, headers: { 'cache-control': 'public, max-age=3600, s-maxage=3600' } }
+    {
+      ...OG_SIZE,
+      headers: {
+        'cache-control': 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400',
+      },
+    }
   );
 }
