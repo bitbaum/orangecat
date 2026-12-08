@@ -11,18 +11,20 @@
  * roadmap item (other payment rails, E2E messaging) does not belong here.
  */
 
-import type { EntityType } from '@/config/entity-registry';
+import { ENTITY_REGISTRY, type EntityType } from '@/config/entity-registry';
+import { FEATURE_CAPABILITIES } from '@/config/capability-map';
 import { DISCOVER_TYPE_SLUGS } from '@/config/discover-tabs';
 import { ROUTES } from '@/config/routes';
 
-export interface ProblemWeSolve {
+/** The capabilities that are not entities but answer a problem (barter is a contract). */
+export type ProblemFeature = 'barter';
+
+interface ProblemBase {
   id: string;
   /** The situation, in the words of the person in it. */
   problem: string;
   /** What happens here — who does what, where the money goes. */
   solution: string;
-  /** The entity type that does it. Drives the icon, the verb and the link. */
-  entityType: EntityType;
   /**
    * Set for the giver's side: the action is not "make one of these" but "find
    * one to back", so it opens Discover on this type with this label.
@@ -30,9 +32,29 @@ export interface ProblemWeSolve {
   browse?: string;
 }
 
+/**
+ * Exactly one of: the entity type that does it, or the feature capability
+ * that does it. Either drives the icon, the verb and the link.
+ */
+export type ProblemWeSolve = ProblemBase &
+  ({ entityType: EntityType; feature?: never } | { feature: ProblemFeature; entityType?: never });
+
+/** The icon, verb and start link of whatever answers a problem. */
+export function problemDoer(item: ProblemWeSolve) {
+  if (item.entityType) {
+    const meta = ENTITY_REGISTRY[item.entityType];
+    return { icon: meta.icon, verb: meta.plain.verb, startHref: meta.createPath };
+  }
+  const feature = FEATURE_CAPABILITIES.find(c => c.id === item.feature);
+  if (!feature) {
+    throw new Error(`problems-we-solve: no capability "${item.feature}"`);
+  }
+  return { icon: feature.icon, verb: feature.verb, startHref: feature.startHref };
+}
+
 /** Where an answer's one action goes: make the thing, or — for a giver — find one. */
 export function problemAction(item: ProblemWeSolve): { href: string; label: string } | null {
-  return item.browse
+  return item.browse && item.entityType
     ? { href: ROUTES.DISCOVER_TYPE(DISCOVER_TYPE_SLUGS[item.entityType]), label: item.browse }
     : null;
 }
@@ -90,6 +112,14 @@ export const PROBLEM_SCALES: readonly ProblemScale[] = [
         solution:
           'Make a circle with a shared purse. Everyone can see what went in and what went out, so nobody has to keep the tally.',
         entityType: 'circle',
+      },
+      {
+        // Exchange, beside gift, loan and investment: no money at all.
+        id: 'paid-in-kind',
+        problem: '“They can’t pay me in money, but they have something I need.”',
+        solution:
+          'Barter. Build a winery’s website and be paid one bottle a month for three years. You both agree to the terms, and each delivery is marked by the giver and confirmed by the receiver, like a payment.',
+        feature: 'barter',
       },
       {
         id: 'locked-out',

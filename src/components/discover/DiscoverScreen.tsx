@@ -216,6 +216,12 @@ export function DiscoverScreen({ params, view }: { params: DiscoverParams; view:
           <>
             <h1 className="oc-discover-h1">{DISCOVER_HERO.title}</h1>
             <p className="oc-discover-lede">{DISCOVER_HERO.lede}</p>
+            <Link
+              href={ROUTES.WAYS_TO_PAY}
+              className="inline-flex min-h-11 items-center text-sm text-fg-secondary underline underline-offset-4 hover:text-fg-primary"
+            >
+              {DISCOVER_HERO.waysToPay}
+            </Link>
           </>
         )}
         <DiscoverSearchBox initialQuery={params.q} type={params.type} />

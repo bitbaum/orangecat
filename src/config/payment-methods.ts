@@ -101,6 +101,12 @@ export interface PayAmount {
 export interface PaymentMethodKind {
   id: PaymentMethodId;
   name: string;
+  /** What it is, in one plain line — the catalogue's first sentence (means-of-exchange.ts). */
+  about: string;
+  /** Who runs it: the company, bank or public body a payer is trusting. */
+  runBy: string;
+  /** Its own site, where a person starts using it. */
+  site?: string;
   region: PaymentRegion;
   handleKind: HandleKind;
   /** What the owner types in — the service's own words, never ours. */
@@ -128,6 +134,9 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
   paypal: {
     id: 'paypal',
     name: 'PayPal',
+    about: 'Send and receive by email or a PayPal.me link, in most countries.',
+    runBy: 'PayPal Holdings, Inc.',
+    site: 'https://www.paypal.com',
     region: 'worldwide',
     handleKind: 'username',
     handleLabel: 'PayPal.me name',
@@ -144,6 +153,9 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
   revolut: {
     id: 'revolut',
     name: 'Revolut',
+    about: 'An app account that pays other Revolut users instantly, and banks in many currencies.',
+    runBy: 'Revolut Ltd',
+    site: 'https://www.revolut.com',
     region: 'worldwide',
     handleKind: 'username',
     handleLabel: 'Revolut.me name',
@@ -157,6 +169,10 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
   wise: {
     id: 'wise',
     name: 'Wise',
+    about:
+      'An account for moving money between countries and currencies, with the fee shown before you send.',
+    runBy: 'Wise plc',
+    site: 'https://wise.com',
     region: 'worldwide',
     handleKind: 'username',
     handleLabel: 'Wise pay link name',
@@ -170,6 +186,8 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
   bank: {
     id: 'bank',
     name: 'Bank transfer',
+    about: 'A transfer from one bank account to another, to an IBAN. Slow but known everywhere.',
+    runBy: 'Your bank',
     region: 'worldwide',
     handleKind: 'iban',
     handleLabel: 'IBAN',
@@ -182,6 +200,10 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
   zcash: {
     id: 'zcash',
     name: 'Zcash',
+    about: 'A digital coin like Bitcoin, built so a payment can hide who paid whom and how much.',
+    runBy:
+      'Nobody alone: an open network; its software is developed by independent groups such as the Zcash Foundation',
+    site: 'https://z.cash',
     region: 'worldwide',
     handleKind: 'address',
     handleLabel: 'Zcash address',
@@ -195,6 +217,8 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
   other: {
     id: 'other',
     name: 'Something else',
+    about: 'Any other app or link you use to be paid.',
+    runBy: 'Whoever runs it',
     region: 'worldwide',
     handleKind: 'link',
     handleLabel: 'Link or handle',
@@ -210,6 +234,9 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
   twint: {
     id: 'twint',
     name: 'Twint',
+    about: 'Swiss phone payments in francs, from one bank account to another.',
+    runBy: 'TWINT AG, owned by the largest Swiss banks',
+    site: 'https://www.twint.ch',
     region: 'europe',
     handleKind: 'phone',
     handleLabel: 'Phone number',
@@ -222,6 +249,9 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
   bizum: {
     id: 'bizum',
     name: 'Bizum',
+    about: 'Spanish phone payments in euros, straight between bank accounts.',
+    runBy: 'Bizum, a company of the Spanish banks',
+    site: 'https://bizum.es',
     region: 'europe',
     handleKind: 'phone',
     handleLabel: 'Phone number',
@@ -234,6 +264,9 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
   wero: {
     id: 'wero',
     name: 'Wero',
+    about: 'Phone-number payments in euros between banks in several European countries.',
+    runBy: 'European Payments Initiative (EPI), owned by European banks',
+    site: 'https://wero-wallet.eu',
     region: 'europe',
     handleKind: 'phone',
     handleLabel: 'Phone number',
@@ -246,6 +279,9 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
   tikkie: {
     id: 'tikkie',
     name: 'Tikkie',
+    about: 'A Dutch payment link: you send it, they pay it from their bank app.',
+    runBy: 'ABN AMRO',
+    site: 'https://www.tikkie.me',
     region: 'europe',
     handleKind: 'link',
     handleLabel: 'Tikkie link',
@@ -259,6 +295,9 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
   swish: {
     id: 'swish',
     name: 'Swish',
+    about: 'Swedish phone payments in kronor, between bank accounts.',
+    runBy: 'Getswish AB, owned by Swedish banks',
+    site: 'https://www.swish.nu',
     region: 'europe',
     handleKind: 'phone',
     handleLabel: 'Phone number',
@@ -271,6 +310,9 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
   mobilepay: {
     id: 'mobilepay',
     name: 'MobilePay',
+    about: 'Phone payments in Denmark, Finland and Norway.',
+    runBy: 'Vipps MobilePay AS',
+    site: 'https://www.mobilepay.dk',
     region: 'europe',
     handleKind: 'phone',
     handleLabel: 'Phone number',
@@ -284,6 +326,9 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
   cashapp: {
     id: 'cashapp',
     name: 'Cash App',
+    about: 'A US and UK money app: pay anyone by their $Cashtag.',
+    runBy: 'Block, Inc.',
+    site: 'https://cash.app',
     region: 'americas',
     handleKind: 'username',
     handleLabel: '$Cashtag',
@@ -298,6 +343,9 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
   venmo: {
     id: 'venmo',
     name: 'Venmo',
+    about: 'A US money app for paying friends by username.',
+    runBy: 'PayPal, Inc.',
+    site: 'https://venmo.com',
     region: 'americas',
     handleKind: 'username',
     handleLabel: 'Venmo username',
@@ -314,6 +362,9 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
   zelle: {
     id: 'zelle',
     name: 'Zelle',
+    about: 'US bank-to-bank payments by email or phone number, inside most US banking apps.',
+    runBy: 'Early Warning Services, LLC, owned by US banks',
+    site: 'https://www.zellepay.com',
     region: 'americas',
     handleKind: 'contact',
     handleLabel: 'Email or phone number',
@@ -326,6 +377,9 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
   interac: {
     id: 'interac',
     name: 'Interac e-Transfer',
+    about: 'Canadian bank transfers by email or phone number.',
+    runBy: 'Interac Corp.',
+    site: 'https://www.interac.ca',
     region: 'americas',
     handleKind: 'contact',
     handleLabel: 'Email or phone number',
@@ -338,6 +392,9 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
   pix: {
     id: 'pix',
     name: 'Pix',
+    about: "Brazil's instant payments in reais, run by the central bank, by a Pix key.",
+    runBy: 'Banco Central do Brasil',
+    site: 'https://www.bcb.gov.br/estabilidadefinanceira/pix',
     region: 'americas',
     handleKind: 'key',
     handleLabel: 'Pix key',
@@ -351,6 +408,9 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
   upi: {
     id: 'upi',
     name: 'UPI',
+    about: "India's instant bank payments in rupees, to a UPI ID like name@bank.",
+    runBy: 'NPCI (National Payments Corporation of India)',
+    site: 'https://www.npci.org.in',
     region: 'asia_pacific',
     handleKind: 'vpa',
     handleLabel: 'UPI ID',
@@ -366,6 +426,9 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
   alipay: {
     id: 'alipay',
     name: 'Alipay',
+    about: 'A Chinese wallet app for paying in yuan.',
+    runBy: 'Ant Group',
+    site: 'https://global.alipay.com',
     region: 'asia_pacific',
     handleKind: 'id',
     handleLabel: 'Alipay account',
@@ -378,6 +441,9 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
   wechat: {
     id: 'wechat',
     name: 'WeChat Pay',
+    about: 'Payments inside WeChat, in yuan.',
+    runBy: 'Tencent',
+    site: 'https://pay.weixin.qq.com',
     region: 'asia_pacific',
     handleKind: 'id',
     handleLabel: 'WeChat ID',
@@ -390,6 +456,9 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
   paynow: {
     id: 'paynow',
     name: 'PayNow',
+    about: "Singapore's bank payments by phone number or company number.",
+    runBy: 'The Association of Banks in Singapore',
+    site: 'https://www.abs.org.sg/consumer-banking/pay-now',
     region: 'asia_pacific',
     handleKind: 'id',
     handleLabel: 'Phone number or UEN',
@@ -403,6 +472,9 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
   mpesa: {
     id: 'mpesa',
     name: 'M-Pesa',
+    about: 'Mobile money on a phone number, used across East Africa, no bank account needed.',
+    runBy: 'Safaricom and Vodacom',
+    site: 'https://www.safaricom.co.ke/main-mpesa',
     region: 'africa',
     handleKind: 'phone',
     handleLabel: 'Phone number',
@@ -522,6 +594,8 @@ export const PAYMENT_METHODS_COPY = {
   removed: 'Removed.',
   /** Under the list: why these rows differ from the Bitcoin one. */
   outsideNote: 'These are paid in their own apps. OrangeCat shows them; it cannot see them arrive.',
+  /** Under the list on /receive: the catalogue of every way people pay. */
+  catalogue: 'Every way to pay, explained',
   /** On the public pay page, above the owner's other methods. */
   publicHeading: (name: string) => `Other ways to pay ${name}`,
   publicOnlyHeading: (name: string) => `Pay ${name} with`,

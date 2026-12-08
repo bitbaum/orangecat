@@ -141,6 +141,11 @@ export const API_ROUTES = {
     REQUEST: '/api/receive/request',
   },
   SEND: '/api/send',
+  BARTER: {
+    BASE: '/api/barter',
+    BY_ID: (id: string) => `/api/barter/${id}`,
+    DELIVERY: (id: string, deliveryId: string) => `/api/barter/${id}/deliveries/${deliveryId}`,
+  },
   PAYMENT_REQUESTS: {
     BASE: '/api/payment-requests',
     BY_ID: (id: string) => `/api/payment-requests/${id}`,

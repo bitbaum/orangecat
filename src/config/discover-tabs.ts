@@ -14,6 +14,8 @@ export const DISCOVER_HERO = {
   lede: 'People and the things they make, sell, fund and gather for. Paid directly, in Bitcoin or anything else.',
   searchPlaceholder: 'Search people, projects, things to buy…',
   cta: 'List yours',
+  /** Under the lede: what "anything else" means, as a page. */
+  waysToPay: 'Every way to pay, from Bitcoin to barter',
 } as const;
 
 /**

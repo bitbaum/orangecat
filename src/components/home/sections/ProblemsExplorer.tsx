@@ -3,8 +3,12 @@
 import { useState } from 'react';
 import Link from '@/components/ui/Link';
 import { ArrowRight } from 'lucide-react';
-import { ENTITY_REGISTRY } from '@/config/entity-registry';
-import { PROBLEM_SCALES, problemAction, type ProblemWeSolve } from '@/config/problems-we-solve';
+import {
+  PROBLEM_SCALES,
+  problemAction,
+  problemDoer,
+  type ProblemWeSolve,
+} from '@/config/problems-we-solve';
 import { cn } from '@/lib/utils';
 
 /**
@@ -89,9 +93,9 @@ export default function ProblemsExplorer() {
 }
 
 function ProblemAnswer({ item }: { item: ProblemWeSolve }) {
-  const meta = ENTITY_REGISTRY[item.entityType];
-  const Icon = meta.icon;
-  const action = problemAction(item) ?? { href: meta.createPath, label: meta.plain.verb };
+  const doer = problemDoer(item);
+  const Icon = doer.icon;
+  const action = problemAction(item) ?? { href: doer.startHref, label: doer.verb };
   return (
     <div className="oc-problem-answer" aria-live="polite">
       <p className="text-base leading-relaxed text-fg-primary sm:text-lg">{item.solution}</p>

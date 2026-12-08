@@ -6,7 +6,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { ENTITY_REGISTRY, ENTITY_TYPES } from '@/config/entity-registry';
-import { PROBLEM_SCALES, problemAction } from '@/config/problems-we-solve';
+import { PROBLEM_SCALES, problemAction, problemDoer } from '@/config/problems-we-solve';
 
 const allItems = PROBLEM_SCALES.flatMap(scale => scale.items);
 
@@ -41,14 +41,21 @@ describe('problems we solve', () => {
   });
 
   it.each(allItems.map(i => [i.id, i] as const))(
-    '%s points at a registered entity with a create path',
+    '%s points at a registered entity or a feature capability that starts somewhere',
     (_id, item) => {
-      expect(ENTITY_TYPES).toContain(item.entityType);
-      const meta = ENTITY_REGISTRY[item.entityType];
-      expect(meta.createPath.startsWith('/')).toBe(true);
-      expect(meta.plain.verb.length).toBeGreaterThan(0);
+      if (item.entityType) {
+        expect(ENTITY_TYPES).toContain(item.entityType);
+        expect(ENTITY_REGISTRY[item.entityType].plain.verb.length).toBeGreaterThan(0);
+      }
+      const doer = problemDoer(item);
+      expect(doer.startHref.startsWith('/')).toBe(true);
+      expect(doer.verb.length).toBeGreaterThan(0);
     }
   );
+
+  it('offers exchange beside gift, loan and investment: barter answers a problem', () => {
+    expect(allItems.some(i => i.feature === 'barter')).toBe(true);
+  });
 
   it('does not claim roadmap features as live', () => {
     const text = allItems
