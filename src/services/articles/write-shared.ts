@@ -8,7 +8,7 @@
  */
 
 import { ARTICLE_LIMITS, deriveExcerpt, estimateReadingTime } from '@/config/articles';
-import type { ArticleMetadataPayload, CreateArticleInput } from './types';
+import type { ArticleMetadataPayload, ArticleResponseRef, CreateArticleInput } from './types';
 
 /** Trimmed, length-checked article fields ready to persist. */
 export interface NormalizedArticle {
@@ -19,8 +19,7 @@ export interface NormalizedArticle {
 }
 
 export type ArticleValidation =
-  | { success: true; value: NormalizedArticle }
-  | { success: false; error: string };
+  { success: true; value: NormalizedArticle } | { success: false; error: string };
 
 /**
  * Validate + normalize article input. `action` only tweaks the two user-facing
@@ -67,13 +66,14 @@ export function validateArticleInput(
  * present and identical across the write paths.
  */
 export function buildArticleMetadata(
-  article: NormalizedArticle & { slug: string }
+  article: NormalizedArticle & { slug: string; respondTo?: ArticleResponseRef }
 ): Record<string, unknown> {
   const payload: ArticleMetadataPayload = {
     slug: article.slug,
     cover_image: article.coverImage,
     reading_time: estimateReadingTime(article.body),
     body: article.body,
+    ...(article.respondTo ? { respond_to: article.respondTo } : {}),
   };
   return { is_user_post: true, is_article: true, article: payload };
 }

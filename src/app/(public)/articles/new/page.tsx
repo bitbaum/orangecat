@@ -6,6 +6,8 @@ import { useRequireAuth } from '@/hooks/useAuthRedirects';
 import { ROUTES } from '@/config/routes';
 import Button from '@/components/ui/Button';
 import { bodyWithAttribution, type ImportedArticle } from '@/services/articles/import-source';
+import { consumeArticleHandoff } from '@/services/articles/handoff';
+import type { ArticleResponseRef } from '@/services/articles/types';
 import ArticleComposer from './ArticleComposer';
 import type { ArticlePrefill } from './ImportNotice';
 
@@ -77,13 +79,54 @@ function Spinner() {
   );
 }
 
+function useRespondTo(slug: string | null): ArticleResponseRef | undefined {
+  const [target, setTarget] = useState<ArticleResponseRef | undefined>(undefined);
+  useEffect(() => {
+    if (!slug) {
+      return;
+    }
+    let cancelled = false;
+    fetch(`/api/articles/context?slug=${encodeURIComponent(slug)}`)
+      .then(async res => {
+        const json = (await res.json()) as { success?: boolean; data?: ArticleResponseRef };
+        if (!cancelled && json.success && json.data?.slug) {
+          setTarget(json.data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [slug]);
+  return target;
+}
+
 function NewArticle() {
   const { user, isLoading } = useRequireAuth();
   const params = useSearchParams();
   const pathname = usePathname();
   const importUrl = params.get('import');
   const projectParam = params.get('project');
+  const respondToSlug = params.get('respondTo');
+  const wantsHandoff = params.get('handoff') === '1';
   const imported = useImport(importUrl);
+  const respondTo = useRespondTo(respondToSlug);
+  const [handoffPrefill] = useState<ArticlePrefill | undefined>(() => {
+    if (!wantsHandoff || typeof window === 'undefined') {
+      return undefined;
+    }
+    const h = consumeArticleHandoff();
+    if (!h) {
+      return undefined;
+    }
+    return {
+      title: h.title ?? '',
+      body: h.body,
+      coverImage: h.coverImage,
+      host: h.source === 'studio' ? 'The Studio' : 'your wall post',
+    };
+  });
+  const prefill = imported.state === 'ready' ? imported.prefill : handoffPrefill;
   // The link's context (what to import, which project) survives signing in.
   const query = params.toString();
   const signInHref = `${ROUTES.AUTH}?mode=login&from=${encodeURIComponent(
@@ -116,10 +159,11 @@ function NewArticle() {
         </p>
       )}
       <ArticleComposer
-        key={`${user.id}:${importUrl ?? 'new'}:${projectParam ?? ''}`}
+        key={`${user.id}:${importUrl ?? (wantsHandoff ? 'handoff' : 'new')}:${projectParam ?? ''}:${respondToSlug ?? ''}`}
         user={{ id: user.id }}
-        prefill={imported.state === 'ready' ? imported.prefill : undefined}
+        prefill={prefill}
         projectParam={projectParam}
+        respondTo={respondTo}
       />
     </>
   );

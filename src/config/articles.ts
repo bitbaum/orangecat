@@ -42,7 +42,7 @@ export const ARTICLE_COPY = {
     subheading: 'Long-form, Bitcoin-native, free to publish. Yours to keep.',
     titlePlaceholder: 'Title',
     excerptPlaceholder: 'A one-line summary (optional — shown in the feed and previews)',
-    bodyPlaceholder: 'Write your article in Markdown…',
+    bodyPlaceholder: 'Write your article — type / to add a heading, photo, chart, or numbers…',
     coverLabel: 'Cover image URL (optional)',
     publish: 'Publish',
     publishing: 'Publishing…',
