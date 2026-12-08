@@ -99,7 +99,7 @@ function railEntry(kind: PaymentMethodKind, family: ExchangeFamilyId): ExchangeE
     name: kind.name,
     oneLiner: kind.about,
     runBy: kind.runBy,
-    start: { label: 'Add it to your pay page', href: ROUTES.RECEIVE_ADD(kind.id) },
+    start: { label: 'Add it', href: ROUTES.RECEIVE_ADD(kind.id) },
     depth: [
       { label: 'Who runs it', value: kind.runBy },
       { label: 'Moves', value: currenciesOf(kind) },
@@ -299,7 +299,7 @@ export const EXCHANGE_ENTRIES: readonly ExchangeEntry[] = EXCHANGE_FAMILIES.flat
 export const WAYS_TO_PAY_COPY = {
   title: 'Every way to pay',
   lede: 'Money, apps, coins and plain trade: what each is, who runs it, and where to start. Open any row for the detail.',
-  search: 'Search a way to pay, a currency or a country',
+  search: 'Search: Twint, CHF, Europe…',
   more: (n: number) => `${n} more`,
   less: 'Show fewer',
   yours: 'Yours',
