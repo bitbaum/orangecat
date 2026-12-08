@@ -150,6 +150,8 @@ const APP_SURFACES = [
   '/receive',
   '/send',
   '/requests',
+  // Barter: a trade with no money in between, tracked delivery by delivery.
+  '/barter',
   // Share on OrangeCat: the composer, prefilled from another page's link.
   '/share',
 ] as const;
@@ -196,7 +198,7 @@ export function getRouteSurface(pathname: string): RouteSurface {
  * signed in, they open inside the app shell, so the sidebar and tab bar do not
  * vanish on the way there and back.
  */
-const SIGNED_IN_APP_PAGES: readonly string[] = ['/what-you-can-do'];
+const SIGNED_IN_APP_PAGES: readonly string[] = ['/what-you-can-do', '/ways-to-pay'];
 
 /**
  * getRouteSurface, given who is looking. Shell chrome (AppShell, the tab bar)
@@ -710,6 +712,8 @@ export const ROUTES = {
   SHARE: '/share',
   /** Owner's "get paid" screen — one tap to a scannable QR. */
   RECEIVE: '/receive',
+  /** Receive with the "add a way to be paid" sheet open on one rail. */
+  RECEIVE_ADD: (method: string) => `/receive?add=${encodeURIComponent(method)}`,
   /** Public, account-free page a payer lands on. The shareable half of RECEIVE. */
   PAY_LANDING: '/pay',
   PAY: (username: string) => `/pay/${encodeURIComponent(username)}`,
@@ -717,6 +721,12 @@ export const ROUTES = {
   SEND: '/send',
   /** Person-to-person asks for money, both directions. */
   REQUESTS: '/requests',
+  /** Trades with no money in between: the list, a new proposal, one barter. */
+  BARTER: '/barter',
+  BARTER_NEW: '/barter/new',
+  BARTER_DETAIL: (id: string) => `/barter/${encodeURIComponent(id)}`,
+  /** Every way people pay each other: what it is, who runs it, how to start. */
+  WAYS_TO_PAY: '/ways-to-pay',
   // Personalized "Following" home feed (people/projects you follow)
   FEED: '/home',
   // Open-roles collaborator board (project_roles)

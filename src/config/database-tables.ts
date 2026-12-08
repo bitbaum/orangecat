@@ -56,6 +56,7 @@ export const DATABASE_TABLES = {
 
   // Contracts
   CONTRACTS: 'contracts',
+  CONTRACT_DELIVERIES: 'contract_deliveries',
 
   // Wallets & Transactions
   WALLETS: 'wallets',

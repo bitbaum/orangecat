@@ -11,7 +11,7 @@
  * stated above Save because listing a fiat rail is the opt-in to real identity.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import BottomSheet from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
@@ -42,6 +42,8 @@ interface AddWayToPaySheetProps {
   isOpen: boolean;
   onClose: () => void;
   onAdded: (row: PaymentMethodRow) => void;
+  /** Opened from the catalogue's "Add it" (/receive?add=twint): that rail is already chosen. */
+  initialMethod?: PaymentMethodId | null;
 }
 
 const currenciesOf = (kind: PaymentMethodKind) =>
@@ -56,7 +58,12 @@ const VISIBILITY_ITEMS = PAYMENT_VISIBILITIES.map(value => ({
 const defaultVisibility = (kind: PaymentMethodKind): PaymentVisibility =>
   kind.reveals.includes('phone') ? 'on_request' : 'public';
 
-export function AddWayToPaySheet({ isOpen, onClose, onAdded }: AddWayToPaySheetProps) {
+export function AddWayToPaySheet({
+  isOpen,
+  onClose,
+  onAdded,
+  initialMethod = null,
+}: AddWayToPaySheetProps) {
   const [method, setMethod] = useState<PaymentMethodId | null>(null);
   const [handle, setHandle] = useState('');
   const [label, setLabel] = useState('');
@@ -80,6 +87,13 @@ export function AddWayToPaySheet({ isOpen, onClose, onAdded }: AddWayToPaySheetP
     setMethod(id);
     setVisibility(defaultVisibility(PAYMENT_METHODS[id]));
   };
+
+  useEffect(() => {
+    if (isOpen && initialMethod) {
+      setMethod(initialMethod);
+      setVisibility(defaultVisibility(PAYMENT_METHODS[initialMethod]));
+    }
+  }, [isOpen, initialMethod]);
 
   const save = async () => {
     if (!method) {

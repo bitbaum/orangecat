@@ -20,6 +20,8 @@ import {
   HandCoins,
   HandHeart,
   Landmark,
+  Repeat,
+  Route,
   type LucideIcon,
 } from 'lucide-react';
 import { ENTITY_REGISTRY, ENTITY_TYPES, type EntityType } from '@/config/entity-registry';
@@ -66,6 +68,33 @@ export const FEATURE_CAPABILITIES: readonly Capability[] = [
       'Pay from your wallet — it lands in theirs',
     ],
     startHref: ROUTES.DISCOVER,
+  },
+  {
+    // Exchange beside gift, loan and investment: no money at all. Not an
+    // entity (it holds nothing in a wallet) — a contract between two people.
+    id: 'barter',
+    intent: 'earn',
+    icon: Repeat,
+    verb: 'Trade without money',
+    what: 'Your work for their goods, on terms you both agree. Each delivery is marked by the giver and confirmed by the receiver, like a payment.',
+    example: 'A website for a winery, paid one bottle a month for three years.',
+    steps: [
+      'Name the person and what each of you gives',
+      'They agree to the terms',
+      'Mark each delivery; they confirm it',
+    ],
+    startHref: ROUTES.BARTER_NEW,
+    mineHref: ROUTES.BARTER,
+  },
+  {
+    id: 'ways_to_pay',
+    intent: 'money',
+    icon: Route,
+    verb: 'See every way to pay',
+    what: 'Bitcoin, wallets, the apps and banks people already use, currencies, other coins and barter: what each is, who runs it, where to start.',
+    example: 'Twint in Zürich, M-Pesa in Nairobi, Pix in São Paulo.',
+    steps: ['Open the list', 'Find yours, or search it', 'Tap its start step'],
+    startHref: ROUTES.WAYS_TO_PAY,
   },
   {
     id: 'receive',
