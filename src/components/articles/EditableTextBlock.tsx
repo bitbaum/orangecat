@@ -157,7 +157,7 @@ export default function EditableTextBlock({
       className={cn(
         'min-h-[1.75rem] w-full break-words bg-transparent outline-none',
         'empty:before:pointer-events-none empty:before:text-fg-tertiary empty:before:content-[attr(data-placeholder)]',
-        '[&_a]:underline [&_a]:underline-offset-2 [&_code]:rounded [&_code]:bg-surface-raised [&_code]:px-1 [&_code]:font-mono [&_code]:text-[0.9em]',
+        '[&_a]:underline [&_a]:underline-offset-2 [&_code]:rounded [&_code]:bg-surface-raised [&_code]:px-1 [&_code]:font-mono [&_code]:text-sm',
         block.type === 'h2' &&
           'mt-4 font-heading text-2xl font-semibold leading-tight text-fg-primary',
         block.type === 'h3' &&
