@@ -1,7 +1,12 @@
 import { useState, useCallback, useEffect, useMemo } from 'react';
 import { logger } from '@/utils/logger';
 import { useAuth } from '@/hooks/useAuth';
-import type { TimelineVisibility, TimelineDisplayEvent, PostImageMeta } from '@/types/timeline';
+import {
+  MAX_POST_IMAGES,
+  type TimelineVisibility,
+  type TimelineDisplayEvent,
+  type PostImageMeta,
+} from '@/types/timeline';
 import { usePostDraft, type PostDraftController } from '@/hooks/usePostDraft';
 import { fetchUserProjects, type UserProject } from '@/services/timeline/utils/post-composer';
 import { usePostSubmission } from './usePostSubmission';
@@ -39,6 +44,9 @@ interface PostComposerState {
   setSelectedProjects: (projects: string[]) => void;
   image: PostImageMeta | null;
   setImage: (image: PostImageMeta | null) => void;
+  images: PostImageMeta[];
+  addImage: (image: PostImageMeta) => void;
+  removeImage: (index: number) => void;
   userProjects: UserProject[];
   loadingProjects: boolean;
   isPosting: boolean;
@@ -77,7 +85,17 @@ export function usePostComposer(options: PostComposerOptions = {}): PostComposer
   const [content, setContent] = useState(initialContent ?? '');
   const [visibility, setVisibility] = useState<TimelineVisibility>(defaultVisibility || 'public');
   const [selectedProjects, setSelectedProjects] = useState<string[]>([]);
-  const [image, setImage] = useState<PostImageMeta | null>(null);
+  const [images, setImages] = useState<PostImageMeta[]>([]);
+  const image = images[0] ?? null;
+  const setImage = useCallback((next: PostImageMeta | null) => {
+    setImages(next ? [next] : []);
+  }, []);
+  const addImage = useCallback((next: PostImageMeta) => {
+    setImages(prev => (prev.length >= MAX_POST_IMAGES ? prev : [...prev, next]));
+  }, []);
+  const removeImage = useCallback((index: number) => {
+    setImages(prev => prev.filter((_, i) => i !== index));
+  }, []);
   const [userProjects, setUserProjects] = useState<UserProject[]>([]);
   const [loadingProjects, setLoadingProjects] = useState(false);
 
@@ -121,7 +139,7 @@ export function usePostComposer(options: PostComposerOptions = {}): PostComposer
     setContent('');
     setSelectedProjects([]);
     setImage(null);
-  }, []);
+  }, [setImage]);
 
   /**
    * Empty the composer once the post exists.
@@ -164,6 +182,7 @@ export function usePostComposer(options: PostComposerOptions = {}): PostComposer
     selectedProjects,
     parentEventId,
     image: image ?? undefined,
+    images,
     onOptimisticUpdate,
     onSuccess: handleSubmitted,
     contentValid,
@@ -204,6 +223,9 @@ export function usePostComposer(options: PostComposerOptions = {}): PostComposer
     setSelectedProjects,
     image,
     setImage,
+    images,
+    addImage,
+    removeImage,
     userProjects,
     loadingProjects,
     isPosting,

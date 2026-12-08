@@ -1,7 +1,9 @@
 'use client';
 import { useState } from 'react';
 import Link from '@/components/ui/Link';
-import { Check, Copy, FileDown } from 'lucide-react';
+import { Check, Copy, FileDown, Share2 } from 'lucide-react';
+import { SITE_URL } from '@/config/brand';
+import { shareIntentUrl } from '@/config/share';
 import { Markdown } from '@bitbaum/chatkit/react';
 import Button from '@/components/ui/Button';
 import { Textarea } from '@/components/ui/Textarea';
@@ -116,6 +118,19 @@ export function WorkView({ studio, work }: { studio: CreativeStudioState; work: 
           <FileDown className="mr-2 h-4 w-4" aria-hidden="true" />
           Download
         </Button>
+      </div>
+      <div className="mt-2">
+        <Link
+          href={shareIntentUrl(SITE_URL, {
+            url: `${SITE_URL}${ROUTES.STUDIO}`,
+            title: work.draft.title,
+            text: `${work.draft.title}\n\n${work.draft.text.slice(0, 280)}`,
+          })}
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-default bg-surface-page px-4 text-sm font-medium text-fg-primary transition-colors hover:bg-surface-raised"
+        >
+          <Share2 className="h-4 w-4" aria-hidden="true" />
+          Post to wall
+        </Link>
       </div>
       <SaveToThings work={work} onSaved={id => studio.markSaved(work.id, id)} />
       <div className="mt-6 border-t border-default pt-5">

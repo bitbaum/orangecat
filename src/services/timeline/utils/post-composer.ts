@@ -75,6 +75,7 @@ interface CreateOptimisticEventParams {
   selectedProjects: string[];
   parentEventId?: string;
   image?: PostImageMeta;
+  images?: PostImageMeta[];
 }
 
 /**
@@ -91,6 +92,7 @@ function createOptimisticEvent(params: CreateOptimisticEventParams): TimelineDis
     selectedProjects,
     parentEventId,
     image,
+    images,
   } = params;
 
   const optimisticId = `optimistic-${Date.now()}-${Math.random()}`;
@@ -128,6 +130,7 @@ function createOptimisticEvent(params: CreateOptimisticEventParams): TimelineDis
       is_optimistic: true,
       is_reply: !!parentEventId,
       ...(image ? { image } : {}),
+      ...(images && images.length > 1 ? { images } : {}),
     },
     parentEventId,
     eventTimestamp: now,
@@ -227,6 +230,7 @@ interface PostSubmitOptions {
   selectedProjects: string[];
   parentEventId?: string;
   image?: PostImageMeta;
+  images?: PostImageMeta[];
   onOptimisticUpdate?: (event: TimelineDisplayEvent) => void;
 }
 
@@ -248,6 +252,7 @@ export async function submitPost(options: PostSubmitOptions): Promise<PostSubmit
     selectedProjects,
     parentEventId,
     image,
+    images,
     onOptimisticUpdate,
   } = options;
 
@@ -270,6 +275,7 @@ export async function submitPost(options: PostSubmitOptions): Promise<PostSubmit
     selectedProjects,
     parentEventId,
     image,
+    images,
   });
   onOptimisticUpdate?.(optimisticEvent);
 
@@ -291,7 +297,12 @@ export async function submitPost(options: PostSubmitOptions): Promise<PostSubmit
         title,
         description: postContent,
         visibility,
-        metadata: { is_user_post: true, is_reply: true, ...(image ? { image } : {}) },
+        metadata: {
+          is_user_post: true,
+          is_reply: true,
+          ...(image ? { image } : {}),
+          ...(images && images.length > 1 ? { images } : {}),
+        },
         parentEventId,
       })
     : await timelineService.createEventWithVisibility({
@@ -306,6 +317,7 @@ export async function submitPost(options: PostSubmitOptions): Promise<PostSubmit
           is_user_post: true,
           cross_posted_count: selectedProjects.length,
           ...(image ? { image } : {}),
+          ...(images && images.length > 1 ? { images } : {}),
         },
         timelineContexts,
       });
@@ -333,6 +345,7 @@ export async function queueOfflinePost(options: PostSubmitOptions): Promise<void
     selectedProjects,
     parentEventId,
     image,
+    images,
     onOptimisticUpdate,
   } = options;
 
@@ -352,6 +365,7 @@ export async function queueOfflinePost(options: PostSubmitOptions): Promise<void
         cross_posted: subjectId && subjectId !== user.id,
         cross_posted_projects: selectedProjects.length > 0 ? selectedProjects : undefined,
         ...(image ? { image } : {}),
+        ...(images && images.length > 1 ? { images } : {}),
       },
     },
     user.id

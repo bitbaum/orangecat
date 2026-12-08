@@ -6,6 +6,7 @@ import { APP_NAME, SITE_URL } from '@/config/brand';
 import { ROUTES } from '@/config/routes';
 import { useLinkCard } from '@/hooks/useLinkCard';
 import { postShareTarget } from '@/lib/seo/post-share';
+import { articleCardUrl, postCardUrl } from '@/lib/seo/post-metadata';
 import { findInternalLink } from '@/lib/unfurl/internal-link';
 import { postAuthor, postAuthorSource } from '@/utils/byline';
 import type { TimelineDisplayEvent } from '@/types/timeline';
@@ -73,9 +74,30 @@ export function PostShareSheet({
         newTab: false,
       };
 
+  const articleSlug =
+    event.metadata?.is_article === true && typeof event.metadata?.article?.slug === 'string'
+      ? event.metadata.article.slug
+      : null;
+  const shareCardPreviewUrl =
+    target.audience === 'public'
+      ? articleSlug
+        ? articleCardUrl(SITE_URL, `/articles/${articleSlug}`)
+        : postCardUrl(SITE_URL, event.id)
+      : null;
+
   return (
     <BottomSheet isOpen={isOpen} onClose={onClose} title="Share post">
-      <div className="p-4">
+      <div className="space-y-4 p-4">
+        {shareCardPreviewUrl && (
+          <div className="overflow-hidden rounded-lg border border-subtle bg-surface-raised/30">
+            {/* eslint-disable-next-line @next/next/no-img-element -- dynamic /api/og share card */}
+            <img
+              src={shareCardPreviewUrl}
+              alt="Link preview card"
+              className="aspect-[1200/630] w-full object-cover"
+            />
+          </div>
+        )}
         <ShareRow
           url={target.url}
           // Only a public post's words travel with its link (postShareTarget).

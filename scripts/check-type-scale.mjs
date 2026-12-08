@@ -51,8 +51,8 @@ const RATCHETS = [
     name: '10px text (text-2xs)',
     pattern: /\btext-2xs\b/,
     // 36 before the 2026-11-12 sweep of the public fold, Discover and profile
-    // tabs. What is left is settings chips, palette hints and image captions.
-    baseline: 28,
+    // tabs. 28 → 27 on 2026-12-08: post photo caption moved to text-xs in PostImagesGrid.
+    baseline: 27,
     advice: [
       'text-2xs is for a count in a badge or a keyboard hint. Words a person',
       'reads are text-xs (12px) or larger, on a phone first.',

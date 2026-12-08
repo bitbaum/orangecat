@@ -151,8 +151,9 @@ export function toPostImageMeta(img: {
  */
 export interface TimelineEventMetadata {
   [key: string]: unknown;
-  /** Read only through {@link getPostImage}, which validates it. */
+  /** Read only through {@link getPostImage} / {@link getPostImages}, which validate them. */
   image?: unknown;
+  images?: unknown;
   is_repost?: boolean;
   is_quote_repost?: boolean;
   is_user_post?: boolean;
@@ -168,12 +169,39 @@ export interface TimelineEventMetadata {
   original_description?: string;
 }
 
+export const MAX_POST_IMAGES = 4;
+
 /** SSOT reader for `metadata.image` — every render surface goes through this. */
 export function getPostImage(metadata: Record<string, unknown> | undefined): PostImageMeta | null {
   const img = metadata?.image as { url?: unknown } | null | undefined;
   return img && typeof img === 'object' && typeof img.url === 'string' && img.url
     ? (img as PostImageMeta)
     : null;
+}
+
+/**
+ * SSOT reader for up to {@link MAX_POST_IMAGES} photos attached to a post.
+ * Reads `metadata.images` when present and falls back to `[metadata.image]`
+ * so older single-image posts and new multi-image posts share one code path.
+ */
+export function getPostImages(metadata: Record<string, unknown> | undefined): PostImageMeta[] {
+  const rawList = metadata?.images;
+  if (Array.isArray(rawList)) {
+    const valid = rawList
+      .filter(
+        (item): item is PostImageMeta =>
+          Boolean(item) &&
+          typeof item === 'object' &&
+          typeof (item as { url?: unknown }).url === 'string' &&
+          Boolean((item as { url: string }).url)
+      )
+      .slice(0, MAX_POST_IMAGES);
+    if (valid.length > 0) {
+      return valid;
+    }
+  }
+  const single = getPostImage(metadata);
+  return single ? [single] : [];
 }
 
 // ==================== CORE TIMELINE EVENT ====================

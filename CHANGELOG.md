@@ -11,6 +11,7 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-08
 
+- **Up to 4 photos per Wall post, live link previews while typing, and share-card previews.** Wall posts now attach and paste up to 4 images in a responsive grid, preview internal OrangeCat links live inside the composer before posting, show the rendered 1200×630 social card inside the Share sheet, and Studio works can be posted straight to the Wall in one tap.
 - **Shared links show their card on X again.** `robots.txt` used to block `/api/`, which stopped X's crawler from fetching every `/api/og/` share card (articles, blog posts, wall posts, profiles, projects and groups). `/api/og/` is now explicitly allowed and article/blog/entity tags carry explicit 1200×630 PNG dimensions and alt text.
 
 ## 2026-12-07
