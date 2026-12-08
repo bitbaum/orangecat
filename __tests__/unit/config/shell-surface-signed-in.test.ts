@@ -7,12 +7,14 @@ import { describe, expect, it } from 'vitest';
 import { getRouteSurface, getShellSurface, ROUTES } from '@/config/routes';
 
 describe('getShellSurface', () => {
-  it('keeps the app shell on "What you can do" for a signed-in person', () => {
+  it('keeps the app shell on "What you can do" and Studio for a signed-in person', () => {
     expect(getShellSurface(ROUTES.WHAT_YOU_CAN_DO, true)).toBe('app');
+    expect(getShellSurface(ROUTES.STUDIO, true)).toBe('app');
   });
 
-  it('leaves it a public page for a visitor', () => {
+  it('leaves them public pages for a visitor', () => {
     expect(getShellSurface(ROUTES.WHAT_YOU_CAN_DO, false)).toBe('public');
+    expect(getShellSurface(ROUTES.STUDIO, false)).toBe('public');
   });
 
   it('changes nothing else', () => {

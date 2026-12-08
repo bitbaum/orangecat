@@ -28,7 +28,7 @@ export default async function DealsPage() {
 
   return (
     <div className="oc-page">
-      <div className="oc-page-container oc-page-stack pb-20 sm:pb-8">
+      <div className="oc-page-container oc-page-stack pb-8">
         <header>
           <PageHeading>{DEALS_PAGE.title}</PageHeading>
           <p className="mt-1 max-w-2xl text-sm text-fg-secondary">{DEALS_PAGE.lede}</p>

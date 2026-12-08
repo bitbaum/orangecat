@@ -80,10 +80,10 @@ describe('/ for a signed-in person who never finished onboarding', () => {
     ['a wallet', { table: 'wallets', column: 'profile_id', owner: 'user-1' }],
     ['a group they made', { table: 'groups', column: 'created_by', owner: 'user-1' }],
     ['a project', { table: 'projects', column: 'actor_id', owner: 'actor-1' }],
-  ])('owning %s goes to the Cat and heals the flag', async (_label, row) => {
+  ])('owning %s goes to Home and heals the flag', async (_label, row) => {
     const { url, profileUpdates } = await landOnHome([row]);
 
-    expect(url).toBe(ROUTES.DASHBOARD.CAT);
+    expect(url).toBe(ROUTES.DASHBOARD.HOME);
     expect(profileUpdates).toEqual([{ table: 'profiles', row: { onboarding_completed: true } }]);
   });
 

@@ -25,13 +25,24 @@ import {
   createGroupInvitation,
   type InvitationCollectionResult,
 } from '@/domain/groups/invitations.server';
+import { createGroupInviteLink } from '@/domain/groups/invite-links.server';
 
-const createInvitationSchema = z.object({
-  user_id: z.string().guid(),
+const invitationBase = {
   role: z.enum(['admin', 'member']).optional().default('member'),
   message: z.string().max(500).optional(),
   expires_in_days: z.number().int().min(1).max(30).optional().default(7),
-});
+};
+
+const createInvitationSchema = z.union([
+  z.object({
+    mode: z.literal('link'),
+    ...invitationBase,
+  }),
+  z.object({
+    user_id: z.string().guid(),
+    ...invitationBase,
+  }),
+]);
 
 /** Map a failed domain result onto the matching HTTP error response. */
 function toErrorResponse(result: Extract<InvitationCollectionResult<unknown>, { ok: false }>) {
@@ -92,12 +103,14 @@ export const POST = withAuth(
         return apiValidationError('Invalid request data', validation.error.flatten());
       }
 
-      const result = await createGroupInvitation(
-        supabase,
-        authz.data.groupId,
-        user.id,
-        validation.data
-      );
+      const result =
+        'mode' in validation.data
+          ? await createGroupInviteLink(supabase, authz.data.groupId, user.id, {
+              role: validation.data.role,
+              message: validation.data.message,
+              expires_in_days: validation.data.expires_in_days,
+            })
+          : await createGroupInvitation(supabase, authz.data.groupId, user.id, validation.data);
       if (!result.ok) {
         return toErrorResponse(result);
       }

@@ -17,7 +17,7 @@ export function StudioComposer({ studio }: { studio: CreativeStudioState }) {
         e.preventDefault();
         void studio.create();
       }}
-      className="space-y-6 rounded-2xl border border-default bg-surface-base p-5 sm:p-6"
+      className="space-y-6 rounded-lg border border-default bg-surface-base p-5 sm:p-6"
     >
       <Textarea
         label="What does it feel like?"
@@ -33,21 +33,35 @@ export function StudioComposer({ studio }: { studio: CreativeStudioState }) {
       <fieldset disabled={busy}>
         <legend className="font-medium">Give it a form</legend>
         <div className="mt-3 grid grid-cols-2 gap-2">
-          {(Object.keys(CREATIVE_FORMS) as CreativeForm[]).map(key => (
-            <label
-              key={key}
-              className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm ${form === key ? 'border-interactive bg-surface-raised text-fg-primary' : 'border-default text-fg-secondary'}`}
-            >
-              <input
-                type="radio"
-                name="creative-form"
-                value={key}
-                checked={form === key}
-                onChange={() => setForm(key)}
-              />
-              {CREATIVE_FORMS[key].label}
-            </label>
-          ))}
+          {(Object.keys(CREATIVE_FORMS) as CreativeForm[]).map(key => {
+            const active = form === key;
+            return (
+              <label
+                key={key}
+                className={`flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-fg-primary ${
+                  active
+                    ? 'border-fg-primary bg-surface-overlay font-medium text-fg-primary'
+                    : 'border-default text-fg-secondary hover:bg-surface-overlay/50 hover:text-fg-primary'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="creative-form"
+                  value={key}
+                  checked={active}
+                  onChange={() => setForm(key)}
+                  className="sr-only"
+                />
+                <span>{CREATIVE_FORMS[key].label}</span>
+                {active && (
+                  <span
+                    className="h-2 w-2 shrink-0 rounded-full bg-fg-primary"
+                    aria-hidden="true"
+                  />
+                )}
+              </label>
+            );
+          })}
         </div>
         <p className="mt-3 mb-0 text-sm text-fg-secondary">{CREATIVE_FORMS[form].detail}.</p>
       </fieldset>
@@ -76,8 +90,9 @@ export function StudioComposer({ studio }: { studio: CreativeStudioState }) {
       </p>
       <Button
         type="button"
-        variant="outline"
-        className="w-full"
+        variant="ghost"
+        size="sm"
+        className="w-full text-fg-secondary hover:text-fg-primary"
         onClick={studio.audition}
         disabled={!ready || busy}
       >

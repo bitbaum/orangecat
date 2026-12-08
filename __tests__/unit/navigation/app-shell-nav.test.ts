@@ -30,10 +30,18 @@ describe('a nav item owns the screens it stands for', () => {
   it('lights Money, in the sidebar and the tab bar, on every money screen', () => {
     const sidebarMoney = item(ROUTES.RECEIVE);
     const tabMoney = mobileTabBar.find(t => t.href === ROUTES.RECEIVE);
-    for (const path of [ROUTES.RECEIVE, ROUTES.SEND, ROUTES.REQUESTS]) {
+    for (const path of [
+      ROUTES.RECEIVE,
+      ROUTES.SEND,
+      ROUTES.REQUESTS,
+      ROUTES.DASHBOARD.WALLETS,
+      ROUTES.DASHBOARD.FINANCES,
+    ]) {
       expect(isNavHrefActive(path, sidebarMoney?.href, sidebarMoney?.activeFor)).toBe(true);
       expect(isNavHrefActive(path, tabMoney?.href, tabMoney?.activeFor)).toBe(true);
     }
+    const things = item(ROUTES.DASHBOARD.THINGS);
+    expect(isNavHrefActive(ROUTES.DASHBOARD.WALLETS, things?.href, things?.activeFor)).toBe(false);
   });
 
   it('calls the money slot Money on both surfaces', () => {
