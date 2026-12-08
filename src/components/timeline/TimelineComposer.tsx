@@ -1,7 +1,11 @@
 'use client';
 
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { FileText } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import { ROUTES } from '@/config/routes';
+import { saveArticleHandoff } from '@/services/articles/handoff';
 import Button from '@/components/ui/Button';
 import { usePostComposer } from '@/hooks/usePostComposerNew';
 import { useContentEditableEditor } from '@/hooks/useContentEditableEditor';
@@ -70,6 +74,7 @@ const TimelineComposer = React.memo(function TimelineComposer({
   simpleMode = true,
 }: TimelineComposerProps) {
   const { user, profile } = useAuth();
+  const router = useRouter();
   const [showProjects, setShowProjects] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
 
@@ -327,6 +332,25 @@ const TimelineComposer = React.memo(function TimelineComposer({
                   onChange={postComposer.setVisibility}
                   disabled={postComposer.isPosting}
                 />
+              )}
+              {toolsExpanded && !parentEventId && postComposer.content.trim().length > 0 && (
+                <button
+                  type="button"
+                  disabled={postComposer.isPosting}
+                  onClick={() => {
+                    saveArticleHandoff({
+                      body: postComposer.content.trim(),
+                      coverImage: postComposer.image?.url,
+                      source: 'wall',
+                    });
+                    router.push(`${ROUTES.ARTICLES_NEW}?handoff=1`);
+                  }}
+                  className={cn(TIMELINE_SURFACE.chip, 'gap-1.5')}
+                  title="Continue this thought as a full article"
+                >
+                  <FileText className="h-4 w-4" aria-hidden="true" />
+                  Article
+                </button>
               )}
             </div>
 

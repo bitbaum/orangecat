@@ -148,19 +148,24 @@ try {
       Object.assign(window, { process: { env: { NODE_ENV: 'production' } } })
     );
     await page.addScriptTag({ content: code });
-    const body = page.getByRole('textbox', { name: 'Article body', exact: true });
     const title = page.getByRole('textbox', { name: 'Article title', exact: true });
-    await body.waitFor({ timeout: 10000 }).catch(async error => {
+    // Visual mode is the default: writers type directly in formatted blocks without Markdown syntax.
+    const visualPara = page.getByRole('textbox', { name: 'Paragraph', exact: true }).first();
+    await visualPara.waitFor({ timeout: 10000 }).catch(async error => {
       console.error(await page.locator('body').innerText());
       throw error;
     });
     await page.evaluate(() => document.fonts.ready);
     // AI-first (owner, 15 Nov 2026): an empty article leads with "Write with
-    // Cat" — throw everything in, Cat writes it. The editor stays on the page
-    // for anyone who would rather type it themselves.
+    // Cat" — throw everything in, Cat writes it. The visual editor stays on the page.
     const pile = page.getByRole('textbox', { name: 'Your material', exact: true });
     assert.ok((await pile.boundingBox()).y < 650, 'Write with Cat visible near the top');
-    assert.ok(await body.isVisible(), 'the editor is still on the page');
+    assert.ok(await visualPara.isVisible(), 'the visual editor is on the page by default');
+    // Switch to Markdown mode to exercise raw markdown assertions as well.
+    await page.getByRole('button', { name: 'Markdown', exact: true }).click();
+    const body = page.getByRole('textbox', { name: 'Article body', exact: true });
+    await body.waitFor({ timeout: 5000 });
+    assert.ok(await body.isVisible(), 'markdown mode stays one tap away');
     const assertFits = async () => {
       const overflow = await page.evaluate(() =>
         [...document.querySelectorAll('#app *, [role=dialog], [role=dialog] *')]
@@ -194,7 +199,7 @@ try {
     await page.getByText('Ask Cat', { exact: true }).click();
     await assertFits();
     await assertTargets();
-    await page.getByRole('button', { name: 'Draft article', exact: true }).click();
+    await page.getByRole('button', { name: 'Write a draft', exact: true }).click();
     await page.getByRole('button', { name: 'Cancel', exact: true }).waitFor();
     assert.equal(
       await page.getByRole('button', { name: 'Publish', exact: true }).isDisabled(),
@@ -202,6 +207,7 @@ try {
     );
     held();
     held = null;
+    await page.getByRole('button', { name: 'Use this', exact: true }).click();
     await title.filter({ visible: true }).waitFor();
     await page.waitForFunction(
       () => document.querySelector('[aria-label="Article title"]').value === 'A generated article'
@@ -214,10 +220,11 @@ try {
     assert.equal(await body.inputValue(), '');
     assert.equal(await page.getByRole('button', { name: 'Undo', exact: true }).count(), 0);
     await page.getByText('Ask Cat', { exact: true }).click();
-    await page.getByRole('button', { name: 'Draft article', exact: true }).click();
+    await page.getByRole('button', { name: 'Write a draft', exact: true }).click();
     await page.getByRole('button', { name: 'Cancel', exact: true }).waitFor();
     held();
     held = null;
+    await page.getByRole('button', { name: 'Use this', exact: true }).click();
     await page.getByRole('button', { name: 'Undo', exact: true }).waitFor();
     await page.getByRole('button', { name: 'Undo', exact: true }).click();
     assert.equal(await body.inputValue(), '');
@@ -266,6 +273,7 @@ try {
     await page.waitForFunction(
       () => document.querySelector('[aria-label="Article title"]')?.value === 'Human article'
     );
+    await page.getByRole('button', { name: 'Markdown', exact: true }).click();
     assert.equal(await body.inputValue(), 'Human writing.');
     await page.evaluate(() =>
       window.mount('fixture-account-a', {
@@ -277,6 +285,7 @@ try {
     await page.getByText('Brought over from biaslens.orangecat.ch.', { exact: false }).waitFor();
     await page.getByText('Draft saved on this device.', { exact: true }).waitFor();
     assert.equal(await title.inputValue(), 'Imported article');
+    await page.getByRole('button', { name: 'Markdown', exact: true }).click();
     assert.equal(await body.inputValue(), 'Imported source text.');
     await page.getByRole('button', { name: 'Drafts', exact: true }).click();
     await page.getByRole('button', { name: /^Human article/ }).waitFor();
@@ -306,6 +315,7 @@ try {
     await assertFits();
     await assertTargets();
     await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await page.getByRole('button', { name: 'Markdown', exact: true }).click();
     await title.fill('Article for Solon');
     await body.fill('Posted on the project too.');
     await page.getByRole('button', { name: 'Publish', exact: true }).click();

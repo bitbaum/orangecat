@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import Link from '@/components/ui/Link';
-import { Loader2 } from 'lucide-react';
+import { Loader2, MessageSquare } from 'lucide-react';
 import { PostCard } from '@/components/timeline/PostCard';
 import TimelineComposer from '@/components/timeline/TimelineComposer';
 import { useAuth } from '@/hooks/useAuth';
@@ -11,10 +11,9 @@ import { ROUTES } from '@/config/routes';
 import type { TimelineDisplayEvent } from '@/types/timeline';
 
 /**
- * The conversation under an article. An article is a timeline event, so its
- * replies are ordinary posts: the same cards, the same composer, the same
- * reply threads as everywhere else on the timeline — nothing new to learn.
- * Readers see the replies; signing in adds the box.
+ * The conversation under an article. Starts as a lightweight inline reply bar
+ * that expands into the composer on tap, with clean vertical thread rails for
+ * nested replies so discussion feels effortless to read and join.
  */
 export default function ArticleDiscussion({
   articleId,
@@ -27,6 +26,7 @@ export default function ArticleDiscussion({
   articlePath: string;
 }) {
   const { user } = useAuth();
+  const [composerOpen, setComposerOpen] = useState(false);
   const {
     replies,
     isLoading,
@@ -42,7 +42,11 @@ export default function ArticleDiscussion({
       items.map(reply => (
         <div
           key={reply.id}
-          className={depth === 0 ? 'border-b border-subtle' : 'ml-4 border-l border-subtle pl-4'}
+          className={
+            depth === 0
+              ? 'border-b border-subtle py-1 last:border-b-0'
+              : 'ml-5 border-l-2 border-subtle pl-4'
+          }
         >
           <PostCard
             event={reply}
@@ -61,24 +65,50 @@ export default function ArticleDiscussion({
 
   return (
     <section aria-labelledby="discussion-heading" className="mt-12 border-t border-subtle pt-8">
-      <h2 id="discussion-heading" className="text-xl font-semibold text-fg-primary">
-        {isLoading
-          ? 'Discussion'
-          : count === 0
-            ? 'No comments yet'
-            : `${count} ${count === 1 ? 'comment' : 'comments'}`}
-      </h2>
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="discussion-heading" className="text-xl font-semibold text-fg-primary">
+          {isLoading
+            ? 'Discussion'
+            : count === 0
+              ? 'Discussion'
+              : `${count} ${count === 1 ? 'comment' : 'comments'}`}
+        </h2>
+        {user && !composerOpen && (
+          <button
+            type="button"
+            onClick={() => setComposerOpen(true)}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-default bg-surface-page px-3.5 text-sm font-medium text-fg-primary transition-colors hover:bg-surface-raised"
+          >
+            <MessageSquare className="h-4 w-4 text-fg-secondary" aria-hidden="true" />
+            Add a comment
+          </button>
+        )}
+      </div>
       {user ? (
-        <div className="mt-4 rounded-md border border-subtle">
-          <TimelineComposer
-            placeholder={`Reply to ${authorName}`}
-            buttonText="Comment"
-            showBanner={false}
-            onPostCreated={() => handleReplyCreated()}
-            parentEventId={articleId}
-            parentAuthorName={authorName}
-          />
-        </div>
+        composerOpen ? (
+          <div className="mt-4 rounded-lg border border-default bg-surface-page p-2">
+            <TimelineComposer
+              placeholder={`Reply to ${authorName}…`}
+              buttonText="Comment"
+              showBanner={false}
+              onPostCreated={() => {
+                handleReplyCreated();
+                setComposerOpen(false);
+              }}
+              onCancel={() => setComposerOpen(false)}
+              parentEventId={articleId}
+              parentAuthorName={authorName}
+            />
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setComposerOpen(true)}
+            className="mt-4 flex min-h-12 w-full items-center rounded-lg border border-subtle bg-surface-raised/25 px-4 text-left text-sm text-fg-tertiary transition-colors hover:border-default hover:text-fg-secondary"
+          >
+            Reply to {authorName}…
+          </button>
+        )
       ) : (
         <p className="mt-4 text-sm text-fg-secondary">
           <Link

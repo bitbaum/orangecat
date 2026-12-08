@@ -36,8 +36,47 @@ export default function ArticleWritingTools({
       });
     },
   });
+  const quickBtn =
+    'min-h-11 shrink-0 rounded-md border border-subtle bg-surface-page px-3 text-xs font-medium text-fg-secondary transition-colors hover:bg-surface-raised hover:text-fg-primary disabled:opacity-40';
+
   return (
     <div className="space-y-2">
+      {params.body.trim() && (
+        <div aria-label="Quick rewrites" className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+          <button
+            type="button"
+            disabled={disabled || ai.busy !== null}
+            onClick={() => ai.transform('improve')}
+            className={quickBtn}
+          >
+            Improve
+          </button>
+          <button
+            type="button"
+            disabled={disabled || ai.busy !== null}
+            onClick={() => ai.transform('tighten')}
+            className={quickBtn}
+          >
+            Tighten
+          </button>
+          <button
+            type="button"
+            disabled={disabled || ai.busy !== null}
+            onClick={() => ai.transform('clarify')}
+            className={quickBtn}
+          >
+            Clearer
+          </button>
+          <button
+            type="button"
+            disabled={disabled || ai.busy !== null}
+            onClick={() => ai.transform('tone', 'punchy')}
+            className={quickBtn}
+          >
+            Punchier
+          </button>
+        </div>
+      )}
       <details
         open={open}
         onToggle={e => setOpen(e.currentTarget.open)}

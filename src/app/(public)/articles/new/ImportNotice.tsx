@@ -3,6 +3,7 @@ export interface ArticlePrefill {
   title: string;
   excerpt?: string;
   body: string;
+  coverImage?: string;
   /** The site it came from, named in the notice above the editor. */
   host: string;
 }

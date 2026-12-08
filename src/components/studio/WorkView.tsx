@@ -1,7 +1,9 @@
 'use client';
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import Link from '@/components/ui/Link';
-import { Check, Copy, FileDown } from 'lucide-react';
+import { Check, Copy, FileDown, FileText } from 'lucide-react';
+import { saveArticleHandoff } from '@/services/articles/handoff';
 import { Markdown } from '@bitbaum/chatkit/react';
 import Button from '@/components/ui/Button';
 import { Textarea } from '@/components/ui/Textarea';
@@ -29,6 +31,7 @@ function downloadText(name: string, text: string) {
 
 /** One work: read it, hear it, take it with you, change it, or try another form. */
 export function WorkView({ studio, work }: { studio: CreativeStudioState; work: StudioWork }) {
+  const router = useRouter();
   const { busy, revision, setRevision, imagePrompt, setImagePrompt } = studio;
   const [copied, setCopied] = useState(false);
   const version = studioWorkVersion(studio.works, work);
@@ -117,6 +120,23 @@ export function WorkView({ studio, work }: { studio: CreativeStudioState; work: 
           Download
         </Button>
       </div>
+      <Button
+        type="button"
+        variant="outline"
+        className="mt-2 w-full"
+        onClick={() => {
+          saveArticleHandoff({
+            title: work.draft.title,
+            body: work.draft.text,
+            coverImage: work.image ?? undefined,
+            source: 'studio',
+          });
+          router.push(`${ROUTES.ARTICLES_NEW}?handoff=1`);
+        }}
+      >
+        <FileText className="mr-2 h-4 w-4" aria-hidden="true" />
+        Continue as article
+      </Button>
       <SaveToThings work={work} onSaved={id => studio.markSaved(work.id, id)} />
       <div className="mt-6 border-t border-default pt-5">
         <Textarea

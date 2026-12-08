@@ -37,11 +37,13 @@ export default function MarkdownToolbar({
   const btn =
     'flex h-8 w-8 items-center justify-center rounded-md text-fg-secondary transition-colors hover:bg-surface-raised hover:text-fg-primary disabled:cursor-not-allowed disabled:opacity-40';
 
-  const Divider = () => <span className="mx-0.5 h-5 w-px bg-subtle" aria-hidden />;
+  const Divider = () => (
+    <span className="mx-0.5 hidden h-5 w-px bg-subtle sm:inline-block" aria-hidden />
+  );
 
   return (
     <div
-      className="flex items-center gap-0.5 overflow-x-auto overscroll-x-contain rounded-t-md border border-b-0 border-subtle bg-surface-raised/30 px-1.5 py-1 [&>*]:shrink-0"
+      className="grid grid-cols-6 gap-0.5 rounded-t-md border border-b-0 border-subtle bg-surface-raised/30 p-1 sm:flex sm:items-center [&>*]:shrink-0"
       role="toolbar"
       aria-label="Formatting and media"
     >

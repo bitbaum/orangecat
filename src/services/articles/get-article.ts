@@ -67,6 +67,7 @@ function rowToArticle(row: EnrichedArticleRow): Article | null {
       avatarUrl: profile?.avatar_url,
     },
     authorProfileId: row.actor_id,
+    respondTo: payload.respond_to?.slug ? payload.respond_to : undefined,
   };
 }
 
@@ -244,6 +245,31 @@ export async function listArticlesByAuthor(
     return data.map(rowToArticle).filter((a): a is Article => a !== null);
   } catch (err) {
     logger.error('Failed to list articles by author', { err, authorUserId }, 'Articles');
+    return [];
+  }
+}
+
+/** Public articles written in response to another article, newest first. */
+export async function listArticleResponses(slug: string, limit = 20): Promise<Article[]> {
+  try {
+    const supabase = await createServerClient();
+    const { data, error } = await supabase
+      .from(ENRICHED_VIEW)
+      .select(ARTICLE_COLUMNS)
+      .eq(`metadata->>${ARTICLE_METADATA_FLAG}`, 'true')
+      .eq('metadata->article->respond_to->>slug', slug)
+      .eq('visibility', 'public')
+      .eq('is_deleted', false)
+      .order('event_timestamp', { ascending: false })
+      .limit(limit)
+      .returns<EnrichedArticleRow[]>();
+
+    if (error || !data) {
+      return [];
+    }
+    return data.map(rowToArticle).filter((a): a is Article => a !== null);
+  } catch (err) {
+    logger.error('Failed to list article responses', { err, slug }, 'Articles');
     return [];
   }
 }

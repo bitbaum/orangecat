@@ -18,6 +18,7 @@ function publicUrl(name: string, fallback: string): URL {
 const orangeCatOrigin = publicUrl('NEXT_PUBLIC_ORANGECAT_URL', DEFAULT_ORANGECAT_ORIGIN);
 const lokiOrigin = publicUrl('NEXT_PUBLIC_LOKI_URL', 'https://loki.orangecat.ch');
 const solonOrigin = publicUrl('NEXT_PUBLIC_SOLON_URL', SOLON_BASE_URL_DEFAULT);
+const biasLensOrigin = publicUrl('NEXT_PUBLIC_BIASLENS_URL', 'https://biaslens.orangecat.ch');
 
 function orangeCatPage(path: string): string {
   return new URL(path, orangeCatOrigin).toString();
@@ -42,6 +43,10 @@ export const ECOSYSTEM = {
   solon: {
     title: 'Solon',
     siteUrl: solonOrigin.toString(),
+  },
+  biasLens: {
+    title: 'BiasLens',
+    siteUrl: biasLensOrigin.toString(),
   },
   /** The studio. bitbaum.com never resolved; this is where the studio lives. */
   studio: {
@@ -122,6 +127,11 @@ export const LOKI_PAGES = {
 /** An absolute Loki page URL, off the configured Loki origin. */
 export function lokiPageUrl(path: (typeof LOKI_PAGES)[keyof typeof LOKI_PAGES]): string {
   return new URL(path, ECOSYSTEM.loki.siteUrl).toString();
+}
+
+/** Open any public OrangeCat article inside BiasLens for examination, perspective rewriting and Q&A. */
+export function biasLensExamineUrl(articleUrl: string): string {
+  return `${ECOSYSTEM.biasLens.siteUrl.replace(/\/+$/, '')}/${articleUrl}`;
 }
 
 export const ECOSYSTEM_LINKS = {
