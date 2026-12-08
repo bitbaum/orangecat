@@ -12,6 +12,7 @@ import { BLOG_TAG_PARAM } from '@/components/blog/blogList';
 import { ShareRow } from '@/components/sharing/ShareRow';
 import { FormattedDate } from '@/components/ui/FormattedDate';
 import { metaDescription, xPostText } from '@/lib/og/share-line';
+import { OG_SIZE } from '@/lib/og/branding';
 import { JsonLdScript } from '@/lib/seo/structured-data';
 import { APP_NAME, SITE_URL } from '@/config/brand';
 import { ROUTES } from '@/config/routes';
@@ -49,6 +50,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // Dynamically rendered share card — without an image, chat apps and social
   // feeds show a bare text link.
   const ogImage = `${SITE_URL}/api/og/blog/${slug}`;
+  const images = [{ url: ogImage, ...OG_SIZE, alt: post.title }];
   const description = metaDescription(post.excerpt);
 
   return {
@@ -63,13 +65,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       authors: [post.author || `${APP_NAME} Team`],
       tags: post.tags,
       url: `${SITE_URL}/blog/${slug}`,
-      images: [{ url: ogImage, width: 1200, height: 630, alt: post.title }],
+      images,
     },
     twitter: {
       card: 'summary_large_image',
       title: post.title,
       description,
-      images: [ogImage],
+      images,
     },
   };
 }
