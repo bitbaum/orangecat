@@ -2,7 +2,11 @@ import type { Metadata } from 'next';
 import Link from '@/components/ui/Link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, Clock, Lock, Users } from 'lucide-react';
-import { getArticleBySlug, isCurrentUserArticleAuthor } from '@/services/articles/get-article';
+import {
+  getArticleBySlug,
+  isCurrentUserArticleAuthor,
+  listArticleResponses,
+} from '@/services/articles/get-article';
 import { ARTICLE_COPY, deriveExcerpt } from '@/config/articles';
 import { ROUTES } from '@/config/routes';
 import { metaDescription } from '@/lib/og/share-line';
@@ -21,6 +25,8 @@ import { createServerClient } from '@/lib/supabase/server';
 import TipButton from '@/components/tips/TipButton';
 import ArticleOwnerActions from './ArticleOwnerActions';
 import ArticleDiscussion from './ArticleDiscussion';
+import ArticleReaderActions from './ArticleReaderActions';
+import ArticleResponses from './ArticleResponses';
 import { FormattedDate } from '@/components/ui/FormattedDate';
 
 interface PageProps {
@@ -29,6 +35,20 @@ interface PageProps {
 
 function profileHref(username: string | undefined, id: string): string {
   return `/profiles/${username ?? id}`;
+}
+
+function AuthorAvatar({ url, name, size }: { url?: string; name: string; size: 'sm' | 'md' }) {
+  const cls = size === 'sm' ? 'h-9 w-9 text-xs' : 'h-11 w-11 text-sm';
+  return url ? (
+    // eslint-disable-next-line @next/next/no-img-element -- avatar_url may live on any host
+    <img src={url} alt="" className={`${cls} rounded-full border border-subtle object-cover`} />
+  ) : (
+    <span
+      className={`flex ${cls} items-center justify-center rounded-full border border-subtle bg-surface-raised font-semibold text-fg-secondary`}
+    >
+      {name.slice(0, 1).toUpperCase()}
+    </span>
+  );
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -46,19 +66,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const isIndexable = article.visibility === 'public';
   const canonical = `${SITE_URL}/articles/${article.slug}`;
   if (!isIndexable) {
-    // A followers-only or private article: its words never go into a tag that
-    // travels with the link. An unfurler fetches signed out and gets a 404
-    // anyway; this keeps the author's own session from leaking them either.
-    return {
-      title: `Article on ${APP_NAME}`,
-      robots: { index: false, follow: false },
-    };
+    return { title: `Article on ${APP_NAME}`, robots: { index: false, follow: false } };
   }
-
-  // Always the share card: it carries the title AND the cover (as its picture
-  // panel), sized 1200×630 for every unfurler. A raw cover was any size and
-  // said nothing about the piece.
   const ogImage = `${SITE_URL}/api/og/article/${encodeURIComponent(article.slug)}`;
+  const images = [{ url: ogImage, width: 1200, height: 630, alt: article.title }];
   const description = metaDescription(article.excerpt);
 
   return {
@@ -74,14 +85,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       siteName: APP_NAME,
       publishedTime: article.publishedAt,
       authors: [article.author.name],
-      images: [ogImage],
+      images,
       url: canonical,
     },
     twitter: {
       card: 'summary_large_image',
       title: article.title,
       description,
-      images: [ogImage],
+      images,
     },
   };
 }
@@ -99,7 +110,10 @@ export default async function ArticlePage({ params }: PageProps) {
   // exists, so there is nothing to sanitize away.
   const { blocks, toc } = parseLongform(article.body);
 
-  const isOwner = await isCurrentUserArticleAuthor(article.authorProfileId);
+  const [isOwner, responses] = await Promise.all([
+    isCurrentUserArticleAuthor(article.authorProfileId),
+    article.visibility === 'public' ? listArticleResponses(article.slug) : Promise.resolve([]),
+  ]);
 
   // Offer Tip only to an author who can receive it. Asked inside the dialog,
   // the answer came after the dialog had promised "straight to their wallet".
@@ -154,6 +168,18 @@ export default async function ArticlePage({ params }: PageProps) {
           )}
 
           <header className="mb-10">
+            {article.respondTo && (
+              <p className="mb-4 text-sm text-fg-secondary">
+                In response to{' '}
+                <Link
+                  href={ROUTES.ARTICLE(article.respondTo.slug)}
+                  className="font-medium text-fg-primary underline underline-offset-4"
+                >
+                  {article.respondTo.title}
+                </Link>{' '}
+                by {article.respondTo.author}
+              </p>
+            )}
             <h1 className="font-heading text-4xl font-semibold leading-[1.15] tracking-display text-fg-primary sm:text-5xl">
               {article.title}
             </h1>
@@ -166,18 +192,7 @@ export default async function ArticlePage({ params }: PageProps) {
                 href={authorHref}
                 className="flex items-center gap-2.5 text-fg-primary transition-opacity hover:opacity-80"
               >
-                {article.author.avatarUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- avatar_url is a free-form user URL (any host); next/image would throw for hosts outside images.remotePatterns
-                  <img
-                    src={article.author.avatarUrl}
-                    alt=""
-                    className="h-9 w-9 rounded-full border border-subtle object-cover"
-                  />
-                ) : (
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full border border-subtle bg-surface-raised text-xs font-semibold text-fg-secondary">
-                    {article.author.name.slice(0, 1).toUpperCase()}
-                  </span>
-                )}
+                <AuthorAvatar url={article.author.avatarUrl} name={article.author.name} size="sm" />
                 <span className="font-medium">{article.author.name}</span>
               </Link>
               <span aria-hidden className="text-fg-tertiary">
@@ -224,18 +239,7 @@ export default async function ArticlePage({ params }: PageProps) {
                 href={authorHref}
                 className="flex items-center gap-3 transition-opacity hover:opacity-80"
               >
-                {article.author.avatarUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- avatar_url is a free-form user URL (any host); next/image would throw for hosts outside images.remotePatterns
-                  <img
-                    src={article.author.avatarUrl}
-                    alt=""
-                    className="h-11 w-11 rounded-full border border-subtle object-cover"
-                  />
-                ) : (
-                  <span className="flex h-11 w-11 items-center justify-center rounded-full border border-subtle bg-surface-raised text-sm font-semibold text-fg-secondary">
-                    {article.author.name.slice(0, 1).toUpperCase()}
-                  </span>
-                )}
+                <AuthorAvatar url={article.author.avatarUrl} name={article.author.name} size="md" />
                 <span>
                   <span className="block text-xs text-fg-tertiary">Written by</span>
                   <span className="block font-semibold text-fg-primary">{article.author.name}</span>
@@ -252,6 +256,12 @@ export default async function ArticlePage({ params }: PageProps) {
               </div>
             </div>
 
+            <ArticleReaderActions
+              slug={article.slug}
+              shareUrl={shareUrl}
+              isPublic={article.visibility === 'public'}
+            />
+
             <ShareRow
               className="mt-6"
               labels={{ landmark: 'Share this article' }}
@@ -266,26 +276,17 @@ export default async function ArticlePage({ params }: PageProps) {
                 newTab: false,
               }}
             />
-
-            <div className="mt-8 flex flex-col items-start gap-3 rounded-md border border-subtle bg-surface-raised/25 px-5 py-5 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-sm text-fg-secondary">
-                Have something to say? Publishing on OrangeCat is free.
-              </p>
-              <Link
-                href={ROUTES.ARTICLES_NEW}
-                className="inline-flex flex-shrink-0 items-center gap-1.5 rounded-md bg-accent-warm px-3.5 py-2 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-warm-hover"
-              >
-                Write your own
-              </Link>
-            </div>
           </footer>
 
           {article.visibility === 'public' && (
-            <ArticleDiscussion
-              articleId={article.id}
-              authorName={article.author.name}
-              articlePath={ROUTES.ARTICLE(article.slug)}
-            />
+            <>
+              <ArticleResponses responses={responses} parentSlug={article.slug} />
+              <ArticleDiscussion
+                articleId={article.id}
+                authorName={article.author.name}
+                articlePath={ROUTES.ARTICLE(article.slug)}
+              />
+            </>
           )}
         </article>
       </div>
