@@ -10,6 +10,7 @@ import {
 import { ARTICLE_COPY, deriveExcerpt } from '@/config/articles';
 import { ROUTES } from '@/config/routes';
 import { metaDescription } from '@/lib/og/share-line';
+import { OG_SIZE } from '@/lib/og/branding';
 import { JsonLdScript } from '@/lib/seo/structured-data';
 import { APP_NAME, SITE_URL } from '@/config/brand';
 import { Toc, ReadingProgress } from '@bitbaum/bip-kit/react';
@@ -69,7 +70,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     return { title: `Article on ${APP_NAME}`, robots: { index: false, follow: false } };
   }
   const ogImage = `${SITE_URL}/api/og/article/${encodeURIComponent(article.slug)}`;
-  const images = [{ url: ogImage, width: 1200, height: 630, alt: article.title }];
+  const images = [{ url: ogImage, ...OG_SIZE, alt: article.title }];
   const description = metaDescription(article.excerpt);
 
   return {
