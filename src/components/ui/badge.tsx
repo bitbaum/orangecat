@@ -8,7 +8,7 @@ const badgeVariants = cva(COMPONENT_STYLES.badge.base, {
   variants: {
     variant: {
       default: 'border-transparent bg-fg-primary text-fg-inverted hover:bg-muted-strong',
-      secondary: 'border-transparent bg-surface-raised text-fg-secondary hover:bg-surface-raised',
+      secondary: 'border-transparent bg-surface-raised text-fg-secondary hover:bg-surface-overlay',
       destructive:
         'border-transparent bg-status-negative text-fg-inverted hover:bg-status-negative/90',
       outline: 'border-default text-fg-primary',

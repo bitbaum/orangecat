@@ -19,6 +19,7 @@ import { Card, CardContent } from '@/components/ui/Card';
 import { API_ROUTES } from '@/config/api-routes';
 import { ROUTES } from '@/config/routes';
 import { ENGAGEMENT_TYPES, ENGAGEMENT_LABELS, type EngagementType } from '@/config/project-roles';
+import { toast } from 'sonner';
 import { logger } from '@/utils/logger';
 
 interface Role {
@@ -128,6 +129,10 @@ export default function CollaboratePage() {
   };
 
   const expressInterest = async (role: Role) => {
+    if (!user) {
+      router.push(`${ROUTES.AUTH}?mode=login&from=${encodeURIComponent(ROUTES.COLLABORATE)}`);
+      return;
+    }
     const ownerId = role.projects?.user_id;
     if (!ownerId) {
       return;
@@ -141,11 +146,20 @@ export default function CollaboratePage() {
           title: `Re: ${role.role_title}`,
         }),
       });
+      if (res.status === 401) {
+        router.push(`${ROUTES.AUTH}?mode=login&from=${encodeURIComponent(ROUTES.COLLABORATE)}`);
+        return;
+      }
+      if (!res.ok) {
+        toast.error('Could not open a conversation. Please try again.');
+        return;
+      }
       const json = await res.json();
       const convId = json?.data?.conversationId;
       router.push(convId ? `${ROUTES.MESSAGES}/${convId}` : ROUTES.MESSAGES);
     } catch (err) {
       logger.error('Failed to open conversation', err, 'Collaborate');
+      toast.error('Could not reach OrangeCat. Check your connection and try again.');
     }
   };
 
@@ -153,7 +167,7 @@ export default function CollaboratePage() {
     <div className="oc-page">
       {/* The shared page header and the dashboard's one column: a list of
           roles is not a grid, and the title used its own size and typeface. */}
-      <div className="oc-page-container oc-page-stack mx-auto max-w-2xl pb-20 sm:pb-8">
+      <div className="oc-page-container oc-page-stack mx-auto max-w-2xl pb-8">
         <PageHeader
           title="Collaborate"
           subtitle="Open roles on projects looking for collaborators"

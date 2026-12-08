@@ -198,7 +198,7 @@ export function getRouteSurface(pathname: string): RouteSurface {
  * signed in, they open inside the app shell, so the sidebar and tab bar do not
  * vanish on the way there and back.
  */
-const SIGNED_IN_APP_PAGES: readonly string[] = ['/what-you-can-do', '/ways-to-pay'];
+const SIGNED_IN_APP_PAGES: readonly string[] = ['/what-you-can-do', '/ways-to-pay', '/studio'];
 
 /**
  * getRouteSurface, given who is looking. Shell chrome (AppShell, the tab bar)
@@ -698,6 +698,7 @@ export const ROUTES = {
   // Takes the claim TOKEN, not the row id: the id addresses a claim for its
   // creator, the token is the credential that travels in the link.
   CLAIM: (claimToken: string) => `/claim/${encodeURIComponent(claimToken)}`,
+  GROUPS_JOIN: (token: string) => `/groups/join/${encodeURIComponent(token)}`,
   /** An investor room, as the person it was sent to opens it (ADR-0012). */
   ROOM: (token: string) => `/room/${encodeURIComponent(token)}`,
   /** The room's deck, presented, as the person the link was sent to sees it. */

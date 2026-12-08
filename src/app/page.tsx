@@ -54,11 +54,9 @@ export default async function Home() {
         redirect(ROUTES.DASHBOARD.HOME);
       }
     }
-    // Cat-first: an already-onboarded visitor landing on "/" (or the brand
-    // mark, which points here) goes to the Cat hub. Deliberately NOT
-    // DASHBOARD.HOME — /dashboard is the dashboard again, and the sidebar's
-    // "Home" entry is what takes you there.
-    redirect(ROUTES.DASHBOARD.CAT);
+    // One home: every sign-in and brand-mark click lands on /dashboard
+    // (lib/auth/landing.ts); the Cat stays one click away in the sidebar.
+    redirect(ROUTES.DASHBOARD.HOME);
   }
 
   return <HomePublic />;

@@ -178,7 +178,9 @@ export function Sidebar({
                     <PanelLeftClose className="h-5 w-5 flex-shrink-0" />
                   )}
                   {isExpanded && (
-                    <span>{navigationState.isSidebarCollapsed ? 'Expand' : 'Collapse'}</span>
+                    <span className="text-sm font-medium">
+                      {navigationState.isSidebarCollapsed ? 'Expand' : 'Collapse'}
+                    </span>
                   )}
                 </button>
               </div>
@@ -193,7 +195,7 @@ export function Sidebar({
                   className="flex min-h-11 w-full items-center gap-3 rounded-md p-2 text-fg-secondary transition-colors duration-200 hover:bg-surface-overlay hover:text-fg-primary"
                 >
                   <X className="h-5 w-5" aria-hidden />
-                  <span>Close menu</span>
+                  <span className="text-sm font-medium">Close menu</span>
                 </button>
               </div>
             )}

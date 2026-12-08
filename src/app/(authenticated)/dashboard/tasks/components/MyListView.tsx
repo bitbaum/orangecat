@@ -16,6 +16,7 @@ import { API_ROUTES } from '@/config/api-routes';
 import { ROUTES } from '@/config/routes';
 import EntityListShell from '@/components/entity/EntityListShell';
 import { FreeTimes } from '@/components/planner/FreeTimes';
+import { PlanTabs } from '@/components/planner/PlanTabs';
 import { QuickAdd } from '@/components/planner/QuickAdd';
 import { TaskAttachments } from '@/components/planner/TaskAttachments';
 import { browserToday, dayChip } from '@/components/planner/days';
@@ -148,6 +149,7 @@ export default function MyListView() {
       }
     >
       <div className="oc-planner mx-auto flex max-w-2xl flex-col gap-8">
+        <PlanTabs />
         <QuickAdd kind="task" today={today} copy={COPY.quick} busy={busy} onAdd={add} />
         <TodayInCalendar today={today} taskTitles={titles} onTaskAdded={() => void load()} />
 

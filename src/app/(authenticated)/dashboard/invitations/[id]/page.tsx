@@ -37,7 +37,7 @@ export default async function InvitationPage({ params }: { params: Promise<{ id:
 
   return (
     <div className="oc-page">
-      <div className="oc-page-container oc-page-stack max-w-xl pb-20 sm:pb-8">
+      <div className="oc-page-container oc-page-stack max-w-xl pb-8">
         {invitation?.group ? (
           <InvitationAnswer invitation={invitation} />
         ) : (

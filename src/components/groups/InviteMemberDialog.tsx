@@ -21,6 +21,7 @@ import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Search, UserPlus, Loader2, Check } from 'lucide-react';
+import { InviteLinkBox } from './InviteLinkBox';
 import { API_ROUTES } from '@/config/api-routes';
 import { getInitial } from '@/utils/string';
 import { toast } from 'sonner';
@@ -154,15 +155,18 @@ export function InviteMemberDialog({
         <DialogHeader>
           <DialogTitle>Invite a member</DialogTitle>
           <DialogDescription>
-            Search by name or @username. They get a notification and join once they accept.
+            Share a private invite link with anyone — even if they are not on OrangeCat yet — or
+            search existing people below.
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-3">
+        <div className="space-y-4">
+          {open && <InviteLinkBox groupSlug={groupSlug} />}
+
           <Input
             icon={Search}
             value={search}
             onChange={e => setSearch(e.target.value)}
-            placeholder="Search people…"
+            placeholder="Search people on OrangeCat…"
             autoFocus
             aria-label="Search people to invite"
           />

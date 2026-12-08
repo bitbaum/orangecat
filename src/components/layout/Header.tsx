@@ -23,6 +23,7 @@ import { MenuToggleButton } from './MenuToggleButton';
 import { DesktopNavigation } from './DesktopNavigation';
 import { MobileMenu } from './MobileMenu';
 import AccountMenuControl from './AccountMenuControl';
+import { AppSwitcher } from './AppSwitcher';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 
 interface HeaderProps {
@@ -176,6 +177,13 @@ export function Header({
                 onClick={() => setShowNotifications(!showNotifications)}
                 isOpen={showNotifications}
               />
+            )}
+
+            {/* App Switcher — desktop, signed in */}
+            {authStatus.authenticated && (
+              <div className="hidden md:block">
+                <AppSwitcher />
+              </div>
             )}
 
             {/* Theme Toggle */}

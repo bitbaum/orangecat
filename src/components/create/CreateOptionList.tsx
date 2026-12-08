@@ -1,8 +1,8 @@
 'use client';
 
+import { useState, type ReactElement, type ReactNode } from 'react';
 import Link from '@/components/ui/Link';
-import { ArrowRight } from 'lucide-react';
-import type { ReactElement, ReactNode } from 'react';
+import { ArrowRight, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   CREATE_OPTIONS,
@@ -10,7 +10,9 @@ import {
   CREATE_RAISE_ROW,
   groupCreateOptions,
   type CreateOption,
+  type CreateOptionCategory,
 } from '@/config/create-options';
+import { ENTITY_REGISTRY } from '@/config/entity-registry';
 import { ROUTES } from '@/config/routes';
 
 interface CreateOptionListProps {
@@ -31,16 +33,20 @@ interface CreateOptionListProps {
   className?: string;
 }
 
-const ROW = 'flex min-h-14 w-full items-center gap-3 px-3 py-3 text-left hover:bg-surface-raised';
+const ROW = 'flex min-h-14 w-full items-center gap-3 px-3 py-3 text-left hover:bg-surface-overlay';
 const LIST = 'divide-y divide-subtle rounded-lg border border-default bg-surface-base';
 const HEADING = 'mb-2 text-xs font-semibold uppercase tracking-wider text-fg-secondary';
+
+/** Everyday creation categories shown up front; beta/setup options tuck under "More options". */
+const PRIMARY_CATEGORIES = new Set<CreateOptionCategory>(['content', 'earn', 'fund', 'together']);
+const SECONDARY_HREFS = new Set<string>([ENTITY_REGISTRY.circle.createPath]);
 
 /**
  * The one create list: the /create page, the phone's Create sheet and the
  * header's Create menu all render this, so the three have one row anatomy
  * (icon tile, what you came to do, one example, the type's name) and one
- * order — the need-first row, the intents, then the way to the full map.
- * They used to be three components with three anatomies.
+ * order — the need-first row, everyday intents, collapsible advanced/setup
+ * options, then the way to the full map.
  */
 export function CreateOptionList({
   onNavigate,
@@ -49,10 +55,29 @@ export function CreateOptionList({
   suggestedHref,
   className,
 }: CreateOptionListProps) {
+  const [showMore, setShowMore] = useState(false);
   const wrap = (row: ReactElement, key: string) => (wrapRow ? wrapRow(row, key) : row);
   const suggested = suggestedHref
     ? CREATE_OPTIONS.find(option => option.href === suggestedHref)
     : undefined;
+
+  const allGroups = groupCreateOptions();
+  const primaryGroups = allGroups
+    .filter(group => PRIMARY_CATEGORIES.has(group.category))
+    .map(group => ({
+      ...group,
+      items: group.items.filter(item => !SECONDARY_HREFS.has(item.href)),
+    }))
+    .filter(group => group.items.length > 0);
+
+  const secondaryGroups = allGroups
+    .map(group => ({
+      ...group,
+      items: PRIMARY_CATEGORIES.has(group.category)
+        ? group.items.filter(item => SECONDARY_HREFS.has(item.href))
+        : group.items,
+    }))
+    .filter(group => group.items.length > 0);
 
   return (
     <div className={cn('space-y-6', className)}>
@@ -83,7 +108,7 @@ export function CreateOptionList({
         )}
       </div>
 
-      {groupCreateOptions().map(group => (
+      {primaryGroups.map(group => (
         <section key={group.category} aria-labelledby={`create-${group.category}`}>
           <h2 id={`create-${group.category}`} className={HEADING}>
             {group.label}
@@ -95,6 +120,42 @@ export function CreateOptionList({
           </ul>
         </section>
       ))}
+
+      {secondaryGroups.length > 0 && (
+        <div className="space-y-4">
+          <button
+            type="button"
+            aria-expanded={showMore}
+            onClick={() => setShowMore(open => !open)}
+            className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-default bg-surface-base px-3 py-2.5 text-left text-sm font-medium text-fg-secondary transition-colors hover:bg-surface-overlay hover:text-fg-primary"
+          >
+            <span>More options — loans, investments, wallets, Cat context</span>
+            <ChevronDown
+              className={cn('h-4 w-4 shrink-0 transition-transform', showMore && 'rotate-180')}
+              aria-hidden
+            />
+          </button>
+          {showMore && (
+            <div className="space-y-5">
+              {secondaryGroups.map(group => (
+                <section
+                  key={`more-${group.category}`}
+                  aria-labelledby={`create-more-${group.category}`}
+                >
+                  <h2 id={`create-more-${group.category}`} className={HEADING}>
+                    {group.label}
+                  </h2>
+                  <ul className={LIST}>
+                    {group.items.map(option => (
+                      <li key={option.href}>{wrap(optionRow(option, onNavigate), option.href)}</li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {extra}
 

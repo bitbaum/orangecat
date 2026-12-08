@@ -257,8 +257,14 @@ export function getHeaderNavigationItems(): NavigationItem[] {
  * Your page, Edit profile and Help live in the account menu (accountNavItems).
  */
 
-/** The money screens toggle between themselves; one nav item owns all three. */
-const MONEY_PATHS: readonly string[] = [ROUTES.RECEIVE, ROUTES.SEND, ROUTES.REQUESTS];
+/** All five MoneyTabs routes share one nav entry (components/money/MoneyTabs.tsx). */
+const MONEY_PATHS: readonly string[] = [
+  ROUTES.RECEIVE,
+  ROUTES.SEND,
+  ROUTES.REQUESTS,
+  ROUTES.DASHBOARD.WALLETS,
+  ROUTES.DASHBOARD.FINANCES,
+];
 
 /**
  * The destinations about PEOPLE rather than things. The four entity sections
@@ -453,9 +459,11 @@ const simplifiedSections: NavSection[] = [
         icon: LayoutGrid,
         description: 'Everything you made or joined',
         requiresAuth: true,
-        // Each type's own list belongs to My things: without this, opening
-        // your products left every row in the sidebar dark.
-        activeFor: ENTITY_TYPES.map(type => ENTITY_REGISTRY[type].basePath),
+        // Each type's own list belongs to My things — except wallets, which
+        // belong to the Money hub so Wallets lights Money, not My things.
+        activeFor: ENTITY_TYPES.filter(type => type !== 'wallet').map(
+          type => ENTITY_REGISTRY[type].basePath
+        ),
       },
       {
         // Moving money is the defining verb on an economic platform, so it gets

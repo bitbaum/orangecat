@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from 'react';
 import Link from '@/components/ui/Link';
+import { Mark } from '@/components/brand/Mark';
+import { STUDIO_MARK } from '@/config/app-marks';
 import { ROUTES } from '@/config/routes';
 import { StudioComposer } from './StudioComposer';
 import { WorkView } from './WorkView';
@@ -29,9 +31,13 @@ export function CreativeStudio() {
   }, [current?.id]);
 
   return (
-    <>
+    <div className="oc-page">
       <section aria-label="Creative Studio" className="mx-auto max-w-6xl px-4 py-8 sm:py-12">
-        <h1 className="max-w-2xl font-heading text-3xl font-semibold tracking-tight sm:text-5xl">
+        <div className="flex items-center gap-2.5 text-xs font-medium uppercase tracking-caps text-fg-secondary">
+          <Mark mark={STUDIO_MARK} size={22} />
+          <span>Studio</span>
+        </div>
+        <h1 className="mt-3 max-w-2xl font-heading text-3xl font-bold tracking-display text-fg-primary sm:text-5xl">
           Start with a feeling. Find its form.
         </h1>
         <p className="mt-4 max-w-xl text-lg text-fg-secondary">
@@ -49,12 +55,12 @@ export function CreativeStudio() {
             {error && (
               <div
                 role="alert"
-                className="mb-5 rounded-lg border border-default bg-surface-raised p-4"
+                className="mb-5 rounded-lg border border-status-negative/40 bg-status-negative/10 p-4 text-status-negative"
               >
-                <p className="mb-0">{error}</p>
+                <p className="mb-0 text-sm font-medium">{error}</p>
                 {needsLogin && (
                   <Link
-                    className="inline-flex min-h-11 items-center underline"
+                    className="inline-flex min-h-11 items-center text-sm text-fg-primary underline"
                     href={`${ROUTES.AUTH}?mode=login&from=${encodeURIComponent(ROUTES.STUDIO)}`}
                   >
                     Sign in to create
@@ -70,8 +76,10 @@ export function CreativeStudio() {
             {current ? (
               <WorkView studio={studio} work={current} />
             ) : (
-              <div className="rounded-2xl border border-default p-6 sm:p-8">
-                <p className="font-heading text-2xl">One moment. Many possible works.</p>
+              <div className="rounded-lg border border-default bg-surface-base p-6 sm:p-8">
+                <p className="font-heading text-2xl font-semibold text-fg-primary">
+                  One moment. Many possible works.
+                </p>
                 <p className="mt-4 leading-relaxed text-fg-secondary">“{EXAMPLE}”</p>
                 <p className="mt-6 mb-0 text-sm text-fg-secondary">
                   Begin with a short instrumental sketch, a poem or an opening scene. Then try the
@@ -88,6 +96,6 @@ export function CreativeStudio() {
           </section>
         </div>
       </section>
-    </>
+    </div>
   );
 }

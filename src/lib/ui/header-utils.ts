@@ -59,7 +59,7 @@ export function getMobileMenuBackdropClasses(isOpen: boolean): string {
  */
 export function getMobileMenuPanelClasses(isOpen: boolean): string {
   return cn(
-    'fixed top-16 bottom-0 left-0 flex w-80 max-w-[85vw] flex-col sm:max-w-sm bg-surface-base shadow-sm transition-transform duration-300 ease-out',
+    'fixed top-[var(--app-header-height)] bottom-0 left-0 flex w-80 max-w-[85vw] flex-col sm:max-w-sm bg-surface-base shadow-sm transition-transform duration-300 ease-out',
     Z_INDEX_CLASSES.MOBILE_MENU,
     isOpen ? 'translate-x-0' : '-translate-x-full'
   );
