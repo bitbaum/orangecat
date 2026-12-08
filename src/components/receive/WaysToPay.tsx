@@ -25,6 +25,7 @@ import {
 } from '@/config/payment-methods';
 import { RECEIVE_COPY } from '@/config/receive';
 import { ROUTES } from '@/config/routes';
+import Link from '@/components/ui/Link';
 import { formatPaymentHandle } from '@/lib/payments/payment-handle';
 import type { PaymentMethodRow } from '@/services/payment-methods/payment-methods-client';
 
@@ -124,6 +125,12 @@ export function WaysToPay({ bitcoin, methods, onAdd, onRemove, removingId }: Way
       </ul>
 
       <p className="mb-0 mt-2 text-sm text-fg-tertiary">{PAYMENT_METHODS_COPY.outsideNote}</p>
+      <Link
+        href={ROUTES.WAYS_TO_PAY}
+        className="mt-1 inline-flex min-h-11 items-center text-sm text-fg-secondary underline underline-offset-4 hover:text-fg-primary"
+      >
+        {PAYMENT_METHODS_COPY.catalogue}
+      </Link>
     </section>
   );
 }

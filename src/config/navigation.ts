@@ -45,6 +45,7 @@ import {
   UserPlus,
   Landmark,
   Sparkles,
+  Repeat,
 } from 'lucide-react';
 import { ECOSYSTEM, ECOSYSTEM_PILLARS } from './ecosystem';
 import { SOURCE_REPO_URL } from './brand';
@@ -111,6 +112,11 @@ export const PUBLIC_PAGES = {
   [ROUTES.DISCOVER]: {
     name: 'Discover',
     description: 'Explore projects, causes, products and services',
+  },
+  [ROUTES.WAYS_TO_PAY]: {
+    name: 'Ways to pay',
+    description: 'Every way people pay each other, from Bitcoin to barter',
+    keywords: 'twint paypal bank lightning wallet currency coin barter trade',
   },
   [ROUTES.PAY_LANDING]: {
     name: 'Get paid',
@@ -310,6 +316,14 @@ const workItems: NavigationItem[] = [
     href: ROUTES.DASHBOARD.DEALS,
     icon: ShoppingBag,
     description: 'What you bought and sold, and reviewing the other side',
+    requiresAuth: true,
+  },
+  {
+    // A trade with no money in between, tracked delivery by delivery.
+    name: 'Barter',
+    href: ROUTES.BARTER,
+    icon: Repeat,
+    description: 'Trade what you make for what they make',
     requiresAuth: true,
   },
   {
@@ -584,6 +598,7 @@ export const footerNavigation = {
   product: [
     publicPageLink(ROUTES.DISCOVER),
     publicPageLink(ROUTES.PAY_LANDING),
+    publicPageLink(ROUTES.WAYS_TO_PAY),
     publicPageLink(ROUTES.HOW_IT_WORKS),
     publicPageLink(ROUTES.WHAT_YOU_CAN_DO),
     // /builders only redirects to bitbaum; say so in the link itself.

@@ -31,7 +31,11 @@ import {
   removePaymentMethod,
   type PaymentMethodRow,
 } from '@/services/payment-methods/payment-methods-client';
-import { PAYMENT_METHODS_COPY } from '@/config/payment-methods';
+import {
+  PAYMENT_METHODS_COPY,
+  isPaymentMethodId,
+  type PaymentMethodId,
+} from '@/config/payment-methods';
 import { RECEIVE_COPY } from '@/config/receive';
 import { haptic } from '@/lib/haptics';
 import Button from '@/components/ui/Button';
@@ -44,6 +48,17 @@ export function ReceiveScreen() {
   const [methods, setMethods] = useState<PaymentMethodRow[]>([]);
   const [failed, setFailed] = useState(false);
   const [adding, setAdding] = useState(false);
+  // "Add it" on the ways-to-pay catalogue lands here as ?add=<rail>: open the
+  // sheet on that rail. Read once from the address, not useSearchParams, so
+  // the page needs no Suspense boundary for it.
+  const [addMethod, setAddMethod] = useState<PaymentMethodId | null>(null);
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get('add');
+    if (wanted && isPaymentMethodId(wanted)) {
+      setAddMethod(wanted);
+      setAdding(true);
+    }
+  }, []);
   const [removingId, setRemovingId] = useState<string | null>(null);
   // A payment landing while this screen is open replaces the code with a receipt.
   const { payment, dismiss } = useIncomingPayment();
@@ -178,8 +193,12 @@ export function ReceiveScreen() {
 
       <AddWayToPaySheet
         isOpen={adding}
-        onClose={() => setAdding(false)}
+        onClose={() => {
+          setAdding(false);
+          setAddMethod(null);
+        }}
         onAdded={row => setMethods(rows => [...rows, row])}
+        initialMethod={addMethod}
       />
     </MoneyPage>
   );
