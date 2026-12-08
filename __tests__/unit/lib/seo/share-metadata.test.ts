@@ -186,6 +186,10 @@ describe('descriptions are cut where the page says, not mid-word by the reader',
       expectTrimmed(m.description);
       expect(og(m).description).toBe(m.description);
       expect(tw(m).description).toBe(m.description);
+      expect(tw(m).images).toEqual(og(m).images);
+      const [first] = (og(m).images as Array<Record<string, unknown>>) ?? [];
+      expect(first).toMatchObject({ width: 1200, height: 630 });
+      expect(typeof first?.alt).toBe('string');
     }
   });
 });

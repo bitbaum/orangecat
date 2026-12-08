@@ -9,6 +9,10 @@ reads, and [orangecat.ch/changelog](https://orangecat.ch/changelog) renders
 it from there. One `## YYYY-MM-DD` heading per day; bullets under it travel
 to the map, sub-bullets stay here for the human reader.
 
+## 2026-12-08
+
+- **Shared links show their card on X again.** `robots.txt` used to block `/api/`, which stopped X's crawler from fetching every `/api/og/` share card (articles, blog posts, wall posts, profiles, projects and groups). `/api/og/` is now explicitly allowed and article/blog/entity tags carry explicit 1200×630 PNG dimensions and alt text.
+
 ## 2026-12-07
 
 - **Each cause shows where its own money went, even when one wallet serves several.** A cause, research or project made fully public now has a "Where the money went" page: every payment made for it, and for each on-chain one whether the coins are still held or the transaction that spent them, with the owner's note. Lightning payments are listed and marked as not traceable. If the wallet also receives for other pages, the page says so.
