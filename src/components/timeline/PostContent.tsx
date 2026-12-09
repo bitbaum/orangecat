@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from '@/components/ui/Link';
 import { ExternalLink } from 'lucide-react';
-import { TimelineDisplayEvent, getPostImage } from '@/types/timeline';
+import { TimelineDisplayEvent, getPostImages } from '@/types/timeline';
 import { renderMarkdownToReact } from '@/utils/markdown';
 import { TIMELINE_SURFACE } from '@/config/timeline';
 import { getExternalAttribution } from '@/config/external-publish';
@@ -12,6 +12,7 @@ import { postAuthor, postAuthorSource } from '@/utils/byline';
 import { avatarUrlFor } from '@/config/cat-identity';
 import { LinkCard } from '@/components/timeline/LinkCard';
 import { PostLinkBody } from '@/components/timeline/PostLinkBody';
+import PostImagesGrid from '@/components/timeline/PostImagesGrid';
 import { findInternalLink } from '@/lib/unfurl/internal-link';
 import { articleCardFromPost } from '@/lib/unfurl/link-card';
 
@@ -61,8 +62,8 @@ export function PostContent({ event }: PostContentProps) {
   // Threads-like: never show separate titles; keep posts conversational
   const _shouldShowTitle = false;
 
-  // Attached image (metadata.image, set via the composer's Openverse picker).
-  const postImage = getPostImage(event.metadata);
+  // Attached images (1–4 photos via metadata.images or legacy metadata.image).
+  const postImages = getPostImages(event.metadata);
 
   return (
     <div className="space-y-2">
@@ -259,23 +260,7 @@ export function PostContent({ event }: PostContentProps) {
 
       {/* Simple Repost: show original post inside a quoted card for consistency */}
 
-      {/* Attached image — plain <img>: Openverse hosts aren't in next/image remotePatterns */}
-      {postImage && !isRepost && (
-        <figure className="mt-3">
-          {/* eslint-disable-next-line @next/next/no-img-element -- external (Openverse) host, not in next/image remotePatterns */}
-          <img
-            src={postImage.url}
-            alt={postImage.alt || ''}
-            loading="lazy"
-            className="max-h-[28rem] w-auto max-w-full rounded-lg border border-subtle object-contain"
-          />
-          {(postImage.credit || postImage.license) && (
-            <figcaption className="mt-1 text-2xs text-fg-tertiary">
-              {[postImage.credit, postImage.license?.toUpperCase()].filter(Boolean).join(' · ')}
-            </figcaption>
-          )}
-        </figure>
-      )}
+      {!isRepost && <PostImagesGrid images={postImages} />}
     </div>
   );
 }

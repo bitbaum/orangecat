@@ -35,6 +35,7 @@ import {
   ComposerImageChip,
   useComposerImage,
 } from './ComposerImageAttachment';
+import ComposerLinkPreview from './ComposerLinkPreview';
 import { PostDraftNotice } from './PostDraftNotice';
 import MentionSuggestions from '@/components/mentions/MentionSuggestions';
 import { useContentEditableMentions } from '@/components/mentions/useContentEditableMentions';
@@ -121,7 +122,15 @@ const TimelineComposer = React.memo(function TimelineComposer({
     ? TIMELINE_COPY.composePlaceholder
     : `Write on ${targetName}...`;
 
-  const composerImage = useComposerImage({ userId: user?.id, setImage: postComposer.setImage });
+  const images = postComposer.images ?? (postComposer.image ? [postComposer.image] : []);
+  const addImage = postComposer.addImage ?? (img => postComposer.setImage(img));
+  const removeImage = postComposer.removeImage ?? (() => postComposer.setImage(null));
+
+  const composerImage = useComposerImage({
+    userId: user?.id,
+    addImage,
+    imageCount: images.length,
+  });
 
   const { editorRef, handleInput, handlePaste, handleKeyDown, handleFormat } =
     useContentEditableEditor({
@@ -192,7 +201,7 @@ const TimelineComposer = React.memo(function TimelineComposer({
   const toolsExpanded =
     focused ||
     Boolean(postComposer.content.trim()) ||
-    Boolean(postComposer.image) ||
+    images.length > 0 ||
     showProjects ||
     composerImage.showPicker;
 
@@ -266,14 +275,16 @@ const TimelineComposer = React.memo(function TimelineComposer({
             />
           )}
 
+          <ComposerLinkPreview content={postComposer.content} />
+
           <ComposerImageAttachment
-            image={postComposer.image}
+            images={images}
             isPasting={composerImage.isPasting}
             showPicker={composerImage.showPicker}
             content={postComposer.content}
             disabled={postComposer.isPosting}
             onPick={composerImage.handlePick}
-            onRemove={() => postComposer.setImage(null)}
+            onRemove={removeImage}
             onClosePicker={composerImage.closePicker}
           />
 
@@ -306,8 +317,9 @@ const TimelineComposer = React.memo(function TimelineComposer({
               )}
               {toolsExpanded && (
                 <ComposerImageChip
-                  active={composerImage.showPicker || Boolean(postComposer.image)}
+                  active={composerImage.showPicker || images.length > 0}
                   disabled={postComposer.isPosting}
+                  count={images.length}
                   onToggle={composerImage.togglePicker}
                 />
               )}

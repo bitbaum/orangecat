@@ -11,6 +11,7 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-08
 
+- **Up to 4 photos per Wall post, live link previews while typing, and share-card previews.** Wall posts now attach and paste up to 4 images in a responsive grid, preview internal OrangeCat links live inside the composer before posting, show the rendered 1200×630 social card inside the Share sheet, and Studio works can be posted straight to the Wall in one tap.
 - **Visual article editor — no Markdown required.** Writing an article now opens in a visual block editor with inline Bold, Italic, Links, Headings, Quotes, Lists, Photos, Key Numbers strips, live Charts, and collapsible "Under the hood" sections (type `/` or use the toolbar), with a one-tap Visual / Markdown switch and quick rewrite actions (Improve, Tighten, Clearer, Punchier) right beside the draft.
 - **Article-to-article responses and deep BiasLens integration.** Every public article now offers equal-cell actions to respond with a full article (`/articles/new?respondTo=…`), showing the parent link above responses and listing published article responses on the original piece, plus one-tap **Examine & rewrite on BiasLens** without leaving the ecosystem.
 - **Smoother comments, Wall → Article, and Studio → Article flow.** Article comments open as a lightweight inline reply bar with clean thread rails; long Wall posts and Studio works can jump straight into `/articles/new` with one tap and zero lost text or cover images.
