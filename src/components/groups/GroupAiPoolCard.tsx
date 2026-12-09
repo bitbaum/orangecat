@@ -42,7 +42,7 @@ export function GroupAiPoolCard({ groupSlug, canManage }: GroupAiPoolCardProps) 
   const load = useCallback(async () => {
     try {
       const res = await fetch(API_ROUTES.GROUPS.AI_POOL(groupSlug));
-      if (!res.ok) {
+      if (!res || !res.ok) {
         setStatus(null);
         return;
       }
@@ -52,6 +52,8 @@ export function GroupAiPoolCard({ groupSlug, canManage }: GroupAiPoolCardProps) 
         setStatus(data);
         setDailyLimit(String(data.dailyLimitPerMember));
       }
+    } catch {
+      setStatus(null);
     } finally {
       setLoading(false);
     }
