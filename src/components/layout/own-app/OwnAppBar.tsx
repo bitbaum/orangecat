@@ -53,7 +53,7 @@ export function OwnAppBar({ app }: { app: OwnApp }) {
                     key={section.href}
                     href={section.href}
                     aria-current={active ? 'page' : undefined}
-                    className={`${link} font-medium ${active ? 'bg-surface-raised text-fg-primary' : 'text-fg-secondary hover:text-fg-primary'}`}
+                    className={`${link} font-medium ${active ? 'bg-surface-overlay text-fg-primary' : 'text-fg-secondary hover:bg-surface-overlay/60 hover:text-fg-primary'}`}
                   >
                     {section.name}
                   </Link>

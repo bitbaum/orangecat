@@ -58,7 +58,14 @@ export async function publishArticle(
     title,
     description: excerpt,
     visibility: input.visibility,
-    metadata: buildArticleMetadata({ title, body, excerpt, coverImage, slug }),
+    metadata: buildArticleMetadata({
+      title,
+      body,
+      excerpt,
+      coverImage,
+      slug,
+      respondTo: input.respondTo,
+    }),
     timelineContexts,
   });
 

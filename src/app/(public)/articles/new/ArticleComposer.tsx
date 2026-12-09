@@ -4,13 +4,13 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from '@/components/ui/Link';
 import { ArrowLeft, Eye, PenLine } from 'lucide-react';
-import { cn } from '@/lib/utils';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { ARTICLE_COPY, estimateReadingTime } from '@/config/articles';
 import { ROUTES } from '@/config/routes';
 import { publishArticle } from '@/services/articles/create';
 import { updateArticle } from '@/services/articles/update';
 import type { TimelineVisibility } from '@/types/timeline';
+import type { ArticleResponseRef } from '@/services/articles/types';
 import { type LocalArticleDraft } from '@/services/articles/local-drafts';
 import { handleArticleKeyDown } from '@/components/articles/article-keyboard-shortcuts';
 import { useMarkdownTextarea } from '@/components/articles/useMarkdownTextarea';
@@ -21,6 +21,8 @@ import ComposerEditor from './ComposerEditor';
 import PublishBar from './PublishBar';
 import { useBylinePrompt } from './BylineField';
 import ImportNotice, { type ArticlePrefill } from './ImportNotice';
+import RespondToBanner from './RespondToBanner';
+import DraftStatusNotice from './DraftStatusNotice';
 import { formatNumber } from '@/utils/locale';
 import { useProjectWalls } from './useProjectWalls';
 import { useArticleImages } from './useArticleImages';
@@ -41,12 +43,15 @@ export default function ArticleComposer({
   initial,
   prefill,
   projectParam = null,
+  respondTo,
 }: {
   user: { id: string };
   initial?: ArticleInitial;
   prefill?: ArticlePrefill;
   /** `?project=` from a sister product's link: preselected when it is the writer's own. */
   projectParam?: string | null;
+  /** Parent article when writing a response (`/articles/new?respondTo=<slug>`). */
+  respondTo?: ArticleResponseRef;
 }) {
   const router = useRouter();
   const isEditing = !!initial;
@@ -54,7 +59,7 @@ export default function ArticleComposer({
   const byline = useBylinePrompt(!isEditing);
   const [title, setTitle] = useState(initial?.title ?? prefill?.title ?? '');
   const [excerpt, setExcerpt] = useState(initial?.excerpt ?? prefill?.excerpt ?? '');
-  const [coverImage, setCoverImage] = useState(initial?.coverImage ?? '');
+  const [coverImage, setCoverImage] = useState(initial?.coverImage ?? prefill?.coverImage ?? '');
   const [body, setBody] = useState(initial?.body ?? prefill?.body ?? '');
   const [visibility, setVisibility] = useState<TimelineVisibility>(initial?.visibility ?? 'public');
   const [tab, setTab] = useState<'write' | 'preview'>('write');
@@ -82,9 +87,7 @@ export default function ArticleComposer({
   });
   const { imagePicker, setImagePicker } = images;
 
-  // Coalesce auto-growth into one frame. A synchronous reset/scrollHeight
-  // read on every keystroke froze long articles. The document should scroll,
-  // rather than trapping the writer inside a fixed-height textarea.
+  // Coalesce auto-growth into one frame so long articles stay responsive.
   useEffect(() => {
     const el = bodyRef.current;
     if (!el) {
@@ -105,12 +108,12 @@ export default function ArticleComposer({
   const canPublish = title.trim().length > 0 && body.trim().length > 0 && !publishing && !aiBusy;
 
   function loadDraft(draft: LocalArticleDraft) {
-    if (drafts.loadDraft(draft)) {
-      setTab('write');
-      setImagePicker(null);
-      return true;
+    if (!drafts.loadDraft(draft)) {
+      return false;
     }
-    return false;
+    setTab('write');
+    setImagePicker(null);
+    return true;
   }
 
   async function handlePublish() {
@@ -145,7 +148,11 @@ export default function ArticleComposer({
       setPublishing(false);
       return;
     }
-    const result = await publishArticle(user, { ...payload, projectIds: projectWalls.selected });
+    const result = await publishArticle(user, {
+      ...payload,
+      projectIds: projectWalls.selected,
+      ...(respondTo ? { respondTo } : {}),
+    });
     if (!result.success) {
       setError(result.error);
       setPublishing(false);
@@ -205,6 +212,7 @@ export default function ArticleComposer({
           </p>
         </header>
 
+        {respondTo && !isEditing && <RespondToBanner target={respondTo} />}
         {prefill && !isEditing && drafts.draftId === prefillDraftId && (
           <ImportNotice host={prefill.host} />
         )}
@@ -265,23 +273,7 @@ export default function ArticleComposer({
           </p>
         )}
 
-        {!isEditing && (
-          <p
-            role="status"
-            className={cn(
-              'mt-4 text-sm',
-              drafts.saveStatus === 'error' ? 'text-status-negative' : 'text-fg-secondary'
-            )}
-          >
-            {drafts.saveStatus === 'error'
-              ? "Couldn't update drafts on this device. Keep this page open and copy your writing before leaving. Storage may be full; remove an unneeded saved draft and retry."
-              : drafts.saveStatus === 'saved'
-                ? 'Draft saved on this device.'
-                : drafts.saveStatus === 'saving'
-                  ? 'Saving draft…'
-                  : 'Drafts are saved on this device as you write.'}
-          </p>
-        )}
+        {!isEditing && <DraftStatusNotice status={drafts.saveStatus} />}
 
         <PublishBar
           visibility={visibility}

@@ -19,7 +19,7 @@ export function CreateChooser() {
         extra={
           <Link
             href={ROUTES.STUDIO}
-            className="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-default bg-surface-base px-4 py-3 hover:bg-surface-raised"
+            className="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-default bg-surface-base px-4 py-3 hover:bg-surface-overlay"
           >
             <span>
               <span className="block font-medium text-fg-primary">

@@ -35,7 +35,7 @@ export function ThingRow({
     <li>
       <Link
         href={href}
-        className="flex min-h-14 items-center gap-3 px-3 py-3 hover:bg-surface-raised"
+        className="flex min-h-14 items-center gap-3 px-3 py-3 hover:bg-surface-overlay"
       >
         <span className="oc-icon-tile h-10 w-10 shrink-0">
           <Icon className="h-5 w-5 text-fg-secondary" aria-hidden="true" />

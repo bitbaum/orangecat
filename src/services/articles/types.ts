@@ -10,6 +10,12 @@ export interface ArticleAuthor {
   avatarUrl?: string;
 }
 
+export interface ArticleResponseRef {
+  slug: string;
+  title: string;
+  author: string;
+}
+
 export interface Article {
   /** Underlying timeline_events row id. */
   id: string;
@@ -27,6 +33,8 @@ export interface Article {
   /** Profile ID from timeline_events.actor_id (FK to profiles.id).
    * This legacy column is not an ID from the actors table. */
   authorProfileId: string;
+  /** When this article was written as a response to another article. */
+  respondTo?: ArticleResponseRef;
 }
 
 /** The payload persisted at `metadata.article`. */
@@ -35,6 +43,7 @@ export interface ArticleMetadataPayload {
   cover_image?: string;
   reading_time: number;
   body: string;
+  respond_to?: ArticleResponseRef;
 }
 
 export interface CreateArticleInput {
@@ -48,4 +57,6 @@ export interface CreateArticleInput {
    * projects are kept (see `project-walls.ts`); set on publish, not on edit.
    */
   projectIds?: string[];
+  /** When writing a response to an existing public article. */
+  respondTo?: ArticleResponseRef;
 }

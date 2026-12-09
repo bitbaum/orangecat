@@ -1,9 +1,11 @@
 'use client';
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import Link from '@/components/ui/Link';
-import { Check, Copy, FileDown, Share2 } from 'lucide-react';
+import { Check, Copy, FileDown, FileText, Share2 } from 'lucide-react';
 import { SITE_URL } from '@/config/brand';
 import { shareIntentUrl } from '@/config/share';
+import { saveArticleHandoff } from '@/services/articles/handoff';
 import { Markdown } from '@bitbaum/chatkit/react';
 import Button from '@/components/ui/Button';
 import { Textarea } from '@/components/ui/Textarea';
@@ -31,6 +33,7 @@ function downloadText(name: string, text: string) {
 
 /** One work: read it, hear it, take it with you, change it, or try another form. */
 export function WorkView({ studio, work }: { studio: CreativeStudioState; work: StudioWork }) {
+  const router = useRouter();
   const { busy, revision, setRevision, imagePrompt, setImagePrompt } = studio;
   const [copied, setCopied] = useState(false);
   const version = studioWorkVersion(studio.works, work);
@@ -47,7 +50,7 @@ export function WorkView({ studio, work }: { studio: CreativeStudioState; work: 
   }
 
   return (
-    <article className="rounded-2xl border border-default bg-surface-base p-5 sm:p-6">
+    <article className="rounded-lg border border-default bg-surface-base p-5 sm:p-6">
       <p className="mb-0 text-xs text-fg-tertiary">
         {CREATIVE_FORMS[work.form].label}
         {version > 1 ? ` · version ${version}` : ''} · {work.source}
@@ -119,7 +122,23 @@ export function WorkView({ studio, work }: { studio: CreativeStudioState; work: 
           Download
         </Button>
       </div>
-      <div className="mt-2">
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            saveArticleHandoff({
+              title: work.draft.title,
+              body: work.draft.text,
+              coverImage: work.image ?? undefined,
+              source: 'studio',
+            });
+            router.push(`${ROUTES.ARTICLES_NEW}?handoff=1`);
+          }}
+        >
+          <FileText className="mr-2 h-4 w-4" aria-hidden="true" />
+          As article
+        </Button>
         <Link
           href={shareIntentUrl(SITE_URL, {
             url: `${SITE_URL}${ROUTES.STUDIO}`,

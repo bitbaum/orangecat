@@ -67,9 +67,9 @@ export default function DashboardPage() {
     return <DashboardSkeleton />;
   }
 
-  // Projects are the one kind this page loads; with none, the door (and its
-  // examples) is the way in, and an empty "Your projects" box is not shown.
-  const ownsNothing = safeProjects.length === 0;
+  // Projects and drafts are what this page loads; with neither, the door (and
+  // its examples) is the way in, and an empty "Your projects" box is not shown.
+  const ownsNothing = safeProjects.length === 0 && totalDrafts === 0;
 
   // One column, in the order a person asks: does anything need me (the
   // header line and the Cat's pending questions), what do I want to do (the
@@ -81,7 +81,7 @@ export default function DashboardPage() {
   // each project took a whole phone screen to show its first letter.
   return (
     <div className="oc-page oc-interface">
-      <div className="oc-page-container pb-20 sm:pb-8">
+      <div className="oc-page-container pb-8">
         <div className="mx-auto max-w-2xl space-y-8">
           <div className="space-y-5">
             <DashboardHeader

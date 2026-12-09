@@ -494,7 +494,7 @@ export const ENTITY_REGISTRY: Record<EntityType, EntityMetadata> = {
       intent: 'together',
       verb: 'Start an organization',
       what: 'People acting together, with a shared treasury and a say in how it is spent.',
-      example: 'A Verein, a co-op, a company, a neighbourhood fund.',
+      example: 'A family, a Verein, a co-op, a company, a neighbourhood fund.',
       steps: ['Name it and choose its kind', 'Invite people', 'Decide together — money and rules'],
     },
     choose: 'people organise together, with shared funds and a say in how they are spent',
@@ -516,7 +516,8 @@ export const ENTITY_REGISTRY: Record<EntityType, EntityMetadata> = {
     detailPath: key => `/dashboard/groups/${key}`,
     detailKeyColumn: 'slug',
     hasTemplates: false,
-    description: 'Companies, nonprofits, DAOs and communities with a shared identity and treasury',
+    description:
+      'Families, clubs, companies, associations and communities with a shared identity and treasury',
     createActionLabel: 'Start an organization',
     category: 'community',
     createPriority: 1,

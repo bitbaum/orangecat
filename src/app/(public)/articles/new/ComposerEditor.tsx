@@ -1,13 +1,15 @@
 'use client';
 
-import type { RefObject } from 'react';
-import { ImagePlus } from 'lucide-react';
+import { useState, type RefObject } from 'react';
+import { Code2, ImagePlus, Sparkles } from 'lucide-react';
 import Input from '@/components/ui/Input';
 import Textarea from '@/components/ui/Textarea';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { COMPONENT_STYLES } from '@/config/design-system';
 import { cn } from '@/lib/utils';
 import { ARTICLE_COPY, ARTICLE_LIMITS } from '@/config/articles';
 import MarkdownToolbar from '@/components/articles/MarkdownToolbar';
+import VisualArticleEditor from '@/components/articles/VisualArticleEditor';
 import type { useMarkdownTextarea } from '@/components/articles/useMarkdownTextarea';
 import ArticlePile from '@/components/articles/ArticlePile';
 import ArticleWritingTools from '@/components/articles/ArticleWritingTools';
@@ -72,6 +74,7 @@ export default function ComposerEditor({
   onBodyKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
 }) {
   const empty = !title.trim() && !body.trim();
+  const [editorMode, setEditorMode] = useState<'visual' | 'markdown'>('visual');
   return (
     <div className="space-y-4">
       {empty && !publishing && (
@@ -158,33 +161,50 @@ export default function ComposerEditor({
             />
           </div>
         )}
-        <MarkdownToolbar
-          actions={md}
-          disabled={publishing}
-          onImage={() => setImagePicker(imagePicker === 'inline' ? null : 'inline')}
-          onChart={onInsertChart}
-        />
-        {/* The article body stays a plain markdown text area: the toolbar edits
-            it through bodyRef, and the article editor is @bitbaum/writingkit's
-            job (it brings its own microphone), not chatkit's DictationField. */}
-        <label htmlFor="article-body" className={COMPONENT_STYLES.field.label}>
-          Article body
-        </label>
-        <textarea
-          id="article-body"
-          ref={bodyRef}
-          value={body}
-          onChange={e => setBody(e.target.value)}
-          onKeyDown={onBodyKeyDown}
-          placeholder={ARTICLE_COPY.new.bodyPlaceholder}
-          rows={6}
-          maxLength={ARTICLE_LIMITS.body}
-          aria-label="Article body"
-          className={cn(
-            COMPONENT_STYLES.field.control,
-            'flex min-h-20 resize-none overflow-hidden rounded-t-none px-3 py-2 font-sans text-base leading-7'
-          )}
-        />
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <span className={COMPONENT_STYLES.field.label}>Article body</span>
+          <SegmentedControl<'visual' | 'markdown'>
+            label="Editor mode"
+            value={editorMode}
+            onChange={setEditorMode}
+            items={[
+              { value: 'visual', label: 'Visual', icon: Sparkles },
+              { value: 'markdown', label: 'Markdown', icon: Code2 },
+            ]}
+          />
+        </div>
+        {editorMode === 'visual' ? (
+          <VisualArticleEditor
+            markdown={body}
+            onChange={setBody}
+            disabled={publishing}
+            onRequestImage={() => setImagePicker(imagePicker === 'inline' ? null : 'inline')}
+          />
+        ) : (
+          <>
+            <MarkdownToolbar
+              actions={md}
+              disabled={publishing}
+              onImage={() => setImagePicker(imagePicker === 'inline' ? null : 'inline')}
+              onChart={onInsertChart}
+            />
+            <textarea
+              id="article-body"
+              ref={bodyRef}
+              value={body}
+              onChange={e => setBody(e.target.value)}
+              onKeyDown={onBodyKeyDown}
+              placeholder={ARTICLE_COPY.new.bodyPlaceholder}
+              rows={6}
+              maxLength={ARTICLE_LIMITS.body}
+              aria-label="Article body"
+              className={cn(
+                COMPONENT_STYLES.field.control,
+                'flex min-h-20 resize-none overflow-hidden rounded-t-none px-3 py-2 font-sans text-base leading-7'
+              )}
+            />
+          </>
+        )}
       </div>
       <details className="rounded-md border border-default px-3" open={!!excerpt}>
         <summary className="min-h-11 cursor-pointer py-2.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
