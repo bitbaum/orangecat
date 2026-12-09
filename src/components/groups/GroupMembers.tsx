@@ -15,29 +15,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-} from '@/components/ui/dropdown-menu';
-import {
-  Users,
-  UserPlus,
-  Crown,
-  Shield,
-  ShieldOff,
-  User,
-  LogOut,
-  MoreVertical,
-  UserMinus,
-} from 'lucide-react';
+import { Users, UserPlus, Crown, Shield, User, LogOut } from 'lucide-react';
 import { STATUS } from '@/config/database-constants';
 import type { GroupMember, GroupRole } from '@/types/group';
 import { getInitial } from '@/utils/string';
 import { InviteMemberDialog } from './InviteMemberDialog';
 import { GroupJoinButton } from './GroupJoinButton';
+import { MemberActionsMenu } from './MemberActionsMenu';
 import groupsService from '@/services/groups';
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
@@ -102,6 +86,7 @@ export function GroupMembers({
   const canManage =
     currentMember?.role === STATUS.GROUP_MEMBERS.FOUNDER ||
     currentMember?.role === STATUS.GROUP_MEMBERS.ADMIN;
+  const isCurrentUserFounder = currentMember?.role === STATUS.GROUP_MEMBERS.FOUNDER;
 
   const handleRoleChange = async (memberUserId: string, role: GroupRole) => {
     try {
@@ -238,48 +223,17 @@ export function GroupMembers({
                     {canManage &&
                       member.user_id !== user?.id &&
                       member.role !== STATUS.GROUP_MEMBERS.FOUNDER && (
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 w-8 p-0"
-                              disabled={busyMemberId === member.user_id}
-                              aria-label="Manage member"
-                            >
-                              <MoreVertical className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            {member.role === STATUS.GROUP_MEMBERS.ADMIN ? (
-                              <DropdownMenuItem
-                                onClick={() =>
-                                  handleRoleChange(member.user_id, STATUS.GROUP_MEMBERS.MEMBER)
-                                }
-                              >
-                                <ShieldOff className="h-4 w-4 mr-2" />
-                                Make member
-                              </DropdownMenuItem>
-                            ) : (
-                              <DropdownMenuItem
-                                onClick={() =>
-                                  handleRoleChange(member.user_id, STATUS.GROUP_MEMBERS.ADMIN)
-                                }
-                              >
-                                <Shield className="h-4 w-4 mr-2" />
-                                Make admin
-                              </DropdownMenuItem>
-                            )}
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              onClick={() => handleRemove(member.user_id)}
-                              className="text-status-negative focus:text-status-negative"
-                            >
-                              <UserMinus className="h-4 w-4 mr-2" />
-                              Remove from group
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                        <MemberActionsMenu
+                          groupSlug={groupSlug}
+                          memberUserId={member.user_id}
+                          memberName={member.display_name || member.username || 'this member'}
+                          memberRole={member.role}
+                          isCurrentUserFounder={isCurrentUserFounder}
+                          disabled={busyMemberId === member.user_id}
+                          onRoleChange={handleRoleChange}
+                          onRemove={handleRemove}
+                          onTransferred={() => onUpdate?.()}
+                        />
                       )}
                   </div>
                 </div>

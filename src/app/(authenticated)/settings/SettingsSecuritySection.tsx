@@ -183,7 +183,7 @@ export function SettingsSecuritySection({
         />
       </div>
 
-      <div className="border-t border-subtle pt-10">
+      <div id="ways-to-sign-in" className="border-t border-subtle pt-10 scroll-mt-24">
         <h3 className="text-lg font-semibold text-fg-primary mb-4 flex items-center">
           <Link2 className="w-6 h-6 mr-2 text-fg-secondary" />
           Ways to sign in

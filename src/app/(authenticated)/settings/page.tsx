@@ -15,6 +15,7 @@ import { SettingsDangerSection } from './SettingsDangerSection';
 import { SettingsDataSection } from './SettingsDataSection';
 import { SettingsIdentitiesSection } from './SettingsIdentitiesSection';
 import { SettingsIdentityAccountNote } from './SettingsIdentityAccountNote';
+import { SettingsHealthBanner } from './SettingsHealthBanner';
 import { isUnreachableEmail } from '@/config/identities';
 import { SettingsModals } from './SettingsModals';
 
@@ -45,6 +46,11 @@ export default function SettingsPage() {
     emailInputRef.current?.scrollIntoView({ block: 'center' });
     emailInputRef.current?.focus({ preventScroll: true });
   };
+  const focusWaysIn = () => {
+    document
+      .getElementById('ways-to-sign-in')
+      ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
 
   if (isLoading) {
     return <Loading fullScreen />;
@@ -59,6 +65,16 @@ export default function SettingsPage() {
   return (
     <>
       <div className="space-y-6">
+        {!isUnreachableEmail(user.email) && (
+          <SettingsHealthBanner
+            hasEmail={!noEmail}
+            mfaStatusKey={mfaStatusKey}
+            onAddEmail={focusEmail}
+            onEnableMFA={() => setShowMFASetup(true)}
+            onFocusWaysIn={focusWaysIn}
+          />
+        )}
+
         <SettingsFrame title="Sign-in" description="How you get into this account.">
           {isUnreachableEmail(user.email) ? (
             <SettingsIdentityAccountNote />
