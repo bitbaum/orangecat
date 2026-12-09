@@ -27,6 +27,7 @@ interface UsePostSubmissionOptions {
   selectedProjects: string[];
   parentEventId: string | undefined;
   image: PostImageMeta | undefined;
+  images?: PostImageMeta[];
   onOptimisticUpdate: ((event: TimelineDisplayEvent) => void) | undefined;
   onSuccess: ((event?: TimelineDisplayEvent) => void) | undefined;
   contentValid: boolean;
@@ -44,6 +45,7 @@ export function usePostSubmission({
   selectedProjects,
   parentEventId,
   image,
+  images,
   onOptimisticUpdate,
   onSuccess,
   contentValid,
@@ -82,6 +84,7 @@ export function usePostSubmission({
         selectedProjects,
         parentEventId,
         image,
+        images,
         onOptimisticUpdate,
       });
       if (!result.success) {
@@ -109,6 +112,7 @@ export function usePostSubmission({
     selectedProjects,
     parentEventId,
     image,
+    images,
     onOptimisticUpdate,
     onSuccess,
     clearDraft,

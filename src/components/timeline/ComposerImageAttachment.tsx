@@ -6,62 +6,65 @@ import { toast } from 'sonner';
 import { apiErrorMessage } from '@/lib/api/errorMessage';
 import ImageSuggestPicker from '@/components/images/ImageSuggestPicker';
 import { uploadUserImage } from '@/services/images/upload';
-import { toPostImageMeta, type PostImageMeta } from '@/types/timeline';
+import { MAX_POST_IMAGES, toPostImageMeta, type PostImageMeta } from '@/types/timeline';
 import type { StockImage } from '@/services/images/types';
 import { TIMELINE_SURFACE } from '@/config/timeline';
 import { cn } from '@/lib/utils';
 
 /**
- * Everything image-attachment for the post composer: picker toggle state,
- * paste-upload flow, chip, preview, and picker panel. Extracted so
- * TimelineComposer stays a layout component.
+ * Multi-image attachment (up to 4 photos) for the wall post composer:
+ * picker toggle state, paste-upload flow, chip, grid preview, and picker panel.
  */
 export function useComposerImage({
   userId,
-  setImage,
+  addImage,
+  imageCount,
 }: {
   userId: string | undefined;
-  setImage: (image: PostImageMeta | null) => void;
+  addImage: (image: PostImageMeta) => void;
+  imageCount: number;
 }) {
   const [showPicker, setShowPicker] = useState(false);
   const [isPasting, setIsPasting] = useState(false);
 
   const handlePick = useCallback(
     (img: StockImage) => {
-      setImage(toPostImageMeta(img));
+      addImage(toPostImageMeta(img));
       setShowPicker(false);
     },
-    [setImage]
+    [addImage]
   );
 
-  // Pasting a screenshot/photo into the editor attaches it directly —
-  // zero clicks, same upload path as the picker's Upload tab.
   const handlePasteFiles = useCallback(
     async (files: File[]) => {
-      const file = files[0];
-      if (!file || !userId || isPasting) {
+      const remaining = MAX_POST_IMAGES - imageCount;
+      if (!userId || isPasting || remaining <= 0) {
+        return;
+      }
+      const batch = files.slice(0, remaining);
+      if (batch.length === 0) {
         return;
       }
       setIsPasting(true);
-      const result = await uploadUserImage(userId, file, 'post-image');
-      setIsPasting(false);
-      if (result.success && result.url) {
-        setImage(
-          toPostImageMeta({
-            fullUrl: result.url,
-            title: file.name.replace(/\.[^.]+$/, ''),
-            creator: null,
-            license: '',
-            sourceUrl: null,
-          })
-        );
-      } else {
-        // A paste has no picker to show an error in, so a failure used to vanish:
-        // the spinner stopped and nothing was attached, with no reason given.
-        toast.error(apiErrorMessage(result, 'Could not attach that image.'));
+      for (const file of batch) {
+        const result = await uploadUserImage(userId, file, 'post-image');
+        if (result.success && result.url) {
+          addImage(
+            toPostImageMeta({
+              fullUrl: result.url,
+              title: file.name.replace(/\.[^.]+$/, ''),
+              creator: null,
+              license: '',
+              sourceUrl: null,
+            })
+          );
+        } else {
+          toast.error(apiErrorMessage(result, 'Could not attach that image.'));
+        }
       }
+      setIsPasting(false);
     },
-    [userId, setImage, isPasting]
+    [userId, addImage, imageCount, isPasting]
   );
 
   return {
@@ -77,29 +80,36 @@ export function useComposerImage({
 export function ComposerImageChip({
   active,
   disabled,
+  count = 0,
   onToggle,
 }: {
   active: boolean;
   disabled: boolean;
+  count?: number;
   onToggle: () => void;
 }) {
+  const atLimit = count >= MAX_POST_IMAGES;
   return (
     <button
       type="button"
       onClick={onToggle}
-      disabled={disabled}
+      disabled={disabled || (atLimit && !active)}
       className={cn(TIMELINE_SURFACE.chip, active && TIMELINE_SURFACE.chipActive, 'gap-1.5')}
-      title="Add an image — search free photos, generate, or upload"
+      title={
+        atLimit
+          ? `Up to ${MAX_POST_IMAGES} images per post`
+          : 'Add an image — search free photos, generate, or upload'
+      }
       aria-expanded={active}
     >
       <ImagePlus className="h-4 w-4" />
-      Image
+      {count > 0 ? `Images (${count}/${MAX_POST_IMAGES})` : 'Image'}
     </button>
   );
 }
 
 export function ComposerImageAttachment({
-  image,
+  images,
   isPasting,
   showPicker,
   content,
@@ -108,13 +118,13 @@ export function ComposerImageAttachment({
   onRemove,
   onClosePicker,
 }: {
-  image: PostImageMeta | null;
+  images: PostImageMeta[];
   isPasting: boolean;
   showPicker: boolean;
   content: string;
   disabled: boolean;
   onPick: (img: StockImage) => void;
-  onRemove: () => void;
+  onRemove: (index: number) => void;
   onClosePicker: () => void;
 }) {
   return (
@@ -126,32 +136,42 @@ export function ComposerImageAttachment({
         </div>
       )}
 
-      {image && (
-        <div className="relative mt-3 inline-block max-w-full">
-          {/* eslint-disable-next-line @next/next/no-img-element -- may be an external (Openverse) host, not in next/image remotePatterns */}
-          <img
-            src={image.url}
-            alt={image.alt}
-            className="max-h-56 max-w-full rounded-lg border border-subtle object-cover"
-          />
-          <button
-            type="button"
-            onClick={onRemove}
-            disabled={disabled}
-            aria-label="Remove image"
-            className="absolute right-2 top-2 min-h-11 min-w-11 flex items-center justify-center rounded-full border border-subtle bg-surface-base/90 p-1 text-fg-primary transition-colors hover:bg-surface-base"
-          >
-            <X className="h-4 w-4" />
-          </button>
+      {images.length > 0 && (
+        <div className={cn('mt-3 grid gap-2', images.length === 1 ? 'grid-cols-1' : 'grid-cols-2')}>
+          {images.map((img, idx) => (
+            <div
+              key={`${img.url}-${idx}`}
+              className="relative overflow-hidden rounded-lg border border-subtle"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- external or uploaded host */}
+              <img
+                src={img.url}
+                alt={img.alt}
+                className={cn(
+                  'w-full object-cover',
+                  images.length === 1 ? 'max-h-64' : 'aspect-[4/3]'
+                )}
+              />
+              <button
+                type="button"
+                onClick={() => onRemove(idx)}
+                disabled={disabled}
+                aria-label={`Remove image ${idx + 1}`}
+                className="absolute right-2 top-2 flex min-h-11 min-w-11 items-center justify-center rounded-full border border-subtle bg-surface-base/90 p-1 text-fg-primary transition-colors hover:bg-surface-base"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          ))}
         </div>
       )}
 
-      {showPicker && !image && (
+      {showPicker && images.length < MAX_POST_IMAGES && (
         <div className="mt-3">
           <ImageSuggestPicker
             title=""
             body={content}
-            heading="Add an image"
+            heading={images.length > 0 ? 'Add another image' : 'Add an image'}
             onPick={onPick}
             onClose={onClosePicker}
           />

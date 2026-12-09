@@ -2,7 +2,9 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from '@/components/ui/Link';
-import { Check, Copy, FileDown, FileText } from 'lucide-react';
+import { Check, Copy, FileDown, FileText, Share2 } from 'lucide-react';
+import { SITE_URL } from '@/config/brand';
+import { shareIntentUrl } from '@/config/share';
 import { saveArticleHandoff } from '@/services/articles/handoff';
 import { Markdown } from '@bitbaum/chatkit/react';
 import Button from '@/components/ui/Button';
@@ -120,23 +122,35 @@ export function WorkView({ studio, work }: { studio: CreativeStudioState; work: 
           Download
         </Button>
       </div>
-      <Button
-        type="button"
-        variant="outline"
-        className="mt-2 w-full"
-        onClick={() => {
-          saveArticleHandoff({
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            saveArticleHandoff({
+              title: work.draft.title,
+              body: work.draft.text,
+              coverImage: work.image ?? undefined,
+              source: 'studio',
+            });
+            router.push(`${ROUTES.ARTICLES_NEW}?handoff=1`);
+          }}
+        >
+          <FileText className="mr-2 h-4 w-4" aria-hidden="true" />
+          As article
+        </Button>
+        <Link
+          href={shareIntentUrl(SITE_URL, {
+            url: `${SITE_URL}${ROUTES.STUDIO}`,
             title: work.draft.title,
-            body: work.draft.text,
-            coverImage: work.image ?? undefined,
-            source: 'studio',
-          });
-          router.push(`${ROUTES.ARTICLES_NEW}?handoff=1`);
-        }}
-      >
-        <FileText className="mr-2 h-4 w-4" aria-hidden="true" />
-        Continue as article
-      </Button>
+            text: `${work.draft.title}\n\n${work.draft.text.slice(0, 280)}`,
+          })}
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-default bg-surface-page px-4 text-sm font-medium text-fg-primary transition-colors hover:bg-surface-raised"
+        >
+          <Share2 className="h-4 w-4" aria-hidden="true" />
+          Post to wall
+        </Link>
+      </div>
       <SaveToThings work={work} onSaved={id => studio.markSaved(work.id, id)} />
       <div className="mt-6 border-t border-default pt-5">
         <Textarea
