@@ -161,7 +161,7 @@ for (const file of walk(path.join(ROOT, 'src'))) {
   // Match both `.from(TABLE)` and the shared untyped helper `fromTable(client, TABLE)`
   // (see @/lib/supabase/untyped) — otherwise the helper's queries are invisible to
   // this guard and their columns get mis-attributed to a neighbouring .from().
-  const fromRe = /\.from\(\s*([^)]+?)\s*\)|\bfromTable\(\s*\w+\s*,\s*([^)]+?)\s*\)/g;
+  const fromRe = /\.from\(\s*([^)]+?)\s*\)|\bfromTable\(\s*[^,]+\s*,\s*([^)]+?)\s*\)/g;
   let fm;
   const froms = [];
   while ((fm = fromRe.exec(text)))
