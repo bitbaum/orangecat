@@ -372,6 +372,9 @@ export const API_ROUTES = {
     INVITATIONS: (slug: string) => `${ENTITY_REGISTRY['group'].apiEndpoint}/${slug}/invitations`,
     JOIN: (token: string) =>
       `${ENTITY_REGISTRY['group'].apiEndpoint}/join/${encodeURIComponent(token)}`,
+    TRANSFER_FOUNDER: (slug: string) =>
+      `${ENTITY_REGISTRY['group'].apiEndpoint}/${slug}/transfer-founder`,
+    AI_POOL: (slug: string) => `${ENTITY_REGISTRY['group'].apiEndpoint}/${slug}/ai-pool`,
   },
   /** Answer (POST {action}) or revoke (DELETE) one group invitation. */
   INVITATION: (id: string) => `/api/invitations/${id}`,

@@ -53,6 +53,8 @@ export const DATABASE_TABLES = {
   GROUP_VOTES: 'group_votes',
   GROUP_FEATURES: 'group_features',
   GROUP_ACTIVITIES: 'group_activities',
+  GROUP_AI_POOLS: 'group_ai_pools',
+  GROUP_AI_POOL_USAGE: 'group_ai_pool_usage',
 
   // Contracts
   CONTRACTS: 'contracts',

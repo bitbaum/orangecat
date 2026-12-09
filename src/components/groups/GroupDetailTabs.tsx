@@ -13,6 +13,7 @@ import { GroupWallets } from './GroupWallets';
 import { ProposalsList } from './proposals/ProposalsList';
 import { EventsList } from './events/EventsList';
 import { GroupActivityFeed } from './GroupActivityFeed';
+import { GroupAiPoolCard } from './GroupAiPoolCard';
 
 interface GroupDetailTabsProps {
   /** Anchor for the tab strip (GroupDetail scrolls to it). */
@@ -73,6 +74,16 @@ export function GroupDetailTabs({
             </p>
           </CardContent>
         </Card>
+
+        {user && members.some(m => m.user_id === user.id) && (
+          <GroupAiPoolCard
+            groupSlug={group.slug}
+            canManage={
+              isOwner ||
+              members.some(m => m.user_id === user.id && ['founder', 'admin'].includes(m.role))
+            }
+          />
+        )}
 
         {/* Advice to the owner about what to set up; a visitor has no use for it. */}
         {isOwner && labelConfig?.suggestedFeatures && labelConfig.suggestedFeatures.length > 0 && (
