@@ -49,6 +49,14 @@ describe('a nav item owns the screens it stands for', () => {
     expect(mobileTabBar.find(t => t.href === ROUTES.RECEIVE)?.name).toBe('Money');
   });
 
+  it('lights Plan on Calendar and To-do', () => {
+    const plan = item(ROUTES.DASHBOARD.CALENDAR);
+    expect(plan?.name).toBe('Plan');
+    for (const path of [ROUTES.DASHBOARD.CALENDAR, ROUTES.DASHBOARD.TASKS]) {
+      expect(isNavHrefActive(path, plan?.href, plan?.activeFor)).toBe(true);
+    }
+  });
+
   it("lights My things on each type's own list", () => {
     const things = item(ROUTES.DASHBOARD.THINGS);
     expect(isNavHrefActive(ENTITY_REGISTRY.product.basePath, things?.href, things?.activeFor)).toBe(
@@ -86,9 +94,7 @@ describe('the sidebar', () => {
   it('keeps every destination reachable, each once', () => {
     for (const href of [
       ROUTES.AI_ASSISTANTS.TALK,
-      ROUTES.SETTINGS,
       ROUTES.DASHBOARD.CALENDAR,
-      ROUTES.DASHBOARD.TASKS,
       ROUTES.STUDIO,
       ROUTES.DASHBOARD.PEOPLE,
       ROUTES.TIMELINE,
@@ -109,24 +115,18 @@ describe('the sidebar', () => {
     }
   });
 
-  it('does not list Finances: it is a tab of the Money hub', () => {
+  it('does not duplicate tab-hub sub-pages (Finances, To-do) as separate sidebar rows', () => {
     expect(allItems.map(i => i.href)).not.toContain(ROUTES.DASHBOARD.FINANCES);
+    expect(allItems.map(i => i.href)).not.toContain(ROUTES.DASHBOARD.TASKS);
   });
 });
 
 describe('places under "you"', () => {
   it('are in the account menu and not repeated in the sidebar', () => {
     const sidebarHrefs = new Set(allItems.map(i => i.href));
-    // Settings is the one place in both: the owner asked for it in the primary
-    // list. It carries the account menu's name and icon, so it is one place
-    // with one name, not two.
-    for (const place of accountNavItems.filter(i => i.href !== ROUTES.SETTINGS)) {
+    for (const place of accountNavItems) {
       expect(sidebarHrefs.has(place.href)).toBe(false);
     }
-    const settings = (list: { href: string; name: string; icon?: unknown }[]) =>
-      list.find(i => i.href === ROUTES.SETTINGS);
-    expect(settings(allItems)?.name).toBe(settings(accountNavItems)?.name);
-    expect(settings(allItems)?.icon).toBe(settings(accountNavItems)?.icon);
     expect(accountNavItems.map(i => i.href)).toEqual(
       expect.arrayContaining([ROUTES.SETTINGS, ROUTES.FAQ])
     );
@@ -142,17 +142,17 @@ describe('places under "you"', () => {
   });
 });
 
-describe('what the owner asked to keep one tap away', () => {
-  it('keeps Calendar, To-do, Studio, the bots list and Settings in the main list', () => {
+describe('calm primary navigation', () => {
+  it('keeps the main list at seven core hubs', () => {
     const main = sidebarSections.find(s => s.id === 'main')?.items.map(i => i.href) ?? [];
-    for (const href of [
+    expect(main).toEqual([
+      ROUTES.DASHBOARD.CAT,
+      ROUTES.DASHBOARD.HOME,
+      ROUTES.DISCOVER,
       ROUTES.DASHBOARD.CALENDAR,
-      ROUTES.DASHBOARD.TASKS,
-      ROUTES.STUDIO,
-      ROUTES.AI_ASSISTANTS.TALK,
-      ROUTES.SETTINGS,
-    ]) {
-      expect(main, href).toContain(href);
-    }
+      ROUTES.DASHBOARD.THINGS,
+      ROUTES.RECEIVE,
+      ROUTES.MESSAGES,
+    ]);
   });
 });

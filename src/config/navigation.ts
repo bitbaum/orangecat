@@ -37,7 +37,6 @@ import {
   HelpCircle,
   Pencil,
   ShoppingBag,
-  ClipboardList,
   BarChart3,
   Handshake,
   CalendarCheck,
@@ -248,13 +247,15 @@ export function getHeaderNavigationItems(): NavigationItem[] {
 /**
  * Sidebar navigation sections for authenticated users
  *
- * Two sections, nothing more (journey review 2026-12-07, root cause 7: 23
- * entries for a signed-in person):
- * 1. Main — what a person uses every week, including the five the owner asked
- *    for by name (Calendar, To-do, Studio, Bots, Settings). Always visible.
- * 2. More — every other destination, in ONE collapsible group, so each stays
- *    reachable without competing for a glance.
- * Your page, Edit profile and Help live in the account menu (accountNavItems).
+ * Two sections, nothing more:
+ * 1. Main — the calm daily seven (Cat, Home, Discover, Plan, My things, Money,
+ *    Messages). Plan owns Calendar + To-do + All tasks via PlanTabs; Money owns
+ *    Receive/Send/Requests/Wallets/Finances via MoneyTabs; Cat owns Bots.
+ * 2. More — secondary destinations (Bots, Studio, People, Work, About) in ONE
+ *    collapsible group so every shipped feature stays reachable without crowding
+ *    the primary list.
+ * Your page, Edit profile, Settings and Help live in the account menu
+ * (accountNavItems) without repeating in the sidebar.
  */
 
 /** All five MoneyTabs routes share one nav entry (components/money/MoneyTabs.tsx). */
@@ -265,6 +266,9 @@ const MONEY_PATHS: readonly string[] = [
   ROUTES.DASHBOARD.WALLETS,
   ROUTES.DASHBOARD.FINANCES,
 ];
+
+/** Calendar and To-do share one Plan hub via PlanTabs (components/planner/PlanTabs.tsx). */
+const PLAN_PATHS: readonly string[] = [ROUTES.DASHBOARD.CALENDAR, ROUTES.DASHBOARD.TASKS];
 
 /**
  * The destinations about PEOPLE rather than things. The four entity sections
@@ -393,7 +397,7 @@ export const accountNavItems: NavigationItem[] = [
   },
 ];
 
-// Main navigation: the weekly six, then everything else under More.
+// Main navigation: the calm daily seven, then everything else under More.
 const simplifiedSections: NavSection[] = [
   {
     id: 'main',
@@ -407,7 +411,7 @@ const simplifiedSections: NavSection[] = [
         name: 'Cat',
         href: ROUTES.DASHBOARD.CAT,
         icon: BrandMarkIcon,
-        description: 'Your AI agent',
+        description: 'Your AI agent and assistants',
         requiresAuth: true,
       },
       {
@@ -419,9 +423,7 @@ const simplifiedSections: NavSection[] = [
         requiresAuth: true,
       },
       {
-        // The shelf where makers are found. Top level, so it is one tap and
-        // always shows where you are; on a phone it is the drawer's top level
-        // (the tab bar is full). Named after its page, with the visitor bar's compass.
+        // The shelf where makers are found. Top level, right after Home.
         name: PUBLIC_PAGES[ROUTES.DISCOVER].name,
         href: ROUTES.DISCOVER,
         icon: Compass,
@@ -429,28 +431,13 @@ const simplifiedSections: NavSection[] = [
         requiresAuth: false,
       },
       {
-        // Used every day, by the person and by their Cat; the owner asked for it
-        // at the top level (walked live 2026-11-14).
-        name: 'Calendar',
+        // Calendar + To-do unified in one hub with PlanTabs.
+        name: 'Plan',
         href: ROUTES.DASHBOARD.CALENDAR,
         icon: CalendarDays,
-        description: 'Your days, and the calendars you linked',
+        description: 'Calendar, to-do list, and tasks for your Cat',
         requiresAuth: true,
-      },
-      {
-        // The owner could not find his own to-do when it was folded (2026-11-19).
-        name: 'To-do',
-        href: ROUTES.DASHBOARD.TASKS,
-        icon: ClipboardList,
-        description: 'Your list',
-        requiresAuth: true,
-      },
-      {
-        name: 'Studio',
-        href: ROUTES.STUDIO,
-        icon: Sparkles,
-        description: 'Make music, writing and art from a feeling',
-        requiresAuth: false,
+        activeFor: PLAN_PATHS,
       },
       {
         // Everything the person made or joined, one list.
@@ -467,8 +454,7 @@ const simplifiedSections: NavSection[] = [
       },
       {
         // Moving money is the defining verb on an economic platform, so it gets
-        // ONE primary entry covering both directions — the screens toggle
-        // between themselves rather than taking two rows in the sidebar.
+        // ONE primary entry covering Receive, Send, Requests, Wallets & History.
         name: 'Money',
         href: ROUTES.RECEIVE,
         icon: QrCode,
@@ -486,6 +472,17 @@ const simplifiedSections: NavSection[] = [
         requiresAuth: true,
         counter: 'messages',
       },
+    ],
+  },
+  {
+    // One collapsible group for secondary destinations so Main stays calm.
+    id: 'more',
+    title: 'More',
+    priority: 7,
+    defaultExpanded: false, // Collapsed by default
+    collapsible: true,
+    requiresAuth: false,
+    items: [
       {
         // The bots list (the Cat, the fleet's specialists, your own).
         name: COMPANION_COPY.talk.title,
@@ -495,26 +492,12 @@ const simplifiedSections: NavSection[] = [
         requiresAuth: true,
       },
       {
-        // Also in the account menu (accountNavItems), by the same name and icon.
-        // The owner asked for it one tap away on a phone's drawer too.
-        name: 'Settings',
-        href: ROUTES.SETTINGS,
-        icon: Settings,
-        description: 'Preferences',
-        requiresAuth: true,
+        name: 'Studio',
+        href: ROUTES.STUDIO,
+        icon: Sparkles,
+        description: 'Make music, writing and art from a feeling',
+        requiresAuth: false,
       },
-    ],
-  },
-  {
-    // One group for every other destination. It replaced three (People,
-    // Money and work, More).
-    id: 'more',
-    title: 'More',
-    priority: 7,
-    defaultExpanded: false, // Collapsed by default
-    collapsible: true,
-    requiresAuth: false,
-    items: [
       ...peopleItems,
       ...workItems,
       {

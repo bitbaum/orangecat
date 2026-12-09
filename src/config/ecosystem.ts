@@ -19,6 +19,8 @@ const orangeCatOrigin = publicUrl('NEXT_PUBLIC_ORANGECAT_URL', DEFAULT_ORANGECAT
 const lokiOrigin = publicUrl('NEXT_PUBLIC_LOKI_URL', 'https://loki.orangecat.ch');
 const solonOrigin = publicUrl('NEXT_PUBLIC_SOLON_URL', SOLON_BASE_URL_DEFAULT);
 const biasLensOrigin = publicUrl('NEXT_PUBLIC_BIASLENS_URL', 'https://biaslens.orangecat.ch');
+const creativeStudioOrigin = publicUrl('NEXT_PUBLIC_STUDIO_URL', 'https://studio.orangecat.ch');
+const nerdOrigin = publicUrl('NEXT_PUBLIC_NERD_URL', 'https://nerd.orangecat.ch');
 
 function orangeCatPage(path: string): string {
   return new URL(path, orangeCatOrigin).toString();
@@ -47,6 +49,14 @@ export const ECOSYSTEM = {
   biasLens: {
     title: 'BiasLens',
     siteUrl: biasLensOrigin.toString(),
+  },
+  creativeStudio: {
+    title: 'Studio',
+    siteUrl: creativeStudioOrigin.toString(),
+  },
+  nerd: {
+    title: 'Nerd',
+    siteUrl: nerdOrigin.toString(),
   },
   /** The studio. bitbaum.com never resolved; this is where the studio lives. */
   studio: {
