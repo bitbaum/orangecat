@@ -34,7 +34,6 @@ const EXCEPTIONS = [
   'src/components/wallets/WalletManager/components/WalletForm.tsx',
   'src/app/(authenticated)/dashboard/bookings/[id]/page.tsx',
   'src/components/ai-chat/ModernChatPanel/components/PrefilledFormCard.tsx',
-  'src/components/groups/GroupMembers.tsx',
   'src/components/timeline/TimelineComposer.tsx',
   'src/app/profiles/[username]/page.tsx',
   'src/components/ai-chat/ModernChatPanel/components/ModelSelector.tsx',

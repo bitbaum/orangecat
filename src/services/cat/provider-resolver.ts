@@ -31,6 +31,7 @@ import { buildPlatformProviders } from '@/services/ai/platform-providers';
 import { GROQ_KEY_HEADER, OPENROUTER_KEY_HEADER } from '@/config/http-headers';
 import { ROUTES } from '@/config/routes';
 import { lokiKeySteps } from '@/services/cat/loki-key-step';
+import { resolveSharedGroupKeysForUser } from '@/domain/groups/ai-pool.server';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import type { WiredProviderId } from '@/data/aiProviders';
 
@@ -300,6 +301,21 @@ export async function resolveProvider(
       entries.push({
         order: step.order,
         build: () => [{ ...step.link, provider: step.link.provider as AIProvider }],
+      });
+    }
+
+    const adminClient = getAdminClient() as unknown as AnySupabaseClient;
+    for (const shared of await resolveSharedGroupKeysForUser(adminClient, userId)) {
+      if (seenKeys.has(shared.key)) {
+        continue;
+      }
+      seenKeys.add(shared.key);
+      entries.push({
+        order: shared.sortOrder,
+        build: () => {
+          const s = buildKeyStep(shared.provider, shared.key);
+          return s ? [s] : [];
+        },
       });
     }
   }
