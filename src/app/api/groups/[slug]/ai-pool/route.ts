@@ -31,7 +31,7 @@ import { logger } from '@/utils/logger';
 
 const updatePoolSchema = z.object({
   enabled: z.boolean(),
-  daily_limit_per_member: z
+  member_daily_cap: z
     .number()
     .int()
     .min(MIN_POOL_DAILY_LIMIT)

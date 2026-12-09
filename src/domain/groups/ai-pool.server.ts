@@ -52,7 +52,7 @@ export async function getGroupAiPoolStatus(
 
   const [{ data: poolRow }, { data: viewerKeys }, { data: usageRow }] = await Promise.all([
     fromTable(admin, DATABASE_TABLES.GROUP_AI_POOLS)
-      .select('sponsor_user_id, enabled, daily_limit_per_member')
+      .select('sponsor_user_id, enabled, member_daily_cap')
       .eq('group_id', groupId)
       .maybeSingle(),
     admin
@@ -87,7 +87,7 @@ export async function getGroupAiPoolStatus(
   const pool = poolRow as {
     sponsor_user_id: string;
     enabled: boolean;
-    daily_limit_per_member: number;
+    member_daily_cap: number;
   };
 
   const [{ data: sponsorProfile }, { data: sponsorKeys }] = await Promise.all([
@@ -109,7 +109,7 @@ export async function getGroupAiPoolStatus(
 
   return {
     enabled: Boolean(pool.enabled),
-    dailyLimitPerMember: pool.daily_limit_per_member ?? DEFAULT_POOL_DAILY_LIMIT,
+    dailyLimitPerMember: pool.member_daily_cap ?? DEFAULT_POOL_DAILY_LIMIT,
     sponsorName,
     sponsorIsYou: pool.sponsor_user_id === viewerUserId,
     sponsorHasKey: Array.isArray(sponsorKeys) && sponsorKeys.length > 0,
@@ -128,7 +128,7 @@ export async function upsertGroupAiPool(
   admin: AnySupabaseClient,
   groupId: string,
   actorUserId: string,
-  input: { enabled: boolean; daily_limit_per_member: number }
+  input: { enabled: boolean; member_daily_cap: number }
 ): Promise<PoolMutationResult> {
   const adminRole = await checkGroupAdmin(supabase, groupId, actorUserId);
   if (!adminRole) {
@@ -161,7 +161,7 @@ export async function upsertGroupAiPool(
       group_id: groupId,
       sponsor_user_id: actorUserId,
       enabled: input.enabled,
-      daily_limit_per_member: input.daily_limit_per_member,
+      member_daily_cap: input.member_daily_cap,
       updated_at: new Date().toISOString(),
     },
     { onConflict: 'group_id' }
@@ -226,7 +226,7 @@ export async function resolveSharedGroupKeysForUser(
     }
 
     const { data: pools, error: poolError } = await fromTable(admin, DATABASE_TABLES.GROUP_AI_POOLS)
-      .select('group_id, sponsor_user_id, daily_limit_per_member')
+      .select('group_id, sponsor_user_id, member_daily_cap')
       .in('group_id', groupIds)
       .eq('enabled', true);
 
@@ -252,13 +252,13 @@ export async function resolveSharedGroupKeysForUser(
     for (const pool of pools as Array<{
       group_id: string;
       sponsor_user_id: string;
-      daily_limit_per_member: number;
+      member_daily_cap: number;
     }>) {
       if (pool.sponsor_user_id === userId) {
         continue; // Sponsor uses their own keys directly.
       }
       const used = usageByGroup.get(pool.group_id) ?? 0;
-      if (used >= pool.daily_limit_per_member) {
+      if (used >= pool.member_daily_cap) {
         continue;
       }
       const sponsorKeys = await adminKeyService.listDecryptedKeysOrdered(pool.sponsor_user_id);

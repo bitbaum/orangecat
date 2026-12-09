@@ -40,7 +40,7 @@ describe('group shared AI pool', () => {
       from: vi.fn((table: string) => {
         if (table === 'group_ai_pools') {
           return makeChain({
-            data: { sponsor_user_id: 'sponsor-1', enabled: true, daily_limit_per_member: 25 },
+            data: { sponsor_user_id: 'sponsor-1', enabled: true, member_daily_cap: 25 },
             error: null,
           });
         }
@@ -73,7 +73,7 @@ describe('group shared AI pool', () => {
     } as unknown as AnySupabaseClient;
     const res = await upsertGroupAiPool(sb, sb, 'grp-1', 'sponsor-1', {
       enabled: true,
-      daily_limit_per_member: 30,
+      member_daily_cap: 30,
     });
     expect(res.ok).toBe(false);
     if (!res.ok) {
@@ -91,9 +91,7 @@ describe('group shared AI pool', () => {
           }
           if (table === 'group_ai_pools') {
             return makeChain({
-              data: [
-                { group_id: 'grp-1', sponsor_user_id: 'sponsor-1', daily_limit_per_member: 10 },
-              ],
+              data: [{ group_id: 'grp-1', sponsor_user_id: 'sponsor-1', member_daily_cap: 10 }],
               error: null,
             });
           }

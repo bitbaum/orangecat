@@ -71,7 +71,7 @@ export function GroupAiPoolCard({ groupSlug, canManage }: GroupAiPoolCardProps) 
         method: enabled ? 'PUT' : 'DELETE',
         headers: enabled ? { 'Content-Type': 'application/json' } : undefined,
         body: enabled
-          ? JSON.stringify({ enabled: true, daily_limit_per_member: parsedLimit })
+          ? JSON.stringify({ enabled: true, member_daily_cap: parsedLimit })
           : undefined,
       });
       const body = await res.json().catch(() => null);

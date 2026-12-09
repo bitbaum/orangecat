@@ -12,8 +12,8 @@ CREATE TABLE IF NOT EXISTS public.group_ai_pools (
   group_id uuid PRIMARY KEY REFERENCES public.groups(id) ON DELETE CASCADE,
   sponsor_user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   enabled boolean NOT NULL DEFAULT true,
-  daily_limit_per_member integer NOT NULL DEFAULT 30
-    CHECK (daily_limit_per_member >= 1 AND daily_limit_per_member <= 500),
+  member_daily_cap integer NOT NULL DEFAULT 30
+    CHECK (member_daily_cap >= 1 AND member_daily_cap <= 500),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
