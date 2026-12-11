@@ -27,7 +27,7 @@ export function ClaimSocialLinks({ links }: { links: SocialLink[] }) {
                 href={href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`${CHIP} min-h-8 pointer-coarse:min-h-11 truncate underline-offset-2 hover:border-default hover:text-fg-primary hover:underline`}
+                className={`${CHIP} min-h-8 truncate underline-offset-2 hover:border-default hover:text-fg-primary hover:underline`}
               >
                 {text}
               </a>
