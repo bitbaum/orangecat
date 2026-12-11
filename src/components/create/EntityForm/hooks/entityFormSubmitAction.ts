@@ -22,36 +22,6 @@ interface WizardMode {
   onNext?: () => void;
 }
 
-/**
- * What one form instance remembers between submits, so pressing Create twice
- * (a slow answer, an impatient tap, a retry after a timeout) makes ONE row:
- *  - `busy`: a submit is in flight — a second one is dropped, not queued;
- *  - `done`: the row was created and the page is on its way elsewhere;
- *  - `key`: the Idempotency-Key sent with a create. It stays the same for the
- *    same body (the server then replays the first answer instead of inserting
- *    again — see claimIdempotency in lib/api/entityPostHandler) and changes
- *    when the person edits the form.
- */
-export interface SubmitGuard {
-  busy: boolean;
-  done: boolean;
-  key: { body: string; value: string } | null;
-}
-
-export function newSubmitGuard(): SubmitGuard {
-  return { busy: false, done: false, key: null };
-}
-
-function newIdempotencyKey(): string {
-  return (
-    globalThis.crypto?.randomUUID?.() ??
-    `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-  );
-}
-
-/** A side request must never hold the form hostage. */
-const SIDE_REQUEST_TIMEOUT_MS = 10_000;
-
 interface EntityFormSubmitParams<T extends Record<string, unknown>> {
   config: EntityConfig<T>;
   formStateData: T;
@@ -69,8 +39,6 @@ interface EntityFormSubmitParams<T extends Record<string, unknown>> {
   wizardMode?: WizardMode;
   /** Who will own it (ADR-0004 D8). Defaults to the signed-in user. */
   owner?: CreateOwner;
-  /** Double-submit protection; the hook passes one per form instance. */
-  guard?: SubmitGuard;
 }
 
 export async function executeEntityFormSubmit<T extends Record<string, unknown>>({
@@ -89,7 +57,6 @@ export async function executeEntityFormSubmit<T extends Record<string, unknown>>
   existingWalletLinkIdRef,
   wizardMode,
   owner,
-  guard = newSubmitGuard(),
 }: EntityFormSubmitParams<T>): Promise<void> {
   // Wizard intermediate step: validate only visible fields, then advance without submitting.
   if (wizardMode?.onNext) {
@@ -120,14 +87,6 @@ export async function executeEntityFormSubmit<T extends Record<string, unknown>>
     }
     return;
   }
-
-  // A second press while the first is still running, or after the row exists
-  // and the page is leaving, is not a second create.
-  if (guard.busy || (mode === 'create' && guard.done)) {
-    return;
-  }
-  guard.busy = true;
-  let leaving = false;
 
   try {
     setSubmitting(true);
@@ -178,20 +137,11 @@ export async function executeEntityFormSubmit<T extends Record<string, unknown>>
         ? { ...(validatedData as Record<string, unknown>), actor_id: actorIdForCreate }
         : validatedData;
 
-    const bodyJson = JSON.stringify(requestBody);
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (mode === 'create') {
-      if (guard.key?.body !== bodyJson) {
-        guard.key = { body: bodyJson, value: newIdempotencyKey() };
-      }
-      headers['Idempotency-Key'] = guard.key.value;
-    }
-
     const response = await fetch(url, {
       method: mode === 'edit' ? 'PUT' : 'POST',
-      headers,
+      headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
-      body: bodyJson,
+      body: JSON.stringify(requestBody),
     });
 
     if (!response.ok) {
@@ -264,14 +214,6 @@ export async function executeEntityFormSubmit<T extends Record<string, unknown>>
       // which belongs to someone who has not seen it yet.
       clearDraft();
       router.push(ROUTES.DASHBOARD.PROFILE_CLAIMS_SHARE(claimIdForShare));
-    } else if (mode === 'create' && result.data?.id && config.redirectAfterCreate) {
-      // The row exists: go to it. Staying on /create with an emptied form (the
-      // draft was just cleared) invited a second Create. The button stays
-      // disabled until the new page replaces this one.
-      showSuccessToast();
-      guard.done = true;
-      leaving = true;
-      router.push(fillUrlTemplate(config.successUrl, result.data));
     } else if (mode === 'create' && result.data?.id) {
       onEntityCreated({
         id: result.data.id,
@@ -314,10 +256,7 @@ export async function executeEntityFormSubmit<T extends Record<string, unknown>>
       }
     }
   } finally {
-    guard.busy = false;
-    if (!leaving) {
-      setSubmitting(false);
-    }
+    setSubmitting(false);
   }
 }
 
@@ -354,7 +293,6 @@ async function linkWallet({
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
       body: JSON.stringify({ entity_type: entityType, entity_id: entityId, wallet_id: walletId }),
-      signal: AbortSignal.timeout(SIDE_REQUEST_TIMEOUT_MS),
     });
     // 409: this exact wallet is already linked — the page already points there,
     // and the "previous" link IS this one, so it must not be deleted.
@@ -369,7 +307,6 @@ async function linkWallet({
       const del = await fetch(`${API_ROUTES.ENTITY_WALLETS}/${previousLinkId}`, {
         method: 'DELETE',
         credentials: 'include',
-        signal: AbortSignal.timeout(SIDE_REQUEST_TIMEOUT_MS),
       });
       if (!del.ok) {
         // The new link exists; a leftover old row is untidy, not wrong money.
