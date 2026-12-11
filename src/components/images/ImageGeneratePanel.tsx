@@ -83,16 +83,14 @@ export default function ImageGeneratePanel({
       <div className="flex flex-col items-center gap-3 py-8 text-center">
         <Sparkles className="h-6 w-6 text-fg-tertiary" />
         <p className="max-w-xs text-sm text-fg-secondary">
-          Generating images needs an image-capable key saved in your own Settings → AI. The key Cat
-          chats on (the free OrangeCat pool, or one shared from Loki) only covers text, and
-          OrangeCat does not pay for image generation.
+          Image generation runs on your own AI key — the free OrangeCat pool is text-only.
         </p>
         <Link
           href={ROUTES.SETTINGS_AI}
           className="inline-flex items-center gap-1.5 rounded-md bg-accent-warm px-3 py-1.5 text-xs font-semibold text-on-accent transition-colors hover:bg-accent-warm/90"
         >
           <Key className="h-3.5 w-3.5" />
-          Add an image key in Settings → AI ({IMAGE_PROVIDER_NAMES})
+          Add a key ({IMAGE_PROVIDER_NAMES})
         </Link>
       </div>
     );
