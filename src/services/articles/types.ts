@@ -44,6 +44,8 @@ export interface ArticleMetadataPayload {
   reading_time: number;
   body: string;
   respond_to?: ArticleResponseRef;
+  /** The secret in a draft's invite link; see `invite-key.ts`. Never sent to a reader. */
+  invite_key?: string;
 }
 
 export interface CreateArticleInput {

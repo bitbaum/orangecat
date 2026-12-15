@@ -17,7 +17,31 @@ import {
   targetFromTexts,
   type ApplySuggestionDetail,
   type ChangeTarget,
+  type SuggestionAnchor,
 } from './article-change';
+import { API_ROUTES } from '@/config/api-routes';
+
+/** An invited reader cannot write to a draft themselves; the server does it once the key matches. */
+async function sendInviteNote(
+  slug: string,
+  invite: string,
+  note: string,
+  anchor: SuggestionAnchor
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const res = await fetch(API_ROUTES.ARTICLES.INVITE_NOTES, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slug, invite, note, ...anchor }),
+    });
+    const json = await res.json().catch(() => null);
+    return res.ok && json?.success
+      ? { success: true }
+      : { success: false, error: json?.error?.message };
+  } catch {
+    return { success: false };
+  }
+}
 
 export type ChangeArticle = Pick<
   Article,
@@ -37,7 +61,12 @@ const SELECTION_GRACE_MS = 5000;
  * What "Change this" on the reading page does, without what it looks like:
  * which part is meant, asking Cat or sending the suggestion, saving and undoing.
  */
-export function useArticleChange(article: ChangeArticle, mode: 'author' | 'reader') {
+export function useArticleChange(
+  article: ChangeArticle,
+  mode: 'author' | 'reader',
+  /** The key of the invite link an invited reader of a draft came through. */
+  invite?: string
+) {
   const copy = ARTICLE_COPY.change;
   const words = copy[mode];
   const router = useRouter();
@@ -136,24 +165,26 @@ export function useArticleChange(article: ChangeArticle, mode: 'author' | 'reade
       if (!user) {
         return;
       }
-      const result = await timelineService.createEvent({
-        eventType: 'status_update',
-        actorId: user.id,
-        subjectType: 'profile',
-        subjectId: user.id,
-        title: instruction.trim().slice(0, 140),
-        description: instruction.trim(),
-        visibility: 'public',
-        metadata: { is_user_post: true, is_reply: true, article_suggestion: anchorOf(target) },
-        parentEventId: article.id,
-      });
+      const result = invite
+        ? await sendInviteNote(article.slug, invite, instruction.trim(), anchorOf(target))
+        : await timelineService.createEvent({
+            eventType: 'status_update',
+            actorId: user.id,
+            subjectType: 'profile',
+            subjectId: user.id,
+            title: instruction.trim().slice(0, 140),
+            description: instruction.trim(),
+            visibility: 'public',
+            metadata: { is_user_post: true, is_reply: true, article_suggestion: anchorOf(target) },
+            parentEventId: article.id,
+          });
       if (!result.success) {
         setError(result.error ?? 'Your suggestion could not be sent. Try again.');
         setPhase({ at: 'ask' });
         return;
       }
       window.dispatchEvent(new Event(ARTICLE_EVENTS.discussionChanged));
-      setPhase({ at: 'done', undo: null, note: copy.reader.sent });
+      setPhase({ at: 'done', undo: null, note: invite ? copy.reader.sentDraft : copy.reader.sent });
       return;
     }
     const controller = new AbortController();

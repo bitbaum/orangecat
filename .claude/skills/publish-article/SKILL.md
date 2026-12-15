@@ -27,8 +27,8 @@ where the studio publishes.
 
 A piece in his own voice (an exploration, an opinion, anything that is not the
 product announcing something) is a regular OrangeCat article by Cato, not a
-blog post, and it reaches him as a **draft**: save it as "Only me" on
-`/articles/new`, so it opens on the real reading page at `/articles/<slug>`
+blog post, and it reaches him as a **draft**: audience "Only me", then "Save as
+a draft" on `/articles/new`, so it opens on the real reading page at `/articles/<slug>`
 and nobody else can see it. He reads it there, changes it by saying what to
 change (the microphone button on the reading page, aimed at what is on screen
 or at the words he selects), and posts it himself. Give him the link to the

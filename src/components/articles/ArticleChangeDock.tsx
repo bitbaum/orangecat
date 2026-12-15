@@ -4,6 +4,10 @@ import { Mic, X } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import { Textarea } from '@/components/ui/Textarea';
 import { cn } from '@/lib/utils';
+import Link from '@/components/ui/Link';
+import { ROUTES } from '@/config/routes';
+import { ARTICLE_COPY } from '@/config/articles';
+import { INVITE_PARAM } from '@/services/articles/invite-key';
 import ArticleSuggestion from './ArticleSuggestion';
 import { useArticleChange, type ChangeArticle } from './useArticleChange';
 
@@ -17,18 +21,36 @@ import { useArticleChange, type ChangeArticle } from './useArticleChange';
 export default function ArticleChangeDock({
   article,
   isOwner,
+  invite,
 }: {
   article: ChangeArticle;
   isOwner: boolean;
+  /** Set for a reader who opened a draft through its invite link. */
+  invite?: string;
 }) {
   const mode = isOwner ? 'author' : 'reader';
-  const change = useArticleChange(article, mode);
+  const change = useArticleChange(article, mode, invite);
   const { copy, words, user, open, target, instruction, phase, error, hasSelection } = change;
   const { start, close, ask, accept, undo, setInstruction, setPhase } = change;
 
-  // A reader suggests in the discussion, so only where there is one and they can post in it.
-  if (!isOwner && (article.visibility !== 'public' || !user)) {
+  // A reader suggests where their note has somewhere to go: the discussion of a
+  // released article, or a draft they were invited to.
+  if (!isOwner && article.visibility !== 'public' && !invite) {
     return null;
+  }
+  if (!isOwner && !user) {
+    // An invited reader who is not signed in: the note needs a name on it.
+    return invite ? (
+      <Link
+        href={`${ROUTES.AUTH}?mode=login&from=${encodeURIComponent(
+          `${ROUTES.ARTICLE(article.slug)}?${INVITE_PARAM}=${invite}`
+        )}`}
+        className="app-fab-anchor fixed left-4 z-40 inline-flex min-h-12 items-center gap-2 rounded-full border border-default bg-surface-page px-4 text-sm font-semibold text-fg-primary shadow-lg hover:bg-surface-raised md:left-6"
+      >
+        <Mic className="h-4 w-4" aria-hidden="true" />
+        {ARTICLE_COPY.invite.signIn}
+      </Link>
+    ) : null;
   }
   const label = hasSelection ? words.openSelected : words.open;
 

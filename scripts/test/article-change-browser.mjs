@@ -53,11 +53,11 @@ const bundle = await build({
       import ArticleChangeDock from './src/components/articles/ArticleChangeDock';
       import '@bitbaum/bip-kit/styles.css';import './src/lib/longform/longform.css';
       const root=createRoot(document.getElementById('app'));
-      window.saved=[];window.sent=[];
+      window.saved=[];window.sent=[];window.inviteKey='0123456789abcdef0123456789abcdef';
       window.mount=(mode,body)=>{window.body=body;root.render(
         <div className="mx-auto max-w-[680px] px-4 pb-40">
           <div data-article-body><LongformPreviewBody body={body}/></div>
-          <ArticleChangeDock key={mode} isOwner={mode==="author"} article={{id:'a1',slug:'fixture',title:'Fixture',body,excerpt:"Summary",visibility:mode==="author"?"private":"public"}}/>
+          <ArticleChangeDock key={mode} isOwner={mode==="author"} invite={mode==="invited"?window.inviteKey:undefined} article={{id:'a1',slug:'fixture',title:'Fixture',body,excerpt:"Summary",visibility:mode==="reader"?"public":"private"}}/>
         </div>)};
       window.mount('author',${JSON.stringify(BODY)});`,
   },
@@ -132,6 +132,7 @@ try {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     const asked = [];
+    const notes = [];
     await page.route('**/*', async route => {
       const p = new URL(route.request().url()).pathname;
       if (p === '/fonts/inter.woff2' || p === '/fonts/heading.woff2') {
@@ -157,6 +158,10 @@ try {
           REWRITE
         );
         return route.fulfill({ json: { success: true, data: { result } } });
+      }
+      if (p === '/api/articles/invite/notes') {
+        notes.push(route.request().postDataJSON());
+        return route.fulfill({ json: { success: true, data: { id: 'note-1' } } });
       }
       if (p.startsWith('/api/')) {
         throw Error('Unexpected API request ' + p);
@@ -284,6 +289,27 @@ try {
     assert.equal(
       await panel.getByRole('textbox').inputValue(),
       'Name one thing a reader can do today.'
+    );
+
+    // 5. Someone invited to a draft sends a note: it goes through the server
+    //    with the key from their link, never straight to the timeline.
+    await page.evaluate(() => {
+      window.mount('invited', window.body);
+      scrollTo({ top: 0, behavior: 'instant' });
+    });
+    await page.getByRole('button', { name: 'Suggest a change', exact: true }).click();
+    await readerPanel.getByRole('textbox').fill('Open with the number, not the claim.');
+    await readerPanel.getByRole('button', { name: 'Send to the author', exact: true }).click();
+    await readerPanel.getByText('Sent. Only you and the author can see it.').waitFor();
+    assert.equal(notes.length, 1);
+    assert.equal(notes[0].slug, 'fixture');
+    assert.equal(notes[0].invite, '0123456789abcdef0123456789abcdef');
+    assert.equal(notes[0].note, 'Open with the number, not the claim.');
+    assert.ok(notes[0].anchors[0].startsWith('An explanation used to be'));
+    assert.equal(
+      await page.evaluate(() => window.sent.length),
+      1,
+      'nothing was posted to the timeline'
     );
 
     assert.deepEqual(errors, []);

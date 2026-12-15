@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import Link from '@/components/ui/Link';
 import Button from '@/components/ui/Button';
 import { PenLine } from 'lucide-react';
-import { listPublishedArticles } from '@/services/articles/get-article';
+import { listOwnDrafts, listPublishedArticles } from '@/services/articles/get-article';
+import ArticleDrafts from '@/components/articles/ArticleDrafts';
 import ArticleList from '@/components/articles/ArticleList';
 import { ARTICLE_COPY } from '@/config/articles';
 import { ROUTES } from '@/config/routes';
@@ -17,7 +18,7 @@ export const metadata: Metadata = {
 };
 
 export default async function ArticlesIndexPage() {
-  const articles = await listPublishedArticles();
+  const [articles, drafts] = await Promise.all([listPublishedArticles(), listOwnDrafts()]);
 
   return (
     <div className="min-h-screen bg-surface-page pt-8 pb-24 text-fg-primary">
@@ -34,6 +35,8 @@ export default async function ArticlesIndexPage() {
             Write
           </Button>
         </header>
+
+        <ArticleDrafts drafts={drafts} />
 
         {articles.length === 0 ? (
           <div className="rounded-lg border border-subtle bg-surface-raised/30 px-6 py-16 text-center">

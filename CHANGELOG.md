@@ -13,6 +13,7 @@ to the map, sub-bullets stay here for the human reader.
 
 - **Change an article while you read it, by saying what to change.** On your own article (a private "Only me" draft included) a microphone button sits on the reading page. Press it, say or type what should change ("soften this", "add an example after it"), and Cat shows the change for the part you were looking at, or for the words you selected. Nothing is saved until you accept it, and one press puts it back.
 - **Readers can suggest a change to a part of an article.** On a public article a signed-in reader gets the same button: their note is posted in the discussion with the part it is about. The author sees it there with "Make this change", which opens the change for review before anything is saved.
+- **Drafts are kept on your account, and you can invite people into one.** An article saved as a draft ("Only me") is listed under "Your drafts" on the articles page, on every device. On a draft, "Invite people to this draft" creates a private link: anyone with it can read the draft, and a signed-in reader can send you a note on the part they mean. Only you and the person who wrote a note can see it. "Stop sharing" makes every link sent so far stop working.
 - **Fixed:** editing an article written as a response no longer drops the link to the article it answers. Four key numbers in an article now sit as two rows of two instead of one cramped row.
 
 ## 2026-12-08
