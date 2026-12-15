@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { Mic, X } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import { Textarea } from '@/components/ui/Textarea';
@@ -9,6 +10,7 @@ import { ROUTES } from '@/config/routes';
 import { ARTICLE_COPY } from '@/config/articles';
 import { INVITE_PARAM } from '@/services/articles/invite-key';
 import ArticleSuggestion from './ArticleSuggestion';
+import ArticleAsk, { type AskMessage } from './ArticleAsk';
 import { useArticleChange, type ChangeArticle } from './useArticleChange';
 
 /**
@@ -32,6 +34,10 @@ export default function ArticleChangeDock({
   const change = useArticleChange(article, mode, invite);
   const { copy, words, user, open, target, instruction, phase, error, hasSelection } = change;
   const { start, close, ask, accept, undo, setInstruction, setPhase } = change;
+  // The author can also talk with the article; the talk outlives the panel closing.
+  const [tab, setTab] = useState<'change' | 'ask'>('change');
+  const [talk, setTalk] = useState<AskMessage[]>([]);
+  const asking = isOwner && tab === 'ask';
 
   // A reader suggests where their note has somewhere to go: the discussion of a
   // released article, or a draft they were invited to.
@@ -78,11 +84,13 @@ export default function ArticleChangeDock({
       {open && (
         <section
           role="dialog"
-          aria-label={words.heading}
+          aria-label={asking ? ARTICLE_COPY.ask.heading : words.heading}
           className="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-2xl border border-default bg-surface-page p-4 shadow-2xl md:inset-x-auto md:bottom-6 md:left-6 md:w-[21rem] md:rounded-2xl"
         >
           <div className="mb-3 flex items-start justify-between gap-3">
-            <h2 className="mb-0 text-base font-semibold text-fg-primary">{words.heading}</h2>
+            <h2 className="mb-0 text-base font-semibold text-fg-primary">
+              {asking ? ARTICLE_COPY.ask.heading : words.heading}
+            </h2>
             <button
               type="button"
               onClick={close}
@@ -93,7 +101,43 @@ export default function ArticleChangeDock({
             </button>
           </div>
 
-          {target ? (
+          {isOwner && (
+            <div role="tablist" className="mb-3 grid grid-cols-2 border-b border-subtle">
+              {(['change', 'ask'] as const).map(id => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === id}
+                  onClick={() => setTab(id)}
+                  className={cn(
+                    '-mb-px min-h-11 border-b-2 text-sm transition-colors',
+                    tab === id
+                      ? 'border-strong font-semibold text-fg-primary'
+                      : 'border-transparent font-medium text-fg-tertiary hover:text-fg-primary'
+                  )}
+                >
+                  {ARTICLE_COPY.ask.tabs[id]}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {asking && (
+            <ArticleAsk
+              article={article}
+              focus={target?.before}
+              messages={talk}
+              onMessages={setTalk}
+              onMakeChange={said => {
+                setTab('change');
+                setInstruction(said);
+                setPhase({ at: 'ask' });
+              }}
+            />
+          )}
+
+          {asking ? null : target ? (
             <p className="mb-3 border-l-2 border-default pl-3 text-sm leading-6 text-fg-secondary">
               <span className="font-medium text-fg-primary">{copy.part} </span>
               {target.quote}
@@ -103,13 +147,13 @@ export default function ArticleChangeDock({
             !error && <p className="mb-3 text-sm leading-6 text-fg-secondary">{copy.noTarget}</p>
           )}
 
-          {error && (
+          {!asking && error && (
             <p role="alert" className="mb-3 text-sm text-status-negative">
               {error}
             </p>
           )}
 
-          {phase.at === 'ask' && target && (
+          {!asking && phase.at === 'ask' && target && (
             <div className="space-y-3">
               <Textarea
                 aria-label={words.heading}
@@ -126,7 +170,7 @@ export default function ArticleChangeDock({
             </div>
           )}
 
-          {phase.at === 'working' && (
+          {!asking && phase.at === 'working' && (
             <div className="flex items-center justify-between gap-3">
               <p role="status" className="mb-0 text-sm text-fg-secondary">
                 {words.working}
@@ -139,7 +183,7 @@ export default function ArticleChangeDock({
             </div>
           )}
 
-          {phase.at === 'proposal' && target && (
+          {!asking && phase.at === 'proposal' && target && (
             <ArticleSuggestion
               proposal={{
                 suggestion: {
@@ -156,7 +200,7 @@ export default function ArticleChangeDock({
             />
           )}
 
-          {phase.at === 'done' && (
+          {!asking && phase.at === 'done' && (
             <div className="space-y-3">
               <p role="status" className="mb-0 text-sm text-fg-primary">
                 {phase.note}
