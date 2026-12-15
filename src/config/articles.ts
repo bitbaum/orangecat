@@ -1,3 +1,4 @@
+import { formatNumber } from '@/utils/locale';
 /**
  * Articles — SSOT for the long-form text-expression surface.
  *
@@ -112,6 +113,36 @@ export const ARTICLE_COPY = {
     suggested: 'Suggests a change to',
     apply: 'Make this change',
     gone: 'The part this pointed at has been rewritten since.',
+  },
+  /** Talking with your own article on the reading page. */
+  ask: {
+    tabs: { change: 'Change', ask: 'Ask' },
+    heading: 'Ask about this article',
+    intro:
+      'Cat has read the whole article and knows which part is on your screen. It changes nothing unless you say so.',
+    placeholder: 'Ask anything about it',
+    thinking: 'Cat is reading…',
+    failed: 'Cat could not answer. Try again.',
+    makeChange: 'Make this change',
+    starters: [
+      'What is the weakest part of this?',
+      'What would a sceptical reader push back on?',
+      'Is the part on my screen clear?',
+      'What is missing?',
+    ],
+  },
+  /** The author's earlier versions of an article. */
+  versions: {
+    heading: 'Earlier versions',
+    about:
+      'Every time this article is saved, the version before it is kept here. Only you can see them. Open one to see what putting it back would change.',
+    none: 'No earlier versions yet. The first one appears after the next change.',
+    words: (count: number) => `${formatNumber(count)} words`,
+    opening: 'Opening…',
+    putBack: 'Put this version back',
+    same: 'This version says the same as the article does now.',
+    restored: 'Put back. The version it replaced is kept here too.',
+    failed: 'The earlier versions could not be loaded. Try again.',
   },
   /** A draft's invite link: people read it and send notes before it is released. */
   invite: {

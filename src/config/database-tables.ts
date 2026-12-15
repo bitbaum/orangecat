@@ -76,6 +76,7 @@ export const DATABASE_TABLES = {
 
   // Timeline
   TIMELINE_EVENTS: 'timeline_events',
+  ARTICLE_VERSIONS: 'article_versions',
   TIMELINE_EVENT_STATS: 'timeline_event_stats',
   TIMELINE_EVENT_VISIBILITY: 'timeline_event_visibility',
   TIMELINE_COMMENTS: 'timeline_comments',
