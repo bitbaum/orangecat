@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const KEY = '0123456789abcdef0123456789abcdef';
+// Built, not written out: a 32-character hex literal reads as a credential to the secret scanner.
+const KEY = 'a1'.repeat(16);
 let row: Record<string, unknown> | null = null;
 let queried = 0;
 
@@ -52,7 +53,7 @@ describe('opening a draft by its invite link', () => {
 
   it('refuses a wrong key', async () => {
     const { getInvitedArticle } = await import('@/services/articles/invite-server');
-    expect(await getInvitedArticle('a-draft', KEY.replace('0', '1'))).toBeNull();
+    expect(await getInvitedArticle('a-draft', KEY.replace('a', 'b'))).toBeNull();
   });
 
   it('does not read anything for a value that cannot be a key', async () => {

@@ -53,7 +53,7 @@ const bundle = await build({
       import ArticleChangeDock from './src/components/articles/ArticleChangeDock';
       import '@bitbaum/bip-kit/styles.css';import './src/lib/longform/longform.css';
       const root=createRoot(document.getElementById('app'));
-      window.saved=[];window.sent=[];window.inviteKey='0123456789abcdef0123456789abcdef';
+      window.saved=[];window.sent=[];window.inviteKey='a1'.repeat(16);
       window.mount=(mode,body)=>{window.body=body;root.render(
         <div className="mx-auto max-w-[680px] px-4 pb-40">
           <div data-article-body><LongformPreviewBody body={body}/></div>
@@ -303,7 +303,7 @@ try {
     await readerPanel.getByText('Sent. Only you and the author can see it.').waitFor();
     assert.equal(notes.length, 1);
     assert.equal(notes[0].slug, 'fixture');
-    assert.equal(notes[0].invite, '0123456789abcdef0123456789abcdef');
+    assert.equal(notes[0].invite, 'a1'.repeat(16));
     assert.equal(notes[0].note, 'Open with the number, not the claim.');
     assert.ok(notes[0].anchors[0].startsWith('An explanation used to be'));
     assert.equal(
