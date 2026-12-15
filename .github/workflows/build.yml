@@ -1,0 +1,130 @@
+# Build the package the forge ships, on GitHub's free machines.
+#
+# Until 2026-12-15 every merge was built on a four-core laptop (forge-ops
+# deploy-orangecat.sh: type-check + SELF_HOST build, about ten minutes of all
+# four cores) although GitHub can build the same thing for nothing. Now a push
+# to main is built here and published as the release build-<sha12>; the forge's
+# deploy job downloads it and ships it with `deploy-selfhost.sh --no-build`.
+# It builds on the laptop only when this workflow produced nothing.
+#
+# GitHub builds, the forge ships: no key to the server is used or needed here.
+#
+# The build settings below must be the ones ci.yml's build step uses, because
+# CI tests that build and this one is shipped. The first step fails when a
+# name CI bakes in is missing here.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 'Commit to build (default: the tip of main)'
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ inputs.sha || github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SECRET_KEY != '' && secrets.SUPABASE_SECRET_KEY || '' }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY != '' && secrets.SUPABASE_SECRET_KEY || '' }}
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.sha || github.sha }}
+
+      - name: The build settings are the ones CI tests
+        run: |
+          set -euo pipefail
+          names() { grep -oE '^\s+(NEXT_PUBLIC_[A-Z0-9_]+|LOKI_FEEDBACK_TOKEN|SELF_HOST):' "$1" | tr -d ' :' | sort -u; }
+          missing=$(comm -23 <(names .github/workflows/ci.yml) <(names .github/workflows/build.yml))
+          if [ -n "$missing" ]; then
+            echo "::error::ci.yml bakes these into the build it tests, and build.yml (the build that ships) does not: $missing"
+            exit 1
+          fi
+          # A build without the real addresses would be a site that cannot sign anyone in.
+          for v in NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY; do
+            [ -n "${!v}" ] || { echo "::error::$v is not set for this repository: refusing to build a package that would ship without it"; exit 1; }
+          done
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Pin pnpm store location
+        run: pnpm config set store-dir ~/.pnpm-store --global
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Cache Next.js build cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ github.workspace }}/.next/cache
+          key: nextjs-${{ hashFiles('**/pnpm-lock.yaml') }}-${{ hashFiles('src/**/*.[jt]s', 'src/**/*.[jt]sx') }}
+          restore-keys: |
+            nextjs-${{ hashFiles('**/pnpm-lock.yaml') }}-
+
+      - name: Build (standalone, the package the forge ships)
+        env:
+          NODE_ENV: production
+          SELF_HOST: '1'
+          NEXT_PUBLIC_LIGHTNING_ADDRESS: ${{ vars.NEXT_PUBLIC_LIGHTNING_ADDRESS }}
+          NEXT_PUBLIC_BITCOIN_ADDRESS: ${{ vars.NEXT_PUBLIC_BITCOIN_ADDRESS }}
+          NEXT_PUBLIC_CAT_CREDITS_LIVE: ${{ vars.NEXT_PUBLIC_CAT_CREDITS_LIVE }}
+          NEXT_PUBLIC_FEATURE_VOICE_INPUT: ${{ vars.NEXT_PUBLIC_FEATURE_VOICE_INPUT }}
+          LOKI_FEEDBACK_TOKEN: ${{ vars.LOKI_FEEDBACK_TOKEN }}
+          NEXT_PUBLIC_PAID_PLANS_OPEN: ${{ vars.NEXT_PUBLIC_PAID_PLANS_OPEN }}
+        run: pnpm run build
+
+      - name: Assemble standalone (static + public + content)
+        run: |
+          cp -r .next/static .next/standalone/.next/static
+          [ -d public ] && cp -r public .next/standalone/public || true
+          [ -d content ] && cp -r content .next/standalone/content || true
+
+      # A tar, because Next's standalone tree under pnpm is a farm of links and
+      # anything that follows them breaks it (see ci.yml's package step).
+      - name: Package
+        run: |
+          set -euo pipefail
+          test -f .next/standalone/server.js
+          tar -czf "$RUNNER_TEMP/standalone.tar.gz" -C .next/standalone .
+          ls -l "$RUNNER_TEMP/standalone.tar.gz"
+
+      # One release per commit, named by the commit, so the deploy job can fetch
+      # it without a token and can never pick up another commit's build. The
+      # newest eight are kept.
+      - name: Publish the build for the deploy job
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          SHA=$(git rev-parse HEAD)
+          tag="build-${SHA:0:12}"
+          gh release delete "$tag" --yes --cleanup-tag >/dev/null 2>&1 || true
+          gh release create "$tag" "$RUNNER_TEMP/standalone.tar.gz" \
+            --target "$SHA" --prerelease --latest=false \
+            --title "Build ${SHA:0:12}" \
+            --notes "Built from $SHA by the Build workflow. Shipped by the forge's deploy job, not by GitHub."
+          gh release list --limit 100 --json tagName,createdAt \
+            --jq '[.[] | select(.tagName | startswith("build-"))] | sort_by(.createdAt) | reverse | .[8:] | .[].tagName' \
+            | while read -r old; do gh release delete "$old" --yes --cleanup-tag || true; done
