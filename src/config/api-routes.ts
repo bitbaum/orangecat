@@ -233,6 +233,7 @@ export const API_ROUTES = {
       DRAFT: '/api/ai/writing/draft',
       REVISE: '/api/ai/writing/revise',
       COMPOSE: '/api/ai/writing/compose',
+      DISCUSS: '/api/ai/writing/discuss',
     },
   },
   ARTICLES: {

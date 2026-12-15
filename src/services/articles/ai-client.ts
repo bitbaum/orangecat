@@ -127,6 +127,19 @@ export function instructArticleEdit(
   ).then(d => d.result);
 }
 
+/** Ask about the article; the answer may carry one edit as an instruction. */
+export function askAboutArticle(
+  opts: {
+    title?: string;
+    text: string;
+    focus?: string;
+    messages: { role: 'user' | 'assistant'; content: string }[];
+  },
+  signal?: AbortSignal
+): Promise<{ answer: string; change: string }> {
+  return postJson<{ answer: string; change: string }>(API_ROUTES.AI.WRITING.DISCUSS, opts, signal);
+}
+
 /** Suggest sharper headline options grounded in the article body. */
 export function suggestArticleTitles(body: string, signal?: AbortSignal): Promise<string[]> {
   return postJson<{ suggestions: string[] }>(

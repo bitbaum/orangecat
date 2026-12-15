@@ -133,6 +133,7 @@ try {
     page.on('pageerror', e => errors.push(e.message));
     const asked = [];
     const notes = [];
+    const questions = [];
     await page.route('**/*', async route => {
       const p = new URL(route.request().url()).pathname;
       if (p === '/fonts/inter.woff2' || p === '/fonts/heading.woff2') {
@@ -158,6 +159,18 @@ try {
           REWRITE
         );
         return route.fulfill({ json: { success: true, data: { result } } });
+      }
+      if (p === '/api/ai/writing/discuss') {
+        questions.push(route.request().postDataJSON());
+        return route.fulfill({
+          json: {
+            success: true,
+            data: {
+              answer: 'The second paragraph claims more than it shows.',
+              change: 'Add one concrete example to the second paragraph.',
+            },
+          },
+        });
       }
       if (p === '/api/articles/invite/notes') {
         notes.push(route.request().postDataJSON());
@@ -311,6 +324,41 @@ try {
       1,
       'nothing was posted to the timeline'
     );
+
+    // 6. The author talks with the article: Cat gets the whole text and the
+    //    part on screen, changes nothing, and its advice becomes a change on a press.
+    await page.evaluate(() => {
+      window.mount('author', window.body);
+      scrollTo({ top: 0, behavior: 'instant' });
+    });
+    const savedBefore = await page.evaluate(() => window.saved.length);
+    await page.getByRole('button', { name: 'Change something', exact: true }).click();
+    await page.getByRole('tab', { name: 'Ask', exact: true }).click();
+    const talk = page.getByRole('dialog', { name: 'Ask about this article' });
+    await talk.getByRole('button', { name: 'What is the weakest part of this?' }).click();
+    await talk.getByText('The second paragraph claims more than it shows.').waitFor();
+    assert.equal(questions.length, 1);
+    assert.equal(questions[0].text, await page.evaluate(() => window.body));
+    assert.ok(questions[0].focus.startsWith('An explanation used to be'));
+    assert.deepEqual(questions[0].messages, [
+      { role: 'user', content: 'What is the weakest part of this?' },
+    ]);
+    assert.equal(
+      await talk.evaluate(el => el.scrollWidth <= el.clientWidth),
+      true,
+      'the talk fits the panel'
+    );
+    await talk.getByRole('button', { name: 'Make this change', exact: true }).click();
+    assert.equal(
+      await panel.getByRole('textbox').inputValue(),
+      'Add one concrete example to the second paragraph.'
+    );
+    assert.equal(
+      await page.evaluate(() => window.saved.length),
+      savedBefore,
+      'asking saved nothing'
+    );
+    await page.screenshot({ path: path.join(output, `ask-${width}.png`) });
 
     assert.deepEqual(errors, []);
     process.stdout.write(`PASS article change ${width}\n`);

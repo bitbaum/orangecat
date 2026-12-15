@@ -9,6 +9,7 @@ import { updateEvent, deleteEvent } from '@/services/timeline/mutations/events';
 import supabase from '@/lib/supabase/browser';
 import { TIMELINE_TABLES } from '@/config/database-tables';
 import { isInviteKey } from './invite-key';
+import { keepVersion, replacesSomething } from './versions';
 import { logger } from '@/utils/logger';
 import { buildArticleMetadata, validateArticleInput } from './write-shared';
 import type { CreateArticleInput } from './types';
@@ -16,22 +17,41 @@ import { apiErrorMessage } from '@/lib/api/errorMessage';
 
 type ArticleWriteResult = { success: true } | { success: false; error: string };
 
+interface StoredArticle {
+  actorId: string;
+  title: string;
+  excerpt: string;
+  body: string;
+  inviteKey: unknown;
+}
+
 /**
- * A draft's invite link has to survive an edit: the metadata is replaced
- * whole, so the key is read back first. Releasing the draft drops it, since a
- * released article is read by its own, public, address.
+ * What the article says right now, read back before it is replaced: the save
+ * keeps it as a version, and carries a draft's invite key over (the metadata
+ * is replaced whole).
  */
-async function inviteKeyToKeep(articleId: string, visibility: string): Promise<string | undefined> {
-  if (visibility !== 'private') {
-    return undefined;
-  }
+async function readStored(articleId: string): Promise<StoredArticle | null> {
   const { data } = await supabase
     .from(TIMELINE_TABLES.EVENTS)
-    .select('metadata')
+    .select('actor_id, title, description, metadata')
     .eq('id', articleId)
-    .maybeSingle<{ metadata: { article?: { invite_key?: unknown } } | null }>();
-  const key = data?.metadata?.article?.invite_key;
-  return isInviteKey(key) ? key : undefined;
+    .maybeSingle<{
+      actor_id: string;
+      title: string | null;
+      description: string | null;
+      metadata: { article?: { body?: unknown; invite_key?: unknown } } | null;
+    }>();
+  if (!data) {
+    return null;
+  }
+  const body = data.metadata?.article?.body;
+  return {
+    actorId: data.actor_id,
+    title: data.title ?? '',
+    excerpt: data.description ?? '',
+    body: typeof body === 'string' ? body : '',
+    inviteKey: data.metadata?.article?.invite_key,
+  };
 }
 
 export async function updateArticle(
@@ -43,6 +63,15 @@ export async function updateArticle(
     return validation;
   }
   const { title, body, excerpt, coverImage } = validation.value;
+
+  const stored = await readStored(article.id);
+  if (stored && replacesSomething(stored, { title, body })) {
+    await keepVersion(article.id, stored.actorId, stored);
+  }
+  // A draft's invite link survives an edit; releasing the draft drops it,
+  // since a released article is read by its own, public, address.
+  const kept = stored?.inviteKey;
+  const inviteKey = input.visibility === 'private' && isInviteKey(kept) ? kept : undefined;
 
   const result = await updateEvent(article.id, {
     title,
@@ -58,7 +87,7 @@ export async function updateArticle(
       coverImage,
       slug: article.slug,
       respondTo: input.respondTo,
-      inviteKey: await inviteKeyToKeep(article.id, input.visibility),
+      inviteKey,
     }),
   });
 

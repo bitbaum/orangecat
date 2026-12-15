@@ -21,7 +21,7 @@ import { getTipReceiveInfo } from '@/domain/tips/tip-service';
 import { createServerClient } from '@/lib/supabase/server';
 import TipButton from '@/components/tips/TipButton';
 import ArticleOwnerActions from './ArticleOwnerActions';
-import ArticleInvite from './ArticleInvite';
+import ArticleOwnerTools from './ArticleOwnerTools';
 import { AuthorAvatar, profileHref } from './ArticleAuthorAvatar';
 import { getReadableArticle } from '@/services/articles/invite-server';
 import { INVITE_PARAM } from '@/services/articles/invite-key';
@@ -247,9 +247,7 @@ export default async function ArticlePage({ params, searchParams }: PageProps) {
               </div>
             </div>
 
-            {isOwner && article.visibility === 'private' && (
-              <ArticleInvite articleId={article.id} slug={article.slug} />
-            )}
+            {isOwner && <ArticleOwnerTools article={article} />}
 
             <ArticleReaderActions
               slug={article.slug}
