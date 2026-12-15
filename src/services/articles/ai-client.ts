@@ -115,6 +115,18 @@ export function reviseArticleText(
   );
 }
 
+/** Change a passage the way the author said to ("soften this", "add an example after it"). */
+export function instructArticleEdit(
+  opts: { text: string; instruction: string; title?: string },
+  signal?: AbortSignal
+): Promise<string> {
+  return postJson<{ result: string }>(
+    API_ROUTES.AI.WRITING.REVISE,
+    { action: 'instruct', ...opts },
+    signal
+  ).then(d => d.result);
+}
+
 /** Suggest sharper headline options grounded in the article body. */
 export function suggestArticleTitles(body: string, signal?: AbortSignal): Promise<string[]> {
   return postJson<{ suggestions: string[] }>(

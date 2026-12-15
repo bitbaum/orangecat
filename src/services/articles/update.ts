@@ -28,7 +28,16 @@ export async function updateArticle(
     description: excerpt,
     visibility: input.visibility,
     // slug preserved — never regenerate on edit, so the article URL stays stable.
-    metadata: buildArticleMetadata({ title, body, excerpt, coverImage, slug: article.slug }),
+    // respondTo is carried through: metadata is replaced whole, so leaving it
+    // out silently turned a response back into a stand-alone article.
+    metadata: buildArticleMetadata({
+      title,
+      body,
+      excerpt,
+      coverImage,
+      slug: article.slug,
+      respondTo: input.respondTo,
+    }),
   });
 
   if (!result.success) {

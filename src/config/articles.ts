@@ -74,6 +74,44 @@ export const ARTICLE_COPY = {
     deleting: 'Deleting…',
     deleteConfirm: 'Delete this article? This cannot be undone.',
   },
+  /** "Change this" on the reading page: the author edits by saying it, a reader suggests. */
+  change: {
+    author: {
+      open: 'Change something',
+      openSelected: 'Change this',
+      heading: 'What should change here?',
+      placeholder:
+        'Say or type it: "soften this", "add an example after it", "cut the last sentence"',
+      submit: 'Show me the change',
+      working: 'Cat is rewriting this part…',
+      saved: 'Changed. The article is updated.',
+      undo: 'Undo',
+      undone: 'Put back as it was.',
+    },
+    reader: {
+      open: 'Suggest a change',
+      openSelected: 'Suggest a change here',
+      heading: 'What would you change here?',
+      placeholder: 'Say or type your suggestion. The author sees it next to this part.',
+      submit: 'Send to the author',
+      working: 'Sending…',
+      sent: 'Sent. The author sees it under the article, next to the part you chose.',
+    },
+    part: 'This part:',
+    more: (count: number) =>
+      count === 1 ? ' and the next paragraph' : ` and ${count} more paragraphs`,
+    noTarget:
+      'No text is on screen to change. Scroll to the paragraph you mean, or select its words, and try again.',
+    aim: 'To aim at one sentence or paragraph, select its words first.',
+    nothing: 'Cat changed nothing. Say it another way, or select the exact words you mean.',
+    moved: 'The article changed since this was suggested, so nothing was saved. Ask again.',
+    close: 'Close',
+    cancel: 'Cancel',
+    /** A reader's suggestion in the discussion. */
+    suggested: 'Suggests a change to',
+    apply: 'Make this change',
+    gone: 'The part this pointed at has been rewritten since.',
+  },
   index: {
     heading: 'Articles',
     subheading: 'Long-form thinking from the OrangeCat community.',

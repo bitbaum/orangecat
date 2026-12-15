@@ -26,6 +26,7 @@ import { createServerClient } from '@/lib/supabase/server';
 import TipButton from '@/components/tips/TipButton';
 import ArticleOwnerActions from './ArticleOwnerActions';
 import ArticleDiscussion from './ArticleDiscussion';
+import ArticleChangeDock from '@/components/articles/ArticleChangeDock';
 import ArticleReaderActions from './ArticleReaderActions';
 import ArticleResponses from './ArticleResponses';
 import { FormattedDate } from '@/components/ui/FormattedDate';
@@ -224,7 +225,7 @@ export default async function ArticlePage({ params }: PageProps) {
           {/* On xl the sticky, scroll-spying TOC gets a rail to the right of
               the article column; it hides itself under 3 headings, so short
               pieces render a clean single column. */}
-          <div className="xl:relative">
+          <div data-article-body className="xl:relative">
             <div className="[&_.bp-article]:px-0 [&>.bp-article>*:first-child]:mt-0">
               <LongformBody blocks={blocks} />
             </div>
@@ -286,11 +287,13 @@ export default async function ArticlePage({ params }: PageProps) {
                 articleId={article.id}
                 authorName={article.author.name}
                 articlePath={ROUTES.ARTICLE(article.slug)}
+                isOwner={isOwner}
               />
             </>
           )}
         </article>
       </div>
+      <ArticleChangeDock article={article} isOwner={isOwner} />
     </>
   );
 }

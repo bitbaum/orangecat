@@ -138,6 +138,59 @@ Return the ${input.action === 'continue' ? 'continuation' : 'revised text'} as J
   return result.slice(0, bodyLimitForKind(kind));
 }
 
+/**
+ * Change a passage the way its author said to, in their own words ("soften
+ * this", "add an example about apprenticeships after it", "cut the second
+ * sentence"). The reading page sends the passage they were looking at; what
+ * comes back replaces exactly that passage, so anything the instruction did
+ * not ask to change has to come back as it was.
+ */
+export async function instructEdit(
+  supabase: AnySupabaseClient,
+  userId: string,
+  input: { text: string; instruction: string; title?: string }
+): Promise<string | null> {
+  const text = clampInput(input.text.trim());
+  const instruction = input.instruction.trim();
+  if (!text || !instruction) {
+    return null;
+  }
+  const { recentBlob } = await buildVoiceContext(supabase, userId);
+  const system = `${REVISE_SYSTEM_PREAMBLE}
+
+TASK: The author is reading their article and said what to change in the PASSAGE below. Do exactly what they asked, and nothing else.
+- Return the WHOLE passage as it should now read: every paragraph, heading, list, table and fenced block you were not asked to change comes back character for character.
+- The instruction was probably spoken. Read it for what the author means; ignore filler words and transcription slips.
+- "Add" means new text placed where they said (after the passage when they did not say). "Remove" or "cut" means it is gone. "This" means the passage.
+- New text matches the author's voice and the article's markdown (headings as "## ", lists as "- ").
+- Never answer the author, explain, or add a note. The passage is the only output.
+${GROUNDING_RULES}
+
+Output ONLY JSON: {"result":"the passage as markdown"}.`;
+  const user = `${input.title ? `Article title: ${input.title}\n` : ''}The author's recent posts (their voice):
+${recentBlob}
+
+WHAT THE AUTHOR SAID:
+"""
+${instruction.slice(0, 1500)}
+"""
+
+PASSAGE:
+"""
+${text}
+"""
+
+Return the changed passage as JSON.`;
+  const raw = await callPlatformJson(system, user, { temperature: 0.3, maxTokens: 4000 });
+  const parsed = parseJsonLoose<{ result?: unknown }>(raw);
+  const result = typeof parsed?.result === 'string' ? parsed.result.trim() : '';
+  if (!result) {
+    logger.warn('writing-revise: empty instruct result', {}, 'WritingRevise');
+    return null;
+  }
+  return result.slice(0, ARTICLE_LIMITS.body);
+}
+
 async function outlineForTopic(
   supabase: AnySupabaseClient,
   userId: string,

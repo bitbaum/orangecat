@@ -1,0 +1,163 @@
+'use client';
+
+import { Mic, X } from 'lucide-react';
+import Button from '@/components/ui/Button';
+import { Textarea } from '@/components/ui/Textarea';
+import { cn } from '@/lib/utils';
+import ArticleSuggestion from './ArticleSuggestion';
+import { useArticleChange, type ChangeArticle } from './useArticleChange';
+
+/**
+ * The one way to change an article while reading it. The author says what
+ * should change about the part on screen (or the words they selected), sees
+ * the change, and accepts it; a reader does the same and it reaches the
+ * author as a suggestion in the discussion. Speech is the text field's own
+ * microphone, so it works wherever the field does.
+ */
+export default function ArticleChangeDock({
+  article,
+  isOwner,
+}: {
+  article: ChangeArticle;
+  isOwner: boolean;
+}) {
+  const mode = isOwner ? 'author' : 'reader';
+  const change = useArticleChange(article, mode);
+  const { copy, words, user, open, target, instruction, phase, error, hasSelection } = change;
+  const { start, close, ask, accept, undo, setInstruction, setPhase } = change;
+
+  // A reader suggests in the discussion, so only where there is one and they can post in it.
+  if (!isOwner && (article.visibility !== 'public' || !user)) {
+    return null;
+  }
+  const label = hasSelection ? words.openSelected : words.open;
+
+  return (
+    <>
+      {!open && (
+        <button
+          type="button"
+          // Pressing must not clear the selection the press is about.
+          onMouseDown={event => event.preventDefault()}
+          onClick={() => start()}
+          aria-label={label}
+          // On a phone it floats over the text, so it is only the microphone
+          // until words are selected; a wide screen has margin for the label.
+          className={cn(
+            'app-fab-anchor fixed left-4 z-40 inline-flex h-12 min-w-12 items-center justify-center gap-2 rounded-full border border-default bg-surface-page text-sm font-semibold text-fg-primary shadow-lg transition-colors hover:bg-surface-raised md:left-6 md:px-4',
+            hasSelection && 'px-4'
+          )}
+        >
+          <Mic className="h-5 w-5 md:h-4 md:w-4" aria-hidden="true" />
+          <span className={hasSelection ? undefined : 'hidden md:inline'}>{label}</span>
+        </button>
+      )}
+
+      {open && (
+        <section
+          role="dialog"
+          aria-label={words.heading}
+          className="fixed inset-x-0 bottom-0 z-50 max-h-[85dvh] overflow-y-auto rounded-t-2xl border border-default bg-surface-page p-4 shadow-2xl md:inset-x-auto md:bottom-6 md:left-6 md:w-[21rem] md:rounded-2xl"
+        >
+          <div className="mb-3 flex items-start justify-between gap-3">
+            <h2 className="mb-0 text-base font-semibold text-fg-primary">{words.heading}</h2>
+            <button
+              type="button"
+              onClick={close}
+              aria-label={copy.close}
+              className="-mr-2 -mt-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-fg-secondary hover:bg-surface-raised hover:text-fg-primary"
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+
+          {target ? (
+            <p className="mb-3 border-l-2 border-default pl-3 text-sm leading-6 text-fg-secondary">
+              <span className="font-medium text-fg-primary">{copy.part} </span>
+              {target.quote}
+              {target.passages > 1 && copy.more(target.passages - 1)}
+            </p>
+          ) : (
+            !error && <p className="mb-3 text-sm leading-6 text-fg-secondary">{copy.noTarget}</p>
+          )}
+
+          {error && (
+            <p role="alert" className="mb-3 text-sm text-status-negative">
+              {error}
+            </p>
+          )}
+
+          {phase.at === 'ask' && target && (
+            <div className="space-y-3">
+              <Textarea
+                aria-label={words.heading}
+                value={instruction}
+                onChange={event => setInstruction(event.target.value)}
+                onSubmit={ask}
+                placeholder={words.placeholder}
+                rows={3}
+              />
+              <Button type="button" className="w-full" disabled={!instruction.trim()} onClick={ask}>
+                {words.submit}
+              </Button>
+              <p className="mb-0 text-xs text-fg-tertiary">{copy.aim}</p>
+            </div>
+          )}
+
+          {phase.at === 'working' && (
+            <div className="flex items-center justify-between gap-3">
+              <p role="status" className="mb-0 text-sm text-fg-secondary">
+                {words.working}
+              </p>
+              {mode === 'author' && (
+                <Button type="button" variant="ghost" size="sm" onClick={change.cancel}>
+                  {copy.cancel}
+                </Button>
+              )}
+            </div>
+          )}
+
+          {phase.at === 'proposal' && target && (
+            <ArticleSuggestion
+              proposal={{
+                suggestion: {
+                  id: `change-${target.range.start}-${target.range.end}`,
+                  field: 'body',
+                  label: instruction.trim(),
+                  before: phase.change.before,
+                  after: phase.change.after,
+                },
+                base: { title: article.title, body: article.body, excerpt: article.excerpt },
+              }}
+              onAccept={after => accept(phase.change, after)}
+              onReject={() => setPhase({ at: 'ask' })}
+            />
+          )}
+
+          {phase.at === 'done' && (
+            <div className="space-y-3">
+              <p role="status" className="mb-0 text-sm text-fg-primary">
+                {phase.note}
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                {phase.undo !== null && (
+                  <Button type="button" variant="outline" onClick={() => undo(phase.undo!)}>
+                    {copy.author.undo}
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={phase.undo === null ? 'col-span-2' : undefined}
+                  onClick={close}
+                >
+                  {copy.close}
+                </Button>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+    </>
+  );
+}

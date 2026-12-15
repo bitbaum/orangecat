@@ -11,7 +11,12 @@ import { z } from 'zod';
 import { withAuth, type AuthenticatedRequest } from '@/lib/api/withAuth';
 import { createRateLimitResponse, rateLimitWriteAsync } from '@/lib/rate-limit';
 import { apiBadRequest, apiError, apiInternalError, apiSuccess } from '@/lib/api/standardResponse';
-import { generateExcerpt, reviseText, suggestTitles } from '@/services/cat/writing-revise';
+import {
+  generateExcerpt,
+  instructEdit,
+  reviseText,
+  suggestTitles,
+} from '@/services/cat/writing-revise';
 import { apiInvalidInput, promptText } from '@/lib/api/ai-input';
 import { planArticleMedia } from '@/services/cat/writing-media';
 import { logger } from '@/utils/logger';
@@ -30,6 +35,7 @@ const bodySchema = z.object({
     'excerpt',
     'headline',
     'media',
+    'instruct',
   ]),
   text: z.string().trim().max(100_000).optional(),
   tone: z.enum(['casual', 'formal', 'punchy', 'warm']).optional(),
@@ -92,6 +98,18 @@ export const POST = withAuth(async (request: AuthenticatedRequest) => {
 
     if (action === 'excerpt') {
       const result = await generateExcerpt(supabase, user.id, text ?? '', title);
+      if (!result) {
+        return apiError(AI_UNAVAILABLE, 'AI_UNAVAILABLE', 503) as NextResponse;
+      }
+      return apiSuccess({ result }) as NextResponse;
+    }
+
+    // "Change this" on the reading page: a passage and what the author said.
+    if (action === 'instruct') {
+      if (!text || !instruction) {
+        return apiBadRequest('Say what to change first.');
+      }
+      const result = await instructEdit(supabase, user.id, { text, instruction, title });
       if (!result) {
         return apiError(AI_UNAVAILABLE, 'AI_UNAVAILABLE', 503) as NextResponse;
       }

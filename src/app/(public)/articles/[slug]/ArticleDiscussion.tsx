@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from '@/components/ui/Link';
 import { Loader2, MessageSquare } from 'lucide-react';
 import { PostCard } from '@/components/timeline/PostCard';
@@ -8,7 +8,26 @@ import TimelineComposer from '@/components/timeline/TimelineComposer';
 import { useAuth } from '@/hooks/useAuth';
 import { usePostThread } from '@/hooks/usePostThread';
 import { ROUTES } from '@/config/routes';
+import { ARTICLE_COPY } from '@/config/articles';
+import {
+  ARTICLE_EVENTS,
+  type ApplySuggestionDetail,
+  type SuggestionAnchor,
+} from '@/components/articles/article-change';
 import type { TimelineDisplayEvent } from '@/types/timeline';
+
+/** The place a reader's suggestion points at, when this reply is one. */
+function suggestionOf(reply: TimelineDisplayEvent): SuggestionAnchor | null {
+  const raw = (reply.metadata as { article_suggestion?: unknown } | undefined)?.article_suggestion;
+  if (!raw || typeof raw !== 'object') {
+    return null;
+  }
+  const { anchors, quote } = raw as { anchors?: unknown; quote?: unknown };
+  if (!Array.isArray(anchors) || typeof quote !== 'string') {
+    return null;
+  }
+  return { anchors: anchors.filter((a): a is string => typeof a === 'string'), quote };
+}
 
 /**
  * The conversation under an article. Starts as a lightweight inline reply bar
@@ -19,11 +38,14 @@ export default function ArticleDiscussion({
   articleId,
   authorName,
   articlePath,
+  isOwner = false,
 }: {
   articleId: string;
   authorName: string;
   /** Where sign-in returns the reader: this article's comments, not the index. */
   articlePath: string;
+  /** The author can act on a reader's suggestion from here. */
+  isOwner?: boolean;
 }) {
   const { user } = useAuth();
   const [composerOpen, setComposerOpen] = useState(false);
@@ -37,6 +59,12 @@ export default function ArticleDiscussion({
     handleReplyDeleted,
   } = usePostThread(articleId);
 
+  // A suggestion sent from the reading page is a reply like any other.
+  useEffect(() => {
+    window.addEventListener(ARTICLE_EVENTS.discussionChanged, handleReplyCreated);
+    return () => window.removeEventListener(ARTICLE_EVENTS.discussionChanged, handleReplyCreated);
+  }, [handleReplyCreated]);
+
   const renderReplies = useCallback(
     (items: TimelineDisplayEvent[], depth = 0): React.ReactNode =>
       items.map(reply => (
@@ -48,6 +76,7 @@ export default function ArticleDiscussion({
               : 'ml-5 border-l-2 border-subtle pl-4'
           }
         >
+          <SuggestedChange reply={reply} isOwner={isOwner} />
           <PostCard
             event={reply}
             onUpdate={updates => handlePostUpdate(reply.id, updates)}
@@ -58,7 +87,7 @@ export default function ArticleDiscussion({
           {reply.replies && reply.replies.length > 0 && renderReplies(reply.replies, depth + 1)}
         </div>
       )),
-    [handleNestedReplyCreated, handlePostUpdate, handleReplyDeleted]
+    [handleNestedReplyCreated, handlePostUpdate, handleReplyDeleted, isOwner]
   );
 
   const count = replies.length;
@@ -133,5 +162,39 @@ export default function ArticleDiscussion({
         count > 0 && <div className="mt-6">{renderReplies(replies)}</div>
       )}
     </section>
+  );
+}
+
+/**
+ * Above a reply that suggests a change: the part of the article it is about,
+ * and for the author the one step that acts on it (the change is still shown
+ * before anything is saved).
+ */
+function SuggestedChange({ reply, isOwner }: { reply: TimelineDisplayEvent; isOwner: boolean }) {
+  const suggestion = suggestionOf(reply);
+  if (!suggestion) {
+    return null;
+  }
+  const detail: ApplySuggestionDetail = { ...suggestion, note: reply.description ?? '' };
+  return (
+    <div className="mx-3 mt-3 rounded-md border border-subtle bg-surface-raised/40 p-3">
+      <p className="mb-1 text-xs font-medium uppercase tracking-wide text-fg-tertiary">
+        {ARTICLE_COPY.change.suggested}
+      </p>
+      <p className="mb-0 border-l-2 border-default pl-3 text-sm leading-6 text-fg-secondary">
+        {suggestion.quote}
+      </p>
+      {isOwner && (
+        <button
+          type="button"
+          onClick={() =>
+            window.dispatchEvent(new CustomEvent(ARTICLE_EVENTS.applySuggestion, { detail }))
+          }
+          className="mt-3 inline-flex min-h-11 items-center rounded-md border border-default bg-surface-page px-3.5 text-sm font-medium text-fg-primary transition-colors hover:bg-surface-raised"
+        >
+          {ARTICLE_COPY.change.apply}
+        </button>
+      )}
+    </div>
   );
 }

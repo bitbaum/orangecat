@@ -36,6 +36,8 @@ export interface ArticleInitial {
   coverImage?: string;
   body: string;
   visibility: TimelineVisibility;
+  /** The article this one answers; an edit has to hand it back or it is lost. */
+  respondTo?: ArticleResponseRef;
 }
 
 export default function ArticleComposer({
@@ -131,7 +133,10 @@ export default function ArticleComposer({
     };
 
     if (initial) {
-      const result = await updateArticle({ id: initial.id, slug: initial.slug }, payload);
+      const result = await updateArticle(
+        { id: initial.id, slug: initial.slug },
+        { ...payload, respondTo: initial.respondTo }
+      );
       if (!result.success) {
         setError(result.error);
         setPublishing(false);
