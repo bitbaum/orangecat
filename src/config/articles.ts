@@ -47,7 +47,7 @@ export const ARTICLE_COPY = {
     publish: 'Publish',
     publishing: 'Publishing…',
     /** "Only me" publishes nothing: the button must not say Publish. */
-    savePrivately: 'Save for me only',
+    savePrivately: 'Save as a draft',
     savingPrivately: 'Saving…',
     cancel: 'Cancel',
     /** "Also post on" — the walls of the writer's own projects. */
@@ -67,12 +67,70 @@ export const ARTICLE_COPY = {
   reader: {
     back: 'All articles',
     byUnknown: 'Unknown',
-    privateNotice: 'Only you can see this article.',
+    privateNotice: 'A draft. Only you can see it.',
     followersNotice: 'Visible to your followers.',
     edit: 'Edit',
     delete: 'Delete',
     deleting: 'Deleting…',
     deleteConfirm: 'Delete this article? This cannot be undone.',
+  },
+  /** "Change this" on the reading page: the author edits by saying it, a reader suggests. */
+  change: {
+    author: {
+      open: 'Change something',
+      openSelected: 'Change this',
+      heading: 'What should change here?',
+      placeholder:
+        'Say or type it: "soften this", "add an example after it", "cut the last sentence"',
+      submit: 'Show me the change',
+      working: 'Cat is rewriting this part…',
+      saved: 'Changed. The article is updated.',
+      undo: 'Undo',
+      undone: 'Put back as it was.',
+    },
+    reader: {
+      open: 'Suggest a change',
+      openSelected: 'Suggest a change here',
+      heading: 'What would you change here?',
+      placeholder: 'Say or type your suggestion. The author sees it next to this part.',
+      submit: 'Send to the author',
+      working: 'Sending…',
+      sent: 'Sent. The author sees it under the article, next to the part you chose.',
+      sentDraft: 'Sent. Only you and the author can see it.',
+    },
+    part: 'This part:',
+    more: (count: number) =>
+      count === 1 ? ' and the next paragraph' : ` and ${count} more paragraphs`,
+    noTarget:
+      'No text is on screen to change. Scroll to the paragraph you mean, or select its words, and try again.',
+    aim: 'To aim at one sentence or paragraph, select its words first.',
+    nothing: 'Cat changed nothing. Say it another way, or select the exact words you mean.',
+    moved: 'The article changed since this was suggested, so nothing was saved. Ask again.',
+    close: 'Close',
+    cancel: 'Cancel',
+    /** A reader's suggestion in the discussion. */
+    suggested: 'Suggests a change to',
+    apply: 'Make this change',
+    gone: 'The part this pointed at has been rewritten since.',
+  },
+  /** A draft's invite link: people read it and send notes before it is released. */
+  invite: {
+    heading: 'Invite people to this draft',
+    off: 'Send a private link to the people whose thoughts you want before you release this. They read the draft and send you notes on the part they mean. Nobody else can open it.',
+    on: 'Anyone with this link can read the draft. Signed-in readers can send you notes, which only you and the person who wrote each one can see.',
+    start: 'Create an invite link',
+    copy: 'Copy link',
+    copied: 'Copied',
+    stop: 'Stop sharing',
+    failed: 'The invite link could not be changed. Try again.',
+    copyFailed: 'Could not copy. Select the link and copy it yourself.',
+    invitedNotice: 'A draft, not released. You were invited to read it.',
+    signIn: 'Sign in to suggest a change',
+  },
+  drafts: {
+    heading: (count: number) => (count === 1 ? 'Your draft' : `Your ${count} drafts`),
+    onlyYou: 'Only you see these',
+    minutes: 'min read',
   },
   index: {
     heading: 'Articles',

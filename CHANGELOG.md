@@ -9,6 +9,13 @@ reads, and [orangecat.ch/changelog](https://orangecat.ch/changelog) renders
 it from there. One `## YYYY-MM-DD` heading per day; bullets under it travel
 to the map, sub-bullets stay here for the human reader.
 
+## 2026-12-15
+
+- **Change an article while you read it, by saying what to change.** On your own article (a private "Only me" draft included) a microphone button sits on the reading page. Press it, say or type what should change ("soften this", "add an example after it"), and Cat shows the change for the part you were looking at, or for the words you selected. Nothing is saved until you accept it, and one press puts it back.
+- **Readers can suggest a change to a part of an article.** On a public article a signed-in reader gets the same button: their note is posted in the discussion with the part it is about. The author sees it there with "Make this change", which opens the change for review before anything is saved.
+- **Drafts are kept on your account, and you can invite people into one.** An article saved as a draft ("Only me") is listed under "Your drafts" on the articles page, on every device. On a draft, "Invite people to this draft" creates a private link: anyone with it can read the draft, and a signed-in reader can send you a note on the part they mean. Only you and the person who wrote a note can see it. "Stop sharing" makes every link sent so far stop working.
+- **Fixed:** editing an article written as a response no longer drops the link to the article it answers. Four key numbers in an article now sit as two rows of two instead of one cramped row.
+
 ## 2026-12-08
 
 - **Up to 4 photos per Wall post, live link previews while typing, and share-card previews.** Wall posts now attach and paste up to 4 images in a responsive grid, preview internal OrangeCat links live inside the composer before posting, show the rendered 1200×630 social card inside the Share sheet, and Studio works can be posted straight to the Wall in one tap.
@@ -16,6 +23,7 @@ to the map, sub-bullets stay here for the human reader.
 - **Article-to-article responses and deep BiasLens integration.** Every public article now offers equal-cell actions to respond with a full article (`/articles/new?respondTo=…`), showing the parent link above responses and listing published article responses on the original piece, plus one-tap **Examine & rewrite on BiasLens** without leaving the ecosystem.
 - **Smoother comments, Wall → Article, and Studio → Article flow.** Article comments open as a lightweight inline reply bar with clean thread rails; long Wall posts and Studio works can jump straight into `/articles/new` with one tap and zero lost text or cover images.
 - **Shared links show their card on X again.** `robots.txt` used to block `/api/`, which stopped X's crawler from fetching every `/api/og/` share card (articles, blog posts, wall posts, profiles, projects and groups). `/api/og/` is now explicitly allowed and article/blog/entity tags carry explicit 1200×630 PNG dimensions and alt text.
+
 ## 2026-12-07
 
 - **Each cause shows where its own money went, even when one wallet serves several.** A cause, research or project made fully public now has a "Where the money went" page: every payment made for it, and for each on-chain one whether the coins are still held or the transaction that spent them, with the owner's note. Lightning payments are listed and marked as not traceable. If the wallet also receives for other pages, the page says so.

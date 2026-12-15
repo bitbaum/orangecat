@@ -5,3 +5,8 @@
 # Plain English sentence, no secret. Wording was changed afterwards, but the
 # flagged commit remains in branch history.
 80d70fb4e16687eecbd4d85a96c37b8c5bfe8376:docs/AUDIT_REPORT.md:generic-api-key:42
+
+# A made-up invite key in two test fixtures (32 hex characters) tripped
+# generic-api-key. Not a credential; the fixtures now build it from a repeated pair.
+a7f54a980a1767a8a9748eb3663340f2038c768d:scripts/test/article-change-browser.mjs:generic-api-key:56
+a7f54a980a1767a8a9748eb3663340f2038c768d:__tests__/unit/services/articles/invite-server.test.ts:generic-api-key:3

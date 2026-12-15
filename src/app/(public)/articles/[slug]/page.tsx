@@ -2,11 +2,7 @@ import type { Metadata } from 'next';
 import Link from '@/components/ui/Link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, Clock, Lock, Users } from 'lucide-react';
-import {
-  getArticleBySlug,
-  isCurrentUserArticleAuthor,
-  listArticleResponses,
-} from '@/services/articles/get-article';
+import { isCurrentUserArticleAuthor, listArticleResponses } from '@/services/articles/get-article';
 import { ARTICLE_COPY, deriveExcerpt } from '@/config/articles';
 import { ROUTES } from '@/config/routes';
 import { metaDescription } from '@/lib/og/share-line';
@@ -25,36 +21,24 @@ import { getTipReceiveInfo } from '@/domain/tips/tip-service';
 import { createServerClient } from '@/lib/supabase/server';
 import TipButton from '@/components/tips/TipButton';
 import ArticleOwnerActions from './ArticleOwnerActions';
+import ArticleInvite from './ArticleInvite';
+import { AuthorAvatar, profileHref } from './ArticleAuthorAvatar';
+import { getReadableArticle } from '@/services/articles/invite-server';
+import { INVITE_PARAM } from '@/services/articles/invite-key';
 import ArticleDiscussion from './ArticleDiscussion';
+import ArticleChangeDock from '@/components/articles/ArticleChangeDock';
 import ArticleReaderActions from './ArticleReaderActions';
 import ArticleResponses from './ArticleResponses';
 import { FormattedDate } from '@/components/ui/FormattedDate';
 
 interface PageProps {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-function profileHref(username: string | undefined, id: string): string {
-  return `/profiles/${username ?? id}`;
-}
-
-function AuthorAvatar({ url, name, size }: { url?: string; name: string; size: 'sm' | 'md' }) {
-  const cls = size === 'sm' ? 'h-9 w-9 text-xs' : 'h-11 w-11 text-sm';
-  return url ? (
-    // eslint-disable-next-line @next/next/no-img-element -- avatar_url may live on any host
-    <img src={url} alt="" className={`${cls} rounded-full border border-subtle object-cover`} />
-  ) : (
-    <span
-      className={`flex ${cls} items-center justify-center rounded-full border border-subtle bg-surface-raised font-semibold text-fg-secondary`}
-    >
-      {name.slice(0, 1).toUpperCase()}
-    </span>
-  );
-}
-
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const article = await getArticleBySlug(slug);
+  const article = await getReadableArticle(slug, (await searchParams)?.[INVITE_PARAM]);
   if (!article) {
     // generateMetadata resolves before the page's streaming boundary, so a
     // notFound() here can still send a real 404 status — unlike the same call
@@ -67,7 +51,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const isIndexable = article.visibility === 'public';
   const canonical = `${SITE_URL}/articles/${article.slug}`;
   if (!isIndexable) {
-    return { title: `Article on ${APP_NAME}`, robots: { index: false, follow: false } };
+    // No referrer: a draft's invite key is in its address and must not travel to a linked site.
+    return {
+      title: `Article on ${APP_NAME}`,
+      robots: { index: false, follow: false },
+      referrer: 'no-referrer',
+    };
   }
   const ogImage = `${SITE_URL}/api/og/article/${encodeURIComponent(article.slug)}`;
   const images = [{ url: ogImage, ...OG_SIZE, alt: article.title }];
@@ -98,9 +87,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-export default async function ArticlePage({ params }: PageProps) {
+export default async function ArticlePage({ params, searchParams }: PageProps) {
   const { slug } = await params;
-  const article = await getArticleBySlug(slug);
+  const invite = (await searchParams)?.[INVITE_PARAM];
+  const article = await getReadableArticle(slug, invite);
   if (!article) {
     notFound();
   }
@@ -209,7 +199,7 @@ export default async function ArticlePage({ params }: PageProps) {
               {article.visibility === 'private' && (
                 <span className="inline-flex items-center gap-1.5 rounded-md bg-surface-raised px-2 py-0.5 text-xs text-fg-secondary">
                   <Lock className="h-3.5 w-3.5" />
-                  {ARTICLE_COPY.reader.privateNotice}
+                  {isOwner ? ARTICLE_COPY.reader.privateNotice : ARTICLE_COPY.invite.invitedNotice}
                 </span>
               )}
               {article.visibility === 'followers' && (
@@ -224,7 +214,7 @@ export default async function ArticlePage({ params }: PageProps) {
           {/* On xl the sticky, scroll-spying TOC gets a rail to the right of
               the article column; it hides itself under 3 headings, so short
               pieces render a clean single column. */}
-          <div className="xl:relative">
+          <div data-article-body className="xl:relative">
             <div className="[&_.bp-article]:px-0 [&>.bp-article>*:first-child]:mt-0">
               <LongformBody blocks={blocks} />
             </div>
@@ -257,40 +247,52 @@ export default async function ArticlePage({ params }: PageProps) {
               </div>
             </div>
 
+            {isOwner && article.visibility === 'private' && (
+              <ArticleInvite articleId={article.id} slug={article.slug} />
+            )}
+
             <ArticleReaderActions
               slug={article.slug}
               shareUrl={shareUrl}
               isPublic={article.visibility === 'public'}
             />
 
-            <ShareRow
-              className="mt-6"
-              labels={{ landmark: 'Share this article' }}
-              url={shareUrl}
-              title={article.title}
-              text={xPostText(article.title, article.excerpt)}
-              summary={article.excerpt}
-              audience={article.visibility === 'public' ? 'public' : 'restricted'}
-              crossPost={{
-                label: `Post on ${APP_NAME}`,
-                href: shareIntentUrl(SITE_URL, { url: shareUrl, title: article.title }),
-                newTab: false,
-              }}
-            />
+            {(isOwner || article.visibility !== 'private') && (
+              <ShareRow
+                className="mt-6"
+                labels={{ landmark: 'Share this article' }}
+                url={shareUrl}
+                title={article.title}
+                text={xPostText(article.title, article.excerpt)}
+                summary={article.excerpt}
+                audience={article.visibility === 'public' ? 'public' : 'restricted'}
+                crossPost={{
+                  label: `Post on ${APP_NAME}`,
+                  href: shareIntentUrl(SITE_URL, { url: shareUrl, title: article.title }),
+                  newTab: false,
+                }}
+              />
+            )}
           </footer>
 
-          {article.visibility === 'public' && (
+          {(article.visibility === 'public' || isOwner) && (
             <>
               <ArticleResponses responses={responses} parentSlug={article.slug} />
               <ArticleDiscussion
                 articleId={article.id}
                 authorName={article.author.name}
                 articlePath={ROUTES.ARTICLE(article.slug)}
+                isOwner={isOwner}
               />
             </>
           )}
         </article>
       </div>
+      <ArticleChangeDock
+        article={article}
+        isOwner={isOwner}
+        invite={!isOwner && typeof invite === 'string' ? invite : undefined}
+      />
     </>
   );
 }

@@ -23,6 +23,20 @@ is the PROCEDURE and the per-site facts.
 Company voice is never user content: OrangeCat `/articles` is UGC and is not
 where the studio publishes.
 
+### George's own pieces are never posted by an agent
+
+A piece in his own voice (an exploration, an opinion, anything that is not the
+product announcing something) is a regular OrangeCat article by Cato, not a
+blog post, and it reaches him as a **draft**: audience "Only me", then "Save as
+a draft" on `/articles/new`, so it opens on the real reading page at `/articles/<slug>`
+and nobody else can see it. He reads it there, changes it by saying what to
+change (the microphone button on the reading page, aimed at what is on screen
+or at the words he selects), and posts it himself. Give him the link to the
+draft, not a published URL. Said 2026-12-15: "I assume that you don't just post
+it, that I at least go and see the preview right before posting it."
+
+Such a piece does not introduce a product or a name that has not been decided.
+
 ## 2. Frontmatter
 
 OrangeCat blog (`src/lib/blog.ts` parses it; a post without `title` and
