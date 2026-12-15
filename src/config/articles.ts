@@ -1,3 +1,4 @@
+import { formatNumber } from '@/utils/locale';
 /**
  * Articles — SSOT for the long-form text-expression surface.
  *
@@ -136,7 +137,7 @@ export const ARTICLE_COPY = {
     about:
       'Every time this article is saved, the version before it is kept here. Only you can see them. Open one to see what putting it back would change.',
     none: 'No earlier versions yet. The first one appears after the next change.',
-    words: (count: number) => `${count.toLocaleString('en')} words`,
+    words: (count: number) => `${formatNumber(count)} words`,
     opening: 'Opening…',
     putBack: 'Put this version back',
     same: 'This version says the same as the article does now.',
