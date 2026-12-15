@@ -102,10 +102,7 @@ export default function ArticleChangeDock({
           </div>
 
           {isOwner && (
-            <div
-              role="tablist"
-              className="mb-3 grid grid-cols-2 gap-1 rounded-lg bg-surface-raised p-1"
-            >
+            <div role="tablist" className="mb-3 grid grid-cols-2 border-b border-subtle">
               {(['change', 'ask'] as const).map(id => (
                 <button
                   key={id}
@@ -114,10 +111,10 @@ export default function ArticleChangeDock({
                   aria-selected={tab === id}
                   onClick={() => setTab(id)}
                   className={cn(
-                    'min-h-11 rounded-md text-sm font-medium transition-colors',
+                    '-mb-px min-h-11 border-b-2 text-sm transition-colors',
                     tab === id
-                      ? 'bg-surface-page text-fg-primary shadow-sm'
-                      : 'text-fg-secondary hover:text-fg-primary'
+                      ? 'border-strong font-semibold text-fg-primary'
+                      : 'border-transparent font-medium text-fg-tertiary hover:text-fg-primary'
                   )}
                 >
                   {ARTICLE_COPY.ask.tabs[id]}

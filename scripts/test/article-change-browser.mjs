@@ -348,6 +348,7 @@ try {
       true,
       'the talk fits the panel'
     );
+    await page.screenshot({ path: path.join(output, `ask-${width}.png`) });
     await talk.getByRole('button', { name: 'Make this change', exact: true }).click();
     assert.equal(
       await panel.getByRole('textbox').inputValue(),
@@ -358,7 +359,7 @@ try {
       savedBefore,
       'asking saved nothing'
     );
-    await page.screenshot({ path: path.join(output, `ask-${width}.png`) });
+    await page.screenshot({ path: path.join(output, `ask-to-change-${width}.png`) });
 
     assert.deepEqual(errors, []);
     process.stdout.write(`PASS article change ${width}\n`);
