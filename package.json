@@ -54,6 +54,7 @@
     "gen:types": "bash scripts/db/gen-types.sh",
     "test": "vitest run",
     "test:article-writing-browser": "node scripts/test/article-writing-browser.mjs",
+    "test:article-change-browser": "node scripts/test/article-change-browser.mjs",
     "test:watch": "vitest",
     "test:ci": "vitest run --coverage",
     "test:security": "vitest run security ssrf crypto signing idempotency --passWithNoTests",

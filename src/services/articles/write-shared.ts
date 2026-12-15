@@ -66,7 +66,7 @@ export function validateArticleInput(
  * present and identical across the write paths.
  */
 export function buildArticleMetadata(
-  article: NormalizedArticle & { slug: string; respondTo?: ArticleResponseRef }
+  article: NormalizedArticle & { slug: string; respondTo?: ArticleResponseRef; inviteKey?: string }
 ): Record<string, unknown> {
   const payload: ArticleMetadataPayload = {
     slug: article.slug,
@@ -74,6 +74,7 @@ export function buildArticleMetadata(
     reading_time: estimateReadingTime(article.body),
     body: article.body,
     ...(article.respondTo ? { respond_to: article.respondTo } : {}),
+    ...(article.inviteKey ? { invite_key: article.inviteKey } : {}),
   };
   return { is_user_post: true, is_article: true, article: payload };
 }

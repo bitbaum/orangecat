@@ -40,6 +40,7 @@ export default async function EditArticlePage({ params }: PageProps) {
         coverImage: article.coverImage,
         body: article.body,
         visibility: article.visibility,
+        respondTo: article.respondTo,
       }}
     />
   );

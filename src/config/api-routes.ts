@@ -235,6 +235,10 @@ export const API_ROUTES = {
       COMPOSE: '/api/ai/writing/compose',
     },
   },
+  ARTICLES: {
+    INVITE: '/api/articles/invite',
+    INVITE_NOTES: '/api/articles/invite/notes',
+  },
   AUTH: {
     CALLBACK: '/api/auth/callback',
     SYNC: '/api/auth/sync',

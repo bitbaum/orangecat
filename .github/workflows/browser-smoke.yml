@@ -30,12 +30,16 @@ jobs:
       - uses: bitbaum/fleet/.github/actions/install-chromium@main
       - name: Check article writing, draft recovery and phone layouts
         run: pnpm run test:article-writing-browser
+      - name: Check changing an article while reading it, as its author and as a reader
+        run: pnpm run test:article-change-browser
       - name: Retain article editor screenshots
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: article-writing-browser
-          path: test-results/article-writing/
+          path: |
+            test-results/article-writing/
+            test-results/article-change/
           retention-days: 14
           if-no-files-found: warn
 

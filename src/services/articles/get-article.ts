@@ -21,7 +21,7 @@ interface AuthorProfileData {
   avatar_url?: string;
 }
 
-interface EnrichedArticleRow {
+export interface EnrichedArticleRow {
   id: string;
   title: string | null;
   description: string | null;
@@ -33,13 +33,13 @@ interface EnrichedArticleRow {
   metadata: { is_article?: boolean; article?: ArticleMetadataPayload } | null;
 }
 
-const ENRICHED_VIEW = DATABASE_TABLES.ENRICHED_TIMELINE_EVENTS;
+export const ENRICHED_VIEW = DATABASE_TABLES.ENRICHED_TIMELINE_EVENTS;
 
 /** Columns needed to render an article — never `select('*')`. */
-const ARTICLE_COLUMNS =
+export const ARTICLE_COLUMNS =
   'id, title, description, visibility, event_timestamp, is_deleted, actor_id, actor_data, metadata';
 
-function rowToArticle(row: EnrichedArticleRow): Article | null {
+export function rowToArticle(row: EnrichedArticleRow): Article | null {
   const payload = row.metadata?.article;
   if (
     !payload?.slug ||
@@ -272,4 +272,20 @@ export async function listArticleResponses(slug: string, limit = 20): Promise<Ar
     logger.error('Failed to list article responses', { err, slug }, 'Articles');
     return [];
   }
+}
+
+/**
+ * The signed-in writer's drafts: their own articles saved "Only me", newest
+ * first. Empty for a visitor.
+ */
+export async function listOwnDrafts(): Promise<Article[]> {
+  const supabase = await createServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return [];
+  }
+  const mine = await listArticlesByAuthor(user.id, { includeNonPublic: true });
+  return mine.filter(article => article.visibility === 'private');
 }
