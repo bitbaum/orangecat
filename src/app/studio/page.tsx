@@ -1,16 +1,13 @@
 import type { Metadata } from 'next';
-import { CreativeStudio } from '@/components/studio/CreativeStudio';
-import { ownAppMetadata } from '@/config/own-apps';
+import { StudioMoved } from './StudioMoved';
 
-// The Studio is its own app (config/own-apps.ts): it installs as Studio,
-// beside OrangeCat on a home screen.
 export const metadata: Metadata = {
-  title: 'The Studio — start with a feeling',
+  title: 'The Studio has moved',
   description:
-    'Turn a memory, feeling or scene into music, writing or artistic direction. Create and revise together.',
-  ...ownAppMetadata('studio'),
+    'Turn a memory, feeling or scene into music, writing or artistic direction. The Studio now has its own site.',
+  robots: { index: false },
 };
 
 export default function StudioPage() {
-  return <CreativeStudio />;
+  return <StudioMoved />;
 }

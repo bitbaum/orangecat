@@ -1,7 +1,7 @@
 /**
  * OrangeCat's separate apps (owner, 2026-11-15: "OrangeCat is so massive that
- * we need separate apps for some things"): the Studio, Calendar with To-do,
- * and Messages each own their paths, wear their own bar instead of the site's
+ * we need separate apps for some things"): Calendar with To-do and Messages
+ * each own their paths, wear their own bar instead of the site's
  * chrome, and install as themselves. These pin the paths, and that the files
  * scripts/generate-own-app-assets.mjs writes still match the config.
  */
@@ -22,7 +22,6 @@ const publicFile = (path: string) => join(process.cwd(), 'public', path);
 
 describe('which app a page belongs to', () => {
   it.each([
-    ['/studio', 'studio'],
     [ROUTES.DASHBOARD.CALENDAR, 'calendar'],
     [ROUTES.DASHBOARD.TASKS, 'calendar'],
     [ROUTES.DASHBOARD.TASKS_NEW, 'calendar'],
@@ -38,6 +37,8 @@ describe('which app a page belongs to', () => {
     '/',
     ROUTES.DASHBOARD.HOME,
     ROUTES.DASHBOARD.CAT,
+    // The Studio is its own site since 2026-12-18; /studio only forwards there.
+    '/studio',
     '/studios',
     '/messagesx',
     '/dashboard/things',
