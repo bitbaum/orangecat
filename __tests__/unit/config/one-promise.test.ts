@@ -46,7 +46,8 @@ describe('the promise', () => {
     'src/app/layout.tsx',
   ])('%s reads the promise and words none of its own', file => {
     const source = read(file);
-    expect(source).toMatch(/APP_PROMISE|APP_DESCRIPTION/);
+    // brandChrome(brand) is the promise from config/brand.ts, as sitekit takes it.
+    expect(source).toMatch(/APP_PROMISE|APP_DESCRIPTION|brandChrome\(brand\)/);
     expect(source).not.toMatch(/Fund, lend, invest|'Fund', 'Invest'|start funding, lending/);
     expect(source).not.toMatch(/Your AI economic agent — and the platform/);
   });
