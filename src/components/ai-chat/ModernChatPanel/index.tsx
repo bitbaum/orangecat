@@ -51,6 +51,7 @@ import { useDisplayDate } from '@/hooks/useDisplayDate';
 import { cn } from '@/lib/utils';
 import { useSuggestions, usePendingActionsManager, useMemoryNotes } from './hooks';
 import { useCatTransport } from './hooks/useCatTransport';
+import { PhotoChoices } from './components/PhotoChoices';
 import { CatAnswerFooter } from './components/CatAnswerFooter';
 import { ComposerAttachments } from './components/ComposerAttachments';
 import { EmptyState, catStarters } from './components/EmptyState';
@@ -393,12 +394,22 @@ export function ModernChatPanel({
           },
           renderFooter: (m, { isLatest }) =>
             m.role === 'assistant' ? (
-              <CatAnswerFooter
-                message={m as CatMessage}
-                isLatest={isLatest}
-                onAction={onAction}
-                answered={answered}
-              />
+              <>
+                <CatAnswerFooter
+                  message={m as CatMessage}
+                  isLatest={isLatest}
+                  onAction={onAction}
+                  answered={answered}
+                />
+                {isLatest && (m as CatMessage).photoOptions && (
+                  <PhotoChoices
+                    key={m.id}
+                    choices={(m as CatMessage).photoOptions!}
+                    send={async text => chatRef.current?.send(text, []) ?? false}
+                    focus={() => chatRef.current?.focus()}
+                  />
+                )}
+              </>
             ) : null,
         }}
       />

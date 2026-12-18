@@ -47,6 +47,7 @@ import {
   type CatTurnExtras,
   type FallbackNotice,
 } from '@/lib/chat/cat-messages';
+import { isPhotoOnly } from '@/lib/chat/photo-choices';
 import { composeMessage, fromComposer, imagesOf, type ChatAttachment } from '../attachments';
 import type { CatAction, ExecActionResult, PrefillProposal, ToolCallEvent } from '../types';
 
@@ -473,6 +474,7 @@ export function useCatTransport({
       }
       return catAnswer({
         ...extras,
+        photoOnly: images.length > 0 && isPhotoOnly(message),
         content: text,
         quickReplies,
         toolCalls: toolCalls.length ? toolCalls : undefined,

@@ -19,6 +19,7 @@ import type {
 } from '@bitbaum/chatkit/react';
 import { getCreateSuggestionHref } from '@/config/cat-create-suggestions';
 import { citationsFromToolCalls } from '@/lib/chat/citations';
+import { isPhotoOnly, photoChoices } from './photo-choices';
 import { parseUserMessage } from '@/lib/chat/attachment-tags';
 import type { CatAction, ExecActionResult } from '@/types/cat';
 import type { PrefillProposal, ToolCallEvent } from '@/services/cat/tool-use-types';
@@ -37,6 +38,7 @@ export interface FallbackNotice {
 
 /** What the Cat did on a turn, kept on the message for its footer. */
 export interface CatTurnExtras {
+  photoOptions?: string[];
   /** Tools it ran, as chips under the answer. */
   toolCalls?: ToolCallEvent[];
   /** Suggested next steps that open a form. */
@@ -111,11 +113,19 @@ function citationsFor(toolCalls: readonly ToolCallEvent[] | undefined): AnswerCi
  * draw them as links, and `[F1]` marks resolved against the turn's sources.
  */
 export function catAnswer(
-  raw: { content: string; quickReplies?: readonly string[] } & CatTurnExtras
+  raw: { content: string; photoOnly?: boolean; quickReplies?: readonly string[] } & CatTurnExtras
 ): Omit<CatMessage, 'id' | 'role'> {
-  const { content, quickReplies, ...extras } = raw;
+  const { content, photoOnly, quickReplies, ...extras } = raw;
   const parsed = extractReplies(withoutCardFences(content));
   const offered = quickReplies && quickReplies.length > 0 ? quickReplies : parsed.replies;
+  if (photoOnly) {
+    return {
+      ...extras,
+      content: parsed.text.trim(),
+      photoOptions: photoChoices(parsed.text, offered),
+      replies: [],
+    };
+  }
   const destinations = offered.filter(r => getCreateSuggestionHref(r));
   const citations = citationsFor(extras.toolCalls);
   return {
@@ -172,7 +182,7 @@ export interface StoredCatRow {
 
 /** A stored row as a thread message. Rows from before tool calls were kept
  *  carry `null` there and read exactly as they always did. */
-export function catMessageFromRow(row: StoredCatRow): CatMessage {
+export function catMessageFromRow(row: StoredCatRow, previous?: StoredCatRow): CatMessage {
   if (row.role === 'user') {
     return { id: row.id, role: 'user', ...catUserTurn(row.content) };
   }
@@ -192,6 +202,7 @@ export function catMessageFromRow(row: StoredCatRow): CatMessage {
     id: row.id,
     role: 'assistant',
     ...catAnswer({
+      photoOnly: previous?.role === 'user' && isPhotoOnly(previous.content),
       content: row.content,
       toolCalls: row.tool_calls ?? undefined,
       modelUsed: row.model_used ?? undefined,

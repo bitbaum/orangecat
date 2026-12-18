@@ -47,7 +47,7 @@ export function DraftPhoto({ photoRef, use, onUseChange, disabled }: DraftPhotoP
           onChange={e => onUseChange(e.target.checked)}
           className="h-4 w-4"
         />
-        Use this photo on the listing
+        Make this photo public and use it on the listing
       </span>
     </label>
   );
