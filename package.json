@@ -144,7 +144,7 @@
     "@bitbaum/mail-kit": "^0.4.0",
     "@bitbaum/paykit": "^0.3.0",
     "@bitbaum/searchkit": "^0.2.3",
-    "@bitbaum/sitekit": "^0.13.1",
+    "@bitbaum/sitekit": "^0.13.2",
     "@bitbaum/tax-model": "workspace:*",
     "@bitbaum/whenkit": "^0.3.3",
     "@bitbaum/writingkit": "^0.6.0",
@@ -270,7 +270,7 @@
   "bitbaum": {
     "brand": {
       "file": "src/config/brand.ts",
-      "baseline": 609
+      "baseline": 606
     }
   }
 }

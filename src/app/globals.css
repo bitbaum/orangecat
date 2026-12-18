@@ -1819,6 +1819,15 @@ html[data-mobile-action-bar] .app-fab-anchor {
   /* The phone menu's first places at body size, regular, as before. */
   --sk-sheet-primary-size: 1rem;
   --sk-sheet-primary-weight: 400;
+  /* The phone menu's section headings, as before: text-xs font-medium
+     uppercase tracking-caps in the secondary ink. */
+  --sk-sheet-heading-size: 0.75rem;
+  --sk-sheet-heading-weight: 500;
+  --sk-sheet-heading-tracking: var(--tracking-caps);
+  --sk-sheet-heading-transform: uppercase;
+  --sk-sheet-heading-color: hsl(var(--text-secondary));
+  /* The menu button is a bare icon, as the hamburger was. */
+  --sk-menu-button-border: 0;
 }
 @media (min-width: 640px) {
   :root {

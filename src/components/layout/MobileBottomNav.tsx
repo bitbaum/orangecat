@@ -16,19 +16,14 @@ import { Z_INDEX } from '@/constants/z-index';
 import { useSoftKeyboard } from '@/hooks/useSoftKeyboard';
 import { useUnreadCount } from '@/stores/messaging';
 
-// sitekit gap (checked against 0.13.1's SiteTabBar, which now has exact
-// matching, compactOnScroll, data-* and className, an optional spacer and a ref
-// on a button tab): this bar stays local because SiteTabBar still draws it
-// differently, with no variable to match it:
-//  - the current tab carries a 3px rule above its icon; here it is the full
-//    ink, a semibold label, a thicker stroke and a 10% larger icon, no rule;
-//  - tabs are a fixed 56px (48px compact); here 64px under an 8px lip
-//    (56px under 4px compact), and the labels shrink to 10px compact;
-//  - labels are always 600; here 500, and 600 only when current;
-//  - the raised tab is a 52px disc lifted 28px with a large shadow; here a
-//    48px disc (44px compact) lifted 18px with shadow-sm;
-//  - the badge is sitekit's own; here NotificationBadge, as in the header;
-//  - no bar shadow for members (shadow-sm here).
+// sitekit gap (checked against 0.13.2's SiteTabBar, whose currentStyle 'ink'
+// and --sk-tab-* variables now cover this bar's current state, heights, lip,
+// labels, raised disc and shadow): this bar stays local because
+//  - the unread badge is not this one: SiteTabBar wraps a badge in its own
+//    18px pill pinned at the tab's top centre, so NotificationBadge (the
+//    header's, on the icon's corner) cannot be drawn as it is here;
+//  - its keyboard hiding slides the bar away instead of removing it, and its
+//    state change is 150ms where this bar's is 300ms; neither is a variable.
 
 // The nav is position:fixed to the bottom, so while the soft keyboard is up
 // it sits right where the field being typed into scrolls to. It hides then —

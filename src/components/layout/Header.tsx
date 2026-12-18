@@ -216,6 +216,10 @@ export function Header({
           menuLabelStyle="icon"
           // The brand never shrinks or clips; the other items fold first.
           brandShrink={false}
+          // The sheet as before: PRODUCT over its first places, and the two
+          // ways in pinned to its foot.
+          primaryHeading
+          sheetActionsPlacement="bottom"
         />
         {/* Email Confirmation Banner — under the masthead, inside the fixed
             wrapper, so it hides with it on scroll and sits below the notch
