@@ -23,7 +23,7 @@ import { useUnreadCount } from '@/stores/messaging';
 //  - the current tab carries a 3px rule above its icon; here it is the full
 //    ink, a semibold label, a thicker stroke and a 10% larger icon, no rule;
 //  - tabs are a fixed 56px (48px compact); here 64px under an 8px lip
-//    (56px under 4px compact), and the labels shrink to text-2xs compact;
+//    (56px under 4px compact), and the labels shrink to 10px compact;
 //  - labels are always 600; here 500, and 600 only when current;
 //  - the raised tab is a 52px disc lifted 28px with a large shadow; here a
 //    48px disc (44px compact) lifted 18px with shadow-sm;
