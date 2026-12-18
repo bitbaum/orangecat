@@ -133,7 +133,13 @@ describe('the visitor menu (sitekit SiteMasthead, section panels)', () => {
     expect(sheet?.querySelector('summary')).toHaveTextContent('Menu');
     const primary = sheet?.querySelector('.sk-nav-group--primary');
     expect(primary?.getAttribute('aria-label')).toBe('Product');
-    expect(screen.getAllByRole('link', { name: 'Sign In' })).toHaveLength(2);
+    // The sheet ends with the two ways in, side by side, as the old menu did.
+    const ways = sheet?.querySelector('.sk-grouped-actions--sheet .grid-cols-2');
+    const hrefs = Array.from(ways?.querySelectorAll('a') ?? []).map(a => a.getAttribute('href'));
+    expect(hrefs).toEqual([
+      expect.stringContaining('mode=login'),
+      expect.stringContaining('register'),
+    ]);
   });
 
   it('stays inside the fixed wrapper that hides on scroll', () => {

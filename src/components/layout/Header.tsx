@@ -8,7 +8,8 @@ import { useHeaderScroll } from '@/hooks/useHeaderScroll';
 import { useIsAuthRoute } from '@/hooks/useRouteContext';
 import { useIsDesktop } from '@/hooks/useMediaQuery';
 import { useShellPathname } from '@/hooks/useShellPathname';
-import { getHeaderNavigationItems } from '@/config/navigation';
+import { authNavigationItems, getHeaderNavigationItems } from '@/config/navigation';
+import Button from '@/components/ui/Button';
 import {
   SAME_TAB_HOSTS,
   siteChrome,
@@ -110,6 +111,8 @@ export function Header({
     </>
   ) : undefined;
 
+  const [signIn, getStarted] = authNavigationItems;
+
   const actions = (
     <>
       {/* Create (signed in, in-app only) — from sm up */}
@@ -146,11 +149,27 @@ export function Header({
         </div>
       )}
 
-      <ThemeToggle />
+      {/* sitekit repeats the actions inside the phone menu. There the menu
+          ends, as it always has, with the two ways in side by side (Sign in,
+          and the start action in the accent); the bar's own theme toggle and
+          single phone button are not repeated. */}
+      <div className="[.sk-grouped-actions--sheet_&]:hidden">
+        <ThemeToggle />
+      </div>
 
-      <div className="flex-shrink-0">
+      <div className="flex-shrink-0 [.sk-grouped-actions--sheet_&]:hidden">
         {authStatus.authenticated ? <AccountMenuControl /> : <AuthButtons />}
       </div>
+      {!authStatus.authenticated && (
+        <div className="hidden [.sk-grouped-actions--sheet_&]:grid grid-cols-2 gap-2">
+          <Button href={signIn.href} variant="outline" className="w-full">
+            {signIn.name}
+          </Button>
+          <Button href={getStarted.href} variant="accent" className="w-full">
+            {getStarted.name}
+          </Button>
+        </div>
+      )}
     </>
   );
 

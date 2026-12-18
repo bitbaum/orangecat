@@ -1803,6 +1803,8 @@ html[data-mobile-action-bar] .app-fab-anchor {
   --sk-search-max: 28rem;
   /* The page decides the space above the footer (it sits at mt-auto). */
   --sk-footer-gap: 0px;
+  --sk-footer-heading-size: 0.75rem;
+  --sk-footer-heading-weight: 500;
 }
 @media (min-width: 640px) {
   :root {
@@ -1814,6 +1816,33 @@ html[data-mobile-action-bar] .app-fab-anchor {
     --sk-gutter: 1.5rem;
   }
 }
+/* Where sitekit's own measures differ from the header and footer it
+   replaced, OrangeCat's are kept (each is a sitekit gap: a variable there
+   would replace the rule here).
+   - The brand never shrinks: sitekit clips the name, and with a mark that is
+     not a direct <svg> child it clipped the mark too (390px: 10px of logo).
+   - Footer: headings small caps in the secondary ink, the promise at body
+     size, links 14px on 44px rows, as the footer always was. */
+.sk-masthead-row > .sk-brand {
+  flex-shrink: 0;
+  min-width: auto;
+  overflow: visible;
+}
+.sk-footer-group h2 {
+  text-transform: uppercase;
+  letter-spacing: 0.025em;
+  color: hsl(var(--text-secondary));
+}
+.sk-footer-about p {
+  font-size: 1rem;
+}
+.sk-footer-group a {
+  font-size: 0.875rem;
+}
+.sk-footer nav a {
+  min-height: 2.75rem;
+}
+
 /* Pinned just below the app header — and at the very top once the header
    hides on scroll-down (Header sets html[data-header-hidden]). Pinning at the
    header's height alone left an empty band where the header had been. */
