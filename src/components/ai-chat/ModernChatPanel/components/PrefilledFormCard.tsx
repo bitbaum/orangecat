@@ -111,7 +111,7 @@ export function PrefilledFormCard({ proposal }: PrefilledFormCardProps) {
     present(data.price) ||
     present(data.price_btc) ||
     (valid && formHasField(entityType as EntityType, 'price'));
-  const [usePhoto, setUsePhoto] = useState(true);
+  const [usePhoto, setUsePhoto] = useState(false);
   const [price, setPrice] = useState(
     present(data[priceField])
       ? String(data[priceField])

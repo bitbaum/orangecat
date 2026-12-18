@@ -6,6 +6,7 @@ Feature-level notes. The list of entity types is not repeated here — it lives 
 - [User Profiles](profile.md) - Profile creation and management
 - [Authentication](../security/auth_system.md) - Sign-in and sessions
 - [My Cat chat API](../reference/api/chat.md) - The Cat's chat surface
+- [Photo choices](photo-choices.md) - From a screenshot to reviewable drafts or a Loki brief
 - [Bitcoin Wallet Guide](bitcoin-wallet-guide.md) - The public wallet guide page
 - [Events, end to end](events-end-to-end.md) - Events audit, plan and status
 - [Investor Portal](investor-portal.md) - The investor portal
