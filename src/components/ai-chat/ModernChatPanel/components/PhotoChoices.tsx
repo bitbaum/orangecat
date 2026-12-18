@@ -27,7 +27,7 @@ export function PhotoChoices({
   return (
     <fieldset disabled={busy} className="mt-3 min-w-0 text-sm">
       <legend className="font-medium text-fg-primary">Choose one or more</legend>
-      <div className="mt-2 flex flex-wrap gap-2">
+      <div className="mt-2 grid grid-cols-2 gap-2">
         {choices.map(choice => {
           const checked = selected.includes(choice);
           return (
@@ -35,7 +35,7 @@ export function PhotoChoices({
               type="button"
               key={choice}
               aria-pressed={checked}
-              className="min-h-11 rounded-xl border border-subtle px-3 text-left text-fg-primary aria-pressed:border-current aria-pressed:font-semibold"
+              className="min-h-11 min-w-0 break-words rounded-xl border border-subtle px-3 text-left text-fg-primary aria-pressed:border-current aria-pressed:font-semibold"
               onClick={() =>
                 setSelected(items =>
                   checked ? items.filter(item => item !== choice) : [...items, choice]
@@ -48,7 +48,7 @@ export function PhotoChoices({
           );
         })}
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
+      <div className="mt-2 grid grid-cols-2 items-center gap-2">
         <button
           type="button"
           disabled={!selected.length}
