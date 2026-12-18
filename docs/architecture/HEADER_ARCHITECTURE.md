@@ -4,6 +4,16 @@
 
 **Last Updated**: 2026-01-16
 
+> **2026-12-18: superseded for rendering.** The header row, the visitor menu
+> and the footer are drawn by `@bitbaum/sitekit` (`SiteMasthead`,
+> `SiteFooter`, appearance `application`). OrangeCat keeps configuration
+> only: `src/config/site-chrome.ts` (name, promise, nav groups, footer
+> columns), the controls passed as `actions`, and the `--sk-*` mapping in
+> `src/app/globals.css`. `HeaderNavigation`, `DesktopNavigation`,
+> `MobileMenu`, `Logo`, `useMobileMenu` and `useMobileMenuAnimation` are gone.
+> The phone tab bar is still the local `MobileBottomNav` (see the
+> "sitekit gap" note in it). The sections below describe the old composition.
+
 ---
 
 ## Overview

@@ -131,7 +131,7 @@ page fails.
 | Marks (one file each)   | `@bitbaum/design-tokens/marks` — see "Replacing a mark"                   |
 | Mark (React)            | `src/components/brand/Mark.tsx`, `ProjectMark.tsx`, `BrandMarkIcon.tsx`   |
 | Mark + wordmark         | `src/components/shell/BrandMark.tsx`                                      |
-| Header entry            | `src/components/layout/Logo.tsx` → `BrandMark`                            |
+| Header entry            | `src/components/layout/Header.tsx` → `BrandMark` in sitekit's brand slot  |
 | Static assets           | `pnpm run generate:brand`                                                 |
 | Public fold             | `globals.css` `.oc-public-*`, `src/components/home/sections/`             |
 | Studio surfaces         | `src/components/ecosystem/`, `src/components/project/StudioProjectBanner` |

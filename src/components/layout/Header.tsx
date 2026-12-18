@@ -1,18 +1,19 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { SiteMasthead } from '@bitbaum/sitekit/react';
+import Link from '@/components/ui/Link';
 import { useAuth } from '@/hooks/useAuth';
 import { useHeaderScroll } from '@/hooks/useHeaderScroll';
-import { useMobileMenu } from '@/hooks/useMobileMenu';
 import { useIsAuthRoute } from '@/hooks/useRouteContext';
 import { useIsDesktop } from '@/hooks/useMediaQuery';
-import { useMobileMenuAnimation } from '@/hooks/useMobileMenuAnimation';
-import { authNavigationItems, getHeaderNavigationItems } from '@/config/navigation';
+import { useShellPathname } from '@/hooks/useShellPathname';
+import { getHeaderNavigationItems } from '@/config/navigation';
+import { siteChrome, toSiteNavGroups, toSitePath } from '@/config/site-chrome';
+import { APP_NAME } from '@/config/brand';
 import { getAuthStatus } from '@/lib/auth/utils';
-import { ROUTES } from '@/config/routes';
 import { getHeaderClasses } from '@/lib/ui/header-utils';
-import { HEADER_DIMENSIONS, HEADER_SPACING, VISITOR_MENU_ID } from '@/constants/header';
-import Logo from './Logo';
+import { BrandMark } from '@/components/shell/BrandMark';
 import AuthButtons from './AuthButtons';
 import { HeaderCreateButton } from '@/components/dashboard/HeaderCreateButton';
 import { CommandPaletteHost, SearchTrigger } from '@/components/search/SearchTrigger';
@@ -20,8 +21,6 @@ import NotificationCenter from '@/components/notifications/NotificationCenter';
 import { EmailConfirmationBanner } from './EmailConfirmationBanner';
 import { MessagesButton, NotificationsButton } from './HeaderActions';
 import { MenuToggleButton } from './MenuToggleButton';
-import { DesktopNavigation } from './DesktopNavigation';
-import { MobileMenu } from './MobileMenu';
 import AccountMenuControl from './AccountMenuControl';
 import { AppSwitcher } from './AppSwitcher';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
@@ -40,10 +39,11 @@ interface HeaderProps {
 }
 
 /**
- * Unified Header Component
- *
- * Single header component that adapts to both public and authenticated contexts.
- * Handles all navigation, search, notifications, and user interactions.
+ * The site header: @bitbaum/sitekit's SiteMasthead, with OrangeCat's own
+ * controls in its slots. sitekit draws the row, the brand link and the
+ * visitor menu; this file decides what goes in them, and keeps the two things
+ * the masthead does not own: hiding on scroll (a wrapper around it, not a
+ * fork of it) and the email-confirmation banner under it.
  */
 export function Header({
   showSidebarToggle = false,
@@ -57,6 +57,7 @@ export function Header({
 
   const authState = useAuth();
   const authStatus = getAuthStatus(authState);
+  const pathname = useShellPathname();
   // The header hides on scroll-down only where screen height is scarce. From
   // lg up the sidebar is pinned under it (`.app-sidebar` top), so a hidden
   // header left a 64px empty band above the sidebar.
@@ -69,142 +70,119 @@ export function Header({
   useEffect(() => {
     document.documentElement.dataset.headerHidden = isHidden ? 'true' : 'false';
   }, [isHidden]);
-  const mobileMenu = useMobileMenu();
   const isAuthRoute = useIsAuthRoute();
-  const navigation = getHeaderNavigationItems();
 
-  // Marketing nav (top links + hamburger menu) is for anonymous visitors
-  // only. Signed-in users get ONE navigation system — the app sidebar +
-  // header actions — everywhere, including public pages and 404/error
-  // pages, instead of a second competing marketing nav.
+  // Marketing nav (the grouped menu) is for anonymous visitors only.
+  // Signed-in users get ONE navigation system — the app sidebar + header
+  // actions — everywhere, including public pages and 404/error pages,
+  // instead of a second competing marketing nav.
   // A visitor on an app surface (Discover, a public listing) gets it too: it
   // was their only way to the rest of the site. There it waits for auth to
   // settle, so a signed-in person never sees it flash before the sidebar.
   const showMarketingNav = !authStatus.authenticated && (!isAuthRoute || authStatus.ready);
+  const navGroups = showMarketingNav ? toSiteNavGroups(getHeaderNavigationItems()) : undefined;
 
-  // Mobile menu animation state
-  const { menuRef, buttonRef, isClosing, handleClose } = useMobileMenuAnimation({
-    isOpen: mobileMenu.isOpen,
-    onClose: mobileMenu.close,
-  });
-
-  // Signed in, the mark leads to the dashboard: "/" only redirects a member
-  // to the Cat, so "home" meant a third place.
-  const logoHref = authStatus.authenticated ? ROUTES.DASHBOARD.HOME : undefined;
-
-  // Header classes with scroll behavior
+  // The masthead paints the surface and the hairline; this wrapper carries
+  // the fixed position, the status-bar inset and the slide-away on scroll.
   const headerClasses = getHeaderClasses(isScrolled, isHidden, className);
+
+  const actions = (
+    <>
+      {/* sitekit gap: the masthead has no leading slot, so the sidebar toggle
+          (the phone/tablet drawer) is the first action, on the right,
+          instead of sitting before the logo. */}
+      {showSidebarToggle && onToggleSidebar ? (
+        <MenuToggleButton onClick={onToggleSidebar} ariaLabel="Toggle sidebar" />
+      ) : null}
+
+      {/* Search: a field from md up, an icon below; both open the same
+          CommandPalette (src/components/search/CommandPalette.tsx). */}
+      {showSearch && (
+        <>
+          <div className="hidden md:flex w-56 lg:w-72">
+            <SearchTrigger />
+          </div>
+          <div className="md:hidden">
+            <SearchTrigger compact />
+          </div>
+        </>
+      )}
+
+      {/* Create (signed in, in-app only) — from sm up */}
+      {isAuthRoute && authStatus.authenticated && (
+        <div className="hidden sm:block">
+          <HeaderCreateButton />
+        </div>
+      )}
+
+      {/* Messages — md and up. Below md the bottom tab bar already carries
+          Messages, and this duplicate is what pushed the right cluster
+          past the edge on a zoomed phone (~314px CSS): a fixed header
+          wider than the viewport widens the layout viewport on Android,
+          so every card, the tab bar and the Cat button were clipped. */}
+      {authStatus.authenticated && (
+        <div className="hidden md:block">
+          <MessagesButton />
+        </div>
+      )}
+
+      {/* Notifications - Always visible for authenticated users regardless of route */}
+      {authStatus.authenticated && (
+        <NotificationsButton
+          ref={notificationsButtonRef}
+          onClick={() => setShowNotifications(!showNotifications)}
+          isOpen={showNotifications}
+        />
+      )}
+
+      {/* App Switcher — desktop, signed in */}
+      {authStatus.authenticated && (
+        <div className="hidden md:block">
+          <AppSwitcher />
+        </div>
+      )}
+
+      <ThemeToggle />
+
+      <div className="flex-shrink-0">
+        {authStatus.authenticated ? <AccountMenuControl /> : <AuthButtons />}
+      </div>
+    </>
+  );
 
   return (
     <>
-      <header
+      <div
         className={`app-header ${headerClasses}`}
         style={{
           paddingTop: 'env(safe-area-inset-top, 0px)',
         }}
       >
-        {/* Mobile-First Header: Optimized for small screens */}
-        <div
-          className={`mx-auto ${HEADER_SPACING.MAX_WIDTH} ${HEADER_DIMENSIONS.HEIGHT_MOBILE} ${HEADER_DIMENSIONS.HEIGHT_DESKTOP} ${HEADER_SPACING.CONTAINER_PADDING} flex items-center justify-between w-full ${HEADER_SPACING.ITEM_GAP}`}
-        >
-          {/* Left Section: Menu + Logo (Mobile-First) */}
-          <div className={`flex items-center ${HEADER_SPACING.ITEM_GAP} shrink-0`}>
-            {/* Sidebar/Menu Toggle - Always first, proper touch target */}
-            {showSidebarToggle && onToggleSidebar ? (
-              <MenuToggleButton onClick={onToggleSidebar} ariaLabel="Toggle sidebar" />
-            ) : showMarketingNav ? (
-              <MenuToggleButton
-                ref={buttonRef}
-                onClick={() => (mobileMenu.isOpen ? handleClose() : mobileMenu.open())}
-                ariaLabel={mobileMenu.isOpen ? 'Close navigation menu' : 'Open navigation menu'}
-                expanded={mobileMenu.isOpen}
-                controls={VISITOR_MENU_ID}
-              />
-            ) : null}
-
-            {/* Logo - Icon only on mobile, text on larger screens */}
-            <div className="flex-shrink-0 min-w-0">
-              <Logo showText={false} size="sm" className="sm:hidden" href={logoHref} />
-              <Logo showText={true} size="md" className="hidden sm:inline-flex" href={logoHref} />
-            </div>
-
-            {/* Desktop Navigation Links — anonymous marketing surfaces only.
-                Signed-in users navigate via the sidebar; rendering these for
-                them (e.g. on 404/error or public pages) was a second,
-                redundant nav system. */}
-            {showMarketingNav && <DesktopNavigation items={navigation} />}
-          </div>
-
-          {/* Center Section: Search trigger (Desktop only). Opens the
-              CommandPalette — see src/components/search/CommandPalette.tsx. */}
-          {showSearch && (
-            <div className="hidden md:flex flex-1 min-w-0 max-w-sm lg:max-w-md mx-4 lg:mx-8">
-              <SearchTrigger />
-            </div>
-          )}
-
-          {/* Right Section: Actions (Mobile-Optimized) */}
-          <div className={`flex items-center ${HEADER_SPACING.ACTION_GAP} flex-shrink-0`}>
-            {/* Mobile search — icon-only trigger that opens the same palette. */}
-            {showSearch && (
-              <div className="md:hidden">
-                <SearchTrigger compact />
-              </div>
-            )}
-
-            {/* Create Button (signed in, in-app only) - Icon only on mobile */}
-            {isAuthRoute && authStatus.authenticated && (
-              <div className="hidden sm:block">
-                <HeaderCreateButton />
-              </div>
-            )}
-
-            {/* Messages — md and up. Below md the bottom tab bar already carries
-                Messages, and this duplicate is what pushed the right cluster
-                past the edge on a zoomed phone (~314px CSS): a fixed header
-                wider than the viewport widens the layout viewport on Android,
-                so every card, the tab bar and the Cat button were clipped. */}
-            {authStatus.authenticated && (
-              <div className="hidden md:block">
-                <MessagesButton />
-              </div>
-            )}
-
-            {/* Notifications - Always visible for authenticated users regardless of route */}
-            {authStatus.authenticated && (
-              <NotificationsButton
-                ref={notificationsButtonRef}
-                onClick={() => setShowNotifications(!showNotifications)}
-                isOpen={showNotifications}
-              />
-            )}
-
-            {/* App Switcher — desktop, signed in */}
-            {authStatus.authenticated && (
-              <div className="hidden md:block">
-                <AppSwitcher />
-              </div>
-            )}
-
-            {/* Theme Toggle */}
-            <ThemeToggle />
-
-            {/* User Menu or Auth Buttons */}
-            <div className="flex-shrink-0">
-              {authStatus.authenticated ? <AccountMenuControl /> : <AuthButtons />}
-            </div>
-          </div>
-        </div>
-        {/* Email Confirmation Banner — inside the header, so it hides with it on
-            scroll and sits below the notch like it. It used to be fixed at
-            top-14 on its own: under the header on notched phones, left behind
-            when the header hid, and laid over the top of every page. It
-            publishes its height (--header-banner-height) so the page and
-            sticky bars make room. Only on in-app surfaces. Hiding it on
-            marketing/auth pages avoids pushing the sign-in form down. Also
-            hide for anonymous users (signInAnonymously) — they have no email
-            to confirm, so the banner is nonsensical and just adds noise to
-            the "Try it anonymously" upgrade-anytime flow. */}
+        {/* sitekit gap: the brand always links to "/". Signed in, the mark
+            used to lead to the dashboard ("/" sends a member to the Cat). */}
+        <SiteMasthead
+          appearance="application"
+          chrome={siteChrome}
+          navItems={[]}
+          navGroups={navGroups}
+          currentPath={toSitePath(pathname)}
+          Link={Link}
+          brand={
+            <>
+              <BrandMark href="" compact showWordmark={false} className="sm:hidden" />
+              <BrandMark href="" className="hidden sm:flex" />
+              <span className="sr-only sm:hidden">{APP_NAME}</span>
+            </>
+          }
+          actions={actions}
+        />
+        {/* Email Confirmation Banner — under the masthead, inside the fixed
+            wrapper, so it hides with it on scroll and sits below the notch
+            like it. It publishes its height (--header-banner-height) so the
+            page and sticky bars make room. Only on in-app surfaces: hiding it
+            on marketing/auth pages avoids pushing the sign-in form down. Also
+            hidden for anonymous users (signInAnonymously): they have no
+            email to confirm. */}
         {isAuthRoute &&
           authStatus.authenticated &&
           authState.user &&
@@ -214,30 +192,16 @@ export function Header({
               userId={authState.user.id}
             />
           )}
-      </header>
+      </div>
 
       {/* One palette for both triggers above (and ⌘K / "/" anywhere). */}
       {showSearch && <CommandPaletteHost />}
 
-      {/* Notification Center */}
       {showNotifications && (
         <NotificationCenter
           isOpen={showNotifications}
           onClose={() => setShowNotifications(false)}
           returnFocusRef={notificationsButtonRef}
-        />
-      )}
-
-      {/* Mobile Menu (anonymous marketing surfaces only) */}
-      {showMarketingNav && (
-        <MobileMenu
-          isOpen={mobileMenu.isOpen}
-          isClosing={isClosing}
-          menuRef={menuRef}
-          navigation={navigation}
-          signIn={authNavigationItems[0]}
-          getStarted={authNavigationItems[1]}
-          onClose={handleClose}
         />
       )}
     </>

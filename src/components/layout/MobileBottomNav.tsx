@@ -16,6 +16,12 @@ import { Z_INDEX } from '@/constants/z-index';
 import { useSoftKeyboard } from '@/hooks/useSoftKeyboard';
 import { useUnreadCount } from '@/stores/messaging';
 
+// sitekit gap: this stays local rather than @bitbaum/sitekit's SiteTabBar,
+// which draws links only. This bar needs a slot that is a button (Create
+// opens a sheet, not a page), an unread badge on a tab (Messages), a raised
+// centre tab (Money), an active match over several paths (activeFor), and
+// hiding while the soft keyboard is up.
+
 // The nav is position:fixed to the bottom, so while the soft keyboard is up
 // it sits right where the field being typed into scrolls to. It hides then —
 // see useSoftKeyboard for why the old viewport comparison never fired on

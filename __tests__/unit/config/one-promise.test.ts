@@ -41,7 +41,7 @@ describe('the promise', () => {
     'src/app/auth/AuthHeroPanel.tsx',
     'src/app/opengraph-image.tsx',
     'src/app/(public)/about/page.tsx',
-    'src/components/layout/Footer.tsx',
+    'src/config/site-chrome.ts',
     'src/app/auth/layout.tsx',
     'src/app/layout.tsx',
   ])('%s reads the promise and words none of its own', file => {

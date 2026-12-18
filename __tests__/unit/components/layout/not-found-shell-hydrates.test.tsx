@@ -62,9 +62,6 @@ vi.mock('@/components/layout/HeaderActions', () => ({
 vi.mock('@/components/layout/EmailConfirmationBanner', () => ({
   EmailConfirmationBanner: () => null,
 }));
-vi.mock('@/components/layout/MobileMenu', () => ({
-  MobileMenu: () => <div data-testid="marketing-menu" />,
-}));
 vi.mock('@/components/ui/UserProfileDropdown', () => ({ default: () => null }));
 vi.mock('@/components/ui/ThemeToggle', () => ({ ThemeToggle: () => null }));
 vi.mock('@/components/sidebar/Sidebar', () => ({ Sidebar: () => null }));

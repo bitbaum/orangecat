@@ -1,4 +1,8 @@
 @import 'tailwindcss';
+/* The header and footer are @bitbaum/sitekit's (Header.tsx, Footer.tsx). In the
+   components layer, so a utility class on a control in one of its slots still
+   wins over sitekit's own rules. Its --sk-* are mapped further down. */
+@import '@bitbaum/sitekit/styles.css' layer(components);
 @config "../../tailwind.config.ts";
 
 /* Initiative color system (src/data/initiatives/) and gradient opacity
@@ -1766,6 +1770,51 @@ html[data-mobile-action-bar] .app-fab-anchor {
   :root {
     --app-header-height: calc(4rem + env(safe-area-inset-top, 0px));
   }
+}
+
+/* @bitbaum/sitekit's chrome (SiteMasthead, SiteFooter) reads only these. Each
+   is one of OrangeCat's own tokens, so the chrome follows the theme and a
+   retheme is still an edit to the tokens above. The masthead's row is the
+   header height minus the status-bar inset the fixed wrapper pads itself
+   (Header.tsx), so --app-header-height stays the one number every offset
+   below is measured from. */
+:root {
+  --sk-bg: hsl(var(--surface-page));
+  --sk-fg: hsl(var(--text-primary));
+  --sk-muted: hsl(var(--text-secondary));
+  --sk-line: hsl(var(--border-default));
+  --sk-raised: hsl(var(--surface-raised));
+  --sk-surface: hsl(var(--surface-base));
+  --sk-focus: hsl(var(--border-interactive));
+  --sk-radius: var(--radius-surface);
+  --sk-font: inherit;
+  --sk-width: 80rem;
+  --sk-gutter: 0.75rem;
+  --sk-header-height: calc(var(--app-header-height) - env(safe-area-inset-top, 0px));
+  --sk-mobile-header-height: var(--sk-header-height);
+  /* The page decides the space above the footer (it sits at mt-auto). */
+  --sk-footer-gap: 0px;
+}
+@media (min-width: 640px) {
+  :root {
+    --sk-gutter: 1rem;
+  }
+}
+@media (min-width: 768px) {
+  :root {
+    --sk-gutter: 1.5rem;
+  }
+}
+/* sitekit gap: the masthead sizes every svg in its brand to 38px, which
+   overflows the brand mark's own 36-44px tile. The mark keeps its size.
+   The sizes are BrandMark's own (24px, 22px compact). */
+.sk-brand .ui-brand-mark svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.sk-brand .ui-brand-mark-compact svg {
+  width: 1.375rem;
+  height: 1.375rem;
 }
 
 /* Pinned just below the app header — and at the very top once the header
