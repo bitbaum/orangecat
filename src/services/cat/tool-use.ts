@@ -17,6 +17,7 @@
  * these into the SSE stream so the user sees what the Cat is actually doing.
  */
 
+import { PHOTO_PLAN } from './photo-intent';
 import { reservePlatformCall } from '@/services/ai/vendor-spend-cap';
 import { postToolStep } from './tool-transport';
 import { actionToolDefinitions } from './action-schemas';
@@ -312,6 +313,10 @@ async function runToolLoop(args: {
     {
       role: 'system' as const,
       content:
+        (messages.some(m => m.role === 'system' && m.content === PHOTO_PLAN)
+          ? PHOTO_PLAN +
+            '\nUse the preceding description to fill each requested form. Draft fundraising as project, a shared ownership group as circle, and a wish as wishlist.\n'
+          : '') +
         toolRoutingPageContext(currentEntity) +
         'You gather what an OrangeCat chat request needs by calling platform tools. Call ONE tool at a time; after you see its result you may call another tool to refine or follow up, or stop when you have enough.\n' +
         '- prefill_entity_form: when the user describes something THEY want to create / sell / offer / launch / fundraise (e.g. "I make mugs and want to sell them", "I want to start a project"). This is about THEIR own new thing — if it is for ANOTHER person who is not on OrangeCat ("for my friend Maria", "not for me", "she isn\'t registered"), call the ACTION create_project_for_person instead, never prefill_entity_form (a draft would be the user\'s, not hers). Pick entityType by what the thing IS: selling time/skill/labor (even at a fixed price, "haircuts, 40 CHF") = service; a tangible/digital item = product; fundraising a defined outcome = project; open-ended no-strings support = cause; the user NEEDS money and will repay = loan; a dated gathering = event; renting out something owned = asset; a community organizing itself = circle. Call it ONCE per distinct entity — never twice for the same thing.\n' +
