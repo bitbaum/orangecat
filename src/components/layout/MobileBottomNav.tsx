@@ -16,6 +16,15 @@ import { Z_INDEX } from '@/constants/z-index';
 import { useSoftKeyboard } from '@/hooks/useSoftKeyboard';
 import { useUnreadCount } from '@/stores/messaging';
 
+// sitekit gap (checked against 0.13.2's SiteTabBar, whose currentStyle 'ink'
+// and --sk-tab-* variables now cover this bar's current state, heights, lip,
+// labels, raised disc and shadow): this bar stays local because
+//  - the unread badge is not this one: SiteTabBar wraps a badge in its own
+//    18px pill pinned at the tab's top centre, so NotificationBadge (the
+//    header's, on the icon's corner) cannot be drawn as it is here;
+//  - its keyboard hiding slides the bar away instead of removing it, and its
+//    state change is 150ms where this bar's is 300ms; neither is a variable.
+
 // The nav is position:fixed to the bottom, so while the soft keyboard is up
 // it sits right where the field being typed into scrolls to. It hides then —
 // see useSoftKeyboard for why the old viewport comparison never fired on

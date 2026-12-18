@@ -1,182 +1,209 @@
 // @vitest-environment jsdom
 /**
- * The visitor menu (the public header's links on a narrow screen).
+ * The visitor menu: the public header's destinations, drawn by
+ * @bitbaum/sitekit's SiteMasthead from config/navigation.ts.
  *
- * Measured on production at 390px on 2026-11-12: the menu showed "Blog" and
- * "Support", dropped the Product and Ecosystem groups (they have children and
- * no href, so they rendered nothing), listed 27 footer links in their place,
- * and offered no Sign in anywhere. It was a plain div: no dialog role, no
- * close control, and the button that opened it did not say it was open.
+ * Measured on production at 390px on 2026-11-12, the old local menu showed
+ * "Blog" and "Support", dropped the Product and Ecosystem groups, listed 27
+ * footer links in their place and offered no Sign in. These pin what the
+ * sitekit menu must keep: every group under its heading, each link with its
+ * line, a plain link outside the group before it, the current page marked,
+ * outside sites by their own address, the way in beside it, and no menu at
+ * all for someone signed in (the sidebar is their navigation).
  */
 
 import React from 'react';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 
-import { MobileMenu } from '@/components/layout/MobileMenu';
-import { VISITOR_MENU_ID } from '@/constants/header';
-import { MenuToggleButton } from '@/components/layout/MenuToggleButton';
+import { Header } from '@/components/layout/Header';
 import { authNavigationItems, getHeaderNavigationItems } from '@/config/navigation';
-import type { NavigationItem } from '@/components/layout/HeaderNavigation';
+import { toSiteNavGroups } from '@/config/site-chrome';
 
-vi.mock('next/link', () => ({
-  default: function MockLink({
-    children,
-    href,
-    ...props
-  }: React.PropsWithChildren<React.AnchorHTMLAttributes<HTMLAnchorElement>>) {
-    return (
-      <a href={href} {...props}>
-        {children}
-      </a>
-    );
-  },
+let signedIn = false;
+
+vi.mock('@/hooks/useAuth', () => ({
+  useAuth: () =>
+    signedIn
+      ? {
+          user: { id: 'u1', is_anonymous: false, email_confirmed_at: '2026-01-01' },
+          session: { access_token: 't' },
+          hydrated: true,
+          isLoading: false,
+        }
+      : { user: null, session: null, hydrated: true, isLoading: false },
+}));
+vi.mock('@/hooks/useShellPathname', () => ({ useShellPathname: () => '/pricing' }));
+vi.mock('@/hooks/useMediaQuery', () => ({ useIsDesktop: () => false }));
+vi.mock('@/components/search/SearchTrigger', () => ({
+  SearchTrigger: () => <button type="button">Search</button>,
+  CommandPaletteHost: () => null,
+}));
+vi.mock('@/components/dashboard/HeaderCreateButton', () => ({ HeaderCreateButton: () => null }));
+vi.mock('@/components/notifications/NotificationCenter', () => ({ default: () => null }));
+vi.mock('@/components/layout/HeaderActions', () => ({
+  MessagesButton: () => null,
+  NotificationsButton: () => null,
+}));
+vi.mock('@/components/layout/EmailConfirmationBanner', () => ({
+  EmailConfirmationBanner: () => null,
+}));
+vi.mock('@/components/layout/AccountMenuControl', () => ({
+  default: () => <button type="button">Account</button>,
+}));
+vi.mock('@/components/layout/AppSwitcher', () => ({ AppSwitcher: () => null }));
+vi.mock('@/components/ui/ThemeToggle', () => ({ ThemeToggle: () => null }));
+vi.mock('@/components/layout/AuthButtons', () => ({
+  default: () => <a href="/auth?mode=login">Sign In</a>,
 }));
 
-const navigation: NavigationItem[] = [
-  {
-    name: 'Product',
-    children: [
-      { name: 'About & mission', href: '/about', description: 'Why OrangeCat exists' },
-      { name: 'Pricing', href: '/pricing', description: 'Cat plans' },
-    ],
-  },
-  { name: 'Blog', href: '/blog', description: 'Guides and stories from the build' },
-  {
-    name: 'Ecosystem',
-    children: [
-      { name: 'Loki', href: 'https://loki.example', external: true, description: 'Build' },
-    ],
-  },
-];
-
-function renderMenu(onClose = vi.fn()) {
-  const menuRef = React.createRef<HTMLDivElement>();
-  render(
-    <MobileMenu
-      isOpen
-      isClosing={false}
-      menuRef={menuRef}
-      navigation={navigation}
-      signIn={{ name: 'Sign In', href: '/auth?mode=login' }}
-      getStarted={{ name: 'Get Started', href: '/auth?mode=register' }}
-      onClose={onClose}
-    />
+function renderHeader(asMember = false, withSidebar = false) {
+  signedIn = asMember;
+  const view = render(
+    <Header showSidebarToggle={withSidebar} onToggleSidebar={withSidebar ? vi.fn() : undefined} />
   );
-  return { onClose, dialog: screen.getByRole('dialog', { name: 'Menu' }) };
+  // Open the native disclosure, as a tap on "Menu" does.
+  for (const menu of view.container.querySelectorAll<HTMLDetailsElement>('details')) {
+    menu.open = true;
+  }
+  return view;
 }
 
-describe('visitor menu', () => {
-  it('is a modal dialog the header button can point at', () => {
-    const { dialog } = renderMenu();
-    expect(dialog).toHaveAttribute('aria-modal', 'true');
-    expect(dialog).toHaveAttribute('id', VISITOR_MENU_ID);
-  });
+const panels = (container: HTMLElement) =>
+  Array.from(container.querySelectorAll<HTMLDetailsElement>('details[data-sitekit-panel]'));
+const panel = (container: HTMLElement, name: string) => {
+  const found = panels(container).find(p =>
+    p.querySelector('summary')?.textContent?.startsWith(name)
+  );
+  if (!found) throw new Error(`no panel ${name}`);
+  return found;
+};
 
-  it('lists a group as a heading with its links, each with its line', () => {
-    const { dialog } = renderMenu();
-    expect(within(dialog).getByRole('heading', { name: 'Product' })).toBeInTheDocument();
-    expect(within(dialog).getByRole('heading', { name: 'Ecosystem' })).toBeInTheDocument();
-
-    const about = within(dialog).getByRole('link', { name: /About & mission/ });
-    expect(about).toHaveAttribute('href', '/about');
-    expect(about).toHaveTextContent('Why OrangeCat exists');
-    expect(about.className).toContain('min-h-11');
-  });
-
-  it('keeps a plain link out of the group before it', () => {
-    const { dialog } = renderMenu();
-    const blog = within(dialog).getByRole('link', { name: /Blog/ });
-    const productGroup = within(dialog)
-      .getByRole('heading', { name: 'Product' })
-      .closest('section');
-    expect(productGroup).not.toBeNull();
-    expect(productGroup).not.toContainElement(blog);
-  });
-
-  it('opens an outside site in a new tab and says so', () => {
-    const { dialog } = renderMenu();
-    const loki = within(dialog).getByRole('link', { name: /Loki/ });
-    expect(loki).toHaveAttribute('target', '_blank');
-    expect(loki).toHaveAttribute('rel', expect.stringContaining('noopener'));
-    expect(loki).toHaveTextContent('(opens in a new tab)');
-  });
-
-  it('ends with the two ways in, as equal cells', () => {
-    const { dialog } = renderMenu();
-    const signIn = within(dialog).getByRole('link', { name: 'Sign In' });
-    const getStarted = within(dialog).getByRole('link', { name: 'Get Started' });
-    expect(signIn).toHaveAttribute('href', '/auth?mode=login');
-    expect(getStarted).toHaveAttribute('href', '/auth?mode=register');
-    expect(signIn.parentElement).toBe(getStarted.parentElement);
-    expect(signIn.parentElement?.className).toContain('grid-cols-2');
-  });
-
-  it('has a close button, and picking a destination closes it too', () => {
-    const { dialog, onClose } = renderMenu();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Close menu' }));
-    expect(onClose).toHaveBeenCalledTimes(1);
-    fireEvent.click(within(dialog).getByRole('link', { name: /Pricing/ }));
-    expect(onClose).toHaveBeenCalledTimes(2);
-  });
-
-  it('does not repeat the footer', () => {
-    const { dialog } = renderMenu();
-    expect(within(dialog).queryByRole('link', { name: /Privacy/ })).not.toBeInTheDocument();
-    expect(within(dialog).queryByRole('link', { name: /Terms/ })).not.toBeInTheDocument();
-  });
-
-  it('renders nothing until it has been opened', () => {
-    const menuRef = React.createRef<HTMLDivElement>();
-    render(
-      <MobileMenu
-        isOpen={false}
-        isClosing={false}
-        menuRef={menuRef}
-        navigation={navigation}
-        signIn={{ name: 'Sign In', href: '/auth?mode=login' }}
-        getStarted={{ name: 'Get Started', href: '/auth?mode=register' }}
-        onClose={vi.fn()}
-      />
+describe('the visitor menu (sitekit SiteMasthead, section panels)', () => {
+  it("gives each of today's dropdowns its own panel on a computer, in order", () => {
+    const { container } = renderHeader();
+    const names = panels(container).map(p =>
+      p.querySelector('summary')?.textContent?.replace('▾', '').trim()
     );
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(names).toEqual(['Product', 'About', 'Ecosystem']);
+  });
+
+  it('gives each link its line and an in-site address', () => {
+    const { container } = renderHeader();
+    const howItWorks = within(panel(container, 'Product')).getByRole('link', {
+      name: /How it works/,
+    });
+    expect(howItWorks).toHaveAttribute('href', '/how-it-works');
+    expect(howItWorks.querySelector('.sk-nav-description')?.textContent).toBeTruthy();
+  });
+
+  it('lists each page once per screen: Pricing and Blog beside the panels, and first in the phone menu', () => {
+    const { container } = renderHeader();
+    const product = panel(container, 'Product');
+    expect(within(product).queryByRole('link', { name: /^Pricing/ })).toBeNull();
+    const primary = container.querySelector('.sk-nav-group--primary') as HTMLElement;
+    const labels = within(primary)
+      .getAllByRole('link')
+      .map(link => link.querySelector('.sk-nav-link-label')?.textContent);
+    expect(labels).toEqual([
+      'How it works',
+      'What you can do',
+      'Discover',
+      'Get paid',
+      'Pricing',
+      'Blog',
+    ]);
+    expect(within(primary).getByRole('link', { name: /^Pricing/ })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+    // One hairline in the phone menu, before Pricing, as the old menu had.
+    const divided = Array.from(primary.querySelectorAll('.sk-nav-link--divided')).map(
+      link => link.querySelector('.sk-nav-link-label')?.textContent
+    );
+    expect(divided).toEqual(['Pricing']);
+  });
+
+  it('opens a sibling app on orangecat.ch in the same tab, with rel=noopener', () => {
+    const { container } = renderHeader();
+    const siblings = within(panel(container, 'Ecosystem'))
+      .getAllByRole('link')
+      .filter(link =>
+        /^https:\/\/([a-z0-9-]+\.)?orangecat\.ch/.test(link.getAttribute('href') ?? '')
+      );
+    expect(siblings.length).toBeGreaterThan(0);
+    for (const link of siblings) {
+      expect(link).not.toHaveAttribute('target');
+      expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
+    }
+  });
+
+  it('shows Pricing and Blog among the panels, in the order the header always had', () => {
+    const { container } = renderHeader();
+    const bar = container.querySelector('nav.sk-panels');
+    expect(bar).not.toBeNull();
+    const inline = Array.from(bar!.querySelectorAll(':scope > a')).map(a => a.textContent);
+    expect(inline).toEqual(['Pricing', 'Blog']);
+    const order = Array.from(bar!.querySelectorAll(':scope > a, :scope > details > summary')).map(
+      el => el.textContent?.replace('▾', '').trim()
+    );
+    expect(order).toEqual(['Product', 'Pricing', 'Blog', 'About', 'Ecosystem']);
+  });
+
+  it('on a phone, the menu leads with the Product places and holds the way in', () => {
+    const { container } = renderHeader();
+    const sheet = container.querySelector('details.sk-grouped-menu--narrow');
+    expect(sheet?.querySelector('summary')).toHaveTextContent('Menu');
+    const primary = sheet?.querySelector('.sk-nav-group--primary');
+    expect(primary?.getAttribute('aria-label')).toBe('Product');
+    // Its heading shows, as the old menu's PRODUCT did.
+    expect(primary?.querySelector('h2')).toHaveTextContent('Product');
+    // The sheet ends with the two ways in, side by side, as the old menu did.
+    const ways = sheet?.querySelector('.sk-grouped-actions--sheet .grid-cols-2');
+    const hrefs = Array.from(ways?.querySelectorAll('a') ?? []).map(a => a.getAttribute('href'));
+    expect(hrefs).toEqual([
+      expect.stringContaining('mode=login'),
+      expect.stringContaining('register'),
+    ]);
+  });
+
+  it('stays inside the fixed wrapper that hides on scroll', () => {
+    const { container } = renderHeader();
+    const wrapper = container.querySelector('.app-header');
+    expect(wrapper).not.toBeNull();
+    expect(wrapper).toContainElement(screen.getByRole('banner'));
+  });
+
+  it("sends a visitor's brand link home", () => {
+    const { container } = renderHeader();
+    expect(container.querySelector('a.sk-brand')).toHaveAttribute('href', '/');
   });
 });
 
-describe('the button that opens the visitor menu', () => {
-  it('says whether the menu is open and which element it opens', () => {
-    const { rerender } = render(
-      <MenuToggleButton
-        onClick={vi.fn()}
-        ariaLabel="Open navigation menu"
-        expanded={false}
-        controls={VISITOR_MENU_ID}
-      />
-    );
-    const button = screen.getByRole('button', { name: 'Open navigation menu' });
-    expect(button).toHaveAttribute('aria-expanded', 'false');
-    expect(button).toHaveAttribute('aria-controls', VISITOR_MENU_ID);
+describe('the header for someone signed in', () => {
+  it('has no visitor menu: the sidebar is their navigation', () => {
+    const { container } = renderHeader(true);
+    expect(container.querySelector('details[data-sitekit-menu]')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Account' })).toBeInTheDocument();
+  });
 
-    rerender(
-      <MenuToggleButton
-        onClick={vi.fn()}
-        ariaLabel="Close navigation menu"
-        expanded
-        controls={VISITOR_MENU_ID}
-      />
-    );
-    expect(screen.getByRole('button', { name: 'Close navigation menu' })).toHaveAttribute(
-      'aria-expanded',
-      'true'
-    );
+  it('puts the sidebar toggle before the brand, and the brand leads to the dashboard', () => {
+    const { container } = renderHeader(true, true);
+    const leading = container.querySelector('.sk-leading');
+    expect(leading?.querySelector('button')).toHaveAccessibleName('Toggle sidebar');
+    const brand = container.querySelector('a.sk-brand');
+    expect(brand).toHaveAttribute('href', '/dashboard');
+    expect(
+      leading!.compareDocumentPosition(brand!) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
   });
 });
 
 describe('the header navigation config the menu draws', () => {
   const items = getHeaderNavigationItems();
+  const links = items.flatMap(item => (item.children?.length ? item.children : [item]));
 
   it('gives every destination a line that says what it is', () => {
-    const links = items.flatMap(item => (item.children?.length ? item.children : [item]));
     expect(links.length).toBeGreaterThan(5);
     for (const link of links) {
       expect(link.href, link.name).toBeTruthy();
@@ -184,7 +211,12 @@ describe('the header navigation config the menu draws', () => {
     }
   });
 
-  it('has a sign-in and a get-started destination for the menu to end with', () => {
+  it('loses no destination on the way to sitekit groups', () => {
+    const grouped = toSiteNavGroups(items).flatMap(group => group.items);
+    expect(new Set(grouped.map(item => item.label))).toEqual(new Set(links.map(link => link.name)));
+  });
+
+  it('has a sign-in and a get-started destination', () => {
     expect(authNavigationItems).toHaveLength(2);
     expect(authNavigationItems[0]?.href).toContain('mode=login');
     expect(authNavigationItems[1]?.href).toContain('mode=register');

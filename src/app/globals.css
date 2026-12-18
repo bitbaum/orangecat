@@ -1,4 +1,8 @@
 @import 'tailwindcss';
+/* The header and footer are @bitbaum/sitekit's (Header.tsx, Footer.tsx). In the
+   components layer, so a utility class on a control in one of its slots still
+   wins over sitekit's own rules. Its --sk-* are mapped further down. */
+@import '@bitbaum/sitekit/styles.css' layer(components);
 @config "../../tailwind.config.ts";
 
 /* Initiative color system (src/data/initiatives/) and gradient opacity
@@ -1768,6 +1772,85 @@ html[data-mobile-action-bar] .app-fab-anchor {
   }
 }
 
+/* @bitbaum/sitekit's chrome (SiteMasthead, SiteFooter) reads only these. Each
+   is one of OrangeCat's own tokens, so the chrome follows the theme and a
+   retheme is still an edit to the tokens above. The masthead's row is the
+   header height minus the status-bar inset the fixed wrapper pads itself
+   (Header.tsx), so --app-header-height stays the one number every offset
+   below is measured from. */
+:root {
+  --sk-bg: hsl(var(--surface-page));
+  --sk-fg: hsl(var(--text-primary));
+  --sk-muted: hsl(var(--text-secondary));
+  --sk-line: hsl(var(--border-default));
+  --sk-raised: hsl(var(--surface-raised));
+  --sk-surface: hsl(var(--surface-base));
+  --sk-focus: hsl(var(--border-interactive));
+  --sk-radius: var(--radius-surface);
+  --sk-font: inherit;
+  /* The mark's glyph inside BrandMark's tile, its own size. */
+  --sk-brand-size: 1.5rem;
+  --sk-width: 80rem;
+  --sk-gutter: 0.75rem;
+  --sk-header-height: calc(var(--app-header-height) - env(safe-area-inset-top, 0px));
+  --sk-mobile-header-height: var(--sk-header-height);
+  /* Translucent and blurred, as the header always was (bg-surface-page/95,
+     backdrop-blur-lg). sitekit puts the blur on a layer behind the bar, so
+     the phone sheet still fills the screen. */
+  --sk-masthead-bg: hsl(var(--surface-page) / 0.95);
+  --sk-masthead-blur: blur(16px);
+  /* The search field's widest, as before (max-w-md). */
+  --sk-search-max: 28rem;
+  /* The page decides the space above the footer (it sits at mt-auto). */
+  --sk-footer-gap: 0px;
+  --sk-footer-heading-size: 0.75rem;
+  --sk-footer-heading-weight: 500;
+  --sk-footer-heading-transform: uppercase;
+  --sk-footer-heading-tracking: 0.025em;
+  --sk-footer-heading-color: hsl(var(--text-secondary));
+  /* The footer as it always was: the promise at body size, links 14px on
+     44px rows, 4px apart. */
+  --sk-footer-tagline-size: 1rem;
+  --sk-footer-link-size: 0.875rem;
+  --sk-footer-link-min-height: 2.75rem;
+  --sk-footer-link-gap: 0.25rem;
+  /* The bar's section buttons and links at font-medium, as before. */
+  --sk-nav-label-weight: 500;
+  /* The phone menu's first places at body size, regular, as before. */
+  --sk-sheet-primary-size: 1rem;
+  --sk-sheet-primary-weight: 400;
+  /* The phone menu's section headings, as before: text-xs font-medium
+     uppercase tracking-caps in the secondary ink. */
+  --sk-sheet-heading-size: 0.75rem;
+  --sk-sheet-heading-weight: 500;
+  --sk-sheet-heading-tracking: var(--tracking-caps);
+  --sk-sheet-heading-transform: uppercase;
+  --sk-sheet-heading-color: hsl(var(--text-secondary));
+  /* The menu button is a bare icon, as the hamburger was. */
+  --sk-menu-button-border: 0;
+  /* The sheet's title row, as the old menu's (text-sm font-medium), and its
+     places without a hairline under each. */
+  --sk-sheet-title-size: 0.875rem;
+  --sk-sheet-title-weight: 500;
+  --sk-sheet-row-divider: none;
+  /* The old menu's two hairlines: under its title row (border-b
+     border-subtle) and between its blocks (divide-y divide-subtle). */
+  --sk-sheet-title-divider: 1px solid hsl(var(--border-subtle));
+  --sk-sheet-group-divider: 1px solid hsl(var(--border-subtle));
+  --sk-sheet-item-divider: 1px solid hsl(var(--border-subtle));
+  /* The title row's line runs the sheet's full width, as the old one did. */
+  --sk-sheet-title-divider-inset: 0;
+}
+@media (min-width: 640px) {
+  :root {
+    --sk-gutter: 1rem;
+  }
+}
+@media (min-width: 768px) {
+  :root {
+    --sk-gutter: 1.5rem;
+  }
+}
 /* Pinned just below the app header — and at the very top once the header
    hides on scroll-down (Header sets html[data-header-hidden]). Pinning at the
    header's height alone left an empty band where the header had been. */

@@ -6,15 +6,20 @@
  * which also regenerates every static icon. See docs/design-system/
  * branding-design.md → "Replacing a mark". Never draw a mark anywhere else.
  *
+ * The name, domain, promise and contact are the design-tokens brand contract
+ * (`defineBrand`): this is the one place they are typed, and
+ * `design-tokens-brand-check` (verify) fails when the name is typed anywhere
+ * else. The APP_* names below are read from `brand`, so existing imports keep
+ * working. OrangeCat's accent is its own Bitcoin orange in globals.css, so
+ * there is no `data-brand` on <html>.
+ *
  * created_date: 2026-06-03
- * last_modified_date: 2026-10-11
- * last_modified_summary: marks are swappable files; the coil replaces the cat face / window-with-ears pair
+ * last_modified_date: 2026-12-18
+ * last_modified_summary: the brand contract (defineBrand) holds name, domain, promise and contact
  */
 
-export const APP_NAME = 'OrangeCat';
-export const APP_SLUG = 'orangecat';
-export const APP_DOMAIN = 'orangecat.ch';
-export const APP_KICKER = 'AI economic agent';
+import { defineBrand } from '@bitbaum/design-tokens/brand';
+
 /**
  * The promise, written once. The home hero, the browser title, every share
  * card and description, the sign-in panel, About and the footer read these
@@ -23,29 +28,52 @@ export const APP_KICKER = 'AI economic agent';
  * invest, trade, and govern" beside the sign-in form, a third sentence in the
  * share text and "Fund · Invest · Lend · Coordinate" on the share card.
  *
- * APP_PROMISE is the claim. APP_PROMISE_HOW is how it comes true, and every
- * part of it is a thing the product does today: a public pay page per account
+ * `promise` is the claim. `promiseHow` is how it comes true, and every part
+ * of it is a thing the product does today: a public pay page per account
  * (/pay/<username>), payment to the person's own wallet, no platform fee on
  * payments between people (config/commerce.ts).
+ *
+ * contactEmail is the one public contact address. Only cato@ is a real
+ * mailbox on the orangecat.ch domain (Infomaniak); mao@, and the hello@/
+ * security@/support@/integrations@ addresses that replaced it on these pages,
+ * were never created, so mail to them bounced. Every public page and legal
+ * text uses it.
  */
-export const APP_PROMISE = 'Turn who you are into income.';
-export const APP_PROMISE_HOW =
-  'Make something, share one link, and get paid in Bitcoin, straight to your own wallet. 0% platform fee.';
+const promise = 'Turn who you are into income.';
+/** A literal, so MARKS[APP_SLUG] stays typed by its key. */
+const slug = 'orangecat';
+
+export const brand = defineBrand({
+  name: 'OrangeCat',
+  slug,
+  domain: 'orangecat.ch',
+  kicker: 'AI economic agent',
+  promise,
+  promiseHow:
+    'Make something, share one link, and get paid in Bitcoin, straight to your own wallet. 0% platform fee.',
+  url: process.env.NEXT_PUBLIC_SITE_URL || undefined,
+  contactEmail: 'cato@orangecat.ch',
+  // The footer has always carried the promise alone, not the description.
+  footerNote: promise,
+});
+
+export const APP_NAME = brand.name;
+export const APP_SLUG = slug;
+export const APP_DOMAIN = brand.domain;
+export const APP_KICKER = brand.kicker ?? '';
+export const APP_PROMISE = brand.promise;
+export const APP_PROMISE_HOW = brand.promiseHow ?? '';
 /** The promise as a title part: no closing full stop. */
-export const APP_TAGLINE = APP_PROMISE.replace(/\.$/, '');
-export const APP_DESCRIPTION = `${APP_PROMISE} ${APP_PROMISE_HOW}`;
+export const APP_TAGLINE = brand.tagline;
+export const APP_DESCRIPTION = brand.description;
 
-export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || `https://${APP_DOMAIN}`;
+/** https://orangecat.ch, or NEXT_PUBLIC_SITE_URL, without a trailing slash. */
+export const SITE_URL = brand.url;
 
-export const APP_EMAIL_FROM = `${APP_NAME} <notifications@${APP_DOMAIN}>`;
+export const APP_EMAIL_FROM = brand.emailFrom();
 
-/**
- * The one public contact address. Only cato@ is a real mailbox on the
- * orangecat.ch domain (Infomaniak); mao@, and the hello@/security@/support@/
- * integrations@ addresses that replaced it on these pages, were never created,
- * so mail to them bounced. Every public page and legal text uses this.
- */
-export const CONTACT_EMAIL = `cato@${APP_DOMAIN}`;
+/** The one public contact address (see `brand` above). */
+export const CONTACT_EMAIL = brand.contactEmail ?? `cato@${APP_DOMAIN}`;
 
 /**
  * Where the public reads the source (MIT). GitHub has hidden the bitbaum org
