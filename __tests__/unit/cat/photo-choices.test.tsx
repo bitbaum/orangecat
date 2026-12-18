@@ -5,11 +5,13 @@ import { PhotoChoices } from '@/components/ai-chat/ModernChatPanel/components/Ph
 import { catAnswer, catMessageFromRow } from '@/lib/chat/cat-messages';
 import { isPhotoOnly } from '@/lib/chat/photo-choices';
 import { photoIntent } from '@/services/cat/photo-intent';
+import { CAT_HUB_COPY } from '@/config/cat-hub';
 
 const photo = '<attached_image name="story.jpg" ref="u/cat/photo.jpg"/>';
 const summary = '10-room villa in La Punt, 375 m², price on request.';
 it('recognizes bare photos and supplies property choices even without model replies', () => {
   expect(isPhotoOnly(photo)).toBe(true);
+  expect(isPhotoOnly(CAT_HUB_COPY.attachmentOnly + '\n\n' + photo)).toBe(true);
   expect(isPhotoOnly('Sell this ' + photo)).toBe(false);
   expect(isPhotoOnly(photo + '<attached_file name="x">hi</attached_file>')).toBe(false);
   const answer = catAnswer({ photoOnly: true, content: summary });

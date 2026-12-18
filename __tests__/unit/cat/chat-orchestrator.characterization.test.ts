@@ -650,7 +650,7 @@ describe('streaming', () => {
       );
       const res = await run({
         stream,
-        message: '<attached_image name="p.png"/>',
+        message: 'Have a look at this.\n\n<attached_image name="p.png"/>',
         images: [{ name: 'p.png', dataUrl: 'data:image/png;base64,AAAA' }],
       });
       if (stream) await frames(res);

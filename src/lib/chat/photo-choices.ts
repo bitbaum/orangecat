@@ -1,9 +1,15 @@
+import { CAT_HUB_COPY } from '@/config/cat-hub';
 import { parseUserMessage } from './attachment-tags';
 
 /** Works on the wire and after storage adds private image references. */
 export function isPhotoOnly(message: string) {
   const { images, text, files, refs } = parseUserMessage(message);
-  return images.length > 0 && !text && !files.length && !refs.length;
+  return (
+    images.length > 0 &&
+    (!text || text === CAT_HUB_COPY.attachmentOnly) &&
+    !files.length &&
+    !refs.length
+  );
 }
 
 /** Keep a usable path even when the vision model omitted the reply fence. */
