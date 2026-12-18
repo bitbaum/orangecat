@@ -11,6 +11,7 @@ import { useShellPathname } from '@/hooks/useShellPathname';
 import { getHeaderNavigationItems } from '@/config/navigation';
 import { siteChrome, toSiteNavGroups, toSitePath } from '@/config/site-chrome';
 import { APP_NAME } from '@/config/brand';
+import { ROUTES } from '@/config/routes';
 import { getAuthStatus } from '@/lib/auth/utils';
 import { getHeaderClasses } from '@/lib/ui/header-utils';
 import { BrandMark } from '@/components/shell/BrandMark';
@@ -72,7 +73,7 @@ export function Header({
   }, [isHidden]);
   const isAuthRoute = useIsAuthRoute();
 
-  // Marketing nav (the grouped menu) is for anonymous visitors only.
+  // Marketing nav (the section panels / phone menu) is for anonymous visitors only.
   // Signed-in users get ONE navigation system — the app sidebar + header
   // actions — everywhere, including public pages and 404/error pages,
   // instead of a second competing marketing nav.
@@ -88,13 +89,6 @@ export function Header({
 
   const actions = (
     <>
-      {/* sitekit gap: the masthead has no leading slot, so the sidebar toggle
-          (the phone/tablet drawer) is the first action, on the right,
-          instead of sitting before the logo. */}
-      {showSidebarToggle && onToggleSidebar ? (
-        <MenuToggleButton onClick={onToggleSidebar} ariaLabel="Toggle sidebar" />
-      ) : null}
-
       {/* Search: a field from md up, an icon below; both open the same
           CommandPalette (src/components/search/CommandPalette.tsx). */}
       {showSearch && (
@@ -158,15 +152,23 @@ export function Header({
           paddingTop: 'env(safe-area-inset-top, 0px)',
         }}
       >
-        {/* sitekit gap: the brand always links to "/". Signed in, the mark
-            used to lead to the dashboard ("/" sends a member to the Cat). */}
         <SiteMasthead
           appearance="application"
           chrome={siteChrome}
           navItems={[]}
           navGroups={navGroups}
+          menuStyle="panels"
+          externalInNewTab
           currentPath={toSitePath(pathname)}
           Link={Link}
+          // Signed in, the mark leads to the dashboard: "/" only sends a
+          // member on to the Cat, so "home" meant a third place.
+          brandHref={authStatus.authenticated ? ROUTES.DASHBOARD.HOME : '/'}
+          leading={
+            showSidebarToggle && onToggleSidebar ? (
+              <MenuToggleButton onClick={onToggleSidebar} ariaLabel="Toggle sidebar" />
+            ) : undefined
+          }
           brand={
             <>
               <BrandMark href="" compact showWordmark={false} className="sm:hidden" />

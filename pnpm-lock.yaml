@@ -78,8 +78,8 @@ importers:
         specifier: ^0.2.3
         version: 0.2.3(react@19.3.1)
       '@bitbaum/sitekit':
-        specifier: ^0.9.0
-        version: 0.9.0(react@19.3.1)
+        specifier: ^0.11.0
+        version: 0.11.0(react@19.3.1)
       '@bitbaum/tax-model':
         specifier: workspace:*
         version: link:packages/tax-model
@@ -755,8 +755,8 @@ packages:
       react:
         optional: true
 
-  '@bitbaum/sitekit@0.9.0':
-    resolution: {integrity: sha512-UCcmFF+Ml31EsNBoVZ5cQ/yktLqTcvFmgBsFskptoPsGW3MkzjQIHvG9Sj1RL1vXps0nLPKUnEKrDO9abEBK2w==}
+  '@bitbaum/sitekit@0.11.0':
+    resolution: {integrity: sha512-ULbfWTYlyMxO7ws7EtcOZSSoNmcDvx4M8zMI/4ec2tdLAUnbWlJ3gJrZjG0muxMGdoPkq9Rfto6v7lGSzJEqPQ==}
     engines: {node: '>=20'}
     peerDependencies:
       react: '>=18'
@@ -7360,7 +7360,7 @@ snapshots:
     optionalDependencies:
       react: 19.3.1
 
-  '@bitbaum/sitekit@0.9.0(react@19.3.1)':
+  '@bitbaum/sitekit@0.11.0(react@19.3.1)':
     dependencies:
       react: 19.3.1
       zod: 4.6.7

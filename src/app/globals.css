@@ -1788,6 +1788,8 @@ html[data-mobile-action-bar] .app-fab-anchor {
   --sk-focus: hsl(var(--border-interactive));
   --sk-radius: var(--radius-surface);
   --sk-font: inherit;
+  /* The mark's glyph inside BrandMark's tile, its own size. */
+  --sk-brand-size: 1.5rem;
   --sk-width: 80rem;
   --sk-gutter: 0.75rem;
   --sk-header-height: calc(var(--app-header-height) - env(safe-area-inset-top, 0px));
@@ -1805,18 +1807,6 @@ html[data-mobile-action-bar] .app-fab-anchor {
     --sk-gutter: 1.5rem;
   }
 }
-/* sitekit gap: the masthead sizes every svg in its brand to 38px, which
-   overflows the brand mark's own 36-44px tile. The mark keeps its size.
-   The sizes are BrandMark's own (24px, 22px compact). */
-.sk-brand .ui-brand-mark svg {
-  width: 1.5rem;
-  height: 1.5rem;
-}
-.sk-brand .ui-brand-mark-compact svg {
-  width: 1.375rem;
-  height: 1.375rem;
-}
-
 /* Pinned just below the app header — and at the very top once the header
    hides on scroll-down (Header sets html[data-header-hidden]). Pinning at the
    header's height alone left an empty band where the header had been. */

@@ -3,6 +3,7 @@
 import React from 'react';
 import { SiteFooter } from '@bitbaum/sitekit/react';
 import Link from '@/components/ui/Link';
+import { BrandMark } from '@/components/shell/BrandMark';
 import { footerNavigation } from '@/config/navigation';
 import { footerGroups, siteChrome } from '@/config/site-chrome';
 import { getRouteSurface, type RouteSurface } from '@/config/routes';
@@ -68,14 +69,13 @@ const Footer = React.memo(function Footer({ clearsMobileNav = false }: FooterPro
         <ArrowUp className="w-4 h-4" />
       </button>
 
-      {/* sitekit gap: footer links on another origin open in the same tab
-          (sitekit adds rel="noopener" but no target); they used to open a
-          new one. The footer brand is the name as text, not the mark. */}
       <SiteFooter
         appearance="application"
         chrome={siteChrome}
         groups={footerGroups}
         Link={Link}
+        brand={<BrandMark href="" />}
+        externalInNewTab
         extra={
           <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <span>Open source under the MIT licence.</span>

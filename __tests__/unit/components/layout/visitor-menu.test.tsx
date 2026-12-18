@@ -69,49 +69,60 @@ function renderHeader(asMember = false, withSidebar = false) {
   return view;
 }
 
-const menuNav = () => screen.getByRole('navigation', { name: 'Main navigation' });
+const panels = (container: HTMLElement) =>
+  Array.from(container.querySelectorAll<HTMLDetailsElement>('details[data-sitekit-panel]'));
+const panel = (container: HTMLElement, name: string) => {
+  const found = panels(container).find(p =>
+    p.querySelector('summary')?.textContent?.startsWith(name)
+  );
+  if (!found) throw new Error(`no panel ${name}`);
+  return found;
+};
 
-describe('the visitor menu (sitekit SiteMasthead)', () => {
-  it('lists every group under its heading, in the configured order', () => {
+describe('the visitor menu (sitekit SiteMasthead, section panels)', () => {
+  it("gives each of today's dropdowns its own panel on a computer, in order", () => {
     const { container } = renderHeader();
-    const summary = container.querySelector('details[data-sitekit-menu] > summary');
-    expect(summary).toHaveTextContent('Menu');
-
-    const headings = within(menuNav())
-      .getAllByRole('heading')
-      .map(h => h.textContent);
-    expect(headings).toEqual(['Product', 'Pricing & Blog', 'About', 'Ecosystem']);
+    const names = panels(container).map(p =>
+      p.querySelector('summary')?.textContent?.replace('▾', '').trim()
+    );
+    expect(names).toEqual(['Product', 'About', 'Ecosystem']);
   });
 
   it('gives each link its line and an in-site address', () => {
-    renderHeader();
-    const howItWorks = within(menuNav()).getByRole('link', { name: /How it works/ });
+    const { container } = renderHeader();
+    const howItWorks = within(panel(container, 'Product')).getByRole('link', {
+      name: /How it works/,
+    });
     expect(howItWorks).toHaveAttribute('href', '/how-it-works');
     expect(howItWorks.querySelector('.sk-nav-description')?.textContent).toBeTruthy();
   });
 
-  it('keeps a plain link out of the group before it, and marks the current page', () => {
-    renderHeader();
-    const pricing = within(menuNav()).getByRole('link', { name: /^Pricing/ });
-    const product = within(menuNav()).getByRole('region', { name: 'Product' });
-    expect(product).not.toContainElement(pricing);
+  it('keeps Pricing and Blog reachable, and marks the current page', () => {
+    const { container } = renderHeader();
+    const product = panel(container, 'Product');
+    const pricing = within(product).getByRole('link', { name: /^Pricing/ });
+    expect(within(product).getByRole('link', { name: /^Blog/ })).toBeInTheDocument();
     expect(pricing).toHaveAttribute('aria-current', 'page');
   });
 
-  it('links an outside site by its own address, with rel=noopener', () => {
-    renderHeader();
-    const ecosystem = within(menuNav()).getByRole('region', { name: 'Ecosystem' });
-    const outside = within(ecosystem)
+  it('opens an outside site in a new tab', () => {
+    const { container } = renderHeader();
+    const outside = within(panel(container, 'Ecosystem'))
       .getAllByRole('link')
       .filter(link => /^https?:/.test(link.getAttribute('href') ?? ''));
     expect(outside.length).toBeGreaterThan(0);
     for (const link of outside) {
-      expect(link).toHaveAttribute('rel', 'noopener');
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
     }
   });
 
-  it('keeps the way in beside the menu, and repeats it inside for the narrowest phones', () => {
-    renderHeader();
+  it('on a phone, the menu leads with the Product places and holds the way in', () => {
+    const { container } = renderHeader();
+    const sheet = container.querySelector('details.sk-grouped-menu--narrow');
+    expect(sheet?.querySelector('summary')).toHaveTextContent('Menu');
+    const primary = sheet?.querySelector('.sk-nav-group--primary');
+    expect(primary?.getAttribute('aria-label')).toBe('Product');
     expect(screen.getAllByRole('link', { name: 'Sign In' })).toHaveLength(2);
   });
 
@@ -121,20 +132,29 @@ describe('the visitor menu (sitekit SiteMasthead)', () => {
     expect(wrapper).not.toBeNull();
     expect(wrapper).toContainElement(screen.getByRole('banner'));
   });
+
+  it("sends a visitor's brand link home", () => {
+    const { container } = renderHeader();
+    expect(container.querySelector('a.sk-brand')).toHaveAttribute('href', '/');
+  });
 });
 
 describe('the header for someone signed in', () => {
   it('has no visitor menu: the sidebar is their navigation', () => {
     const { container } = renderHeader(true);
     expect(container.querySelector('details[data-sitekit-menu]')).toBeNull();
-    expect(screen.queryByRole('navigation', { name: 'Main navigation' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Account' })).toBeInTheDocument();
   });
 
-  it('puts the sidebar toggle first among the actions', () => {
+  it('puts the sidebar toggle before the brand, and the brand leads to the dashboard', () => {
     const { container } = renderHeader(true, true);
-    const actions = container.querySelector('.sk-account-actions');
-    expect(actions?.querySelector('button')).toHaveAccessibleName('Toggle sidebar');
+    const leading = container.querySelector('.sk-leading');
+    expect(leading?.querySelector('button')).toHaveAccessibleName('Toggle sidebar');
+    const brand = container.querySelector('a.sk-brand');
+    expect(brand).toHaveAttribute('href', '/dashboard');
+    expect(
+      leading!.compareDocumentPosition(brand!) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
   });
 });
 
@@ -152,7 +172,7 @@ describe('the header navigation config the menu draws', () => {
 
   it('loses no destination on the way to sitekit groups', () => {
     const grouped = toSiteNavGroups(items).flatMap(group => group.items);
-    expect(grouped.map(item => item.label)).toEqual(links.map(link => link.name));
+    expect(grouped.map(item => item.label).sort()).toEqual(links.map(link => link.name).sort());
   });
 
   it('has a sign-in and a get-started destination', () => {

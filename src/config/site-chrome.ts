@@ -38,32 +38,35 @@ export function toSiteNavLink(item: NavigationItem & { href: string }): NavLink 
 const hasHref = (item: NavigationItem): item is NavigationItem & { href: string } => !!item.href;
 
 /**
- * The header's items as sitekit menu groups. A parent with children is a
- * group under its own name. sitekit's grouped menu holds groups only, so a run
- * of plain links between them becomes a group named after its links
- * ("Pricing & Blog") in the same place.
+ * The header's items as sitekit section panels (`menuStyle: 'panels'`): a
+ * parent with children is one panel under its own name, as its dropdown was.
+ * Panels hold groups only, so a plain top-level link (Pricing, Blog) joins the
+ * panel before it. The first panel is `primary`: on a phone the menu shows its
+ * places first, large.
  */
 export function toSiteNavGroups(items: NavigationItem[]): SiteNavLinkGroup[] {
   const groups: SiteNavLinkGroup[] = [];
-  let loose: Array<NavigationItem & { href: string }> = [];
-  const flush = () => {
-    if (loose.length > 0) {
-      groups.push({
-        label: loose.map(item => item.name).join(' & '),
-        items: loose.map(toSiteNavLink),
-      });
-      loose = [];
-    }
-  };
+  const loose: NavLink[] = [];
   for (const item of items) {
     if (item.children && item.children.length > 0) {
-      flush();
-      groups.push({ label: item.name, items: item.children.filter(hasHref).map(toSiteNavLink) });
+      groups.push({
+        label: item.name,
+        items: item.children.filter(hasHref).map(toSiteNavLink),
+        ...(groups.length === 0 ? { primary: true } : {}),
+      });
     } else if (hasHref(item)) {
-      loose.push(item);
+      const last = groups[groups.length - 1];
+      if (last) {
+        last.items.push(toSiteNavLink(item));
+      } else {
+        loose.push(toSiteNavLink(item));
+      }
     }
   }
-  flush();
+  // Plain links before any group lead the first one.
+  if (loose.length > 0 && groups[0]) {
+    groups[0].items.unshift(...loose);
+  }
   return groups;
 }
 
