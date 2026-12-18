@@ -71,6 +71,20 @@ function useImport(url: string | null): Import {
   return value;
 }
 
+function readStudioArticleLink(params: Pick<URLSearchParams, 'get'>): ArticlePrefill | undefined {
+  const body = params.get('body')?.trim();
+  if (params.get('source') !== 'studio' || !body) {
+    return undefined;
+  }
+  const cover = params.get('cover') ?? '';
+  return {
+    title: (params.get('title') ?? '').slice(0, 200),
+    body: body.slice(0, 20_000),
+    coverImage: /^https:\/\//.test(cover) ? cover : undefined,
+    host: 'The Studio',
+  };
+}
+
 function Spinner() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-surface-page">
@@ -112,6 +126,14 @@ function NewArticle() {
   const imported = useImport(importUrl);
   const respondTo = useRespondTo(respondToSlug);
   const [handoffPrefill] = useState<ArticlePrefill | undefined>(() => {
+    // The Studio, on its own site since 2026-12-18, links here with the work
+    // in the address (?source=studio&title=&body=&cover=); it cannot write
+    // this origin's sessionStorage. The page is behind sign-in, so the link
+    // survives the sign-in bounce as `from`.
+    const linked = readStudioArticleLink(params);
+    if (linked) {
+      return linked;
+    }
     if (!wantsHandoff || typeof window === 'undefined') {
       return undefined;
     }
