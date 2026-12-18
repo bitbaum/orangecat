@@ -1833,6 +1833,10 @@ html[data-mobile-action-bar] .app-fab-anchor {
   --sk-sheet-title-size: 0.875rem;
   --sk-sheet-title-weight: 500;
   --sk-sheet-row-divider: none;
+  /* The old menu's two hairlines: under its title row (border-b
+     border-subtle) and between its blocks (divide-y divide-subtle). */
+  --sk-sheet-title-divider: 1px solid hsl(var(--border-subtle));
+  --sk-sheet-group-divider: 1px solid hsl(var(--border-subtle));
 }
 @media (min-width: 640px) {
   :root {
