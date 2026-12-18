@@ -19,6 +19,8 @@ import { getAIProvider } from '@/data/aiProviders';
 import { apiSuccess } from '@/lib/api/standardResponse';
 import type { AuthenticatedRequest } from '@/lib/api/withAuth';
 import { applyRateLimitHeaders, type RateLimitResult } from '@/lib/rate-limit';
+import { photoIntent } from './photo-intent';
+import { isPhotoOnly } from '@/lib/chat/photo-choices';
 import { prepareCatChat } from '@/services/cat/chat-prepare';
 import { enforceGrounding } from '@/services/cat/grounding';
 import {
@@ -262,6 +264,7 @@ interface CatTurn {
    */
   doneInCode: string | null;
   /** What was done in code before the model (services/turn/in-code.ts). */
+  discovering: boolean;
   inCode: BeforeModel | null;
 }
 
@@ -426,12 +429,23 @@ async function prepareTurn(
   // What the turn does in code before any model, the same for every bot
   // (services/turn/in-code.ts): a calendar write, "email me this", a sum, the
   // bitcoin price, a plain read of the calendar, list or mail.
-  const before = await beforeModel(supabase, {
-    userId: user.id,
-    message,
-    history: prepared.messages,
-    zone: body.timeZone,
-  });
+  const discovering = Boolean(images?.length) && isPhotoOnly(message);
+  const instruction = photoIntent(prepared.messages, discovering);
+  if (instruction) {
+    prepared.messages = [
+      ...prepared.messages.slice(0, -1),
+      { role: 'system', content: instruction },
+      ...prepared.messages.slice(-1),
+    ];
+  }
+  const before = instruction
+    ? null
+    : await beforeModel(supabase, {
+        userId: user.id,
+        message,
+        history: prepared.messages,
+        zone: body.timeZone,
+      });
   if (before) {
     prepared.grounding.evidence.push(...before.evidence);
   }
@@ -465,12 +479,14 @@ async function prepareTurn(
     resolved,
     storedMessage,
     meterRef,
-    actorId,
+    // Keep read and prefill tools available on a choice, never write tools.
+    actorId: instruction ? null : actorId,
     prepared,
     conversationId: prepared.conversationId,
     baseMessages,
     withDraftPhoto,
     doneInCode: before?.fallback ?? null,
+    discovering,
     inCode: before,
   };
 }
@@ -653,50 +669,52 @@ async function runStreamingToolPhase(
 ): Promise<ToolAugmentedMessage[]> {
   const { user, supabase } = turn.request;
   const { provider, modelToUse, toolEndpoint, toolKey, fallbacks } = turn.resolved;
-  const messages = await maybeEnrichWithSearchResults(
-    supabase,
-    user.id,
-    turn.baseMessages,
-    turn.body.message,
-    provider,
-    modelToUse,
-    (event: ToolCallEvent) => {
-      // Kept as well as sent. The SSE frame reaches the live tab and
-      // nothing else; without this copy the chips exist only in that
-      // tab's React state and a reload erases what Cat did.
-      const previous = streamedToolCalls.findIndex(call => call.id === event.id);
-      if (previous >= 0) {
-        streamedToolCalls[previous] = event;
-      } else {
-        streamedToolCalls.push(event);
-      }
-      sendData(out, { tool_call: event });
-    },
-    (proposal: PrefillProposal) => {
-      sendData(out, { prefill_proposal: turn.withDraftPhoto(proposal) });
-    },
-    // ADR-0006 D2 — with an actor, the tool phase may also EXECUTE
-    // actions, so their outcome is in the messages the model writes
-    // from. Without one nothing can be created, and the phase stays
-    // read-only.
-    {
-      actorId: turn.actorId,
-      // A person's own model may think longer than the free ones before it
-      // asks for a tool (a reminder on Grok "did not finish" at 25s, live
-      // 2026-11-15); the browser now waits on silence, not on the total.
-      ...(turn.resolved.hasByok ? { timeoutMs: OWN_KEY_TOOL_PHASE_MS } : {}),
-      ephemeral: turn.prepared.ephemeral,
-      ...(turn.body.currentEntity ? { currentEntity: turn.body.currentEntity } : {}),
-      // The active step's own endpoint and key, so a BYOK user's tools
-      // reach THEIR vendor rather than being silently dropped.
-      toolEndpoint,
-      toolKey,
-      toolFallbacks: fallbacks,
-      onWebEvidence: evidence => {
-        webEvidence.push(...evidence);
-      },
-    }
-  );
+  const messages = turn.discovering
+    ? turn.baseMessages
+    : await maybeEnrichWithSearchResults(
+        supabase,
+        user.id,
+        turn.baseMessages,
+        turn.body.message,
+        provider,
+        modelToUse,
+        (event: ToolCallEvent) => {
+          // Kept as well as sent. The SSE frame reaches the live tab and
+          // nothing else; without this copy the chips exist only in that
+          // tab's React state and a reload erases what Cat did.
+          const previous = streamedToolCalls.findIndex(call => call.id === event.id);
+          if (previous >= 0) {
+            streamedToolCalls[previous] = event;
+          } else {
+            streamedToolCalls.push(event);
+          }
+          sendData(out, { tool_call: event });
+        },
+        (proposal: PrefillProposal) => {
+          sendData(out, { prefill_proposal: turn.withDraftPhoto(proposal) });
+        },
+        // ADR-0006 D2 — with an actor, the tool phase may also EXECUTE
+        // actions, so their outcome is in the messages the model writes
+        // from. Without one nothing can be created, and the phase stays
+        // read-only.
+        {
+          actorId: turn.actorId,
+          // A person's own model may think longer than the free ones before it
+          // asks for a tool (a reminder on Grok "did not finish" at 25s, live
+          // 2026-11-15); the browser now waits on silence, not on the total.
+          ...(turn.resolved.hasByok ? { timeoutMs: OWN_KEY_TOOL_PHASE_MS } : {}),
+          ephemeral: turn.prepared.ephemeral,
+          ...(turn.body.currentEntity ? { currentEntity: turn.body.currentEntity } : {}),
+          // The active step's own endpoint and key, so a BYOK user's tools
+          // reach THEIR vendor rather than being silently dropped.
+          toolEndpoint,
+          toolKey,
+          toolFallbacks: fallbacks,
+          onWebEvidence: evidence => {
+            webEvidence.push(...evidence);
+          },
+        }
+      );
   // Only results returned to the answering model count. An unfinished lookup
   // or a callback from an abandoned tool loop must not license a claim.
   for (const message of messages) {
@@ -783,7 +801,7 @@ async function emitDone(
   }
 
   const parsed = parseActionsFromResponse(state.fullContent);
-  const actions = withoutCardsToolsDid(parsed.actions, state.toolCalls);
+  const actions = turn.discovering ? [] : withoutCardsToolsDid(parsed.actions, state.toolCalls);
   const { quickReplies } = parsed;
   const execResults = await runExecActions(supabase, user.id, turn.actorId, actions);
   sendData(out, {
@@ -1138,7 +1156,7 @@ async function settleStreamedTurn(
     // Learn durable facts from this exchange for future turns. Fully
     // best-effort and detached — never blocks or fails the response. Never
     // from a temporary chat: nothing said there is kept.
-    if (!turn.prepared.ephemeral) {
+    if (!turn.prepared.ephemeral && !turn.discovering) {
       void extractAndStoreMemories(
         supabase,
         user.id,
@@ -1505,29 +1523,31 @@ async function answerCatChat(turn: CatTurn, rl: RateLimitResult): Promise<Respon
   // them alongside the answer.
   const collectedToolCalls: ToolCallEvent[] = [];
   const collectedPrefillProposals: PrefillProposal[] = [];
-  const messages = await maybeEnrichWithSearchResults(
-    supabase,
-    user.id,
-    turn.baseMessages,
-    message,
-    provider,
-    modelToUse,
-    (event: ToolCallEvent) => {
-      collectedToolCalls.push(event);
-    },
-    (proposal: PrefillProposal) => {
-      collectedPrefillProposals.push(turn.withDraftPhoto(proposal));
-    },
-    // Same as the streaming path: an actor is what makes actions callable.
-    {
-      actorId: turn.actorId,
-      ephemeral: turn.prepared.ephemeral,
-      toolEndpoint,
-      toolKey,
-      toolFallbacks: fallbacks,
-      ...(turn.body.currentEntity ? { currentEntity: turn.body.currentEntity } : {}),
-    }
-  );
+  const messages = turn.discovering
+    ? turn.baseMessages
+    : await maybeEnrichWithSearchResults(
+        supabase,
+        user.id,
+        turn.baseMessages,
+        message,
+        provider,
+        modelToUse,
+        (event: ToolCallEvent) => {
+          collectedToolCalls.push(event);
+        },
+        (proposal: PrefillProposal) => {
+          collectedPrefillProposals.push(turn.withDraftPhoto(proposal));
+        },
+        // Same as the streaming path: an actor is what makes actions callable.
+        {
+          actorId: turn.actorId,
+          ephemeral: turn.prepared.ephemeral,
+          toolEndpoint,
+          toolKey,
+          toolFallbacks: fallbacks,
+          ...(turn.body.currentEntity ? { currentEntity: turn.body.currentEntity } : {}),
+        }
+      );
   // The non-streaming path runs no grounding check (see below), so there is
   // nothing here to feed web evidence into. Stated rather than left as an
   // unexplained asymmetry between two call sites of the same function.
@@ -1554,7 +1574,7 @@ async function answerCatChat(turn: CatTurn, rl: RateLimitResult): Promise<Respon
   const rawContent = result.content?.trim() ? result.content : EMPTY_REPLY_FALLBACK;
   const parsed = parseActionsFromResponse(rawContent);
   const { message: cleanedMessage, quickReplies } = parsed;
-  const actions = withoutCardsToolsDid(parsed.actions, collectedToolCalls);
+  const actions = turn.discovering ? [] : withoutCardsToolsDid(parsed.actions, collectedToolCalls);
   const execResults = await runExecActions(supabase, user.id, turn.actorId, actions);
 
   if (conversationId) {
@@ -1573,7 +1593,7 @@ async function answerCatChat(turn: CatTurn, rl: RateLimitResult): Promise<Respon
     });
     // Learn durable facts from this exchange (best-effort, detached) — never
     // from a temporary chat.
-    if (!turn.prepared.ephemeral) {
+    if (!turn.prepared.ephemeral && !turn.discovering) {
       void extractAndStoreMemories(
         supabase,
         user.id,

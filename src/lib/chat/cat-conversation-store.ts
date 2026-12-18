@@ -58,7 +58,9 @@ export function catConversationStore(fetcher: typeof fetch = fetch): Conversatio
       }
       const rows = await data<StoredCatRow[]>(res);
       // The Cat's own fields travel on the message untouched (chatkit's contract).
-      const messages = (rows ?? []).map(row => catMessageFromRow(row) as StoredMessage);
+      const messages = (rows ?? []).map(
+        (row, index, all) => catMessageFromRow(row, all[index - 1]) as StoredMessage
+      );
       return {
         id,
         title: '',

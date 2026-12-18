@@ -640,6 +640,27 @@ describe('streaming', () => {
     });
   });
 
+  it.each([true, false])(
+    'keeps uncaptioned photo discovery read-only (stream=%s)',
+    async stream => {
+      const content = 'A villa';
+      const a = service('A', { chunks: [{ content, done: true }] }, result(content, 'm-a'));
+      (resolveProvider as Mock).mockResolvedValue(
+        resolved({ provider: 'groq', modelToUse: 'm-a', aiService: a })
+      );
+      const res = await run({
+        stream,
+        message: 'Have a look at this.\n\n<attached_image name="p.png"/>',
+        images: [{ name: 'p.png', dataUrl: 'data:image/png;base64,AAAA' }],
+      });
+      if (stream) await frames(res);
+      else await res.json();
+      expect(maybeEnrichWithSearchResults).not.toHaveBeenCalled();
+      expect(runExecActions).toHaveBeenCalledWith(expect.anything(), USER, null, []);
+      expect(saveMessages).toHaveBeenCalled();
+    }
+  );
+
   it('a photo is stored, tagged in the saved message, and put on drafted proposals', async () => {
     (storeChatImages as Mock).mockResolvedValue(['u/new.png']);
     const a = service('A', { chunks: [{ content: 'ok', done: true }] });
