@@ -88,7 +88,7 @@ function SaveContent() {
         <div role="status" className="mt-5 space-y-2">
           <p className="text-fg-primary">Saved to My things.</p>
           <Link
-            href={`${ENTITY_REGISTRY.document.basePath}/${state.id}`}
+            href={`${ENTITY_REGISTRY['document'].basePath}/${state.id}`}
             className="text-sm text-fg-primary underline underline-offset-4"
           >
             Open it
