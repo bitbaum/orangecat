@@ -1823,7 +1823,8 @@ html[data-mobile-action-bar] .app-fab-anchor {
      not a direct <svg> child it clipped the mark too (390px: 10px of logo).
    - Footer: headings small caps in the secondary ink, the promise at body
      size, links 14px on 44px rows, as the footer always was.
-   - The bar's section buttons and links at font-medium, as before. */
+   - The bar's section buttons and links at font-medium, as before.
+   - The legal links' heading shows on a phone, as before. */
 .sk-masthead-row > .sk-brand {
   flex-shrink: 0;
   min-width: auto;
@@ -1846,6 +1847,19 @@ html[data-mobile-action-bar] .app-fab-anchor {
 }
 .sk-footer nav a {
   min-height: 2.75rem;
+}
+/* On a phone the legal links are one row under their own heading, as before
+   (sitekit's inline last group hides the heading visually). */
+@media (max-width: 600px) {
+  .sk-footer-group--inline h2 {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0 0 0.75rem;
+    overflow: visible;
+    clip-path: none;
+    flex-basis: 100%;
+  }
 }
 
 /* Pinned just below the app header — and at the very top once the header
