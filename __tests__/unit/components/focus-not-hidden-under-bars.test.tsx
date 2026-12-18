@@ -101,7 +101,8 @@ describe('keyboard focus is never hidden under the fixed bars', () => {
     expect(hidden).toContain('has-focus-visible:translate-y-0');
 
     const shown = classesOf(getHeaderClasses(true, false));
-    expect(shown).toContain('translate-y-0');
-    expect(shown).not.toContain('-translate-y-full');
+    // Shown, no transform at all: one would make the header the containing
+    // block of the fixed phone menu inside it (header-utils.ts).
+    expect(shown.filter(c => c.includes('translate'))).toEqual([]);
   });
 });
