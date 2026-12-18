@@ -11,8 +11,12 @@
  * person does: the Menu button on a narrow screen, the first section's button
  * on a wide one. It knows both the sitekit markup and the header it replaced,
  * so the same script photographs the live site and a build of a branch.
+ *
+ * It also writes head.json: per page, the title, description, canonical,
+ * og:*, twitter:*, icons and manifest from the rendered <head>, so a change
+ * to metadata can be compared with the live site's file for file.
  */
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 
@@ -53,8 +57,47 @@ async function menuOpener(page) {
   return null;
 }
 
+/** Pages whose rendered <head> is recorded (head.json). */
+const headPages = ['/', '/discover', '/pricing', '/about', '/blog', '/how-it-works', '/faq'];
+
 const browser = await chromium.launch();
 let failed = 0;
+
+{
+  const page = await browser.newPage();
+  const heads = {};
+  for (const path of headPages) {
+    try {
+      await page.goto(base + path, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    } catch (error) {
+      console.error(`could not open ${path} for its head: ${error.message}`);
+      failed++;
+      continue;
+    }
+    heads[path] = await page.evaluate(() => {
+      const tags = {};
+      const put = (key, value) => {
+        tags[key] = key in tags ? [].concat(tags[key], value) : value;
+      };
+      put('title', document.title);
+      for (const meta of document.head.querySelectorAll('meta[name], meta[property]')) {
+        const key = meta.getAttribute('property') || meta.getAttribute('name');
+        if (/^(description|og:|twitter:|application-name|apple-mobile-web-app)/.test(key)) {
+          put(key, meta.getAttribute('content'));
+        }
+      }
+      for (const link of document.head.querySelectorAll('link[rel]')) {
+        const rel = link.getAttribute('rel');
+        if (/canonical|icon|manifest|apple-touch-icon|alternate/.test(rel)) {
+          put(`link:${rel}`, link.getAttribute('href'));
+        }
+      }
+      return tags;
+    });
+  }
+  writeFileSync(join(out, 'head.json'), JSON.stringify(heads, null, 2));
+  await page.close();
+}
 for (const theme of themes) {
   for (const width of widths) {
     const context = await browser.newContext({
