@@ -105,16 +105,26 @@ describe('the visitor menu (sitekit SiteMasthead, section panels)', () => {
     expect(pricing).toHaveAttribute('aria-current', 'page');
   });
 
-  it('opens an outside site in a new tab', () => {
+  it('opens a sibling app on orangecat.ch in the same tab, with rel=noopener', () => {
     const { container } = renderHeader();
-    const outside = within(panel(container, 'Ecosystem'))
+    const siblings = within(panel(container, 'Ecosystem'))
       .getAllByRole('link')
-      .filter(link => /^https?:/.test(link.getAttribute('href') ?? ''));
-    expect(outside.length).toBeGreaterThan(0);
-    for (const link of outside) {
-      expect(link).toHaveAttribute('target', '_blank');
+      .filter(link =>
+        /^https:\/\/([a-z0-9-]+\.)?orangecat\.ch/.test(link.getAttribute('href') ?? '')
+      );
+    expect(siblings.length).toBeGreaterThan(0);
+    for (const link of siblings) {
+      expect(link).not.toHaveAttribute('target');
       expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
     }
+  });
+
+  it('shows Pricing and Blog as links beside the panels', () => {
+    const { container } = renderHeader();
+    const bar = container.querySelector('nav.sk-panels');
+    expect(bar).not.toBeNull();
+    const inline = Array.from(bar!.querySelectorAll(':scope > a')).map(a => a.textContent);
+    expect(inline).toEqual(['Pricing', 'Blog']);
   });
 
   it('on a phone, the menu leads with the Product places and holds the way in', () => {

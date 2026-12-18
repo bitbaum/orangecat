@@ -9,7 +9,13 @@ import { useIsAuthRoute } from '@/hooks/useRouteContext';
 import { useIsDesktop } from '@/hooks/useMediaQuery';
 import { useShellPathname } from '@/hooks/useShellPathname';
 import { getHeaderNavigationItems } from '@/config/navigation';
-import { siteChrome, toSiteNavGroups, toSitePath } from '@/config/site-chrome';
+import {
+  SAME_TAB_HOSTS,
+  siteChrome,
+  toSiteNavGroups,
+  toSiteNavItems,
+  toSitePath,
+} from '@/config/site-chrome';
 import { APP_NAME } from '@/config/brand';
 import { ROUTES } from '@/config/routes';
 import { getAuthStatus } from '@/lib/auth/utils';
@@ -81,27 +87,31 @@ export function Header({
   // was their only way to the rest of the site. There it waits for auth to
   // settle, so a signed-in person never sees it flash before the sidebar.
   const showMarketingNav = !authStatus.authenticated && (!isAuthRoute || authStatus.ready);
-  const navGroups = showMarketingNav ? toSiteNavGroups(getHeaderNavigationItems()) : undefined;
+  const headerItems = getHeaderNavigationItems();
+  const navGroups = showMarketingNav ? toSiteNavGroups(headerItems) : undefined;
+  // Pricing and Blog: plain links beside the section buttons, as before.
+  const navItems = showMarketingNav ? toSiteNavItems(headerItems) : [];
 
   // The masthead paints the surface and the hairline; this wrapper carries
   // the fixed position, the status-bar inset and the slide-away on scroll.
   const headerClasses = getHeaderClasses(isScrolled, isHidden, className);
 
+  // Search: a field from md up, centred between the nav and the actions as it
+  // always was; an icon below. Both open the same CommandPalette
+  // (src/components/search/CommandPalette.tsx).
+  const search = showSearch ? (
+    <>
+      <div className="hidden md:flex w-full">
+        <SearchTrigger />
+      </div>
+      <div className="md:hidden">
+        <SearchTrigger compact />
+      </div>
+    </>
+  ) : undefined;
+
   const actions = (
     <>
-      {/* Search: a field from md up, an icon below; both open the same
-          CommandPalette (src/components/search/CommandPalette.tsx). */}
-      {showSearch && (
-        <>
-          <div className="hidden md:flex w-56 lg:w-72">
-            <SearchTrigger />
-          </div>
-          <div className="md:hidden">
-            <SearchTrigger compact />
-          </div>
-        </>
-      )}
-
       {/* Create (signed in, in-app only) — from sm up */}
       {isAuthRoute && authStatus.authenticated && (
         <div className="hidden sm:block">
@@ -155,10 +165,15 @@ export function Header({
         <SiteMasthead
           appearance="application"
           chrome={siteChrome}
-          navItems={[]}
+          navItems={navItems}
           navGroups={navGroups}
           menuStyle="panels"
+          // The inline nav ran down to lg (1024px) before it gave way to the menu.
+          collapseAt={1024}
+          search={search}
+          searchPlacement="center"
           externalInNewTab
+          sameTabHosts={SAME_TAB_HOSTS}
           currentPath={toSitePath(pathname)}
           Link={Link}
           // Signed in, the mark leads to the dashboard: "/" only sends a

@@ -5,7 +5,8 @@ import { SiteFooter } from '@bitbaum/sitekit/react';
 import Link from '@/components/ui/Link';
 import { BrandMark } from '@/components/shell/BrandMark';
 import { footerNavigation } from '@/config/navigation';
-import { footerGroups, siteChrome } from '@/config/site-chrome';
+import { SAME_TAB_HOSTS, footerGroups, siteChrome, toSitePath } from '@/config/site-chrome';
+import { APP_NAME } from '@/config/brand';
 import { getRouteSurface, type RouteSurface } from '@/config/routes';
 import { useShellPathname } from '@/hooks/useShellPathname';
 import { ArrowUp } from 'lucide-react';
@@ -76,27 +77,31 @@ const Footer = React.memo(function Footer({ clearsMobileNav = false }: FooterPro
         Link={Link}
         brand={<BrandMark href="" />}
         externalInNewTab
-        extra={
-          <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <span>Open source under the MIT licence.</span>
-            <span className="flex gap-2">
-              {footerNavigation.social.map(item => (
-                <a
-                  key={item.name}
-                  href={item.href}
-                  className="group h-11 w-11 bg-surface-base border border-default rounded-md flex items-center justify-center text-fg-secondary hover:text-fg-primary hover:bg-surface-overlay transition-colors focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`Follow us on ${item.name}`}
-                >
-                  {item.icon && (
-                    <item.icon className="h-5 w-5 transition-transform group-hover:scale-110" />
-                  )}
-                </a>
-              ))}
-            </span>
+        sameTabHosts={SAME_TAB_HOSTS}
+        currentPath={toSitePath(pathname)}
+        // The brand is the first of six columns, its social links under it,
+        // and the legal links one row on a phone, as before.
+        brandColumn
+        inlineLastGroup
+        brandExtra={
+          <span className="flex gap-4">
+            {footerNavigation.social.map(item => (
+              <a
+                key={item.name}
+                href={item.href}
+                className="group h-11 w-11 bg-surface-base border border-default rounded-md flex items-center justify-center text-fg-secondary hover:text-fg-primary hover:bg-surface-overlay transition-colors focus:outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Follow us on ${item.name}`}
+              >
+                {item.icon && (
+                  <item.icon className="h-5 w-5 transition-transform group-hover:scale-110" />
+                )}
+              </a>
+            ))}
           </span>
         }
+        copyright={<>&copy; 2026 {APP_NAME}. Open source under the MIT licence.</>}
       />
     </div>
   );

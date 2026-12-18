@@ -143,7 +143,7 @@
     "@bitbaum/mail-kit": "^0.4.0",
     "@bitbaum/paykit": "^0.3.0",
     "@bitbaum/searchkit": "^0.2.3",
-    "@bitbaum/sitekit": "^0.11.0",
+    "@bitbaum/sitekit": "^0.12.0",
     "@bitbaum/tax-model": "workspace:*",
     "@bitbaum/whenkit": "^0.3.3",
     "@bitbaum/writingkit": "^0.6.0",

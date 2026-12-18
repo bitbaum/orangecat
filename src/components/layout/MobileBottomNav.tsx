@@ -16,11 +16,19 @@ import { Z_INDEX } from '@/constants/z-index';
 import { useSoftKeyboard } from '@/hooks/useSoftKeyboard';
 import { useUnreadCount } from '@/stores/messaging';
 
-// sitekit gap: this stays local rather than @bitbaum/sitekit's SiteTabBar,
-// which draws links only. This bar needs a slot that is a button (Create
-// opens a sheet, not a page), an unread badge on a tab (Messages), a raised
-// centre tab (Money), an active match over several paths (activeFor), and
-// hiding while the soft keyboard is up.
+// sitekit gap (checked against 0.12's SiteTabBar, which now has button tabs,
+// badges, a raised centre, covers and keyboard hiding): this bar stays local
+// because SiteTabBar still lacks
+//  - an exact match for a tab: it marks a tab current on every page under its
+//    path, so Home (/dashboard) would light up beside Cat on /dashboard/cat;
+//    the sidebar and this bar share isNavHrefActive, which treats the
+//    dashboard root as exact;
+//  - the compact state on scroll (useBottomNavScroll: 64px to 56px);
+//  - host attributes on the bar: data-fc-avoid (the feedback widget steps
+//    around it), data-app-mobile-nav and .app-mobile-nav (globals.css: chats
+//    that own the phone, keyboard-focus scroll padding);
+//  - a way to leave out its spacer (main already clears the bar);
+//  - a ref on a button tab, so the Create sheet returns focus to it.
 
 // The nav is position:fixed to the bottom, so while the soft keyboard is up
 // it sits right where the field being typed into scrolls to. It hides then —

@@ -1794,6 +1794,13 @@ html[data-mobile-action-bar] .app-fab-anchor {
   --sk-gutter: 0.75rem;
   --sk-header-height: calc(var(--app-header-height) - env(safe-area-inset-top, 0px));
   --sk-mobile-header-height: var(--sk-header-height);
+  /* Translucent and blurred, as the header always was (bg-surface-page/95,
+     backdrop-blur-lg). sitekit puts the blur on a layer behind the bar, so
+     the phone sheet still fills the screen. */
+  --sk-masthead-bg: hsl(var(--surface-page) / 0.95);
+  --sk-masthead-blur: blur(16px);
+  /* The search field's widest, as before (max-w-md). */
+  --sk-search-max: 28rem;
   /* The page decides the space above the footer (it sits at mt-auto). */
   --sk-footer-gap: 0px;
 }

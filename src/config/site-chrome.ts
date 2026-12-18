@@ -9,7 +9,7 @@
 
 import type { SiteChrome, SiteNavLink } from '@bitbaum/sitekit';
 import type { SiteNavLinkGroup } from '@bitbaum/sitekit/react';
-import { APP_NAME, APP_PROMISE, APP_TAGLINE } from '@/config/brand';
+import { APP_DOMAIN, APP_NAME, APP_PROMISE, APP_TAGLINE } from '@/config/brand';
 import { footerNavigation, type NavigationItem } from '@/config/navigation';
 
 export const siteChrome: SiteChrome = {
@@ -17,6 +17,12 @@ export const siteChrome: SiteChrome = {
   tagline: APP_TAGLINE,
   footerNote: APP_PROMISE,
 };
+
+/**
+ * OrangeCat and its sibling apps on its own domain: links to them open in the
+ * same tab, like any page of the site. Every other outside link opens a new one.
+ */
+export const SAME_TAB_HOSTS = [APP_DOMAIN, `*.${APP_DOMAIN}`];
 
 type NavLink = SiteNavLink & { description?: string };
 
@@ -40,9 +46,10 @@ const hasHref = (item: NavigationItem): item is NavigationItem & { href: string 
 /**
  * The header's items as sitekit section panels (`menuStyle: 'panels'`): a
  * parent with children is one panel under its own name, as its dropdown was.
- * Panels hold groups only, so a plain top-level link (Pricing, Blog) joins the
- * panel before it. The first panel is `primary`: on a phone the menu shows its
- * places first, large.
+ * On a wide screen a plain top-level link (Pricing, Blog) is a link beside the
+ * panels (toSiteNavItems); the phone sheet shows groups only, so there it
+ * joins the group before it. The first group is `primary`: on a phone the
+ * menu shows its places first, large.
  */
 export function toSiteNavGroups(items: NavigationItem[]): SiteNavLinkGroup[] {
   const groups: SiteNavLinkGroup[] = [];
@@ -68,6 +75,14 @@ export function toSiteNavGroups(items: NavigationItem[]): SiteNavLinkGroup[] {
     groups[0].items.unshift(...loose);
   }
   return groups;
+}
+
+/** The header's plain top-level links (Pricing, Blog), shown beside the panels. */
+export function toSiteNavItems(items: NavigationItem[]): NavLink[] {
+  return items
+    .filter(item => !(item.children && item.children.length > 0))
+    .filter(hasHref)
+    .map(toSiteNavLink);
 }
 
 /** The footer's columns, in the order the footer has always shown them. */

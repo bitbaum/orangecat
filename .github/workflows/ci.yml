@@ -251,6 +251,24 @@ jobs:
           E2E_USER_PASSWORD: ${{ secrets.E2E_USER_PASSWORD }}
         run: pnpm run check:broken-words
 
+      - name: Chrome screenshots (home, discover; 360–1440; light, dark; menu closed, open; footer)
+        # Not a check: pictures of the header, menu and footer on the built
+        # app, so a change to the chrome is compared with what it replaced
+        # before it ships (the same script photographs the live site).
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_URL: http://localhost:3000
+        run: node scripts/ci/chrome-screenshots.mjs chrome-screenshots
+
+      - name: Upload chrome screenshots
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: chrome-screenshots-${{ github.event.pull_request.head.sha }}
+          path: chrome-screenshots
+          retention-days: 7
+          if-no-files-found: ignore
+
       - name: Validate required P0 E2E env
         id: check-secrets
         env:
