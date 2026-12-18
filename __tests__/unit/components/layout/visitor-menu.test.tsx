@@ -117,6 +117,11 @@ describe('the visitor menu (sitekit SiteMasthead, section panels)', () => {
       'aria-current',
       'page'
     );
+    // One hairline in the phone menu, before Pricing, as the old menu had.
+    const divided = Array.from(primary.querySelectorAll('.sk-nav-link--divided')).map(
+      link => link.querySelector('.sk-nav-link-label')?.textContent
+    );
+    expect(divided).toEqual(['Pricing']);
   });
 
   it('opens a sibling app on orangecat.ch in the same tab, with rel=noopener', () => {

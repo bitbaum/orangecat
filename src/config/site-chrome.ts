@@ -74,7 +74,17 @@ export function toSiteNavGroups(items: NavigationItem[]): SiteNavLinkGroup[] {
   }
   return [
     { ...first, narrow: false },
-    { label: first.label, items: [...first.items, ...loose], primary: true, wide: false },
+    {
+      label: first.label,
+      // A hairline before the plain links (Pricing), as the old phone menu
+      // had between its blocks.
+      items: [
+        ...first.items,
+        ...loose.map((link, i) => (i === 0 ? { ...link, dividerBefore: true } : link)),
+      ],
+      primary: true,
+      wide: false,
+    },
     ...rest,
   ];
 }

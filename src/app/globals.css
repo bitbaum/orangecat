@@ -1837,6 +1837,9 @@ html[data-mobile-action-bar] .app-fab-anchor {
      border-subtle) and between its blocks (divide-y divide-subtle). */
   --sk-sheet-title-divider: 1px solid hsl(var(--border-subtle));
   --sk-sheet-group-divider: 1px solid hsl(var(--border-subtle));
+  --sk-sheet-item-divider: 1px solid hsl(var(--border-subtle));
+  /* The title row's line runs the sheet's full width, as the old one did. */
+  --sk-sheet-title-divider-inset: 0;
 }
 @media (min-width: 640px) {
   :root {
