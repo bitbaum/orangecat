@@ -97,7 +97,7 @@ function SaveContent() {
       ) : (
         <div className="mt-5 space-y-2">
           <Button
-            variant="accent"
+            variant="primary"
             onClick={() => void save()}
             isLoading={state.kind === 'saving'}
             disabled={state.kind === 'saving'}
