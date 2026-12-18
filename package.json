@@ -42,6 +42,7 @@
     "check:one-current-user": "node scripts/check-one-current-user.mjs",
     "check:app-locale": "node scripts/check-app-locale.mjs",
     "check:type-scale": "node scripts/check-type-scale.mjs",
+    "check:brand": "design-tokens-brand-check",
     "check:client-ip": "node scripts/check-client-ip.mjs",
     "check:user-scoped-deletes": "node scripts/check-user-scoped-deletes.mjs",
     "check:content": "node scripts/check-content.mjs",
@@ -137,7 +138,7 @@
     "@bitbaum/chatkit": "^0.45.0",
     "@bitbaum/collective-kinds": "workspace:*",
     "@bitbaum/deckkit": "workspace:*",
-    "@bitbaum/design-tokens": "^1.7.1",
+    "@bitbaum/design-tokens": "^1.9.1",
     "@bitbaum/geo-kit": "^0.8.0",
     "@bitbaum/limitkit": "^0.2.1",
     "@bitbaum/mail-kit": "^0.4.0",
@@ -265,5 +266,11 @@
       "prettier --write"
     ]
   },
-  "packageManager": "pnpm@11.25.0"
+  "packageManager": "pnpm@11.25.0",
+  "bitbaum": {
+    "brand": {
+      "file": "src/config/brand.ts",
+      "baseline": 609
+    }
+  }
 }

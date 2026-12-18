@@ -7,16 +7,14 @@
  * here renders.
  */
 
+import { brandChrome } from '@bitbaum/design-tokens/brand';
 import type { SiteChrome, SiteNavLink } from '@bitbaum/sitekit';
 import type { SiteNavLinkGroup } from '@bitbaum/sitekit/react';
-import { APP_DOMAIN, APP_NAME, APP_PROMISE, APP_TAGLINE } from '@/config/brand';
+import { APP_DOMAIN, brand } from '@/config/brand';
 import { footerNavigation, type NavigationItem } from '@/config/navigation';
 
-export const siteChrome: SiteChrome = {
-  name: APP_NAME,
-  tagline: APP_TAGLINE,
-  footerNote: APP_PROMISE,
-};
+/** The name, the line under it and the footer's promise, from the brand contract. */
+export const siteChrome: SiteChrome = brandChrome(brand);
 
 /**
  * OrangeCat and its sibling apps on its own domain: links to them open in the

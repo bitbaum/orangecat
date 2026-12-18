@@ -61,8 +61,8 @@ importers:
         specifier: workspace:*
         version: link:packages/deckkit
       '@bitbaum/design-tokens':
-        specifier: ^1.7.1
-        version: 1.7.1
+        specifier: ^1.9.1
+        version: 1.9.1
       '@bitbaum/geo-kit':
         specifier: ^0.8.0
         version: 0.8.0(d3-geo@3.1.1)
@@ -710,8 +710,8 @@ packages:
     peerDependencies:
       react: '>=18'
 
-  '@bitbaum/design-tokens@1.7.1':
-    resolution: {integrity: sha512-ejJOZyaN043LTTXkokpCR8kwU6wBt4SNxepUY0cnFX/1ilZRdZwkxnB+vlSlz75DtrMc1pF3KjyOt8C3o5rIqA==}
+  '@bitbaum/design-tokens@1.9.1':
+    resolution: {integrity: sha512-A+75hdBQG2os6uo9WQBJ6pY2PhBQNQIH2VvJZe3Gbj/R6/Lb1JXDoFyJwMrsmDlzaoZGC5orzx5s63UYrj6vFQ==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -7354,7 +7354,7 @@ snapshots:
       pdfjs-dist: 6.4.299
       react: 19.3.1
 
-  '@bitbaum/design-tokens@1.7.1': {}
+  '@bitbaum/design-tokens@1.9.1': {}
 
   '@bitbaum/geo-kit@0.8.0(d3-geo@3.1.1)':
     optionalDependencies:
