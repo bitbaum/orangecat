@@ -44,37 +44,34 @@ export function toSiteNavLink(item: NavigationItem & { href: string }): NavLink 
 const hasHref = (item: NavigationItem): item is NavigationItem & { href: string } => !!item.href;
 
 /**
- * The header's items as sitekit section panels (`menuStyle: 'panels'`): a
- * parent with children is one panel under its own name, as its dropdown was.
- * On a wide screen a plain top-level link (Pricing, Blog) is a link beside the
- * panels (toSiteNavItems); the phone sheet shows groups only, so there it
- * joins the group before it. The first group is `primary`: on a phone the
- * menu shows its places first, large.
+ * The header's items as sitekit groups (`menuStyle: 'panels'`). On a wide
+ * screen each parent with children is one panel under its own name, as its
+ * dropdown was, and the plain top-level links (Pricing, Blog) are links beside
+ * them (toSiteNavItems). The phone sheet shows groups only, so there the first
+ * group leads, large (`primary`), with the plain links after its own: the
+ * menu's first block, as the old phone menu had it. That sheet copy is
+ * `wide: false` and the first panel `narrow: false`, so neither screen lists
+ * a page twice.
  */
 export function toSiteNavGroups(items: NavigationItem[]): SiteNavLinkGroup[] {
   const groups: SiteNavLinkGroup[] = [];
   const loose: NavLink[] = [];
   for (const item of items) {
     if (item.children && item.children.length > 0) {
-      groups.push({
-        label: item.name,
-        items: item.children.filter(hasHref).map(toSiteNavLink),
-        ...(groups.length === 0 ? { primary: true } : {}),
-      });
+      groups.push({ label: item.name, items: item.children.filter(hasHref).map(toSiteNavLink) });
     } else if (hasHref(item)) {
-      const last = groups[groups.length - 1];
-      if (last) {
-        last.items.push(toSiteNavLink(item));
-      } else {
-        loose.push(toSiteNavLink(item));
-      }
+      loose.push(toSiteNavLink(item));
     }
   }
-  // Plain links before any group lead the first one.
-  if (loose.length > 0 && groups[0]) {
-    groups[0].items.unshift(...loose);
+  const [first, ...rest] = groups;
+  if (!first) {
+    return loose.length > 0 ? [{ label: 'Menu', items: loose, primary: true }] : [];
   }
-  return groups;
+  return [
+    { ...first, narrow: false },
+    { label: first.label, items: [...first.items, ...loose], primary: true, wide: false },
+    ...rest,
+  ];
 }
 
 /** The header's plain top-level links (Pricing, Blog), shown beside the panels. */

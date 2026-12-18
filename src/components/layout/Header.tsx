@@ -113,6 +113,19 @@ export function Header({
 
   const [signIn, getStarted] = authNavigationItems;
 
+  // The phone menu ends, as it always has, with the two ways in side by side:
+  // Sign in, and the start action in the accent.
+  const sheetActions = authStatus.authenticated ? undefined : (
+    <div className="grid grid-cols-2 gap-2">
+      <Button href={signIn.href} variant="outline" className="w-full">
+        {signIn.name}
+      </Button>
+      <Button href={getStarted.href} variant="accent" className="w-full">
+        {getStarted.name}
+      </Button>
+    </div>
+  );
+
   const actions = (
     <>
       {/* Create (signed in, in-app only) — from sm up */}
@@ -149,27 +162,11 @@ export function Header({
         </div>
       )}
 
-      {/* sitekit repeats the actions inside the phone menu. There the menu
-          ends, as it always has, with the two ways in side by side (Sign in,
-          and the start action in the accent); the bar's own theme toggle and
-          single phone button are not repeated. */}
-      <div className="[.sk-grouped-actions--sheet_&]:hidden">
-        <ThemeToggle />
-      </div>
+      <ThemeToggle />
 
-      <div className="flex-shrink-0 [.sk-grouped-actions--sheet_&]:hidden">
+      <div className="flex-shrink-0">
         {authStatus.authenticated ? <AccountMenuControl /> : <AuthButtons />}
       </div>
-      {!authStatus.authenticated && (
-        <div className="hidden [.sk-grouped-actions--sheet_&]:grid grid-cols-2 gap-2">
-          <Button href={signIn.href} variant="outline" className="w-full">
-            {signIn.name}
-          </Button>
-          <Button href={getStarted.href} variant="accent" className="w-full">
-            {getStarted.name}
-          </Button>
-        </div>
-      )}
     </>
   );
 
@@ -211,6 +208,9 @@ export function Header({
             </>
           }
           actions={actions}
+          sheetActions={sheetActions}
+          // One close control: the bar's, right above the sheet.
+          sheetClose={false}
         />
         {/* Email Confirmation Banner — under the masthead, inside the fixed
             wrapper, so it hides with it on scroll and sits below the notch

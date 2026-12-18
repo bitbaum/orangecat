@@ -97,12 +97,26 @@ describe('the visitor menu (sitekit SiteMasthead, section panels)', () => {
     expect(howItWorks.querySelector('.sk-nav-description')?.textContent).toBeTruthy();
   });
 
-  it('keeps Pricing and Blog reachable, and marks the current page', () => {
+  it('lists each page once per screen: Pricing and Blog beside the panels, and first in the phone menu', () => {
     const { container } = renderHeader();
     const product = panel(container, 'Product');
-    const pricing = within(product).getByRole('link', { name: /^Pricing/ });
-    expect(within(product).getByRole('link', { name: /^Blog/ })).toBeInTheDocument();
-    expect(pricing).toHaveAttribute('aria-current', 'page');
+    expect(within(product).queryByRole('link', { name: /^Pricing/ })).toBeNull();
+    const primary = container.querySelector('.sk-nav-group--primary') as HTMLElement;
+    const labels = within(primary)
+      .getAllByRole('link')
+      .map(link => link.querySelector('.sk-nav-link-label')?.textContent);
+    expect(labels).toEqual([
+      'How it works',
+      'What you can do',
+      'Discover',
+      'Get paid',
+      'Pricing',
+      'Blog',
+    ]);
+    expect(within(primary).getByRole('link', { name: /^Pricing/ })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
   });
 
   it('opens a sibling app on orangecat.ch in the same tab, with rel=noopener', () => {
@@ -188,7 +202,7 @@ describe('the header navigation config the menu draws', () => {
 
   it('loses no destination on the way to sitekit groups', () => {
     const grouped = toSiteNavGroups(items).flatMap(group => group.items);
-    expect(grouped.map(item => item.label).sort()).toEqual(links.map(link => link.name).sort());
+    expect(new Set(grouped.map(item => item.label))).toEqual(new Set(links.map(link => link.name)));
   });
 
   it('has a sign-in and a get-started destination', () => {
