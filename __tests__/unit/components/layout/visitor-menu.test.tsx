@@ -133,12 +133,16 @@ describe('the visitor menu (sitekit SiteMasthead, section panels)', () => {
     }
   });
 
-  it('shows Pricing and Blog as links beside the panels', () => {
+  it('shows Pricing and Blog among the panels, in the order the header always had', () => {
     const { container } = renderHeader();
     const bar = container.querySelector('nav.sk-panels');
     expect(bar).not.toBeNull();
     const inline = Array.from(bar!.querySelectorAll(':scope > a')).map(a => a.textContent);
     expect(inline).toEqual(['Pricing', 'Blog']);
+    const order = Array.from(bar!.querySelectorAll(':scope > a, :scope > details > summary')).map(
+      el => el.textContent?.replace('▾', '').trim()
+    );
+    expect(order).toEqual(['Product', 'Pricing', 'Blog', 'About', 'Ecosystem']);
   });
 
   it('on a phone, the menu leads with the Product places and holds the way in', () => {

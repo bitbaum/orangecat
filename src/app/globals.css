@@ -1807,6 +1807,18 @@ html[data-mobile-action-bar] .app-fab-anchor {
   --sk-footer-heading-weight: 500;
   --sk-footer-heading-transform: uppercase;
   --sk-footer-heading-tracking: 0.025em;
+  --sk-footer-heading-color: hsl(var(--text-secondary));
+  /* The footer as it always was: the promise at body size, links 14px on
+     44px rows, 4px apart. */
+  --sk-footer-tagline-size: 1rem;
+  --sk-footer-link-size: 0.875rem;
+  --sk-footer-link-min-height: 2.75rem;
+  --sk-footer-link-gap: 0.25rem;
+  /* The bar's section buttons and links at font-medium, as before. */
+  --sk-nav-label-weight: 500;
+  /* The phone menu's first places at body size, regular, as before. */
+  --sk-sheet-primary-size: 1rem;
+  --sk-sheet-primary-weight: 400;
 }
 @media (min-width: 640px) {
   :root {
@@ -1818,50 +1830,6 @@ html[data-mobile-action-bar] .app-fab-anchor {
     --sk-gutter: 1.5rem;
   }
 }
-/* Where sitekit's own measures differ from the header and footer it
-   replaced, OrangeCat's are kept (each is a sitekit gap: a variable there
-   would replace the rule here).
-   - The brand never shrinks: sitekit clips the name, and with a mark that is
-     not a direct <svg> child it clipped the mark too (390px: 10px of logo).
-   - Footer: headings in the secondary ink (their caps are --sk-footer-heading-*), the promise at body
-     size, links 14px on 44px rows, as the footer always was.
-   - The bar's section buttons and links at font-medium, as before.
-   - The legal links' heading shows on a phone, as before. */
-.sk-masthead-row > .sk-brand {
-  flex-shrink: 0;
-  min-width: auto;
-  overflow: visible;
-}
-.sk-panel > summary,
-.sk-panels > a {
-  font-weight: 500;
-}
-.sk-footer-group h2 {
-  color: hsl(var(--text-secondary));
-}
-.sk-footer-about p {
-  font-size: 1rem;
-}
-.sk-footer-group a {
-  font-size: 0.875rem;
-}
-.sk-footer nav a {
-  min-height: 2.75rem;
-}
-/* On a phone the legal links are one row under their own heading, as before
-   (sitekit's inline last group hides the heading visually). */
-@media (max-width: 600px) {
-  .sk-footer-group--inline h2 {
-    position: static;
-    width: auto;
-    height: auto;
-    margin: 0 0 0.75rem;
-    overflow: visible;
-    clip-path: none;
-    flex-basis: 100%;
-  }
-}
-
 /* Pinned just below the app header — and at the very top once the header
    hides on scroll-down (Header sets html[data-header-hidden]). Pinning at the
    header's height alone left an empty band where the header had been. */

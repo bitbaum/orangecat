@@ -16,19 +16,19 @@ import { Z_INDEX } from '@/constants/z-index';
 import { useSoftKeyboard } from '@/hooks/useSoftKeyboard';
 import { useUnreadCount } from '@/stores/messaging';
 
-// sitekit gap (checked against 0.12's SiteTabBar, which now has button tabs,
-// badges, a raised centre, covers and keyboard hiding): this bar stays local
-// because SiteTabBar still lacks
-//  - an exact match for a tab: it marks a tab current on every page under its
-//    path, so Home (/dashboard) would light up beside Cat on /dashboard/cat;
-//    the sidebar and this bar share isNavHrefActive, which treats the
-//    dashboard root as exact;
-//  - the compact state on scroll (useBottomNavScroll: 64px to 56px);
-//  - host attributes on the bar: data-fc-avoid (the feedback widget steps
-//    around it), data-app-mobile-nav and .app-mobile-nav (globals.css: chats
-//    that own the phone, keyboard-focus scroll padding);
-//  - a way to leave out its spacer (main already clears the bar);
-//  - a ref on a button tab, so the Create sheet returns focus to it.
+// sitekit gap (checked against 0.13.1's SiteTabBar, which now has exact
+// matching, compactOnScroll, data-* and className, an optional spacer and a ref
+// on a button tab): this bar stays local because SiteTabBar still draws it
+// differently, with no variable to match it:
+//  - the current tab carries a 3px rule above its icon; here it is the full
+//    ink, a semibold label, a thicker stroke and a 10% larger icon, no rule;
+//  - tabs are a fixed 56px (48px compact); here 64px under an 8px lip
+//    (56px under 4px compact), and the labels shrink to text-2xs compact;
+//  - labels are always 600; here 500, and 600 only when current;
+//  - the raised tab is a 52px disc lifted 28px with a large shadow; here a
+//    48px disc (44px compact) lifted 18px with shadow-sm;
+//  - the badge is sitekit's own; here NotificationBadge, as in the header;
+//  - no bar shadow for members (shadow-sm here).
 
 // The nav is position:fixed to the bottom, so while the soft keyboard is up
 // it sits right where the field being typed into scrolls to. It hides then —

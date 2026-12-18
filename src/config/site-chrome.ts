@@ -25,6 +25,7 @@ export const siteChrome: SiteChrome = {
 export const SAME_TAB_HOSTS = [APP_DOMAIN, `*.${APP_DOMAIN}`];
 
 type NavLink = SiteNavLink & { description?: string };
+type OrderedNavLink = NavLink & { order: number };
 
 const isOutside = (href: string) => /^[a-z][a-z0-9+.-]*:/i.test(href);
 
@@ -51,18 +52,24 @@ const hasHref = (item: NavigationItem): item is NavigationItem & { href: string 
  * group leads, large (`primary`), with the plain links after its own: the
  * menu's first block, as the old phone menu had it. That sheet copy is
  * `wide: false` and the first panel `narrow: false`, so neither screen lists
- * a page twice.
+ * a page twice. Every panel and link carries its place in config/navigation.ts
+ * as `order`, so the bar reads Product, Pricing, Blog, About, Ecosystem, as
+ * the header always did.
  */
 export function toSiteNavGroups(items: NavigationItem[]): SiteNavLinkGroup[] {
   const groups: SiteNavLinkGroup[] = [];
   const loose: NavLink[] = [];
-  for (const item of items) {
+  items.forEach((item, order) => {
     if (item.children && item.children.length > 0) {
-      groups.push({ label: item.name, items: item.children.filter(hasHref).map(toSiteNavLink) });
+      groups.push({
+        label: item.name,
+        items: item.children.filter(hasHref).map(toSiteNavLink),
+        order,
+      });
     } else if (hasHref(item)) {
       loose.push(toSiteNavLink(item));
     }
-  }
+  });
   const [first, ...rest] = groups;
   if (!first) {
     return loose.length > 0 ? [{ label: 'Menu', items: loose, primary: true }] : [];
@@ -74,12 +81,16 @@ export function toSiteNavGroups(items: NavigationItem[]): SiteNavLinkGroup[] {
   ];
 }
 
-/** The header's plain top-level links (Pricing, Blog), shown beside the panels. */
-export function toSiteNavItems(items: NavigationItem[]): NavLink[] {
-  return items
-    .filter(item => !(item.children && item.children.length > 0))
-    .filter(hasHref)
-    .map(toSiteNavLink);
+/**
+ * The header's plain top-level links (Pricing, Blog), shown among the panels
+ * at their place in the list (`order`, as on the groups).
+ */
+export function toSiteNavItems(items: NavigationItem[]): OrderedNavLink[] {
+  return items.flatMap((item, order) =>
+    !(item.children && item.children.length > 0) && hasHref(item)
+      ? [{ ...toSiteNavLink(item), order }]
+      : []
+  );
 }
 
 /** The footer's columns, in the order the footer has always shown them. */

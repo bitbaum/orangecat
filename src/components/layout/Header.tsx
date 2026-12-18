@@ -211,6 +211,11 @@ export function Header({
           sheetActions={sheetActions}
           // One close control: the bar's, right above the sheet.
           sheetClose={false}
+          // The phone menu is the hamburger left of the logo, as it was.
+          menuPlacement="start"
+          menuLabelStyle="icon"
+          // The brand never shrinks or clips; the other items fold first.
+          brandShrink={false}
         />
         {/* Email Confirmation Banner — under the masthead, inside the fixed
             wrapper, so it hides with it on scroll and sits below the notch

@@ -82,7 +82,8 @@ const Footer = React.memo(function Footer({ clearsMobileNav = false }: FooterPro
         // The brand is the first of six columns, its social links under it,
         // and the legal links one row on a phone, as before.
         brandColumn
-        inlineLastGroup
+        // Legal as one row, under its own heading on a phone too.
+        inlineLastGroup="heading"
         brandExtra={
           <span className="flex gap-4">
             {footerNavigation.social.map(item => (
