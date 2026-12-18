@@ -1822,11 +1822,16 @@ html[data-mobile-action-bar] .app-fab-anchor {
    - The brand never shrinks: sitekit clips the name, and with a mark that is
      not a direct <svg> child it clipped the mark too (390px: 10px of logo).
    - Footer: headings small caps in the secondary ink, the promise at body
-     size, links 14px on 44px rows, as the footer always was. */
+     size, links 14px on 44px rows, as the footer always was.
+   - The bar's section buttons and links at font-medium, as before. */
 .sk-masthead-row > .sk-brand {
   flex-shrink: 0;
   min-width: auto;
   overflow: visible;
+}
+.sk-panel > summary,
+.sk-panels > a {
+  font-weight: 500;
 }
 .sk-footer-group h2 {
   text-transform: uppercase;
