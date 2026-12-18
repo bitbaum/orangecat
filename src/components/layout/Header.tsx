@@ -220,6 +220,8 @@ export function Header({
           // ways in pinned to its foot.
           primaryHeading
           sheetActionsPlacement="bottom"
+          // The old menu's title row: "Menu" in the secondary ink.
+          sheetTitle={<span className="text-fg-secondary">Menu</span>}
         />
         {/* Email Confirmation Banner — under the masthead, inside the fixed
             wrapper, so it hides with it on scroll and sits below the notch

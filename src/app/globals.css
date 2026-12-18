@@ -1828,6 +1828,11 @@ html[data-mobile-action-bar] .app-fab-anchor {
   --sk-sheet-heading-color: hsl(var(--text-secondary));
   /* The menu button is a bare icon, as the hamburger was. */
   --sk-menu-button-border: 0;
+  /* The sheet's title row, as the old menu's (text-sm font-medium), and its
+     places without a hairline under each. */
+  --sk-sheet-title-size: 0.875rem;
+  --sk-sheet-title-weight: 500;
+  --sk-sheet-row-divider: none;
 }
 @media (min-width: 640px) {
   :root {
