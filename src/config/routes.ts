@@ -198,7 +198,7 @@ export function getRouteSurface(pathname: string): RouteSurface {
  * signed in, they open inside the app shell, so the sidebar and tab bar do not
  * vanish on the way there and back.
  */
-const SIGNED_IN_APP_PAGES: readonly string[] = ['/what-you-can-do', '/ways-to-pay', '/studio'];
+const SIGNED_IN_APP_PAGES: readonly string[] = ['/what-you-can-do', '/ways-to-pay'];
 
 /**
  * getRouteSurface, given who is looking. Shell chrome (AppShell, the tab bar)
@@ -252,7 +252,7 @@ export interface RouteChrome {
   ownApp: OwnAppId | null;
 }
 
-export type OwnAppId = 'studio' | 'calendar' | 'messages';
+export type OwnAppId = 'calendar' | 'messages';
 
 /**
  * Which separate app owns a path. The paths live here, beside the routes;
@@ -260,9 +260,6 @@ export type OwnAppId = 'studio' | 'calendar' | 'messages';
  */
 export function ownAppIdFor(pathname: string): OwnAppId | null {
   const under = (base: string) => pathname === base || pathname.startsWith(`${base}/`);
-  if (under(ROUTES.STUDIO)) {
-    return 'studio';
-  }
   if (under(ROUTES.DASHBOARD.CALENDAR) || under(ROUTES.DASHBOARD.TASKS)) {
     return 'calendar';
   }

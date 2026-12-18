@@ -16,7 +16,7 @@
 
 import type { Metadata } from 'next';
 import { APP_NAME } from './brand';
-import { CALENDAR_MARK, MESSAGES_MARK, STUDIO_MARK } from './app-marks';
+import { CALENDAR_MARK, MESSAGES_MARK } from './app-marks';
 import { ROUTES, type OwnAppId } from './routes';
 import type { MarkDefinition } from './marks/types';
 
@@ -41,17 +41,6 @@ export interface OwnApp {
 }
 
 export const OWN_APPS: Record<OwnAppId, OwnApp> = {
-  studio: {
-    id: 'studio',
-    name: 'Studio',
-    description:
-      'Turn a memory, feeling or scene into music, writing or artistic direction. Create and revise together.',
-    mark: STUDIO_MARK,
-    startUrl: ROUTES.STUDIO,
-    scope: ROUTES.STUDIO,
-    sections: [],
-    categories: ['music', 'entertainment', 'productivity'],
-  },
   calendar: {
     id: 'calendar',
     name: 'Calendar',

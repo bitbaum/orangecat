@@ -15,18 +15,6 @@ import type { MarkDefinition, MarkShape } from './marks/types';
 const n = (v: number) => Number(v.toFixed(2));
 const { cx, cy, headRadius } = CAT_ROTORELIEF;
 
-/** A four-point spark: long points, a pinched waist. */
-function sparkPathD(x: number, y: number, reachX: number, reachY: number): string {
-  const waist = Math.min(reachX, reachY) * 0.16;
-  return [
-    `M${n(x)} ${n(y - reachY)}`,
-    `Q${n(x + waist)} ${n(y - waist)} ${n(x + reachX)} ${n(y)}`,
-    `Q${n(x + waist)} ${n(y + waist)} ${n(x)} ${n(y + reachY)}`,
-    `Q${n(x - waist)} ${n(y + waist)} ${n(x - reachX)} ${n(y)}`,
-    `Q${n(x - waist)} ${n(y - waist)} ${n(x)} ${n(y - reachY)}Z`,
-  ].join(' ');
-}
-
 /** A rectangle with rounded corners, drawn clockwise. */
 function roundedRectPathD(x: number, y: number, w: number, h: number, r: number): string {
   return [
@@ -50,27 +38,6 @@ const appMark = (slug: string, name: string, face: MarkShape[]): MarkDefinition 
   motion: 'none',
   shapes: [HEAD, ...face],
 });
-
-/** The Studio: a large spark and a small one, where the rings would be. */
-export const STUDIO_MARK = appMark('studio', 'OrangeCat Studio', [
-  {
-    paint: 'fill',
-    d: [
-      sparkPathD(
-        cx - headRadius * 0.08,
-        cy + headRadius * 0.06,
-        headRadius * 0.5,
-        headRadius * 0.62
-      ),
-      sparkPathD(
-        cx + headRadius * 0.47,
-        cy - headRadius * 0.4,
-        headRadius * 0.15,
-        headRadius * 0.19
-      ),
-    ].join(' '),
-  },
-]);
 
 /** Calendar and To-do: a calendar page, its two rings, and a tick cut into it. */
 export const CALENDAR_MARK = appMark('calendar', 'OrangeCat Calendar', [

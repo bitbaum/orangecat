@@ -3,7 +3,7 @@
 /**
  * AppSwitcher — one calm menu for the OrangeCat & Bitbaum ecosystem apps.
  *
- * Reads directly from OWN_APPS (Studio, Calendar, Messages) and
+ * Reads directly from OWN_APPS (Calendar, Messages) and
  * ECOSYSTEM_PILLARS (Loki, Solon) so sibling apps stay one click away without
  * crowding the primary sidebar.
  */
@@ -24,7 +24,7 @@ import { OWN_APPS } from '@/config/own-apps';
 import { ECOSYSTEM, ECOSYSTEM_PILLARS } from '@/config/ecosystem';
 import { ROUTES } from '@/config/routes';
 
-const OWN_APP_LIST = [OWN_APPS.calendar, OWN_APPS.messages, OWN_APPS.studio] as const;
+const OWN_APP_LIST = [OWN_APPS.calendar, OWN_APPS.messages] as const;
 const SIBLING_PILLARS = ECOSYSTEM_PILLARS.filter(pillar => !pillar.isSelf);
 const SPOKE_APPS = [
   {
