@@ -98,6 +98,7 @@ export function ToolCallChip({ event }: ToolCallChipProps) {
         type="button"
         onClick={() => expandable && setExpanded(v => !v)}
         disabled={!expandable}
+        aria-expanded={expandable ? expanded : undefined}
         className={cn(
           'inline-flex items-center gap-1.5 rounded-sm border px-2 py-1 text-xs pointer-coarse:min-h-11',
           badgeClass,
