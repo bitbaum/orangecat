@@ -14,12 +14,8 @@
  * violations, nothing newly invented, no dropped action — and otherwise the
  * original stands with its violations reported.
  */
-import {
-  verifyAnswer,
-  buildRepairPrompt,
-  type Violation,
-  NO_BASIS,
-} from '@bitbaum/ai-kit/grounding';
+import { verifyAnswer, buildRepairPrompt, type Violation } from '@bitbaum/ai-kit/grounding';
+import { MISSING_EVIDENCE_GUIDANCE, UNVERIFIED_ACCOUNT_DETAIL } from './missing-evidence';
 import { supportedCreateLinksIn } from './platform-navigation';
 import { parseActionsFromResponse } from '@/services/cat/response-parser';
 import type { AiService } from '@/services/ai/types';
@@ -85,7 +81,9 @@ export async function enforceGrounding(input: {
             '',
             `The reply:\n${input.content}`,
             '',
-            buildRepairPrompt(check.violations, NO_BASIS),
+            buildRepairPrompt(check.violations, UNVERIFIED_ACCOUNT_DETAIL),
+            MISSING_EVIDENCE_GUIDANCE,
+            'This repair has no tools. Suggest a specific source or input when further evidence is needed.',
           ].join('\n'),
         },
       ],

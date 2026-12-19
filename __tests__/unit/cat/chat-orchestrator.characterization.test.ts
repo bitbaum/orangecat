@@ -643,7 +643,12 @@ describe('streaming', () => {
   it.each([true, false])(
     'keeps uncaptioned photo discovery read-only (stream=%s)',
     async stream => {
-      const content = 'A villa';
+      const content = 'A villa in La Punt, 375 m². Price on request.';
+      (enforceGrounding as Mock).mockResolvedValue({
+        ok: true,
+        violations: [],
+        corrected: 'Not in your data.',
+      });
       const a = service('A', { chunks: [{ content, done: true }] }, result(content, 'm-a'));
       (resolveProvider as Mock).mockResolvedValue(
         resolved({ provider: 'groq', modelToUse: 'm-a', aiService: a })
@@ -653,8 +658,10 @@ describe('streaming', () => {
         message: 'Have a look at this.\n\n<attached_image name="p.png"/>',
         images: [{ name: 'p.png', dataUrl: 'data:image/png;base64,AAAA' }],
       });
-      if (stream) await frames(res);
-      else await res.json();
+      const response = stream ? await frames(res) : await res.json();
+      expect(JSON.stringify(response)).toContain(content);
+      expect(JSON.stringify(response)).not.toContain('Not in your data.');
+      expect(enforceGrounding).not.toHaveBeenCalled();
       expect(maybeEnrichWithSearchResults).not.toHaveBeenCalled();
       expect(runExecActions).toHaveBeenCalledWith(expect.anything(), USER, null, []);
       expect(saveMessages).toHaveBeenCalled();
