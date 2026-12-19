@@ -15,6 +15,7 @@ export function PhotoChoices({
 
   async function submit() {
     setBusy(true);
+    setFailed(false);
     try {
       setFailed(!(await send(selected.join('\n'))));
     } catch {
@@ -27,7 +28,7 @@ export function PhotoChoices({
   return (
     <fieldset disabled={busy} className="mt-3 min-w-0 text-sm">
       <legend className="font-medium text-fg-primary">Choose one or more</legend>
-      <div className="mt-2 grid grid-cols-2 gap-2">
+      <div className="mt-2 grid gap-2 sm:grid-cols-3">
         {choices.map(choice => {
           const checked = selected.includes(choice);
           return (
@@ -35,7 +36,7 @@ export function PhotoChoices({
               type="button"
               key={choice}
               aria-pressed={checked}
-              className="min-h-11 min-w-0 break-words rounded-xl border border-subtle px-3 text-left text-fg-primary aria-pressed:border-current aria-pressed:font-semibold"
+              className="min-h-11 min-w-0 break-words rounded-xl border border-border-interactive px-3 text-left text-fg-primary aria-pressed:border-current aria-pressed:font-semibold"
               onClick={() =>
                 setSelected(items =>
                   checked ? items.filter(item => item !== choice) : [...items, choice]
@@ -55,13 +56,13 @@ export function PhotoChoices({
           onClick={submit}
           className="min-h-11 rounded-xl bg-fg-primary px-4 font-medium text-fg-inverted disabled:opacity-50"
         >
-          Continue{selected.length > 0 && ' (' + selected.length + ')'}
+          {busy ? 'Sending…' : selected.length ? `Continue (${selected.length})` : 'Continue'}
         </button>
         <button type="button" className="min-h-11 px-2 text-fg-secondary underline" onClick={focus}>
-          Or type or dictate your own idea
+          Type a request
         </button>
       </div>
-      {failed && <p role="alert">Couldn’t send. Check your message and try again.</p>}
+      {failed && <p role="alert">Couldn’t send your choices. Try again.</p>}
     </fieldset>
   );
 }
