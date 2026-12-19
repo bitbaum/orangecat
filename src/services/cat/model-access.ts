@@ -69,11 +69,7 @@ export interface ModelAccess {
    */
   allowsCustomModel: boolean;
   creditBalanceBtc: number;
-  /**
-   * Set when "Auto" does not mean the free pool: the person keeps a key on
-   * Loki, switched on for OrangeCat, and the Cat answers on it. The picker
-   * says so instead of "Best Free".
-   */
+  /** A key kept on Loki and made available to OrangeCat for automatic routing. */
   autoOn?: { provider: string; providerName: string; model: string | null; heldOn: 'loki' };
 }
 

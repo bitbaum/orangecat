@@ -153,8 +153,6 @@ interface UseCatTransportOptions {
   onSettled?: () => void;
   /** The answer left an action waiting for the person's confirmation. */
   onPendingConfirmation?: () => void;
-  /** Which provider and model actually answered (after any fallback). */
-  onAnswered?: (answered: { provider?: string; model?: string }) => void;
 }
 
 export function useCatTransport({
@@ -163,7 +161,6 @@ export function useCatTransport({
   takeReferences,
   onSettled,
   onPendingConfirmation,
-  onAnswered,
 }: UseCatTransportOptions) {
   const preferredCurrency = useUserCurrency();
 
@@ -175,7 +172,6 @@ export function useCatTransport({
     takeReferences,
     onSettled,
     onPendingConfirmation,
-    onAnswered,
   });
   live.current = {
     model,
@@ -184,7 +180,6 @@ export function useCatTransport({
     takeReferences,
     onSettled,
     onPendingConfirmation,
-    onAnswered,
   };
 
   // Each temporary chat's unlisted server row, by the chat's page id, and
@@ -469,7 +464,6 @@ export function useCatTransport({
         }
       });
 
-      now.onAnswered?.({ provider: extras.provider, model: extras.modelUsed });
       if (extras.execResults?.some(r => r.status === 'pending_confirmation')) {
         now.onPendingConfirmation?.();
       }

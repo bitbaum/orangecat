@@ -23,12 +23,11 @@ import { createPortal } from 'react-dom';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import Link from '@/components/ui/Link';
 import { cn } from '@/lib/utils';
-import { getFreeModels, getModelDisplayName } from '@/config/ai-models';
-import { getAIProvider } from '@/data/aiProviders';
+import { getFreeModels } from '@/config/ai-models';
 import { ROUTES } from '@/config/routes';
 import { CAT_CREDITS_ON_SALE } from '@/config/cat-plans';
 import { useAvailableModels } from '@/hooks/useAvailableModels';
-import type { ModelAccessSource, UsableModel } from '@/services/cat/model-access';
+import type { ModelAccess, ModelAccessSource, UsableModel } from '@/services/cat/model-access';
 import { Sparkles, ChevronDown, Check, ArrowRight, Lock, Laptop } from 'lucide-react';
 import { makeLocalModelId, parseLocalModelId } from '@/config/local-ai';
 import { probeAllLocalRuntimesCached, type LocalRuntimeStatus } from '@/services/ai/local-runtime';
@@ -41,29 +40,19 @@ interface ModelSelectorProps {
   openUp?: boolean;
   /** Ghost trigger (no border/fill) so it reads as part of the composer bar. */
   subtle?: boolean;
-  /** Who answered the last reply, after any fallback. */
-  answeredOn?: { provider?: string; model?: string } | null;
 }
 
-/**
- * The word for "Auto" on the composer. With a key kept on Loki it names that
- * key — until the last reply was answered by someone else (the key's provider
- * rate-limited and the free pool took over): then it names who actually
- * answered, never the configured key. The footer under the reply says the same.
- */
-export function autoTriggerLabel(
-  autoOn: { provider: string; providerName: string } | undefined,
-  answeredOn?: { provider?: string; model?: string } | null
-): string {
-  if (!autoOn) {
-    return 'Auto (Best Free)';
+export function autoRoutingDescription(
+  access: Pick<ModelAccess, 'autoOn' | 'byokProviders'> | undefined
+) {
+  const routing = 'Routing depends on your provider order and the message.';
+  if (access?.autoOn) {
+    return `Can use your ${access.autoOn.providerName} key in Loki. ${routing}`;
   }
-  if (answeredOn?.provider && answeredOn.provider !== autoOn.provider) {
-    const who = getAIProvider(answeredOn.provider)?.name ?? answeredOn.provider;
-    const model = answeredOn.model ? ` · ${getModelDisplayName(answeredOn.model)}` : '';
-    return `Auto · answered on ${who}${model}`;
+  if (access?.byokProviders.length) {
+    return `Can use your connected providers. ${routing}`;
   }
-  return `Auto · your ${autoOn.providerName} key`;
+  return 'Chooses from the providers available to you. Each reply shows which model answered.';
 }
 
 const SOURCE_LABEL: Record<ModelAccessSource, string> = {
@@ -91,7 +80,6 @@ export function ModelSelector({
   disabled,
   openUp,
   subtle,
-  answeredOn,
 }: ModelSelectorProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [customModel, setCustomModel] = useState('');
@@ -128,13 +116,10 @@ export function ModelSelector({
     models: usable.filter(m => m.source === source),
   })).filter(g => g.models.length > 0);
 
-  // "Auto" is the free pool unless the person's own key answers (a key kept
-  // on Loki, switched on for OrangeCat): then the word names that key.
-  const autoLabel = autoTriggerLabel(access?.autoOn, answeredOn);
   const selectedLocal = parseLocalModelId(selectedModel);
   const selectedName =
     selectedModel === 'auto'
-      ? autoLabel
+      ? 'Auto'
       : selectedLocal
         ? selectedLocal.model
         : (usable.find(m => m.id === selectedModel)?.name ?? selectedModel);
@@ -147,6 +132,7 @@ export function ModelSelector({
     onSelect(id);
     setCustomModel('');
     setIsOpen(false);
+    triggerRef.current?.focus();
   };
 
   // Detect models on THIS machine when the menu opens (probe is cached, so
@@ -177,6 +163,9 @@ export function ModelSelector({
     if (!isOpen) {
       return;
     }
+    const selected = panelRef.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    (selected ?? panelRef.current?.querySelector('button'))?.focus();
+
     function handlePointerOutside(event: Event) {
       const target = event.target as Node;
       if (!dropdownRef.current?.contains(target) && !panelRef.current?.contains(target)) {
@@ -203,14 +192,10 @@ export function ModelSelector({
     <>
       {/* Scrim — phones only. Without it the panel floats over the
               transcript in the same visual plane and reads as transparent. */}
-      <div
-        className="fixed inset-0 z-[60] bg-black/40 sm:hidden"
-        onClick={() => setIsOpen(false)}
-        aria-hidden
-      />
+      <div className="fixed inset-0 z-[60] bg-black/40 sm:hidden" onClick={close} aria-hidden />
       <div
         ref={panelRef}
-        role="menu"
+        role="dialog"
         aria-label="Choose a model"
         className={cn(
           'z-[61] flex flex-col rounded-md border border-subtle bg-surface-modal shadow-lg',
@@ -228,10 +213,10 @@ export function ModelSelector({
         <div className="min-h-0 flex-1 overflow-y-auto py-2">
           <button
             type="button"
-            role="menuitem"
+            aria-pressed={selectedModel === 'auto'}
             onClick={() => {
               onSelect('auto');
-              setIsOpen(false);
+              close();
             }}
             className={cn(
               'flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-surface-raised',
@@ -240,22 +225,10 @@ export function ModelSelector({
           >
             <div className="flex-1">
               <div className="font-medium text-fg-primary flex items-center gap-2">
-                {autoLabel}
+                Auto
                 {selectedModel === 'auto' && <Check className="h-4 w-4 text-fg-primary" />}
               </div>
-              {/* Names the pool, because the reply footer names the model
-                      that actually ran — and those two disagreed on screen. A
-                      reply stamped "Qwen3.8 27B" sat above a menu listing
-                      "Qwen3 32B" as locked behind credits, which reads as the
-                      paid model answering for free. "Automatically selects the
-                      best model" gave the user nothing to reconcile them with. */}
-              <div className="text-xs text-fg-secondary">
-                {access?.autoOn
-                  ? `Answers on the ${access.autoOn.providerName} key you keep on Loki${
-                      access.autoOn.model ? ` (${access.autoOn.model})` : ''
-                    } — the free pool only backs it up`
-                  : 'Picks from OrangeCat’s free pool — each reply names the model that answered it'}
-              </div>
+              <div className="text-xs text-fg-secondary">{autoRoutingDescription(access)}</div>
             </div>
           </button>
 
@@ -269,10 +242,10 @@ export function ModelSelector({
                 <button
                   key={model.id}
                   type="button"
-                  role="menuitem"
+                  aria-pressed={selectedModel === model.id}
                   onClick={() => {
                     onSelect(model.id);
-                    setIsOpen(false);
+                    close();
                   }}
                   className={cn(
                     'flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-surface-raised',
@@ -306,10 +279,10 @@ export function ModelSelector({
                     <button
                       key={id}
                       type="button"
-                      role="menuitem"
+                      aria-pressed={selectedModel === id}
                       onClick={() => {
                         onSelect(id);
-                        setIsOpen(false);
+                        close();
                       }}
                       className={cn(
                         'flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-surface-raised',
@@ -349,7 +322,6 @@ export function ModelSelector({
                 <Link
                   key={model.id}
                   href={ROUTES.SETTINGS_AI}
-                  role="menuitem"
                   onClick={() => setIsOpen(false)}
                   className="flex w-full items-center gap-3 px-4 py-2 text-left hover:bg-surface-raised"
                   title={lockedModelTitle(model.name)}
@@ -415,7 +387,6 @@ export function ModelSelector({
         {showLocked && (
           <Link
             href={ROUTES.SETTINGS_AI}
-            role="menuitem"
             onClick={() => setIsOpen(false)}
             className="flex-shrink-0 border-t border-subtle px-4 py-2.5 text-xs font-medium text-fg-primary underline underline-offset-4 hover:bg-surface-raised"
           >
@@ -433,7 +404,7 @@ export function ModelSelector({
         type="button"
         onClick={() => !disabled && setIsOpen(!isOpen)}
         disabled={disabled}
-        aria-haspopup="menu"
+        aria-haspopup="dialog"
         aria-expanded={isOpen}
         aria-label={`Model: ${selectedName}. Change model`}
         className={cn(
@@ -446,11 +417,11 @@ export function ModelSelector({
       >
         <Sparkles className="h-4 w-4 text-fg-secondary" />
         <span
-          // In the composer on a phone the name would push the tools onto a
-          // second row; the icon and the label (aria) say what it is.
           className={cn(
             'max-w-[120px] truncate',
-            subtle ? 'hidden text-fg-secondary sm:inline' : 'text-fg-primary'
+            subtle && selectedModel !== 'auto'
+              ? 'hidden text-fg-secondary sm:inline'
+              : 'text-fg-primary'
           )}
         >
           {selectedName}
