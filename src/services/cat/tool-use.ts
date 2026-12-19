@@ -309,13 +309,15 @@ async function runToolLoop(args: {
   // biases the model to chat (finish_reason=stop) instead of emitting a
   // tool_call, so platform search never fired. Here the only job is: decide
   // which tool (if any) the request needs and with what args.
+  const followsPhoto = messages.some(m => m.role === 'system' && m.content === PHOTO_PLAN);
+  let photoSearches = 0;
   const detectionMessages = [
     {
       role: 'system' as const,
       content:
-        (messages.some(m => m.role === 'system' && m.content === PHOTO_PLAN)
+        (followsPhoto
           ? PHOTO_PLAN +
-            '\nUse the preceding description to fill each requested form. Draft fundraising as project, a shared ownership group as circle, and a wish as wishlist.\n'
+            '\nUse up to two web searches for a photo follow-up. Search for the exact listing first if requested, then open the best matching result or use the remaining search for another selected goal. Use the preceding description to fill each requested form. Draft fundraising as project, a shared ownership group as circle, and a wish as wishlist.\n'
           : '') +
         toolRoutingPageContext(currentEntity) +
         'You gather what an OrangeCat chat request needs by calling platform tools. Call ONE tool at a time; after you see its result you may call another tool to refine or follow up, or stop when you have enough.\n' +
@@ -441,6 +443,18 @@ async function runToolLoop(args: {
     toolCalls = toolCalls.filter(
       tc => tc.function?.name !== 'prefill_entity_form' || !prefilledTypes.has(prefillType(tc))
     );
+    if (followsPhoto) {
+      toolCalls = toolCalls.filter(call => {
+        if (call.function?.name !== 'web_search') {
+          return true;
+        }
+        if (photoSearches >= 2) {
+          return false;
+        }
+        photoSearches++;
+        return true;
+      });
+    }
     if (toolCalls.length === 0) {
       break;
     }

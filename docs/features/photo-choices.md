@@ -5,11 +5,11 @@ Last verified: 2026-12-18
 1. Open [Cat](https://orangecat.ch/companions/talk?with=cat) and use Auto or a model that can see photos. Attach a screenshot and send it with the text box empty.
 2. Check the facts in the reply. Pick one or more goals and press **Continue**. Tap a selected goal again to remove it. For a different goal, type in the composer or use its microphone and send your own words instead.
 3. Review any forms Cat prepares. Correct missing or mistaken details before saving. A draft can include a preview of the private photo. Only turn on public use if the entire image is safe to share and you have permission. Enabling this can make the file public even when saving a draft.
-4. If you need software, choose **Plan a build with Loki**. Describe what it should do and review the brief. Specify a connected Loki project and explicitly approve sending the task in a subsequent message. Check the task result. A proposal alone starts no build.
+4. If you need software, ask Cat to plan a build with Loki. Describe what it should do and review the brief. Specify a connected Loki project and explicitly approve sending the task in a subsequent message. Check the task result. A proposal alone starts no build.
 
 ## Example to test
 
-Send a property screenshot with 10 rooms, 375 m², La Punt Chamues-ch and a price available on request. Check that Cat leaves the price unknown. A social caption about donations does not authorize fundraising. Choose **Explore financing** and **Plan shared ownership**. Expect one request covering both goals. Ask for a fundraising project draft if appropriate. For a custom goal, try dictating “Design a booking calendar for twenty co-owners.”
+Send a property screenshot with 10 rooms, 375 m², La Punt Chamues-ch and a price available on request. Check that Cat leaves the price unknown. A social caption about donations does not authorize fundraising. Choose **Find the listing** and **Explore financing**. Expect one request covering both goals, with one expandable source summary. If Cat cannot verify the exact listing, it should explain what would help identify it and still address financing. Ask for a fundraising project draft if appropriate. For a custom goal, try dictating “Design a booking calendar for twenty co-owners.”
 
 ## Boundaries
 

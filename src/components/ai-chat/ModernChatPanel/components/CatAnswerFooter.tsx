@@ -24,6 +24,7 @@ import { getAIProvider } from '@/data/aiProviders';
 import { getModelCapabilities } from '@/config/model-capability';
 import { formatShortTime } from '@/utils/dates';
 import type { CatMessage, FallbackNotice } from '@/lib/chat/cat-messages';
+import { visibleToolCalls } from '@/lib/chat/visible-tool-calls';
 import type { CatAction, ToolCallEvent } from '../types';
 import { ActionButton } from './ActionButton';
 import { CreateNavigation } from './CreateNavigation';
@@ -148,7 +149,7 @@ function TurnTools({
   }
   return (
     <div className="mt-2 flex flex-wrap gap-1.5">
-      {calls.map(tc => (
+      {visibleToolCalls(calls).map(tc => (
         <ToolCallChip key={tc.id} event={settled(tc, answered)} />
       ))}
     </div>

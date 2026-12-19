@@ -3,7 +3,7 @@ import { it, expect, vi } from 'vitest';
 import { render, fireEvent, screen, waitFor } from '@testing-library/react';
 import { PhotoChoices } from '@/components/ai-chat/ModernChatPanel/components/PhotoChoices';
 import { catAnswer, catMessageFromRow } from '@/lib/chat/cat-messages';
-import { isPhotoOnly } from '@/lib/chat/photo-choices';
+import { isPhotoOnly, photoChoices } from '@/lib/chat/photo-choices';
 import { photoIntent } from '@/services/cat/photo-intent';
 import { CAT_HUB_COPY } from '@/config/cat-hub';
 
@@ -15,7 +15,11 @@ it('recognizes bare photos and supplies property choices even without model repl
   expect(isPhotoOnly('Sell this ' + photo)).toBe(false);
   expect(isPhotoOnly(photo + '<attached_file name="x">hi</attached_file>')).toBe(false);
   const answer = catAnswer({ photoOnly: true, content: summary });
-  expect(answer.photoOptions).toContain('Explore financing');
+  expect(answer.photoOptions).toEqual([
+    'Find the listing',
+    'Explore financing',
+    'Add to a wishlist',
+  ]);
   expect(answer.replies).toEqual([]);
   expect(
     catMessageFromRow(
@@ -37,25 +41,43 @@ it('routes the next request to draft and Loki guidance only once', () => {
   expect(photoIntent(history.slice(1), false)).toBeNull();
 });
 
+it('uses one menu for a villa even when Cat suggests overlapping actions', () => {
+  expect(
+    photoChoices(summary, [
+      'Research this villa',
+      'Look at financing',
+      'Add to a wishlist',
+      'Draft a fundraiser',
+    ])
+  ).toEqual(['Find the listing', 'Explore financing', 'Add to a wishlist']);
+});
+
+it('keeps other photo choices concise and does not repeat equivalent spelling', () => {
+  expect(
+    photoChoices('A menu', [
+      'Translate the menu',
+      'translate  the menu.',
+      'Find vegetarian dishes',
+      'Compare prices',
+      'Find the restaurant',
+    ])
+  ).toEqual(['Translate the menu', 'Find vegetarian dishes', 'Compare prices']);
+});
+
 it('lets people change selections, focus the composer or submit one combined turn', async () => {
   const send = vi.fn().mockResolvedValue(true);
   const focus = vi.fn();
-  const choices = catAnswer({
-    photoOnly: true,
-    content: summary,
-    quickReplies: ['Research taxes', 'Research taxes'],
-  }).photoOptions!;
-  render(<PhotoChoices choices={choices} send={send} focus={focus} />);
+  render(<PhotoChoices choices={photoChoices(summary, [])} send={send} focus={focus} />);
   const click = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
-  click(/type or dictate/);
+  click(/type a request/i);
   expect(focus).toHaveBeenCalledOnce();
-  click(/Research taxes/);
+  click(/Add to a wishlist/);
+  click(/Find the listing/);
+  click(/Add to a wishlist/);
   click(/Explore financing/);
-  click(/Research taxes/);
-  click(/Plan shared ownership/);
   expect(send).not.toHaveBeenCalled();
   click(/Continue \(2\)/);
   await waitFor(() =>
-    expect(send).toHaveBeenCalledWith('Explore financing\nPlan shared ownership')
+    expect(send).toHaveBeenCalledExactlyOnceWith('Find the listing\nExplore financing')
   );
 });

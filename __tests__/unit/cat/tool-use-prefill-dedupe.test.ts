@@ -8,6 +8,7 @@
  * multiples, used by the website flow) stay allowed.
  */
 import { maybeEnrichWithSearchResults } from '@/services/cat/tool-use';
+import { PHOTO_PLAN } from '@/services/cat/photo-intent';
 import { executeToolCall } from '@/services/cat/tool-executor';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import type { RawToolCall } from '@/services/cat/tool-use-types';
@@ -148,4 +149,52 @@ describe('tool loop — cross-step prefill dedupe', () => {
 
     expect(mockExecuteToolCall).toHaveBeenCalledTimes(2);
   });
+});
+
+it('limits web searches on a photo follow-up while allowing a listing page to be read', async () => {
+  const call = (name: string, id: string): RawToolCall => ({
+    id,
+    type: 'function',
+    function: { name, arguments: '{}' },
+  });
+  const originalFetch = global.fetch;
+  mockExecuteToolCall.mockClear();
+  mockExecuteToolCall.mockImplementation(async (_sb, _uid, toolCall) => ({
+    role: 'tool',
+    tool_call_id: toolCall.id,
+    content: 'Lookup completed.',
+  }));
+  global.fetch = vi
+    .fn()
+    .mockResolvedValueOnce(toolCallsResponse([call('web_search', 'search-1')]))
+    .mockResolvedValueOnce(toolCallsResponse([call('web_search', 'search-2')]))
+    .mockResolvedValueOnce(
+      toolCallsResponse([call('web_search', 'search-3'), call('read_page', 'listing')])
+    )
+    .mockResolvedValue(stopResponse()) as unknown as typeof fetch;
+
+  try {
+    const message = 'Find the listing\nExplore financing';
+    await maybeEnrichWithSearchResults(
+      supabase,
+      USER_ID,
+      [
+        { role: 'system', content: PHOTO_PLAN },
+        { role: 'user', content: message },
+      ],
+      message,
+      'groq',
+      'test-model',
+      undefined,
+      undefined,
+      { toolEndpoint: 'https://api.groq.com/openai/v1/chat/completions', toolKey: 'test-groq-key' }
+    );
+    expect(mockExecuteToolCall.mock.calls.map(([, , tool]) => tool.id)).toEqual([
+      'search-1',
+      'search-2',
+      'listing',
+    ]);
+  } finally {
+    global.fetch = originalFetch;
+  }
 });

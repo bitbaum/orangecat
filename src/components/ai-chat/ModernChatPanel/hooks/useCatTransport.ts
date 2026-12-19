@@ -41,6 +41,7 @@ import { getLocalRuntime, parseLocalModelId } from '@/config/local-ai';
 import type { CatReference } from '@/config/cat-prompts';
 import { runLocalTurn } from '@/services/ai/local-turn';
 import { labelForTool } from '@/lib/chat/tool-labels';
+import { visibleToolCalls } from '@/lib/chat/visible-tool-calls';
 import {
   catAnswer,
   catStreamingText,
@@ -106,7 +107,7 @@ function mergeToolCall(list: ToolCallEvent[], event: ToolCallEvent): ToolCallEve
 
 /** The steps line while the answer streams: what the Cat is doing, in words. */
 function stepsOf(calls: ToolCallEvent[]) {
-  return calls.map(c => {
+  return visibleToolCalls(calls).map(c => {
     const words = labelForTool(c.name);
     switch (c.status) {
       case 'running':

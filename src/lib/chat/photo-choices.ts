@@ -12,29 +12,25 @@ export function isPhotoOnly(message: string) {
   );
 }
 
-/** Keep a usable path even when the vision model omitted the reply fence. */
+/** Property listings have a short, consistent menu. Other photos use Cat’s suggestions. */
 export function photoChoices(summary: string, replies: readonly string[]) {
-  const choices = new Set(replies.map(s => s.trim()).filter(s => s && s.length <= 80));
   if (
     /\b(villa|chalet|real estate|immoscout24|immobilie|property listing|wohnung)\b/i.test(summary)
   ) {
-    for (const label of [
-      'Find the listing',
-      'Explore financing',
-      'Plan shared ownership',
-      'Draft a fundraiser',
-      'Add to wishlist',
-      'Analyze the investment',
-    ]) {
-      choices.add(label);
+    return ['Find the listing', 'Explore financing', 'Add to a wishlist'];
+  }
+
+  const choices = new Map<string, string>();
+  for (const reply of replies) {
+    const label = reply.trim().replace(/\s+/g, ' ');
+    if (label && label.length <= 80) {
+      const key = label.toLowerCase().replace(/[.!?]+$/, '');
+      if (!choices.has(key)) {
+        choices.set(key, label);
+      }
     }
   }
-  if (choices.size < 2) {
-    choices.add('Extract key details');
-    choices.add('Research this');
-    choices.add('Draft a project');
-  }
-  const build = 'Plan a build with Loki';
-  choices.delete(build);
-  return [...[...choices].slice(0, 8), build];
+  return choices.size
+    ? [...choices.values()].slice(0, 3)
+    : ['Extract key details', 'Research this'];
 }
