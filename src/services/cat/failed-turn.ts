@@ -1,7 +1,11 @@
 import type { ToolCallEvent } from './tool-use-types';
 import type { ChatFailure } from '@bitbaum/chatkit/react';
 
-export type StoredCatFailure = Required<ChatFailure>;
+// What a stored failed turn always carries: its kind and the words shown.
+// Required<ChatFailure> used to say this, until chatkit 0.50 added optional
+// `action` and `retry`, which it then demanded of every stored row.
+export type StoredCatFailure = Required<Pick<ChatFailure, 'kind' | 'message'>> &
+  Omit<ChatFailure, 'kind' | 'message'>;
 
 /**
  * What to store when a Cat turn fails.
