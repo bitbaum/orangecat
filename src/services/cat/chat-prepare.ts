@@ -36,7 +36,8 @@ import {
 import { recallMemories } from '@/services/cat/memory';
 import { fetchFullContextForCat, buildFullContextString } from '@/services/ai/document-context';
 import { buildPlatformNavigationContext } from './platform-navigation';
-import { buildAssistantRules } from '@bitbaum/ai-kit/grounding';
+import { MISSING_EVIDENCE_GUIDANCE, UNVERIFIED_ACCOUNT_DETAIL } from './missing-evidence';
+import { NO_BASIS, buildAssistantRules } from '@bitbaum/ai-kit/grounding';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 
 export interface CatChatPrepareOpts {
@@ -179,7 +180,7 @@ export async function prepareCatChat(
   // costs trust. See @bitbaum/ai-kit/grounding (the packaged harness).
   const platformNavigation = buildPlatformNavigationContext(userContext.entities);
   const groundingRules = contextString
-    ? `\n\n${buildAssistantRules({ subjectNoun: 'profile, entities, contacts and transactions' })}`
+    ? `\n\n${buildAssistantRules({ subjectNoun: 'profile, entities, contacts and transactions' }).replaceAll(NO_BASIS, UNVERIFIED_ACCOUNT_DETAIL)}`
     : '';
 
   // Examples are appended as labeled text (not injected as fake conversation
@@ -221,7 +222,7 @@ export async function prepareCatChat(
     // writes 2–4 of them, best first, in the same turn. In the base, not the
     // few-shot block, so a tight budget never drops the thing that makes the
     // chat usable with a thumb.
-    base: `${todayLine(new Date(), zone)}\n\n${buildCatSystemPrompt({ actionsVia: opts.actionsVia, turnDescriptor, proactivity })}\n\n${RICH_ANSWERS_INSTRUCTION}\n\nCreative work: /studio turns a feeling into an instrumental sketch, lyrics, poetry, fiction, visual direction or a film treatment. Images use the person's own provider key. It does not yet generate vocal recordings or rendered films. Offer this link when relevant; never invent playable song URLs.\n\n${REPLIES_INSTRUCTION}`,
+    base: `${todayLine(new Date(), zone)}\n\n${buildCatSystemPrompt({ actionsVia: opts.actionsVia, turnDescriptor, proactivity })}\n\n${RICH_ANSWERS_INSTRUCTION}\n\nCreative work: /studio turns a feeling into an instrumental sketch, lyrics, poetry, fiction, visual direction or a film treatment. Images use the person's own provider key. It does not yet generate vocal recordings or rendered films. Offer this link when relevant; never invent playable song URLs.\n\n${MISSING_EVIDENCE_GUIDANCE}\n\n${REPLIES_INSTRUCTION}`,
     standingInstructions: buildStandingInstructionsBlock(customInstructions),
     userContext: contextString,
     groundingRules,

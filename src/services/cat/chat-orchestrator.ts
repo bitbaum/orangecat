@@ -757,24 +757,28 @@ async function emitDone(
   //
   // Scoped to entity-attribution: Cat must stay free to name Lightning,
   // Twint or PayPal in general advice. See @bitbaum/ai-kit/grounding verify.
-  const groundingCheck = await enforceGrounding({
-    content: state.fullContent,
-    message: turn.body.message,
-    grounding: {
-      ...turn.prepared.grounding,
-      // Pages and results Cat actually read this turn count as
-      // evidence. Without this the citation handles would be
-      // decorative: the verifier would flag every real figure Cat
-      // correctly quoted from a source as a novel number, and the
-      // repair pass would delete the researched half of the answer.
-      evidence: [...turn.prepared.grounding.evidence, ...webEvidence],
-    },
-    service: state.activeService,
-    model: state.activeModel,
-    userId: user.id,
-    conversationId: turn.conversationId,
-  });
-  let correctedContent = groundingCheck.corrected;
+  // The account-data verifier has text evidence only. The vision model saw
+  // the image, so a repair here could erase what it read from the pixels.
+  const groundingCheck = turn.discovering
+    ? undefined
+    : await enforceGrounding({
+        content: state.fullContent,
+        message: turn.body.message,
+        grounding: {
+          ...turn.prepared.grounding,
+          // Pages and results Cat actually read this turn count as
+          // evidence. Without this the citation handles would be
+          // decorative: the verifier would flag every real figure Cat
+          // correctly quoted from a source as a novel number, and the
+          // repair pass would delete the researched half of the answer.
+          evidence: [...turn.prepared.grounding.evidence, ...webEvidence],
+        },
+        service: state.activeService,
+        model: state.activeModel,
+        userId: user.id,
+        conversationId: turn.conversationId,
+      });
+  let correctedContent = groundingCheck?.corrected;
   if (correctedContent) {
     // Everything downstream — action parsing, persistence — must run on
     // the repaired text. Parsing actions from the ORIGINAL would let a
@@ -814,10 +818,12 @@ async function emitDone(
     quickReplies,
     // A broad intent guess is not evidence that the selected model failed.
     suggestUpgrade: false,
-    grounding: {
-      ok: groundingCheck.ok,
-      unsupported: groundingCheck.violations.map(v => v.text).slice(0, 8),
-    },
+    ...(groundingCheck && {
+      grounding: {
+        ok: groundingCheck.ok,
+        unsupported: groundingCheck.violations.map(v => v.text).slice(0, 8),
+      },
+    }),
     ...(correctedContent ? { correctedContent } : {}),
   });
 }
