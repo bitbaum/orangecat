@@ -10,6 +10,7 @@ import { listOwnModels } from '@/services/ai/own-models';
 import {
   fetchLokiKeys,
   forgetLokiKeys,
+  listLokiModels,
   parseLokiKeys,
   shareLokiKey,
 } from '@/services/loki/shared-keys';
@@ -85,6 +86,23 @@ describe('keys held on Loki', () => {
       ok: false,
       message: 'There is no key to share.',
     });
+  });
+
+  it('reuses a catalog for the same actor and provider and forgets it after a grant changes', async () => {
+    const catalog = loki(200, { chosen: 'test-model', models: ['test-model'] });
+    const otherActor = '00000000-0000-4000-8000-000000000001';
+    await listLokiModels(ACTOR, 'xai', catalog.opts);
+    await listLokiModels(ACTOR, 'xai', catalog.opts);
+    await listLokiModels(ACTOR, 'anthropic', catalog.opts);
+    await listLokiModels(otherActor, 'xai', catalog.opts);
+    expect(catalog.seen).toHaveLength(3);
+
+    const revoke = loki(200, { ok: true, shared: false });
+    await shareLokiKey(ACTOR, 'xai', false, revoke.opts);
+    const refused = loki(403, { error: 'key not shared' });
+    expect(await listLokiModels(ACTOR, 'xai', refused.opts)).toEqual({ chosen: null, models: [] });
+    expect(refused.seen).toHaveLength(1);
+    forgetLokiKeys(otherActor);
   });
 
   it('offers a key only for a provider with no key here', () => {

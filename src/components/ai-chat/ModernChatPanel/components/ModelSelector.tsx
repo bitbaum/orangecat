@@ -43,11 +43,11 @@ interface ModelSelectorProps {
 }
 
 export function autoRoutingDescription(
-  access: Pick<ModelAccess, 'autoOn' | 'byokProviders'> | undefined
+  access: Pick<ModelAccess, 'autoOn' | 'byokProviders'> | null | undefined
 ) {
   const routing = 'Routing depends on your provider order and the message.';
   if (access?.autoOn) {
-    return `Can use your ${access.autoOn.providerName} key in Loki. ${routing}`;
+    return `Can use your approved provider keys in Loki. ${routing}`;
   }
   if (access?.byokProviders.length) {
     return `Can use your connected providers. ${routing}`;

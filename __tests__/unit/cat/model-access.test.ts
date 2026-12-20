@@ -111,11 +111,14 @@ describe('getUsableModels — access derivation', () => {
  * in the picker and "Auto" names the key, because that is what answers.
  */
 describe('getUsableModels — a key kept on Loki', () => {
-  const lokiKeyModels = async () => ({
-    provider: 'xai',
-    chosen: 'grok-test',
-    models: ['grok-test', 'grok-test-fast'],
-  });
+  const lokiKeyModels = async () => [
+    {
+      provider: 'xai',
+      chosen: 'grok-test',
+      models: ['grok-test', 'grok-test-fast'],
+    },
+    { provider: 'anthropic', chosen: 'claude-test', models: ['claude-test'] },
+  ];
 
   it('offers the key’s models and says what Auto runs on', async () => {
     const access = await getUsableModels(fakeSupabase({}), 'u1', {
@@ -124,7 +127,7 @@ describe('getUsableModels — a key kept on Loki', () => {
     });
     expect(access.autoOn).toMatchObject({ provider: 'xai', model: 'grok-test', heldOn: 'loki' });
     const mine = access.models.filter(m => m.source === 'byok');
-    expect(mine.map(m => m.id)).toEqual(['grok-test', 'grok-test-fast']);
+    expect(mine.map(m => m.id)).toEqual(['grok-test', 'grok-test-fast', 'claude-test']);
     expect(mine[0].provider).toMatch(/your key on Loki · chosen there/);
     // The free pool is still there to pick by name.
     expect(access.models.filter(m => m.source === 'free')).toHaveLength(FREE_COUNT);
@@ -140,7 +143,7 @@ describe('getUsableModels — a key kept on Loki', () => {
   });
 
   it('is the free pool, unchanged, when there is no such key or Loki is silent', async () => {
-    for (const read of [async () => null, async () => Promise.reject(new Error('down'))]) {
+    for (const read of [async () => [], async () => Promise.reject(new Error('down'))]) {
       const access = await getUsableModels(fakeSupabase({}), 'u1', {
         directKeyModels: async () => [],
         lokiKeyModels: read,

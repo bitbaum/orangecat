@@ -127,6 +127,22 @@ describe('a key kept on Loki', () => {
     ).toMatchObject({ provider: 'groq', hasByok: false });
   });
 
+  it('routes an explicit pick only through approved keys whose catalogs contain it', async () => {
+    const read = async () => [
+      ...onLoki,
+      { provider: 'anthropic', key: '', lokiActorId: 'actor-1', model: 'claude-default' },
+    ];
+    const catalog = vi.fn(async (_actor: string, provider: string) => ({
+      chosen: null,
+      models: provider === 'anthropic' ? ['claude-requested'] : ['grok-test'],
+    }));
+    const steps = await lokiKeySteps({} as never, 'user', 'claude-requested', read, catalog);
+    expect(steps.map(({ link }) => [link.provider, link.modelToUse])).toEqual([
+      ['anthropic', 'claude-requested'],
+    ]);
+    expect(await lokiKeySteps({} as never, 'user', 'unknown-model', read, catalog)).toEqual([]);
+  });
+
   it('skips a provider this app has no name for', async () => {
     vi.mocked(sharedLokiOwnKeys).mockResolvedValueOnce([
       { provider: 'no-such-vendor', key: '', lokiActorId: 'actor-1' },

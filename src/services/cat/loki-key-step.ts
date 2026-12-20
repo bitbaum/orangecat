@@ -21,7 +21,7 @@ import { lokiKeyService } from '@/services/ai/loki-key-service';
 import { isCallableThroughLoki, type OwnKey } from '@/services/ai/own-key';
 import type { AiService } from '@/services/ai/types';
 import { lokiToolKey } from '@/services/cat/tool-transport';
-import { lokiModelUrl, sharedLokiOwnKeys } from '@/services/loki/shared-keys';
+import { listLokiModels, lokiModelUrl, sharedLokiOwnKeys } from '@/services/loki/shared-keys';
 
 /** Ahead of the free pool wherever the person placed it. */
 const LEADS = -0.5;
@@ -68,20 +68,44 @@ export async function lokiKeySteps(
   supabase: AnySupabaseClient,
   userId: string,
   requestedModel: string | undefined,
-  read: typeof sharedLokiOwnKeys = sharedLokiOwnKeys
+  read: typeof sharedLokiOwnKeys = sharedLokiOwnKeys,
+  catalog?: typeof listLokiModels
 ): Promise<LokiKeyStep[]> {
-  const keys = await read(supabase, userId).catch(() => [] as OwnKey[]);
-  return keys
-    .filter(k => k.lokiActorId && isCallableThroughLoki(k.provider))
-    .map((k, i) => ({
-      order: lokiKeyOrder(requestedModel, i),
-      link: {
-        provider: k.provider,
-        modelToUse: modelOnLokiKey(k, requestedModel),
-        aiService: lokiKeyService(k.lokiActorId as string, k.provider),
-        hasByok: true as const,
-        toolEndpoint: lokiModelUrl(),
-        toolKey: lokiToolKey(k.lokiActorId as string, k.provider),
-      },
-    }));
+  const keys = (await read(supabase, userId).catch(() => [] as OwnKey[])).filter(
+    (key): key is OwnKey & { lokiActorId: string } =>
+      Boolean(key.lokiActorId) && isCallableThroughLoki(key.provider)
+  );
+  const explicit =
+    named(requestedModel) && !getModelMetadata(requestedModel)?.isFree ? requestedModel : null;
+  const matches = explicit
+    ? await Promise.all(
+        keys.map(async key => {
+          if (key.model === explicit) {
+            return true;
+          }
+          const listed = await (catalog ?? listLokiModels)(key.lokiActorId, key.provider).catch(
+            () => null
+          );
+          return listed?.models.includes(explicit) ?? false;
+        })
+      )
+    : keys.map(() => true);
+
+  return keys.flatMap((key, i) =>
+    matches[i]
+      ? [
+          {
+            order: lokiKeyOrder(requestedModel, i),
+            link: {
+              provider: key.provider,
+              modelToUse: explicit ?? modelOnLokiKey(key, requestedModel),
+              aiService: lokiKeyService(key.lokiActorId, key.provider),
+              hasByok: true as const,
+              toolEndpoint: lokiModelUrl(),
+              toolKey: lokiToolKey(key.lokiActorId, key.provider),
+            },
+          },
+        ]
+      : []
+  );
 }

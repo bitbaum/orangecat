@@ -37,6 +37,8 @@ const MAX_KEYS = 20;
 const MAX_CACHE_ENTRIES = 500;
 
 const cache = new Map<string, { until: number; value: LokiHeldKey[] | null }>();
+type LokiModelCatalog = { chosen: string | null; models: string[] };
+const catalogs = new Map<string, Map<string, { until: number; value: LokiModelCatalog }>>();
 
 export function lokiModelUrl(): string {
   return (
@@ -79,6 +81,7 @@ export function parseLokiKeys(body: string): LokiHeldKey[] | null {
 
 export function forgetLokiKeys(actorId: string): void {
   cache.delete(actorId);
+  catalogs.delete(actorId);
 }
 
 /** One signed request to the door, as this actor. */
@@ -142,7 +145,13 @@ export async function listLokiModels(
   actorId: string,
   vendor: string,
   opts: SignedPostOptions = {}
-): Promise<{ chosen: string | null; models: string[] }> {
+): Promise<LokiModelCatalog> {
+  // A picker and the turn it starts can use the same catalog. The model door
+  // still checks the current grant when it executes the request.
+  const hit = catalogs.get(actorId)?.get(vendor);
+  if (hit && hit.until > Date.now()) {
+    return hit.value;
+  }
   const res = await askLokiModelDoor(
     actorId,
     { do: 'models', vendor },
@@ -153,12 +162,24 @@ export async function listLokiModels(
   }
   try {
     const json = JSON.parse(res.body) as { chosen?: unknown; models?: unknown };
-    return {
+    const value = {
       chosen: str(json.chosen),
       models: Array.isArray(json.models)
         ? json.models.filter((m): m is string => typeof m === 'string')
         : [],
     };
+    if (value.models.length) {
+      if (catalogs.size >= MAX_CACHE_ENTRIES) {
+        catalogs.clear();
+      }
+      const actorCatalogs = catalogs.get(actorId) ?? new Map();
+      if (actorCatalogs.size >= MAX_KEYS) {
+        actorCatalogs.clear();
+      }
+      actorCatalogs.set(vendor, { until: Date.now() + MISS_TTL_MS, value });
+      catalogs.set(actorId, actorCatalogs);
+    }
+    return value;
   } catch {
     return { chosen: null, models: [] };
   }

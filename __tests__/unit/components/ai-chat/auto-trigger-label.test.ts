@@ -3,6 +3,7 @@ import { autoRoutingDescription } from '@/components/ai-chat/ModernChatPanel/com
 describe('Auto routing description', () => {
   it('keeps the claim neutral while access loads or when no personal key is listed', () => {
     expect(autoRoutingDescription(undefined)).toMatch(/providers available to you/i);
+    expect(autoRoutingDescription(null)).toEqual(autoRoutingDescription(undefined));
     expect(autoRoutingDescription({ byokProviders: [] })).toMatch(/each reply/i);
   });
 
@@ -18,7 +19,7 @@ describe('Auto routing description', () => {
       heldOn: 'loki',
     } as const;
     expect(autoRoutingDescription({ autoOn, byokProviders: [] })).toContain(
-      'Can use your xAI (Grok) key in Loki.'
+      'Can use your approved provider keys in Loki.'
     );
   });
 });

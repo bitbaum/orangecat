@@ -161,33 +161,38 @@ export function chosenFirst(ids: readonly string[], chosen: string | null): stri
     : sorted;
 }
 
-/** The first switched-on Loki key this app can call, and its models. Never throws. */
+/** Each approved provider brings its own catalog. A failed lookup leaves the others intact. */
 async function lokiKeyModels(
   supabase: AnySupabaseClient,
   userId: string
-): Promise<LokiKeyModels | null> {
-  const key = (await sharedLokiOwnKeys(supabase, userId)).find(
-    k => k.lokiActorId && isCallableThroughLoki(k.provider)
+): Promise<LokiKeyModels[]> {
+  const keys = (await sharedLokiOwnKeys(supabase, userId)).filter(
+    key => key.lokiActorId && isCallableThroughLoki(key.provider)
   );
-  if (!key?.lokiActorId) {
-    return null;
-  }
-  const listed = await listLokiModels(key.lokiActorId, key.provider);
-  return {
-    provider: key.provider,
-    chosen: listed.chosen ?? key.model ?? null,
-    models: chosenFirst(
-      listed.models.filter(id => isModelId(id) && !NOT_A_CHAT_MODEL.test(id)),
-      listed.chosen ?? key.model ?? null
-    ).slice(0, 80),
-  };
+  return Promise.all(
+    keys.map(async key => {
+      const listed = await listLokiModels(key.lokiActorId!, key.provider).catch(() => ({
+        chosen: null,
+        models: [],
+      }));
+      const chosen = listed.chosen ?? key.model ?? null;
+      return {
+        provider: key.provider,
+        chosen,
+        models: chosenFirst(
+          listed.models.filter(id => isModelId(id) && !NOT_A_CHAT_MODEL.test(id)),
+          chosen
+        ).slice(0, 80),
+      };
+    })
+  );
 }
 
 export interface ModelAccessDeps {
   /** Test seam for the per-key provider lookup. */
   directKeyModels?: (supabase: AnySupabaseClient, userId: string) => Promise<KeyModels[]>;
   /** Test seam for the key the person keeps on Loki. */
-  lokiKeyModels?: (supabase: AnySupabaseClient, userId: string) => Promise<LokiKeyModels | null>;
+  lokiKeyModels?: (supabase: AnySupabaseClient, userId: string) => Promise<LokiKeyModels[]>;
 }
 
 /**
@@ -204,7 +209,7 @@ export async function getUsableModels(
     getVerifiedProviderIds(supabase, userId).catch(() => [] as string[]),
     getCreditBalance(supabase, userId).catch(() => 0),
     (deps.directKeyModels ?? directKeyModels)(supabase, userId).catch(() => [] as KeyModels[]),
-    (deps.lokiKeyModels ?? lokiKeyModels)(supabase, userId).catch(() => null),
+    (deps.lokiKeyModels ?? lokiKeyModels)(supabase, userId).catch(() => []),
   ]);
 
   const hasAggregatorKey = byokProviders.includes(AGGREGATOR_PROVIDER);
@@ -251,24 +256,27 @@ export async function getUsableModels(
 
   // A key kept on Loki answers only when none is saved here (the resolver's
   // rule, loki-key-step.ts), so that is when its models are offered.
-  const lokiKey = byokProviders.length === 0 ? onLoki : null;
-  const lokiName = lokiKey ? (getAIProvider(lokiKey.provider)?.name ?? lokiKey.provider) : '';
-  for (const id of lokiKey?.models ?? []) {
-    if (offered.has(id)) {
-      continue;
+  const lokiKeys = byokProviders.length === 0 ? onLoki : [];
+  for (const key of lokiKeys) {
+    const providerName = getAIProvider(key.provider)?.name ?? key.provider;
+    for (const id of key.models) {
+      if (offered.has(id)) {
+        continue;
+      }
+      offered.add(id);
+      const known = getModelMetadata(id);
+      models.push({
+        id,
+        name: known?.name ?? id,
+        provider: `${providerName} · your key on Loki${id === key.chosen ? ' · chosen there' : ''}`,
+        tier: known?.tier ?? 'premium',
+        contextWindow: known?.contextWindow ?? 0,
+        capabilities: known?.capabilities ?? ['text', 'streaming'],
+        source: 'byok',
+      });
     }
-    offered.add(id);
-    const known = getModelMetadata(id);
-    models.push({
-      id,
-      name: known?.name ?? id,
-      provider: `${lokiName} · your key on Loki${id === lokiKey?.chosen ? ' · chosen there' : ''}`,
-      tier: known?.tier ?? 'premium',
-      contextWindow: known?.contextWindow ?? 0,
-      capabilities: known?.capabilities ?? ['text', 'streaming'],
-      source: 'byok',
-    });
   }
+  const [lokiKey] = lokiKeys;
 
   return {
     models,
@@ -280,7 +288,7 @@ export async function getUsableModels(
       ? {
           autoOn: {
             provider: lokiKey.provider,
-            providerName: lokiName,
+            providerName: getAIProvider(lokiKey.provider)?.name ?? lokiKey.provider,
             model: lokiKey.chosen,
             heldOn: 'loki' as const,
           },
