@@ -24,7 +24,7 @@ export default function SecurityPage() {
       icon: Lock,
       title: 'Transport Encryption',
       description:
-        'All data transmission is encrypted using industry-standard TLS 1.3 protocols. E2E messaging encryption is planned.',
+        'All data transmission is encrypted in transit with TLS (1.2 or 1.3). E2E messaging encryption is planned.',
     },
     {
       icon: Key,
