@@ -233,6 +233,14 @@ export const CLIENT_SPECS: Record<string, ClientSpec> = {
     is_confidential: true,
     is_trusted: true,
   },
+  libhaven: {
+    name: 'Libhaven',
+    origins: ['https://libhaven.orangecat.ch'],
+    policy_uri: 'https://libhaven.orangecat.ch/en/privacy',
+    scopes: 'openid profile email',
+    is_confidential: true,
+    is_trusted: true,
+  },
   printcraft: {
     name: 'PrintCraft',
     origins: ['https://printcraft.orangecat.ch'],
