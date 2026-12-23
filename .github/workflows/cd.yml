@@ -5,23 +5,14 @@
 # deploy verb (scripts/deploy-selfhost.sh). A scheduled reconciler can dispatch
 # this workflow as recovery if the handoff is missed or a deploy fails.
 #
-# DISABLED until secrets are configured: every deploy step is gated on
-# `steps.guard.outputs.ok`, which is false unless SELFHOST_SSH_KEY exists. So
-# merging this file is a safe no-op; CD activates the moment the key is added.
-#
-# Required repo secrets (Settings → Secrets and variables → Actions):
-#   SELFHOST_SSH_KEY   private SSH key whose public half is in the box's
-#                      authorized_keys for the OC_BOX user (default root). Treat
-#                      as a deploy credential; rotate if leaked.
-#   SELFHOST_KNOWN_HOSTS  output of `ssh-keyscan <box host>` (pins the host).
-#   NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY /
-#   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY   real self-host values, baked at build.
-# Required variables (vars.*) — the deploy target, configuration not source:
-#   OC_BOX      full `user@host` SSH target; or
-#   HETZNER_IP  the box address, used as `root@<HETZNER_IP>` when OC_BOX is unset.
-# There is deliberately NO literal fallback here. A baked-in address means the
-# variable is never exercised, so nobody notices when it is missing or wrong —
-# the "deploy target configured?" guard below fails the run instead.
+# Required secret: HETZNER_SSH_PRIVATE_KEY, the deploy key every project uses.
+#   It logs in as ubuntu, who has sudo; GitHub holds no root key. The deploy
+#   script talks to root@<box>, so Loki's ssh-as-sudo.sh stands in for `ssh`
+#   and turns that into ubuntu + sudo. (SELFHOST_SSH_KEY was a root key; the
+#   server refuses it.)
+# Optional secret: SELFHOST_KNOWN_HOSTS, `ssh-keyscan <box host>` (pins the host).
+# Required variable: HETZNER_IP (org-wide), the box address; or OC_BOX, user@host.
+#   No literal fallback: the guard below fails the run when both are missing.
 #
 # Note: OrangeCat's build does not require live-DB access (no blocking SSG DB
 # queries), so unlike loki/scripts/hetzner/deploy.sh this needs no tunnel.
@@ -179,12 +170,12 @@ jobs:
       - name: Guard — is the deploy key configured?
         id: guard
         env:
-          KEY: ${{ secrets.SELFHOST_SSH_KEY }}
+          KEY: ${{ secrets.HETZNER_SSH_PRIVATE_KEY }}
           CI_OK: ${{ steps.ci.outputs.sha != '' && 'true' || 'false' }}
         run: |
           if [ -z "$KEY" ]; then
-            echo "ok=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::SELFHOST_SSH_KEY not set — CD is dormant. Add it to enable deploys."
+            echo "::error::HETZNER_SSH_PRIVATE_KEY is not available to this repository — nothing can be deployed."
+            exit 1
           elif [ "$CI_OK" != "true" ]; then
             echo "ok=false" >> "$GITHUB_OUTPUT"
           else
@@ -207,7 +198,7 @@ jobs:
         run: |
           BOX_HOST="${OC_BOX##*@}"
           mkdir -p ~/.ssh
-          echo "${{ secrets.SELFHOST_SSH_KEY }}" > ~/.ssh/id_deploy
+          echo "${{ secrets.HETZNER_SSH_PRIVATE_KEY }}" > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
           if [ -n "${{ secrets.SELFHOST_KNOWN_HOSTS }}" ]; then
             echo "${{ secrets.SELFHOST_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
@@ -215,11 +206,22 @@ jobs:
             ssh-keyscan -H "$BOX_HOST" >> ~/.ssh/known_hosts 2>/dev/null
           fi
           cat > ~/.ssh/config <<EOF
-          Host bitbaum
+          Host bitbaum $BOX_HOST
             HostName $BOX_HOST
             IdentityFile ~/.ssh/id_deploy
             IdentitiesOnly yes
           EOF
+
+      - name: Reach the server as ubuntu, through sudo
+        if: steps.guard.outputs.ok == 'true'
+        run: |
+          set -euo pipefail
+          git clone --quiet --depth 1 https://github.com/bitbaum/loki.git "$RUNNER_TEMP/fleet-tooling"
+          mkdir -p "$HOME/ship-bin"
+          install -m 0755 "$RUNNER_TEMP/fleet-tooling/scripts/hetzner/ssh-as-sudo.sh" "$HOME/ship-bin/ssh"
+          echo "$HOME/ship-bin" >> "$GITHUB_PATH"
+          "$HOME/ship-bin/ssh" -o BatchMode=yes -o ConnectTimeout=10 "$OC_BOX" true \
+            || { echo "::error::The deploy key cannot log in as ubuntu and use sudo on the server."; exit 1; }
 
       - name: Skip commit already live
         id: live

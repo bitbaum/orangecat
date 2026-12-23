@@ -393,10 +393,12 @@ echo "=== ship ops scripts + nightly gate timers ==="
   # timer would have crashed on import. A glob cannot forget a file, and
   # __tests__/unit/scripts/eval-siblings-shipped.test.ts proves every relative
   # import of the eval scripts is covered by it.
-  scp "${SSH_OPTS[@]}" -q scripts/eval-*.mjs "$OC_BOX:$OC_APP_BASE/scripts/"
-  scp "${SSH_OPTS[@]}" -q scripts/check-data-invariants.mjs \
+  # rsync, never scp: scp starts /usr/bin/ssh itself, past the ssh-as-sudo.sh
+  # that cd.yml puts first on PATH, and the server refuses root.
+  rsync -q -e "ssh ${SSH_OPTS[*]}" scripts/eval-*.mjs "$OC_BOX:$OC_APP_BASE/scripts/"
+  rsync -q -e "ssh ${SSH_OPTS[*]}" scripts/check-data-invariants.mjs \
     "$OC_BOX:$OC_APP_BASE/scripts/check-data-invariants.mjs"
-  # ONE list. It used to be written three times — the scp arguments, the
+  # ONE list. It used to be written three times — the copy arguments, the
   # install loop and the enable calls — so adding a timer meant editing three
   # places, and missing the third shipped a unit file that never ran. That is
   # the same silent-failure shape as a cron route nothing invokes.
@@ -425,7 +427,7 @@ echo "=== ship ops scripts + nightly gate timers ==="
     "orangecat-cron@cat-health.timer"
     "orangecat-cron@reindex-embeddings.timer"
   )
-  scp "${SSH_OPTS[@]}" -q "${UNITS[@]/#/scripts/systemd/}" "$OC_BOX:/tmp/"
+  rsync -q -e "ssh ${SSH_OPTS[*]}" "${UNITS[@]/#/scripts/systemd/}" "$OC_BOX:/tmp/"
   ssh "${SSH_OPTS[@]}" "$OC_BOX" 'bash -s' "${#UNITS[@]}" "${UNITS[@]}" "${RETIRED[@]}" <<'EVAL_UNITS'
 set -e
 n=$1; shift

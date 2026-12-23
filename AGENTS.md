@@ -139,9 +139,8 @@ pnpm run verify
 
 `verify` is the ONE gate. `scripts/verify.mjs` is the list of what it runs
 (type-check, lint, `audit:routes`, `test:unit` and the `check:*` guards, in
-parallel lanes) — read it there rather than a copy. The forge merge check
-(`forge/verify`) runs this same `verify` on the PR's merge result, so green
-locally ⇒ green check. Add or remove a check in the `verify` script only.
+parallel lanes) — read it there rather than a copy. `ci.yml` runs this same
+`verify` on the pull request, so green locally ⇒ green check. Add or remove a check in the `verify` script only.
 (E2E/Playwright is a separate gate; it needs a running server + secrets and is
 not part of `verify`.)
 
@@ -179,14 +178,12 @@ not part of `verify`.)
 
 ## Deploy path
 
-Nobody merges by hand. A green, non-draft PR is squash-merged by the forge
-merge check (`forge/verify`), and `bitbaum/forge-ops` on Gitea deploys `main`.
-How both work is in fleet `AGENTS.md`, "Where the code lives". Read it there.
+GitHub Actions deploys, not Gitea (the owner, 2026-12-23). A merge to `main`
+runs `ci.yml`, which builds the package and starts `cd.yml` with it. Fleet
+`AGENTS.md`, "Where the code lives", has the rule for every project.
 The deploy itself is `scripts/deploy-selfhost.sh`: atomic swap, boot test and
-rollback, with pending `supabase/migrations/*.sql` applied on the way. GitHub
-Actions has run nothing in the org since 2026-11-15, so nothing in
-`.github/workflows/` tests, merges, deploys or alerts. Do not wait on a
-workflow or fix one to unblock a change. Hold work back with a draft PR or a
+rollback, with pending `supabase/migrations/*.sql` applied on the way. A merge
+is live when the CD run for that commit is green. Hold work back with a draft PR or a
 `hold` label.
 
 Finished work ships without asking: the owner checks results on the live site

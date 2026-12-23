@@ -11,7 +11,7 @@ migration (see git history of this file for the old process).
   `scripts/deploy-selfhost.sh` (boot-tested on a scratch port, atomic swap,
   rollback on a failed health check). Pending `supabase/migrations/*.sql` are
   applied on the way by `scripts/apply-migrations.sh`. CD is a no-op while the
-  `SELFHOST_SSH_KEY` secret is missing.
+  `HETZNER_SSH_PRIVATE_KEY` secret is missing.
 - The app runs as the `orangecat-app` systemd unit (Next.js standalone build,
   `SELF_HOST=1 pnpm run build`, port 4003) behind Caddy serving
   `orangecat.ch` + `www.orangecat.ch`.
