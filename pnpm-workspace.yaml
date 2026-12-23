@@ -21,6 +21,12 @@ allowBuilds:
 # Security/dedupe pins. These lived in package.json "overrides", which pnpm
 # silently IGNORES (npm-only field) — they must live here to keep applying.
 overrides:
+  # GHSA-42h4-gpjh-8xhf and the getFeed advisory (domutils, high), 2026-12:
+  # reached through linkedom and critters; 4.1.0 is the first fixed release.
+  domutils: ^4.1.0
+  # GHSA-mc5p-3gj7-h877 (es-toolkit compat template injection, high), 2026-12:
+  # reached through mermaid.
+  es-toolkit: ^1.53.1
   # vite 8.3.7: security floor for the vitest toolchain (coordinator, 2026-12-18).
   vite@8: ^8.3.7
   # GHSA-27r3-jxmh-p828: compressed request trailing-byte DoS via MCP/Express.
