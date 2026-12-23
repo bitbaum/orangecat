@@ -3,7 +3,7 @@
  * (@bitbaum/adminkit/numbers). Counted from rows OrangeCat keeps for its own
  * work: no tracker, and never a word of what somebody wrote.
  */
-import type { UsageFacts } from '@bitbaum/adminkit/numbers';
+import { dayOf, type UsageFacts } from '@bitbaum/adminkit/numbers';
 import { isNamedOwner } from '@bitbaum/accountkit/auth/managers';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
@@ -13,10 +13,6 @@ import { team } from './access';
 
 const DAY = 24 * 60 * 60 * 1000;
 const PAGE = 1000;
-
-/** The day in Zürich, as adminkit counts them. */
-const dayOf = (at: string) =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Zurich' }).format(new Date(at));
 
 interface Act {
   table: string;
@@ -128,7 +124,7 @@ export async function usageFacts(now = new Date()): Promise<UsageFacts> {
           ? [
               {
                 actor: accountOf(row[act.by]),
-                day: dayOf(row.created_at),
+                day: dayOf(new Date(row.created_at)),
                 what: act.what,
               },
             ]
