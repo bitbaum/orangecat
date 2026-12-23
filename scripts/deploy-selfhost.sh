@@ -189,6 +189,12 @@ ssh "${SSH_OPTS[@]}" "$OC_BOX" \
 set -euo pipefail
 : "${BASE:?}" "${SVC:?}" "${PORT:?}" "${BOOT:?}" "${HEALTH:?}"
 
+# One swap at a time. Two deploys that overlap here take each other's folders:
+# the second finds app-next already moved, after it has moved the live app away.
+exec 9> "$BASE/.deploy-swap.lock"
+flock -w 600 9 || { echo "another deploy has held the swap for 10 minutes; live release untouched" >&2; exit 1; }
+[ -f "$BASE/app-next/server.js" ] || { echo "no staged build in app-next; live release untouched" >&2; exit 1; }
+
 # carry over runtime config the staging tree intentionally excludes
 cp "$BASE/app/.env" "$BASE/app-next/.env"
 [ -f "$BASE/app/launch.sh" ] && cp "$BASE/app/launch.sh" "$BASE/app-next/launch.sh"
@@ -235,7 +241,7 @@ serves_site() {
 
 # boot-test the staged build on a scratch port before touching the live tree
 LOG="$(sudo -u ubuntu mktemp /tmp/oc-boottest.XXXX.log)"
-( cd "$BASE/app-next" && sudo -u ubuntu env PORT="$BOOT" sh -c 'node server.js > '"$LOG"' 2>&1 &' )
+( cd "$BASE/app-next" && sudo -u ubuntu env PORT="$BOOT" sh -c 'node server.js > '"$LOG"' 2>&1 9>&- &' )
 ok=000
 for _ in $(seq 1 20); do
   code="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$BOOT$HEALTH" || echo 000)"
@@ -282,7 +288,13 @@ echo "boot-test: OK"
 # atomic swap: live → app-old, staging → live (keep app-old for rollback)
 rm -rf "$BASE/app-old"
 mv "$BASE/app" "$BASE/app-old"
-mv "$BASE/app-next" "$BASE/app"
+# With no app folder the running process keeps answering its health route while
+# every page and file it reads from disk is a 500, so a half-done swap is undone.
+mv "$BASE/app-next" "$BASE/app" || {
+  mv "$BASE/app-old" "$BASE/app"
+  echo "SWAP FAILED: the previous release is back in place" >&2
+  exit 1
+}
 chown -R ubuntu:ubuntu "$BASE/app"
 
 systemctl restart "$SVC"
