@@ -1,6 +1,12 @@
 name: CI
 
 on:
+  # A merge to main runs CI once more, and its post-main job arms cd.yml: that
+  # is how OrangeCat deploys, from GitHub. #1851 dropped this push because the
+  # forge deployed instead; the forge then stalled other apps for weeks
+  # unnoticed (evig, tlonix, 2026-12), so GitHub is the deploy path again.
+  push:
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
