@@ -233,6 +233,14 @@ export const CLIENT_SPECS: Record<string, ClientSpec> = {
     is_confidential: true,
     is_trusted: true,
   },
+  libhaven: {
+    name: 'Libhaven',
+    origins: ['https://libhaven.orangecat.ch'],
+    policy_uri: 'https://libhaven.orangecat.ch/en/privacy',
+    scopes: 'openid profile email',
+    is_confidential: true,
+    is_trusted: true,
+  },
   // 2026-12-23 — Tlonix (the distribution's site and its account area, on
   // @bitbaum/accountkit): IDENTITY only, like kivvi. Its row is created by the
   // deploy switched off; loki app-secrets.sh (oc-client:tlonix) writes the
