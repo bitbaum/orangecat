@@ -36,11 +36,11 @@ export default function EventsPage() {
       icon: Ticket,
       title: 'Bitcoin Ticketing',
       description:
-        'Sell tickets with Bitcoin, accept instant payments, and eliminate payment processing fees',
+        'Sell tickets in Bitcoin, paid to your own wallet, with no fee taken by OrangeCat',
     },
     {
       icon: QrCode,
-      title: 'Smart Check-in',
+      title: 'QR Check-in',
       description:
         'Every ticket carries a QR code: scan it at the door, or check guests in from the door list',
     },
@@ -52,8 +52,8 @@ export default function EventsPage() {
     },
     {
       icon: Globe,
-      title: 'Global Reach',
-      description: 'Connect with attendees worldwide through open, borderless event discovery',
+      title: 'Public Event Page',
+      description: 'Your event gets its own page and appears on Discover, where anyone can find it',
     },
     {
       icon: HandCoins,
@@ -106,17 +106,6 @@ export default function EventsPage() {
     },
   ];
 
-  const benefits = [
-    'Zero ticket processing fees - keep 100% of revenue',
-    'Instant Bitcoin payments directly to your wallet',
-    'Global attendee reach with no geographic barriers',
-    'Automated check-in and attendance management',
-    'A door list and QR check-in on your phone',
-    'Add-to-calendar and directions on every ticket',
-    'Flexible pricing with Bitcoin and fiat options',
-    'Professional event pages with customization',
-  ];
-
   const handleGetStarted = () => {
     if (session) {
       _router.push(ENTITY_REGISTRY.event.createPath);
@@ -131,8 +120,8 @@ export default function EventsPage() {
     <PageLayout>
       {/* Hero Section */}
       <PageHeader
-        title="Event Organization with Bitcoin"
-        description="Create unforgettable parties, art exhibits, and gatherings with seamless ticketing and Bitcoin-powered event management"
+        title="Events"
+        description="Find what is on, or host your own. Sell tickets in Bitcoin or give seats away; payments go straight to your own wallet."
       />
 
       <PageSection>
@@ -141,7 +130,7 @@ export default function EventsPage() {
       </PageSection>
       {/* Key Features */}
       <PageSection>
-        <h2 className="text-2xl font-semibold text-center mb-12">Why Choose Bitcoin for Events?</h2>
+        <h2 className="text-2xl font-semibold text-center mb-12">What you get as a host</h2>
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
           {features.map((feature, index) => (
             <Card key={index} className="p-6 text-center">
@@ -155,7 +144,7 @@ export default function EventsPage() {
 
       {/* Event Types */}
       <PageSection background="tiffany">
-        <h2 className="text-2xl font-semibold text-center mb-12">What Events Can You Organize?</h2>
+        <h2 className="text-2xl font-semibold text-center mb-12">Events you can host</h2>
         <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
           {eventTypes.map((type, index) => (
             <Card key={index} className="p-6">
@@ -174,68 +163,48 @@ export default function EventsPage() {
         </div>
       </PageSection>
 
-      {/* Benefits Section */}
+      {/* Payments and the door */}
       <PageSection>
-        <div className="grid lg:grid-cols-2 gap-12 items-center">
-          <div>
-            <h2 className="text-2xl font-semibold mb-6">Why Event Organizers Choose OrangeCat</h2>
-            <div className="space-y-4">
-              {benefits.map((benefit, index) => (
-                <div key={index} className="flex items-start">
-                  <Check className="w-5 h-5 text-fg-primary mr-3 mt-0.5 flex-shrink-0" />
-                  <span className="text-fg-primary">{benefit}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-          {/* Right column previously rendered a 4-card "stat" grid:
-              0% Processing Fees / < 2min Ticket Setup / Global Attendee Reach /
-              Instant Check-in. Three of those (< 2min, Global, Instant) are
-              qualitative claims styled as measured stats — we have no
-              benchmark backing them. The 0% claim duplicates the homepage
-              hero. Replaced with a feature list that doesn't pretend to
-              have measurements behind it. */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Card className="p-6">
-              <Bitcoin className="w-8 h-8 text-fg-primary mb-3" />
-              <h3 className="font-semibold mb-1">
-                {FEE_CLAIMS.feeBadgeLabel.replace('fees', 'platform fees')}
-              </h3>
-              <p className="text-sm text-fg-secondary">
-                Ticket sales go directly to your Bitcoin or Lightning wallet — we never sit between
-                you and the buyer.
-              </p>
-            </Card>
-            <Card className="p-6">
-              <Zap className="w-8 h-8 text-fg-primary mb-3" />
-              <h3 className="font-semibold mb-1">Lightning-Native</h3>
-              <p className="text-sm text-fg-secondary">
-                Accept micropayments and full-price tickets over Lightning with no special
-                integration.
-              </p>
-            </Card>
-            <Card className="p-6">
-              <Users className="w-8 h-8 text-fg-primary mb-3" />
-              <h3 className="font-semibold mb-1">No Geographic Limits</h3>
-              <p className="text-sm text-fg-secondary">
-                Bitcoin works the same in every country. Anyone with a wallet can buy a ticket.
-              </p>
-            </Card>
-            <Card className="p-6">
-              <QrCode className="w-8 h-8 text-fg-primary mb-3" />
-              <h3 className="font-semibold mb-1">QR Check-In</h3>
-              <p className="text-sm text-fg-secondary">
-                Each ticket gets a unique code attendees show at the door — no printing, no apps to
-                install.
-              </p>
-            </Card>
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Card className="p-6">
+            <Bitcoin className="w-8 h-8 text-fg-primary mb-3" />
+            <h3 className="font-semibold mb-1">
+              {FEE_CLAIMS.feeBadgeLabel.replace('fees', 'platform fees')}
+            </h3>
+            <p className="text-sm text-fg-secondary">
+              Ticket sales go directly to your Bitcoin or Lightning wallet — we never sit between
+              you and the buyer.
+            </p>
+          </Card>
+          <Card className="p-6">
+            <Zap className="w-8 h-8 text-fg-primary mb-3" />
+            <h3 className="font-semibold mb-1">Lightning-Native</h3>
+            <p className="text-sm text-fg-secondary">
+              Accept micropayments and full-price tickets over Lightning with no special
+              integration.
+            </p>
+          </Card>
+          <Card className="p-6">
+            <Users className="w-8 h-8 text-fg-primary mb-3" />
+            <h3 className="font-semibold mb-1">No Geographic Limits</h3>
+            <p className="text-sm text-fg-secondary">
+              Bitcoin works the same in every country. Anyone with a wallet can buy a ticket.
+            </p>
+          </Card>
+          <Card className="p-6">
+            <QrCode className="w-8 h-8 text-fg-primary mb-3" />
+            <h3 className="font-semibold mb-1">QR Check-In</h3>
+            <p className="text-sm text-fg-secondary">
+              Each ticket gets a unique code attendees show at the door — no printing, no apps to
+              install.
+            </p>
+          </Card>
         </div>
       </PageSection>
 
       {/* How It Works */}
       <PageSection background="gray">
-        <h2 className="text-2xl font-semibold text-center mb-12">How Event Organization Works</h2>
+        <h2 className="text-2xl font-semibold text-center mb-12">How it works</h2>
         <div className="grid md:grid-cols-4 gap-6">
           <div className="text-center">
             <div className="w-16 h-16 bg-surface-raised rounded-full flex items-center justify-center mx-auto mb-4">
@@ -251,9 +220,7 @@ export default function EventsPage() {
               <span className="text-2xl font-bold text-fg-primary">2</span>
             </div>
             <h3 className="text-lg font-semibold mb-3">Promote & Sell</h3>
-            <p className="text-fg-secondary">
-              Share your event and sell tickets with instant Bitcoin payments
-            </p>
+            <p className="text-fg-secondary">Share your event page and sell tickets in Bitcoin</p>
           </div>
           <div className="text-center">
             <div className="w-16 h-16 bg-surface-raised rounded-full flex items-center justify-center mx-auto mb-4">
@@ -269,9 +236,7 @@ export default function EventsPage() {
               <span className="text-2xl font-bold text-fg-primary">4</span>
             </div>
             <h3 className="text-lg font-semibold mb-3">Run the Event</h3>
-            <p className="text-fg-secondary">
-              Use QR check-in, track attendance, and create memorable experiences
-            </p>
+            <p className="text-fg-secondary">Scan tickets at the door and see who has arrived</p>
           </div>
         </div>
       </PageSection>
@@ -279,7 +244,7 @@ export default function EventsPage() {
       {/* CTA Section */}
       <PageSection>
         <div className="text-center">
-          <h2 className="text-2xl font-semibold mb-6">Ready to Organize Your Event?</h2>
+          <h2 className="text-2xl font-semibold mb-6">Host your event</h2>
           <p className="text-xl text-fg-secondary mb-8 max-w-2xl mx-auto">
             Host your event on OrangeCat: tickets, a door list and Bitcoin payments straight to your
             own wallet.
