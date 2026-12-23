@@ -216,6 +216,23 @@ fi
 
 chown -R ubuntu:ubuntu "$BASE/app-next"
 
+# A 200 from the health route says the process runs, not that it can serve the
+# site. On 2026-12-23 every page but the cached home page, and every static
+# file, answered 500 with health at 200. Ask for a page that is read from disk
+# and for one file that page names. Prints what failed; a 5xx or no answer is a
+# failure, a redirect is not.
+serves_site() {
+  local origin="http://127.0.0.1:$1" html code asset
+  html="$(mktemp)"
+  code="$(curl -sL --max-time 20 -o "$html" -w '%{http_code}' "$origin/about")" || code=000
+  asset="$(grep -oE '/_next/static/[A-Za-z0-9_./~-]+\.(js|css)' "$html" | sed -n 1p || true)"
+  rm -f "$html"
+  case "$code" in 000 | 5*) echo "/about answered $code"; return 1 ;; esac
+  [ -n "$asset" ] || return 0
+  code="$(curl -s --max-time 20 -o /dev/null -w '%{http_code}' "$origin$asset")" || code=000
+  case "$code" in 000 | 4* | 5*) echo "$asset answered $code"; return 1 ;; esac
+}
+
 # boot-test the staged build on a scratch port before touching the live tree
 LOG="$(sudo -u ubuntu mktemp /tmp/oc-boottest.XXXX.log)"
 ( cd "$BASE/app-next" && sudo -u ubuntu env PORT="$BOOT" sh -c 'node server.js > '"$LOG"' 2>&1 &' )
@@ -225,6 +242,7 @@ for _ in $(seq 1 20); do
   [ "$code" = "200" ] && { ok=200; break; }
   read -t 1 _ </dev/zero 2>/dev/null || true
 done
+[ "$ok" = "200" ] && { serves_site "$BOOT" || ok="health 200, but the site is not served"; }
 # `pkill -f 'app-next/server.js'` does NOT reliably match the running
 # process: Next's standalone server rewrites its own process title to
 # "next-server (v...)" during startup, and that rewrite changes
@@ -275,6 +293,8 @@ for _ in $(seq 1 20); do
   read -t 1 _ </dev/zero 2>/dev/null || true
 done
 
+[ "$live" = "200" ] && { serves_site "$PORT" || live="health 200, but the site is not served"; }
+
 if [ "$live" != "200" ]; then
   echo "HEALTH FAILED ($live) — ROLLING BACK"
   mv "$BASE/app" "$BASE/app-broken"
@@ -288,7 +308,7 @@ fi
 # rollback target between deploys. NOTE: we do NOT auto-rollback on a failed
 # PUBLIC health check below — local health already passed, so a public failure is
 # a Caddy/DNS/network issue, and reverting a healthy app would not fix that.
-echo "DEPLOY_OK (local health 200) — previous release kept at app-old for manual rollback"
+echo "DEPLOY_OK (local health 200, a page and its files served) — previous release kept at app-old for manual rollback"
 REMOTE
 
 echo "=== ensure Caddy kills HTTP/3 (Brave/QUIC self-heal) ==="
