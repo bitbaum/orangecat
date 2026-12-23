@@ -27,6 +27,8 @@ interface LokiApi {
    */
   ready?: boolean;
   report(input: { message?: string; diagnostics?: ReportDiagnostics }): void;
+  /** Open the panel empty: what a tap on the widget's own launcher does. */
+  open?(): void;
 }
 
 declare global {
@@ -56,5 +58,18 @@ export function reportToLoki(input: {
     return false;
   }
   api.report(input);
+  return true;
+}
+
+/** Open the empty feedback panel; false when it cannot open (see above). */
+export function openLoki(): boolean {
+  if (typeof window === 'undefined') {
+    return false;
+  }
+  const api = window.Loki;
+  if (!api?.ready || typeof api.open !== 'function') {
+    return false;
+  }
+  api.open();
   return true;
 }
