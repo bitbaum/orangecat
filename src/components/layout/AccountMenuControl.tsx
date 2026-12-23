@@ -14,12 +14,14 @@ import '@bitbaum/accountkit/styles.css';
 import Link from '@/components/ui/Link';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
+import { SlidersHorizontal } from 'lucide-react';
 import { AccountMenu, type AccountGroup } from '@bitbaum/accountkit';
 import { IDENTITIES_COPY, isUnreachableEmail } from '@/config/identities';
 import { accountNavItems } from '@/config/navigation';
 import { ROUTES } from '@/config/routes';
 import { getThemeModeOption } from '@/config/theme';
 import { useAuth } from '@/hooks/useAuth';
+import { useManages } from '@/hooks/useManages';
 import { useOtherIdentities } from '@/hooks/useOtherIdentities';
 import { useThemeMode } from '@/hooks/useThemeMode';
 import { switchToIdentity } from '@/lib/identities/client';
@@ -35,6 +37,7 @@ export default function AccountMenuControl() {
   const { mode, cycle, mounted } = useThemeMode();
   const signedIn = Boolean(user || session);
   const others = useOtherIdentities(signedIn);
+  const manages = useManages(user?.id ?? session?.user?.id);
 
   useEffect(() => {
     if (signedIn && !profile) {
@@ -71,6 +74,17 @@ export default function AccountMenuControl() {
               ]
             : [];
         }),
+        // Only for the people who run OrangeCat (fleet AGENTS.md, "The back office").
+        ...(manages
+          ? [
+              {
+                id: ROUTES.MANAGE,
+                label: 'Manage',
+                href: ROUTES.MANAGE,
+                icon: <SlidersHorizontal className={ICON} />,
+              },
+            ]
+          : []),
       ],
     },
     {

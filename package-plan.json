@@ -98,6 +98,16 @@
       ],
       "notes": "The header's account menu is the package's: layout, keyboard handling, sign-out and switch-account failure states. OrangeCat supplies the person, the places, the identities (ADR-0014) and what a tap does. Accounts themselves stay on Supabase auth; ./auth is not adopted."
     },
+    "back-office": {
+      "package": "@bitbaum/adminkit",
+      "bindings": [
+        {
+          "file": "src/app/manage/[[...screen]]/page.tsx",
+          "symbols": ["backOfficePage", "defineBackOffice"]
+        }
+      ],
+      "notes": "/manage is the package's five screens. OrangeCat supplies the figures, the messages from /feedback and who gets in: its own team group (src/lib/manage/access.ts), so invitations and removals stay the groups feature's."
+    },
     "share": {
       "package": "@bitbaum/bip-kit",
       "bindings": [

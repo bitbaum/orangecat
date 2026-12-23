@@ -1,0 +1,18 @@
+/* The back office (@bitbaum/adminkit) on OrangeCat's tokens, mapped once. */
+.oc-manage {
+  max-width: 48rem;
+  margin-inline: auto;
+  padding: 2rem 1rem 4rem;
+
+  --adk-bg: hsl(var(--surface-page));
+  --adk-raised: hsl(var(--surface-raised));
+  --adk-fg: hsl(var(--text-primary));
+  --adk-fg-2: hsl(var(--text-secondary));
+  --adk-fg-3: hsl(var(--text-tertiary));
+  --adk-line: hsl(var(--border-default));
+  --adk-line-strong: hsl(var(--border-strong));
+  --adk-action: hsl(var(--text-primary));
+  --adk-on-action: hsl(var(--text-inverted));
+  --adk-danger: hsl(var(--status-negative));
+  --adk-focus: hsl(var(--border-interactive));
+}

@@ -603,6 +603,9 @@ export const ROUTES = {
     VIEW: (slug: string) => `${ENTITY_REGISTRY['group'].publicBasePath}/${slug}`,
   },
 
+  /** The back office, for the people who run OrangeCat. A 404 for everybody else. */
+  MANAGE: '/manage',
+
   // Dashboard routes
   DASHBOARD: {
     HOME: '/dashboard',
