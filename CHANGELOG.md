@@ -9,6 +9,10 @@ reads, and [orangecat.ch/changelog](https://orangecat.ch/changelog) renders
 it from there. One `## YYYY-MM-DD` heading per day; bullets under it travel
 to the map, sub-bullets stay here for the human reader.
 
+## 2026-12-23
+
+- **A person can now really read what you send.** Everything sent from the feedback page was answered by the Cat and stored, but the people who run OrangeCat had no screen to read it on. They have one now, with the oldest unread message first in line. It opens only for the people who run OrangeCat.
+
 ## 2026-12-15
 
 - **Change an article while you read it, by saying what to change.** On your own article (a private "Only me" draft included) a microphone button sits on the reading page. Press it, say or type what should change ("soften this", "add an example after it"), and Cat shows the change for the part you were looking at, or for the words you selected. Nothing is saved until you accept it, and one press puts it back.
