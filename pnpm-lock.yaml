@@ -45,8 +45,8 @@ importers:
         specifier: ^0.37.0
         version: 0.37.0(@bitbaum/mail-kit@0.4.1)(next@16.4.6(@babel/core@7.29.7(supports-color@10.2.2))(@playwright/test@1.64.1)(@types/node@26.6.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@bitbaum/adminkit':
-        specifier: ^0.6.0
-        version: 0.6.0(react@19.3.1)
+        specifier: ^0.8.0
+        version: 0.8.0(@bitbaum/chartkit@0.10.0(react@19.3.1))(react@19.3.1)
       '@bitbaum/ai-kit':
         specifier: ^1.37.1
         version: 1.37.1(react@19.3.1)
@@ -677,11 +677,15 @@ packages:
       next:
         optional: true
 
-  '@bitbaum/adminkit@0.6.0':
-    resolution: {integrity: sha512-nGzMKOXu898Yqh042FyAHvoJbQEA2yuqb/+tJdC5uhYyfwt5n0y1Oon2dxH00T1pSf6Aml0QZmJ27O6tm8wesw==}
+  '@bitbaum/adminkit@0.8.0':
+    resolution: {integrity: sha512-tBaJ7tiM8otqpdlh3YUI5f+Z6h8hzWua2jV9E8AA3fGf8HM9YVss4Y9o0RT8xsobaW3O8sfNpbC7x2w1VXHm8w==}
     engines: {node: '>=20'}
     peerDependencies:
+      '@bitbaum/chartkit': '>=0.10.0'
       react: '>=18'
+    peerDependenciesMeta:
+      '@bitbaum/chartkit':
+        optional: true
 
   '@bitbaum/ai-kit@1.37.1':
     resolution: {integrity: sha512-7AG8FDPGmdn0xJvha7P+ViQSF5praZI2RLF4B0b3WYalI8wyI4n1ukocu/0BYVax2Z1ecaYO39Zo387+Kig/bg==}
@@ -7344,9 +7348,11 @@ snapshots:
       '@bitbaum/mail-kit': 0.4.1
       next: 16.4.6(@babel/core@7.29.7(supports-color@10.2.2))(@playwright/test@1.64.1)(@types/node@26.6.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
 
-  '@bitbaum/adminkit@0.6.0(react@19.3.1)':
+  '@bitbaum/adminkit@0.8.0(@bitbaum/chartkit@0.10.0(react@19.3.1))(react@19.3.1)':
     dependencies:
       react: 19.3.1
+    optionalDependencies:
+      '@bitbaum/chartkit': 0.10.0(react@19.3.1)
 
   '@bitbaum/ai-kit@1.37.1(react@19.3.1)':
     dependencies:

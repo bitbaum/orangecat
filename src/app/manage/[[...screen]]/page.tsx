@@ -1,8 +1,11 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { defineBackOffice, prepared, screenOf, type Provider } from '@bitbaum/adminkit';
+import { numbersScreen, usageReport } from '@bitbaum/adminkit/numbers';
+import { Numbers } from '@bitbaum/adminkit/numbers/react';
 import { backOfficePage } from '@bitbaum/adminkit/react';
 import { isMailConfigured } from '@bitbaum/mail-kit';
+import '@bitbaum/chartkit/styles.css';
 import '@bitbaum/adminkit/styles.css';
 import '../manage.css';
 import Link from '@/components/ui/Link';
@@ -14,7 +17,9 @@ import { checkHealth } from '@/lib/health';
 import { getHostMetrics } from '@/lib/host-metrics';
 import { caller, team } from '@/lib/manage/access';
 import { messages, total, waiting, week } from '@/lib/manage/data';
+import { usageFacts } from '@/lib/manage/usage';
 import { getCatCompletionHealth } from '@/services/cat/completion-health';
+import { logger } from '@/utils/logger';
 import { read, toTeam } from '../actions';
 
 export const dynamic = 'force-dynamic';
@@ -23,7 +28,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-const office = defineBackOffice({ product: brand.name });
+const office = defineBackOffice({ product: brand.name, screens: [numbersScreen(brand.name)] });
 
 /** The box holds every product: past this much used disk, all of them are at risk. */
 const DISK_FULL_PCT = 90;
@@ -188,6 +193,17 @@ export default async function ManagePage({
           },
         ],
       };
+    },
+    own: {
+      numbers: async () => {
+        const facts = await usageFacts().catch(error => {
+          logger.error('Usage not readable', { error: String(error) }, 'Manage');
+          return null;
+        });
+        return (
+          <Numbers report={facts && usageReport(facts, new Date())} base="/manage" Link={Link} />
+        );
+      },
     },
   });
   if (!page) {
