@@ -3,6 +3,7 @@
 import React from 'react';
 import { SiteFooter } from '@bitbaum/sitekit/react';
 import Link from '@/components/ui/Link';
+import { FeedbackLink } from '@/components/feedback/FeedbackLink';
 import { BrandMark } from '@/components/shell/BrandMark';
 import { footerNavigation } from '@/config/navigation';
 import { SAME_TAB_HOSTS, footerGroups, siteChrome, toSitePath } from '@/config/site-chrome';
@@ -102,6 +103,7 @@ const Footer = React.memo(function Footer({ clearsMobileNav = false }: FooterPro
             ))}
           </span>
         }
+        extra={<FeedbackLink />}
         copyright={<>&copy; 2026 {APP_NAME}. Open source under the MIT licence.</>}
       />
     </div>
