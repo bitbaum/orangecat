@@ -132,7 +132,7 @@
     "@asteasolutions/zod-to-openapi": "^9.1.0",
     "@aws-sdk/client-s3": "^3.1177.0",
     "@bitbaum/accountkit": "^0.37.0",
-    "@bitbaum/adminkit": "^0.6.0",
+    "@bitbaum/adminkit": "^0.8.0",
     "@bitbaum/ai-kit": "^1.37.1",
     "@bitbaum/bip-kit": "^0.12.1",
     "@bitbaum/chartkit": "^0.10.0",
