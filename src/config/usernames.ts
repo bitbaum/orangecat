@@ -51,6 +51,7 @@ export const RESERVED_USERNAMES: ReadonlyArray<{ name: string; why: string }> = 
   { name: 'payments', why: 'impersonates platform staff on a money topic' },
   { name: 'moderator', why: 'impersonates platform staff' },
   { name: 'root', why: 'impersonates the platform' },
+  { name: 'manage', why: 'the address of the back office' },
 ];
 
 const RESERVED_SET: ReadonlySet<string> = new Set(

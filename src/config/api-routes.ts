@@ -397,6 +397,9 @@ export const API_ROUTES = {
     /** GET: the caller's Workshop, if they have one. POST: open it (made the first time). */
     WORKSHOP: '/api/identities/workshop',
   },
+  /** Whether the caller runs OrangeCat, so the account menu can offer /manage. */
+  MANAGE_ME: '/api/manage/me',
+  HEALTH: '/api/health',
   WAITLIST: '/api/waitlist',
   AI_ASSISTANTS: {
     BASE: ENTITY_REGISTRY['ai_assistant'].apiEndpoint,

@@ -33,6 +33,9 @@ vi.mock('@/hooks/useAuth', () => ({ useAuth: () => auth.value }));
 const others = vi.hoisted(() => ({ value: [] as unknown[] }));
 vi.mock('@/hooks/useOtherIdentities', () => ({ useOtherIdentities: () => others.value }));
 
+const manages = vi.hoisted(() => ({ value: false }));
+vi.mock('@/hooks/useManages', () => ({ useManages: () => manages.value }));
+
 const switchTo = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/identities/client', () => ({ switchToIdentity: switchTo }));
 
@@ -51,6 +54,7 @@ function signedInAs(email: string, signOut = vi.fn(async () => ({ error: null })
 beforeEach(() => {
   seen.props = null;
   others.value = [];
+  manages.value = false;
   switchTo.mockReset();
 });
 
@@ -59,6 +63,16 @@ describe('AccountMenuControl', () => {
     auth.value = { user: null, session: null, profile: null, signOut: vi.fn() };
     const { container } = render(<AccountMenuControl />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('offers the back office only to the people who run OrangeCat', () => {
+    const hrefs = () => (seen.props?.groups ?? []).flatMap(g => g.items.map(i => i.href));
+    signedInAs('bernardo@example.com');
+    render(<AccountMenuControl />);
+    expect(hrefs()).not.toContain('/manage');
+    manages.value = true;
+    render(<AccountMenuControl />);
+    expect(hrefs()).toContain('/manage');
   });
 
   it('names the person from their profile and shows their own email', () => {

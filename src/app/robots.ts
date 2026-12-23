@@ -9,6 +9,7 @@ const DISALLOW_PRIVATE = [
   '/onboarding/',
   '/profile/setup/',
   '/admin/',
+  '/manage',
 ];
 
 /**
