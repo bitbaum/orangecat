@@ -1,4 +1,5 @@
 import type { InboxItem } from '@bitbaum/adminkit';
+import { brand } from '@/config/brand';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { fromTable } from '@/lib/supabase/untyped';
@@ -35,7 +36,7 @@ export function toInboxItem(row: FeedbackRow): InboxItem {
       ? {
           act: {
             label: 'Write to them',
-            href: `mailto:${encodeURIComponent(row.email)}?subject=${encodeURIComponent('Your message to OrangeCat')}`,
+            href: `mailto:${encodeURIComponent(row.email)}?subject=${encodeURIComponent(`Your message to ${brand.name}`)}`,
           },
         }
       : {}),

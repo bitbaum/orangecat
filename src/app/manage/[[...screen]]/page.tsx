@@ -7,6 +7,7 @@ import '@bitbaum/adminkit/styles.css';
 import '../manage.css';
 import Link from '@/components/ui/Link';
 import { API_ROUTES } from '@/config/api-routes';
+import { brand } from '@/config/brand';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
 import { checkHealth } from '@/lib/health';
@@ -22,7 +23,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-const office = defineBackOffice({ product: 'OrangeCat' });
+const office = defineBackOffice({ product: brand.name });
 
 /** The box holds every product: past this much used disk, all of them are at risk. */
 const DISK_FULL_PCT = 90;
@@ -35,7 +36,7 @@ const unread: Provider = async () => {
   return [
     {
       id: 'inbox',
-      area: 'inbox',
+      area: 'customers',
       urgency: 'soon',
       title: `${open} message${open === 1 ? '' : 's'} nobody has read.`,
       detail: 'The feedback page promises that a person reads every one.',
@@ -86,7 +87,7 @@ export default async function ManagePage({
     Link,
     leads: {
       inbox: 'What people sent from the feedback page, and what the Cat answered.',
-      money: 'How much OrangeCat is used.',
+      money: `How much ${brand.name} is used.`,
     },
     overview: async () => {
       const [actions, people, projects] = await Promise.all([
@@ -182,7 +183,7 @@ export default async function ManagePage({
         links: [
           {
             title: 'Plans and prices',
-            body: 'What OrangeCat costs. Money between people never passes through OrangeCat, so it is not counted here.',
+            body: `What ${brand.name} costs. Money between people never passes through it, so it is not counted here.`,
             href: '/pricing',
           },
         ],
@@ -192,5 +193,5 @@ export default async function ManagePage({
   if (!page) {
     notFound();
   }
-  return <main className="oc-manage">{page}</main>;
+  return <div className="oc-manage">{page}</div>;
 }
