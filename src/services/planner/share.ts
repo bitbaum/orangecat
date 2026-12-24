@@ -5,12 +5,11 @@
  * The secret is the only key, so it is long (32 random bytes) and the person
  * can turn the link off (the row goes) or make a new one (the old stops).
  * The feed holds their own entries, and the bookings and events they are
- * committed to in OrangeCat, so the phone shows someone is coming. Not tasks,
- * and not what was read from Google or a linked calendar, which already live
- * where they came from.
+ * committed to in OrangeCat, so the phone shows someone is coming. To-dos
+ * with a day only when the person switched them on, and never what was read
+ * from Google or a linked calendar, which already live where they came from.
  */
 
-import { todayIn } from '@bitbaum/whenkit';
 import { randomBytes } from 'crypto';
 import { API_ROUTES } from '@/config/api-routes';
 import { SITE_URL } from '@/config/brand';
@@ -18,14 +17,14 @@ import { DATABASE_TABLES } from '@/config/database-tables';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { fromTable } from '@/lib/supabase/untyped';
 import { readCommitments } from './commitments';
-import { writeCalendarFile, type FeedEvent } from './ics-write';
+import { writeCalendarFile } from './ics-write';
+import { commitmentEvent, entryEvents, todoEvents } from './share-feed';
 import { handZone } from './zone';
 
 const TOKEN = /^[A-Za-z0-9_-]{40,64}$/;
 /** What a subscriber is given: the last month and the coming year. */
 const PAST_DAYS = 31;
 const AHEAD_DAYS = 366;
-const ENTRIES_MAX = 2000;
 
 export interface ShareLinks {
   /** https:// — to copy, or for Outlook's "subscribe from web". */
@@ -51,16 +50,41 @@ export function isShareToken(value: unknown): value is string {
   return typeof value === 'string' && TOKEN.test(value);
 }
 
+export interface CalendarShare {
+  /** Null when it is off. */
+  links: ShareLinks | null;
+  /** Whether to-dos with a day are in it; off until the person says so. */
+  todos: boolean;
+}
+
 export async function readShare(
   supabase: AnySupabaseClient,
   userId: string
-): Promise<ShareLinks | null> {
+): Promise<CalendarShare> {
   const { data } = await fromTable(supabase, DATABASE_TABLES.CALENDAR_SHARE_TOKENS)
-    .select('token')
+    .select('token, include_todos')
     .eq('user_id', userId)
     .maybeSingle();
-  const token = (data as { token?: string } | null)?.token;
-  return token ? shareLinks(token) : null;
+  const row = data as { token?: string; include_todos?: boolean } | null;
+  return row?.token
+    ? { links: shareLinks(row.token), todos: row.include_todos === true }
+    : { links: null, todos: false };
+}
+
+/** Put the to-dos in, or leave them out. False when there is no link to change. */
+export async function shareTodos(
+  supabase: AnySupabaseClient,
+  userId: string,
+  todos: boolean
+): Promise<boolean> {
+  const { data, error } = await fromTable(supabase, DATABASE_TABLES.CALENDAR_SHARE_TOKENS)
+    .update({ include_todos: todos })
+    .eq('user_id', userId)
+    .select('user_id');
+  if (error) {
+    throw new Error(error.message);
+  }
+  return Array.isArray(data) && data.length > 0;
 }
 
 /** Make the link, or a new one in place of the old (which then stops working). */
@@ -80,17 +104,6 @@ export async function stopShare(supabase: AnySupabaseClient, userId: string): Pr
   await fromTable(supabase, DATABASE_TABLES.CALENDAR_SHARE_TOKENS).delete().eq('user_id', userId);
 }
 
-interface EntryRow {
-  id: string;
-  title: string;
-  starts_at: string;
-  ends_at: string | null;
-  all_day: boolean;
-  location: string | null;
-  notes: string | null;
-  updated_at: string;
-}
-
 /**
  * The feed behind a secret, or null when no such link exists. `admin` must
  * be the service-role client: the person asking is a calendar app, not
@@ -105,55 +118,33 @@ export async function feedForToken(
   if (!isShareToken(token)) {
     return null;
   }
-  const { data: owner } = await fromTable(admin, DATABASE_TABLES.CALENDAR_SHARE_TOKENS)
-    .select('user_id')
+  const { data } = await fromTable(admin, DATABASE_TABLES.CALENDAR_SHARE_TOKENS)
+    .select('user_id, include_todos')
     .eq('token', token)
     .maybeSingle();
-  const userId = (owner as { user_id?: string } | null)?.user_id;
+  const owner = data as { user_id?: string; include_todos?: boolean } | null;
+  const userId = owner?.user_id;
   if (!userId) {
     return null;
   }
   // The zone the entries were written in, fallback included: read in UTC, a
   // whole day that began at midnight in Zurich was the day before.
   const zone = await handZone(admin, userId);
-  const { data } = await fromTable(admin, DATABASE_TABLES.CALENDAR_ENTRIES)
-    .select('id, title, starts_at, ends_at, all_day, location, notes, updated_at')
-    .eq('user_id', userId)
-    .gte('starts_at', new Date(now.getTime() - PAST_DAYS * 86_400_000).toISOString())
-    .lte('starts_at', new Date(now.getTime() + AHEAD_DAYS * 86_400_000).toISOString())
-    .order('starts_at', { ascending: true })
-    .limit(ENTRIES_MAX);
-  const events: FeedEvent[] = ((data ?? []) as unknown as EntryRow[]).map(e => ({
-    uid: e.id,
-    title: e.title,
-    // An all-day entry is stored at its midnight in the person's zone; its
-    // day is that midnight read in the same zone.
-    start: e.all_day ? todayIn(zone, new Date(e.starts_at)) : e.starts_at,
-    end: e.ends_at,
-    allDay: e.all_day,
-    location: e.location,
-    notes: e.notes,
-    updatedAt: e.updated_at,
-  }));
-  const committed = await commitments(
-    userId,
-    new Date(now.getTime() - PAST_DAYS * 86_400_000),
-    new Date(now.getTime() + AHEAD_DAYS * 86_400_000)
-  ).catch(() => []);
-  for (const c of committed) {
-    events.push({
-      // Its page is its identity: the same booking keeps one UID across reads.
-      uid: (c.href ?? `${c.source}-${c.start}`).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-/, ''),
-      title: c.title,
-      start: c.start,
-      end: c.end ?? null,
-      allDay: c.allDay,
-      location: c.location ?? null,
-      notes: c.href ? new URL(c.href, SITE_URL).toString() : null,
-      // No edit time is read for these; a fixed stamp keeps the file the
-      // same from one fetch to the next when nothing changed.
-      updatedAt: c.start.length === 10 ? `${c.start}T00:00:00.000Z` : c.start,
-    });
+  const from = new Date(now.getTime() - PAST_DAYS * 86_400_000);
+  const until = new Date(now.getTime() + AHEAD_DAYS * 86_400_000);
+  const entries = await entryEvents(admin, userId, from, until, zone);
+  const todos =
+    entries && owner.include_todos === true
+      ? await todoEvents(admin, userId, from, until, { zone, now, entries })
+      : [];
+  if (!entries || !todos) {
+    // The route answers "not just now" and the phone keeps what it has.
+    throw new Error('The calendar behind this link could not be read');
   }
-  return writeCalendarFile('OrangeCat', events);
+  const committed = await commitments(userId, from, until).catch(() => []);
+  return writeCalendarFile(
+    'OrangeCat',
+    [...entries, ...committed.map(commitmentEvent), ...todos],
+    now
+  );
 }
