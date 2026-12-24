@@ -2,9 +2,10 @@
 
 import { FormField } from '../../FormField';
 import { AIGeneratedIndicator } from './AIGeneratedIndicator';
+import { currencyChooserField } from '../hooks/formLayout';
 import type { FieldConfig, FieldGroup, FormState, AIGeneratedFields } from '../../types';
 
-interface FormFieldGroupsProps<T extends Record<string, unknown>> {
+export interface FormFieldGroupsProps<T extends Record<string, unknown>> {
   visibleFieldGroups: FieldGroup[];
   isGroupVisible: (group: FieldGroup) => boolean;
   isFieldVisible: (field: FieldConfig) => boolean;
@@ -15,6 +16,8 @@ interface FormFieldGroupsProps<T extends Record<string, unknown>> {
   aiGeneratedFields: AIGeneratedFields;
   /** The saved entity on edit; custom sections act on it (funding visibility). */
   entity?: { type: string; id: string };
+  /** The amount with the currency chooser, when the caller draws more groups than these. */
+  chooserField?: string | null;
 }
 
 export function FormFieldGroups<T extends Record<string, unknown>>({
@@ -27,7 +30,9 @@ export function FormFieldGroups<T extends Record<string, unknown>>({
   handleFieldBlur,
   aiGeneratedFields,
   entity,
+  chooserField = currencyChooserField(visibleFieldGroups, isGroupVisible, isFieldVisible),
 }: FormFieldGroupsProps<T>) {
+  const sharesCurrency = 'currency' in formState.data;
   return (
     <>
       {visibleFieldGroups.map(group => {
@@ -64,7 +69,9 @@ export function FormFieldGroups<T extends Record<string, unknown>>({
               // default — faster to complete and readable at any text length.
               <div className="space-y-4">
                 {group.fields.map(field => {
-                  if (!isFieldVisible(field)) {
+                  // A "Currency" field of its own is there for the Cat to fill
+                  // in; on screen the chooser on the amount is that question.
+                  if (!isFieldVisible(field) || (field.name === 'currency' && chooserField)) {
                     return null;
                   }
 
@@ -92,12 +99,13 @@ export function FormFieldGroups<T extends Record<string, unknown>>({
                             description: String(formState.data['description' as keyof T] ?? ''),
                           }}
                           currency={
-                            'currency' in formState.data
-                              ? (formState.data.currency as string)
+                            sharesCurrency
+                              ? (formState.data['currency' as keyof T] as string)
                               : undefined
                           }
+                          choosesCurrency={!sharesCurrency || field.name === chooserField}
                           onCurrencyChange={
-                            field.type === 'currency' && 'currency' in formState.data
+                            field.type === 'currency' && sharesCurrency
                               ? currency => handleFieldChange('currency' as keyof T, currency)
                               : undefined
                           }

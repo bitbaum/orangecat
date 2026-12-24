@@ -62,6 +62,8 @@ export interface FieldConfig {
   placeholder?: string;
   /** Whether field is required */
   required?: boolean;
+  /** Not required itself, but shown with the required fields: they read it. */
+  upFront?: boolean;
   /** Options for select/radio fields */
   options?: SelectOption[] | readonly SelectOption[];
   /** Hint text shown below field */
@@ -302,6 +304,8 @@ export interface FormFieldProps {
   onCurrencyChange?: (currency: string) => void;
   /** Current currency value (for currency input fields) */
   currency?: string;
+  /** False on an amount that follows the form's one chooser, drawn on another amount. */
+  choosesCurrency?: boolean;
   disabled?: boolean;
   /** What the entity is so far — lets a picture field search for the right thing. */
   subject?: { title?: string; description?: string } | undefined;

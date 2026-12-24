@@ -28,6 +28,11 @@ export function focusFirstInvalidField(
     if (!element || element.closest('[hidden], .hidden')) {
       continue;
     }
+    // Under "More details" it may be folded away, where focus cannot go.
+    const fold = element.closest('details');
+    if (fold) {
+      fold.open = true;
+    }
     element.scrollIntoView?.({ block: 'center', behavior: scrollBehavior() });
     element.focus?.({ preventScroll: true });
     return name;

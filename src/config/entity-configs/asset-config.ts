@@ -55,14 +55,12 @@ const fieldGroups: FieldGroup[] = [
       { name: 'location', label: 'Location', type: 'text', placeholder: 'City, Country' },
       { name: 'estimated_value', label: 'Estimated Value', type: 'currency', min: 0 },
       {
-        // The same value as the switch on every amount here, and like it, it
-        // converts the estimated value. A field of its own so "Fill with AI"
-        // can set it.
+        // Not on screen: the chooser on the first amount is this value
+        // (FormFieldGroups). Here so "Fill with AI" can set it.
         name: 'currency',
         label: 'Currency',
         type: 'select',
         options: currencySelectOptions,
-        hint: "Changing it converts the estimated value at today's rate.",
       },
     ],
   },

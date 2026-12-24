@@ -22,6 +22,7 @@ import { useEntityFormSubmit } from './hooks/useEntityFormSubmit';
 import { FormHeader, editDocumentTitle } from './components/FormHeader';
 import { FormInfoBanner } from './components/FormInfoBanner';
 import { FormActions } from './components/FormActions';
+import { FoldedFieldGroups } from './components/FoldedFieldGroups';
 import { FormFieldGroups } from './components/FormFieldGroups';
 
 export interface WizardMode {
@@ -151,6 +152,18 @@ export function EntityForm<T extends Record<string, unknown>>({
     );
   }
 
+  const fieldGroupsProps = {
+    visibleFieldGroups,
+    isGroupVisible,
+    isFieldVisible,
+    formState,
+    handleFieldChange,
+    handleFieldFocus,
+    handleFieldBlur,
+    aiGeneratedFields,
+    entity: mode === 'edit' && entityId ? { type: config.type, id: entityId } : undefined,
+  };
+
   /**
    * FORM WIDTH SSOT
    *
@@ -184,17 +197,13 @@ export function EntityForm<T extends Record<string, unknown>>({
         />
       )}
 
-      <FormFieldGroups
-        visibleFieldGroups={visibleFieldGroups}
-        isGroupVisible={isGroupVisible}
-        isFieldVisible={isFieldVisible}
-        formState={formState}
-        handleFieldChange={handleFieldChange}
-        handleFieldFocus={handleFieldFocus}
-        handleFieldBlur={handleFieldBlur}
-        aiGeneratedFields={aiGeneratedFields}
-        entity={mode === 'edit' && entityId ? { type: config.type, id: entityId } : undefined}
-      />
+      {/* A wizard already asks in steps, and on edit every field may be the
+          one the person came for. */}
+      {mode === 'create' && !wizardMode ? (
+        <FoldedFieldGroups {...fieldGroupsProps} defaultValues={config.defaultValues} />
+      ) : (
+        <FormFieldGroups {...fieldGroupsProps} />
+      )}
 
       {mode === 'edit' && (
         <AIEditFold

@@ -7,11 +7,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { CreateMenu } from '@/components/create/CreateMenu';
 import { createAskFor } from '@/config/create-options';
-import { useAuthStore } from '@/stores/auth';
 
-const { push, door } = vi.hoisted(() => ({
+const { push, door, auth } = vi.hoisted(() => ({
   push: vi.fn(),
   door: vi.fn(),
+  auth: { user: null as { id: string } | null },
+}));
+
+vi.mock('@/stores/auth', () => ({
+  useAuthStore: (select: (state: typeof auth) => unknown) => select(auth),
 }));
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
@@ -42,13 +46,12 @@ vi.mock('@/components/planner/QuickAdd', () => ({
   ),
 }));
 
-const user = { id: 'user-1' } as unknown as ReturnType<typeof useAuthStore.getState>['user'];
 const fetchMock = vi.fn();
 
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubGlobal('fetch', fetchMock);
-  useAuthStore.setState({ user });
+  auth.user = { id: 'user-1' };
 });
 
 describe('the create menu', () => {
@@ -96,7 +99,7 @@ describe('the create menu', () => {
   });
 
   it('sends a visitor to the pages, which ask them to sign in', () => {
-    useAuthStore.setState({ user: null });
+    auth.user = null;
     render(<CreateMenu />);
     expect(screen.getByRole('link', { name: /^To-do/ })).toHaveAttribute(
       'href',
