@@ -29,8 +29,15 @@ export const refuse = (code: PlannerErrorCode, error: string): PlannerRefusal =>
 });
 
 /** The call that takes a change back: which function, and what to give it. */
+export const UNDO_CALLS = [
+  'todo.change',
+  'todo.remove',
+  'entry.add',
+  'entry.change',
+  'entry.remove',
+] as const;
 export interface UndoCall {
-  do: 'todo.change' | 'todo.remove' | 'entry.add' | 'entry.change' | 'entry.remove';
+  do: (typeof UNDO_CALLS)[number];
   arguments: Record<string, unknown>;
 }
 

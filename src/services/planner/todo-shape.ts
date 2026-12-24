@@ -30,6 +30,9 @@ export interface TaskDelegate {
   queued?: true;
   /** What it asks (needs_you): the card to answer, and exactly what a yes does. */
   ask?: { id: string; sentence: string; until: string };
+  /** When it was handed over, and when that ended. */
+  startedAt?: string | null;
+  endedAt?: string | null;
 }
 
 /** Who asked, on a to-do somebody else made. */
@@ -84,6 +87,7 @@ export const TODO_COLUMNS =
   'id, created_by, title, description, due_date, due_has_time, priority, is_reminder, reminded_at, ' +
   'repeat_rule, is_completed, completed_at, is_archived, made_by, words_from, attachments, ' +
   'delegate_assistant_id, delegate_state, delegate_note, delegate_turn_at, delegate_waits, ' +
+  'delegated_at, delegate_ended_at, ' +
   'loki_run, updated_at';
 
 const DELEGATE_STATES: readonly DelegateState[] = ['working', 'needs_you', 'reported', 'failed'];
@@ -119,6 +123,12 @@ export function delegateOf(t: TodoRow, now: Date = new Date()): TaskDelegate | n
       : { assistantId, state: 'failed', note: HAND_OVER_UNANSWERED };
   }
   return { assistantId, state, note };
+}
+
+/** The same, with when it began and ended. Pure. */
+function botOf(row: TodoRow, now: Date): TaskDelegate | null {
+  const bot = delegateOf(row, now);
+  return bot && { ...bot, startedAt: text(row.delegated_at), endedAt: text(row.delegate_ended_at) };
 }
 
 /** What the Cat wrote into the notes of a reminder until 2026-12-24. */
@@ -179,7 +189,7 @@ export function todoOf(
     made_by: text(row.made_by),
     editable: mine,
     asked_by: mine ? null : (opts.askedBy ?? null),
-    bot: delegateOf(row, opts.now),
+    bot: botOf(row, opts.now),
     loki: lokiRunOf(row.loki_run),
     attachments: taskAttachmentsOf(row.attachments),
     updated_at: text(row.updated_at),

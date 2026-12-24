@@ -13,13 +13,14 @@ import { DATABASE_TABLES } from '@/config/database-tables';
 import { STATUS } from '@/config/database-constants';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { fromTable } from '@/lib/supabase/untyped';
-import { outcomeLine, recordCardOutcome } from '@/services/companions/outcomes';
+import { outcomeLine, outcomeParts, recordCardOutcome } from '@/services/companions/outcomes';
 import { runsStarted } from '@/services/companions/work-loop';
 import { answerHandOvers } from '@/services/planner/hand-over';
 import { TAKE_LIST, takeList } from '@/services/planner/take-list';
 import { logger } from '@/utils/logger';
 import { createActionExecutor } from './action-executor';
 import type { ActionResult } from './action-types';
+import { keepAnswer, undoIn } from './kept-answer';
 
 const LOG = 'AnswerWaiting';
 
@@ -50,6 +51,19 @@ async function openQuestion(who: WhoAnswers, id: string): Promise<Asked | null> 
   return (data as Asked | null) ?? null;
 }
 
+/** What the yes did, kept on the question for whoever asks again. */
+function keepYes(who: WhoAnswers, id: string, result: ActionResult, description: string) {
+  const { text, url } = outcomeParts(result, description);
+  const undo = undoIn((result.data as { undo?: unknown } | null | undefined)?.undo);
+  return keepAnswer(who.admin, who.userId, id, {
+    answer: 'yes',
+    ok: result.success,
+    sentence: text,
+    url,
+    undo: result.success ? undo : null,
+  });
+}
+
 /** Yes. `bots`: whoever has a turn to take now. */
 export async function answerYes(
   who: WhoAnswers,
@@ -59,7 +73,11 @@ export async function answerYes(
   const { supabase, admin, userId } = who;
   const asked = await openQuestion(who, id);
   if (asked?.action_id === TAKE_LIST) {
-    return takeList(admin, userId, asked);
+    const taken = await takeList(admin, userId, asked);
+    if (taken.result.claimed) {
+      await keepYes(who, id, taken.result, asked.description ?? '');
+    }
+    return taken;
   }
   const result = await createActionExecutor(supabase).confirmPendingAction(userId, actorId, id);
   // A card proposed in a bot's thread leaves its outcome there, so what the
@@ -68,6 +86,7 @@ export async function answerYes(
   if (!result.claimed) {
     return { result, bots: [] };
   }
+  await keepYes(who, id, result, asked?.description ?? '');
   await recordCardOutcome(supabase, userId, id, result);
   const bots = await answerHandOvers(admin, userId, id, {
     yes: true,
@@ -89,11 +108,19 @@ export async function answerNo(who: WhoAnswers, id: string, reason?: string): Pr
     return false;
   }
   await createActionExecutor(supabase).rejectPendingAction(userId, id, reason);
+  const line = `You said no, so this was not done: ${asked.description ?? 'what it asked for'}`;
+  await keepAnswer(admin, userId, id, {
+    answer: 'no',
+    ok: true,
+    sentence: line,
+    url: null,
+    undo: null,
+  });
   await recordCardOutcome(supabase, userId, id, {
     success: false,
     actionId: asked.action_id,
     status: 'denied',
-    error: `You said no, so this was not done: ${asked.description ?? 'what it asked for'}`,
+    error: line,
   });
   await answerHandOvers(admin, userId, id, { yes: false }).catch(error =>
     logger.error('hand-over not ended after a no', { id, error }, LOG)
