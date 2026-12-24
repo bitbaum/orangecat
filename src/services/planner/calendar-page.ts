@@ -5,8 +5,9 @@
  */
 
 import { isValidTimeZone } from '@/utils/timezone';
-import { whenText, type Agenda, type AgendaItem, type AgendaSource } from './calendar';
+import type { Agenda, AgendaItem, AgendaSource } from './calendar';
 import { DUE_DAY_TIME } from './tasks';
+import { wallText } from './when-text';
 
 export interface CalendarPageRow {
   source: AgendaSource;
@@ -47,17 +48,16 @@ export interface CalendarPage {
 }
 
 function rowOf(item: AgendaItem, zone: string | null): { day: string; row: CalendarPageRow } {
-  const start = whenText(item.start, item.allDay, zone);
+  const start = wallText(item.start, zone);
   const day = start.slice(0, 10);
   // A task due "that day" is stored at the day's last minute; it has no hour.
   const dueThatDay = item.source !== 'calendar' && start.slice(11, 16) === DUE_DAY_TIME;
   const clock =
     item.allDay || item.start.length === 10 || dueThatDay ? 'All day' : start.slice(11, 16);
-  const end =
-    item.end && clock !== 'All day' ? whenText(item.end, false, zone).slice(11, 16) : null;
+  const end = item.end && clock !== 'All day' ? wallText(item.end, zone).slice(11, 16) : null;
   const minuteOf = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
   const startMinute = clock === 'All day' ? null : minuteOf(clock);
-  const endDay = item.end ? whenText(item.end, false, zone).slice(0, 10) : day;
+  const endDay = item.end ? wallText(item.end, zone).slice(0, 10) : day;
   const endMinute =
     startMinute === null
       ? null
@@ -103,7 +103,7 @@ export function agendaForPage(
     }
   }
   return {
-    today: whenText(now.toISOString(), false, known).slice(0, 10),
+    today: wallText(now.toISOString(), known).slice(0, 10),
     days: agenda.days,
     zone: known,
     byDay,

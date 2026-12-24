@@ -4,12 +4,16 @@
  * names an endpoint the discovery document does not serve is a red build.
  */
 import { buildAuthorizationServerMetadata } from '@/lib/oauth/metadata';
-import { OAUTH_SCOPES, STANDARD_SCOPE_NAMES } from '@/lib/oauth/config';
+import { OAUTH_RESOURCES, OAUTH_SCOPES, STANDARD_SCOPE_NAMES } from '@/lib/oauth/config';
 import {
   authJsSnippet,
   authorizeSnippet,
+  desktopSnippet,
   refreshSnippet,
   registerSnippet,
+  resourceTokenSnippet,
+  revokeSnippet,
+  severalServersSnippet,
   SIGN_IN_SCOPE,
   tokenSnippet,
   userinfoSnippet,
@@ -24,6 +28,9 @@ describe('/docs/sign-in-with-orangecat snippets', () => {
     expect(tokenSnippet).toContain(meta.token_endpoint);
     expect(refreshSnippet).toContain(meta.token_endpoint);
     expect(userinfoSnippet).toContain(meta.userinfo_endpoint);
+    expect(revokeSnippet).toContain(`${meta.revocation_endpoint} `);
+    expect(desktopSnippet).toContain(`${meta.authorization_endpoint}\n`);
+    expect(resourceTokenSnippet).toContain(meta.token_endpoint);
     expect(authJsSnippet).toContain(`issuer: "${meta.issuer}"`);
   });
 
@@ -40,6 +47,13 @@ describe('/docs/sign-in-with-orangecat snippets', () => {
       expect(meta.token_endpoint_auth_methods_supported).toContain(method);
       expect(authJsSnippet).toContain(`"${method}"`);
     }
+  });
+
+  it('ask for both servers with one `resource` each, by the addresses tokens are made for', () => {
+    const query = severalServersSnippet.replace(/\s+/g, '').split('?…')[1];
+    expect(new URLSearchParams(query).getAll('resource')).toEqual(
+      Object.values(OAUTH_RESOURCES).map(r => r.uri)
+    );
   });
 
   it('narrow the actor id instead of casting it (a cast printed "undefined" on the page)', () => {

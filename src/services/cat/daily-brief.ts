@@ -15,6 +15,7 @@ import { ROUTES } from '@/config/routes';
 import { NotificationService } from '@/lib/services/notifications';
 import { logger } from '@/utils/logger';
 import { countUnreadNotifications } from '@/services/notifications/unread-count';
+import { EARLIEST_DUE } from '@/services/planner/when-text';
 import { displayBTC } from '@/services/currency/formatting';
 import { notifyOwnerViaLoki, type OwnerNotice } from '@/services/loki/notify-owner';
 import { catWritesTo } from './cat-dm';
@@ -97,10 +98,12 @@ export async function collectBriefFacts(
       .gte('created_at', hoursAgoIso(BRIEF_SALES_WINDOW_HOURS)),
     admin
       .from(DATABASE_TABLES.TASKS)
-      .select('title, due_date')
+      .select('title')
       .eq('created_by', userId)
       .eq('is_archived', false)
       .eq('is_completed', false)
+      // In the query, so a date that is not one cannot use up the ten.
+      .gte('due_date', EARLIEST_DUE)
       .lt('due_date', new Date().toISOString())
       .limit(10),
     countUnreadNotifications(admin, userId).catch(() => 0),

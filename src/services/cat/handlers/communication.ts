@@ -6,6 +6,8 @@ import { apiErrorMessage } from '@/lib/api/errorMessage';
 import { titleFromPost, writePost } from '@/services/timeline/post-writer';
 import { loadPromotedCard } from '@/services/timeline/promoted-entity.server';
 import { buildTimelineContexts } from '@/services/timeline/utils/timeline-contexts';
+import { openOrCreateConversation } from '@/features/messaging/lib/conversation-helpers';
+import { logger } from '@/utils/logger';
 import type { ActionHandler } from './types';
 
 const SEEN_BY = {
@@ -108,62 +110,14 @@ export const communicationHandlers: Record<string, ActionHandler> = {
       recipientId = recipientParam;
     }
 
-    // Find existing direct conversation via conversation_participants junction table
-    // (conversations has no participant_1_id/participant_2_id columns — uses junction table)
-    const { data: myParticipations } = await supabase
-      .from(DATABASE_TABLES.CONVERSATION_PARTICIPANTS)
-      .select('conversation_id')
-      .eq('user_id', userId)
-      .eq('is_active', true);
-
-    const myConvIds = (myParticipations || []).map(
-      (r: { conversation_id: string }) => r.conversation_id
-    );
-
-    let conversationId: string | null = null;
-
-    if (myConvIds.length > 0) {
-      const { data: shared } = await supabase
-        .from(DATABASE_TABLES.CONVERSATION_PARTICIPANTS)
-        .select('conversation_id')
-        .eq('user_id', recipientId)
-        .eq('is_active', true)
-        .in('conversation_id', myConvIds)
-        .limit(1)
-        .maybeSingle();
-
-      conversationId = (shared as { conversation_id: string } | null)?.conversation_id ?? null;
-    }
-
-    if (!conversationId) {
-      // Create new direct conversation + both participant rows
-      const { data: newConv, error: convError } = await supabase
-        .from(DATABASE_TABLES.CONVERSATIONS)
-        .insert({ created_by: userId, is_group: false })
-        .select('id')
-        .single();
-
-      if (convError || !newConv) {
-        return { success: false, error: convError?.message ?? 'Failed to create conversation' };
-      }
-      conversationId = (newConv as { id: string }).id;
-
-      const { error: partError } = await supabase
-        .from(DATABASE_TABLES.CONVERSATION_PARTICIPANTS)
-        .insert([
-          { conversation_id: conversationId, user_id: userId, role: 'member', is_active: true },
-          {
-            conversation_id: conversationId,
-            user_id: recipientId,
-            role: 'member',
-            is_active: true,
-          },
-        ])
-        .select();
-
-      if (partError) {
-        return { success: false, error: `Could not set up conversation: ${partError.message}` };
-      }
+    // The direct conversation between exactly these two, never a group both
+    // happen to be in: a private word must not land in front of others.
+    let conversationId: string;
+    try {
+      ({ conversationId } = await openOrCreateConversation(userId, [recipientId]));
+    } catch (error) {
+      logger.error('Cat message: no conversation', { error, userId }, 'Cat');
+      return { success: false, error: 'The conversation could not be opened. Nothing was sent.' };
     }
 
     // Send message

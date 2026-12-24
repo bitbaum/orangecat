@@ -19,6 +19,7 @@ import type { MyDataTopic } from './my-data-topics';
 import { listInterests } from './interests';
 import { ledgerSection } from './my-data-ledger';
 import { countUnreadNotifications } from '@/services/notifications/unread-count';
+import { knownDue } from '@/services/planner/when-text';
 import { displayBTC } from '@/services/currency/formatting';
 
 const DEFAULT_WINDOW_DAYS = 30;
@@ -301,12 +302,14 @@ async function tasksSection(supabase: AnySupabaseClient, userId: string): Promis
     if (error) {
       return 'TASKS: could not be read right now.';
     }
-    const rows = (data ?? []) as Array<{
-      title: string;
-      priority: string | null;
-      due_date: string | null;
-      is_reminder: boolean;
-    }>;
+    const rows = (
+      (data ?? []) as Array<{
+        title: string;
+        priority: string | null;
+        due_date: string | null;
+        is_reminder: boolean;
+      }>
+    ).map(t => ({ ...t, due_date: knownDue(t.due_date) }));
     if (rows.length === 0) {
       return 'TASKS: no open tasks or reminders.';
     }

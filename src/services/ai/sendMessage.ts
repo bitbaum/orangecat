@@ -51,6 +51,7 @@ import {
   proposeFromReply,
   queueProposalAsCard,
 } from '@/services/companions/hands-server';
+import { FALLBACK_ZONE } from '@/services/planner/zone';
 import { logger } from '@/utils/logger';
 import { turnTimer } from './turn-timer';
 import {
@@ -215,12 +216,16 @@ export async function sendAiMessage(
       isOwner && Boolean(hands?.allowed.some(h => h.action.id === 'calendar_add' && h.auto)),
   });
   const readNow = inCode?.block;
+  // An owner who saved no zone still gets a bot that knows what day it is.
+  const ownerRules = botSettings
+    ? rulesSection({ ...botSettings, timeZone: botSettings.timeZone ?? FALLBACK_ZONE })
+    : undefined;
   timer.mark('context');
   const systemPrompt = buildCompanionSystemPrompt({
     definition: assistant.system_prompt,
     memories: recalled.map(m => m.content),
     hands: hands?.section,
-    rules: botSettings ? rulesSection(botSettings) : undefined,
+    rules: ownerRules,
     readNow,
   });
   // The same prompt for a model that is given the hands as functions; which
@@ -233,7 +238,7 @@ export async function sendAiMessage(
             definition: assistant.system_prompt,
             memories: recalled.map(m => m.content),
             hands: hands.nativeSection,
-            rules: botSettings ? rulesSection(botSettings) : undefined,
+            rules: ownerRules,
             readNow,
           }) ?? null,
       }

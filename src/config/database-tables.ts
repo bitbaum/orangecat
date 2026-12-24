@@ -258,6 +258,7 @@ export const DATABASE_TABLES = {
   OAUTH_AUTH_CODES: 'oauth_auth_codes',
   OAUTH_REFRESH_TOKENS: 'oauth_refresh_tokens',
   OAUTH_USER_GRANTS: 'oauth_user_grants',
+  OAUTH_SIGN_INS: 'oauth_sign_ins',
 } as const;
 
 // Timeline tables shorthand (for backward compatibility with timeline services)

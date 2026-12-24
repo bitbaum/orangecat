@@ -699,6 +699,7 @@ async function runStreamingToolPhase(
         // read-only.
         {
           actorId: turn.actorId,
+          ...(turn.body.timeZone ? { zone: turn.body.timeZone } : {}),
           // A person's own model may think longer than the free ones before it
           // asks for a tool (a reminder on Grok "did not finish" at 25s, live
           // 2026-11-15); the browser now waits on silence, not on the total.
@@ -807,7 +808,13 @@ async function emitDone(
   const parsed = parseActionsFromResponse(state.fullContent);
   const actions = turn.discovering ? [] : withoutCardsToolsDid(parsed.actions, state.toolCalls);
   const { quickReplies } = parsed;
-  const execResults = await runExecActions(supabase, user.id, turn.actorId, actions);
+  const execResults = await runExecActions(
+    supabase,
+    user.id,
+    turn.actorId,
+    actions,
+    turn.body.timeZone
+  );
   sendData(out, {
     done: true,
     usage: state.usage,
@@ -1547,6 +1554,7 @@ async function answerCatChat(turn: CatTurn, rl: RateLimitResult): Promise<Respon
         // Same as the streaming path: an actor is what makes actions callable.
         {
           actorId: turn.actorId,
+          ...(turn.body.timeZone ? { zone: turn.body.timeZone } : {}),
           ephemeral: turn.prepared.ephemeral,
           toolEndpoint,
           toolKey,
@@ -1581,7 +1589,13 @@ async function answerCatChat(turn: CatTurn, rl: RateLimitResult): Promise<Respon
   const parsed = parseActionsFromResponse(rawContent);
   const { message: cleanedMessage, quickReplies } = parsed;
   const actions = turn.discovering ? [] : withoutCardsToolsDid(parsed.actions, collectedToolCalls);
-  const execResults = await runExecActions(supabase, user.id, turn.actorId, actions);
+  const execResults = await runExecActions(
+    supabase,
+    user.id,
+    turn.actorId,
+    actions,
+    turn.body.timeZone
+  );
 
   if (conversationId) {
     saveMessages(supabase, conversationId, user.id, [

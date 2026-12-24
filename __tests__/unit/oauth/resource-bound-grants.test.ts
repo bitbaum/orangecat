@@ -31,8 +31,8 @@ vi.mock('@/lib/supabase/admin', () => ({
 }));
 
 import { OAUTH_RESOURCES } from '@/lib/oauth/config';
+import { INVALID_TARGET } from '@/services/auth/grantedResources';
 import {
-  INVALID_TARGET,
   consumeAuthCode,
   rotateRefreshToken,
   type OAuthClient,

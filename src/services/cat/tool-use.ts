@@ -203,6 +203,7 @@ export async function maybeEnrichWithSearchResults(
             onToolCall: guardedOnToolCall,
             onPrefillProposal: guardedOnPrefillProposal,
             actorId: opts?.actorId ?? null,
+            zone: opts?.zone,
             ephemeral: opts?.ephemeral ?? true,
             currentEntity: opts?.currentEntity,
             web,
@@ -263,6 +264,7 @@ async function runToolLoop(args: {
   onPrefillProposal?: OnPrefillProposal;
   /** Present ⇒ the model may CALL actions, not just read tools (ADR-0006 D2). */
   actorId?: string | null;
+  zone?: string | null;
   ephemeral: boolean;
   currentEntity?: { type: string; ref: string };
   /** The turn's web state — owned by the caller so it outlives the deadline. */
@@ -280,6 +282,7 @@ async function runToolLoop(args: {
     onToolCall,
     onPrefillProposal,
     actorId,
+    zone,
     ephemeral,
     currentEntity,
     web,
@@ -384,7 +387,8 @@ async function runToolLoop(args: {
         onPrefillProposal,
         actorId,
         web,
-        ephemeral
+        ephemeral,
+        zone
       );
       state.controller.signal.throwIfAborted();
       loopMessages.push(assistantMsg, resultMsg);
@@ -474,7 +478,8 @@ async function runToolLoop(args: {
         onPrefillProposal,
         actorId,
         web,
-        ephemeral
+        ephemeral,
+        zone
       );
       state.controller.signal.throwIfAborted();
       loopMessages.push(resultMessage);

@@ -6,6 +6,7 @@ import {
   handleApiError,
 } from '@/lib/api/standardResponse';
 import { rateLimitWriteAsync, retryAfterSeconds } from '@/lib/rate-limit';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { logger } from '@/utils/logger';
 import { z } from 'zod';
 import { DATABASE_TABLES } from '@/config/database-tables';
@@ -17,7 +18,7 @@ const bulkConversationsSchema = z.object({
 
 export const POST = withAuth(async (req: AuthenticatedRequest) => {
   try {
-    const { user, supabase } = req;
+    const { user } = req;
 
     const rl = await rateLimitWriteAsync(user.id);
     if (!rl.success) {
@@ -40,8 +41,9 @@ export const POST = withAuth(async (req: AuthenticatedRequest) => {
     const { ids } = validation.data;
 
     // Default behavior: leave conversations (soft remove for this user)
-    // PURE RLS: relies on 'Users can update their own participation' policy
-    const { error: updErr, data } = await supabase
+    // As the server, held to this person's own seats: seats take no writes from a
+    // browser, or a person could sit down in any conversation.
+    const { error: updErr, data } = await createAdminClient()
       .from(DATABASE_TABLES.CONVERSATION_PARTICIPANTS)
       .update({ is_active: false })
       .in('conversation_id', ids)

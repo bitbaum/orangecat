@@ -13,9 +13,10 @@
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { TASK_STATUSES } from '@/config/tasks';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
-import { APP_LOCALE } from '@/utils/locale';
 import { instantToWallTime, isValidTimeZone, wallTimeToUtc } from '@/utils/timezone';
 import { parseReminderDate } from './when';
+import { knownDue, momentText, whenText } from './when-text';
+import { FALLBACK_ZONE } from './zone';
 import {
   linksIn,
   TASK_ATTACHMENTS_MAX,
@@ -29,10 +30,24 @@ export interface PlannerOutcome {
   error?: string;
 }
 
+/** Whose clock the words are read in, and what "now" is in a test. */
+export interface TaskWriteOptions {
+  zone?: string | null;
+  now?: Date;
+}
+
+/** The stored date as the person is told it: never the words they used. */
+const dueText = (iso: string, opts: TaskWriteOptions) =>
+  momentText(iso, isValidTimeZone(opts.zone) ? opts.zone : FALLBACK_ZONE);
+
+const unreadableWhen = (words: string) =>
+  `I could not read when to remind you from "${words.slice(0, 80)}". Say a day and a time, such as "tomorrow at 9".`;
+
 export async function createTask(
   supabase: AnySupabaseClient,
   userId: string,
-  params: Record<string, unknown>
+  params: Record<string, unknown>,
+  opts: TaskWriteOptions = {}
 ): Promise<PlannerOutcome> {
   // DB columns: current_status (not status), task_type enum: one_time|recurring_scheduled|recurring_as_needed,
   // category enum: cleaning|maintenance|admin|inventory|it|kitchen|workshop|logistics|other,
@@ -49,6 +64,9 @@ export async function createTask(
     ...links,
   ].slice(0, TASK_ATTACHMENTS_MAX);
   const title = (rest || links[0]?.label || String(params.title ?? '')).slice(0, 200);
+  const dueWords = String(params.due_date ?? '').trim();
+  // A to-do with an unreadable date is still worth keeping; the answer says it has none.
+  const due = parseReminderDate(dueWords, { ...opts, dayAt: DUE_DAY_TIME });
 
   const { data, error } = await supabase
     .from(DATABASE_TABLES.TASKS)
@@ -61,8 +79,7 @@ export async function createTask(
       task_type: 'one_time',
       category: 'other',
       current_status: TASK_STATUSES.IDLE,
-      // "Friday" from a model is not a timestamp; an unreadable date is no date.
-      due_date: params.due_date ? parseReminderDate(String(params.due_date)) : null,
+      due_date: due,
     })
     .select()
     .single();
@@ -70,18 +87,22 @@ export async function createTask(
   if (error) {
     return { success: false, error: error.message };
   }
-  const taskTitle = title;
-  const dueNote = params.due_date ? ` — due ${params.due_date}` : '';
+  const dueNote = due
+    ? `, due ${dueText(due, opts)}`
+    : dueWords
+      ? `. It has no date, because I could not read one from "${dueWords.slice(0, 80)}".`
+      : '';
   return {
     success: true,
-    data: { ...data, displayMessage: `✅ Task created: "${taskTitle}"${dueNote}` },
+    data: { ...data, displayMessage: `✅ Task created: "${title}"${dueNote}` },
   };
 }
 
 export async function setReminder(
   supabase: AnySupabaseClient,
   userId: string,
-  params: Record<string, unknown>
+  params: Record<string, unknown>,
+  opts: TaskWriteOptions = {}
 ): Promise<PlannerOutcome> {
   // System prompt documents: title, due_date (ISO or natural language), notes
   // Handler also accepts legacy aliases: message (→title), when (→due_date)
@@ -94,9 +115,12 @@ export async function setReminder(
     return { success: false, error: 'title is required for set_reminder' };
   }
 
-  // Parse natural-language or ISO "when" into a stored ISO timestamp.
-  // Supports: "in N minutes/hours/days", "tomorrow", "next week", specific ISO strings.
-  const dueDate = parseReminderDate(when);
+  // A reminder that never rings is worse than none: with no readable time it
+  // is not made, and the person is asked.
+  const dueDate = parseReminderDate(when, opts);
+  if (!dueDate) {
+    return { success: false, error: unreadableWhen(when) };
+  }
 
   const description = notes ? `Reminder set by My Cat\nNotes: ${notes}` : `Reminder set by My Cat`;
 
@@ -120,15 +144,11 @@ export async function setReminder(
     return { success: false, error: error.message };
   }
 
-  const dueDateDisplay = dueDate
-    ? new Date(dueDate).toLocaleString(APP_LOCALE, { dateStyle: 'medium', timeStyle: 'short' })
-    : when || 'no date set';
-
   return {
     success: true,
     data: {
       ...data,
-      displayMessage: `Reminder set for ${dueDateDisplay}: "${title}"`,
+      displayMessage: `Reminder set for ${dueText(dueDate, opts)}: "${title}"`,
     },
   };
 }
@@ -186,7 +206,8 @@ export async function completeTask(
 export async function updateTask(
   supabase: AnySupabaseClient,
   userId: string,
-  params: Record<string, unknown>
+  params: Record<string, unknown>,
+  opts: TaskWriteOptions = {}
 ): Promise<PlannerOutcome> {
   // Update mutable fields of a task/reminder. Ownership is verified via created_by.
   // Accepts natural-language due_date (same parser as set_reminder).
@@ -195,7 +216,7 @@ export async function updateTask(
   // Fetch to verify ownership and get current title for display
   const { data: task, error: fetchError } = await supabase
     .from(DATABASE_TABLES.TASKS)
-    .select('id, title, created_by')
+    .select('id, title, created_by, is_reminder')
     .eq('id', taskId)
     .single();
 
@@ -221,8 +242,22 @@ export async function updateTask(
     updates.priority = rawPriority === 'medium' ? 'normal' : rawPriority;
   }
   if (params.due_date !== undefined) {
-    const parsed = parseReminderDate(params.due_date as string);
-    updates.due_date = parsed;
+    // Nothing said is "no date" (the page's own button); words that cannot be
+    // read change nothing.
+    const words = String(params.due_date ?? '').trim();
+    const due = parseReminderDate(words, {
+      ...opts,
+      ...(task.is_reminder ? {} : { dayAt: DUE_DAY_TIME }),
+    });
+    if (words && !due) {
+      return { success: false, error: unreadableWhen(words) };
+    }
+    updates.due_date = due;
+    // One that has rung stays marked as rung (reminders.ts), so moved to a
+    // later time it would never ring again.
+    if (due && Date.parse(due) > (opts.now ?? new Date()).getTime()) {
+      updates.reminded_at = null;
+    }
   }
 
   if (Object.keys(updates).length === 0) {
@@ -246,15 +281,9 @@ export async function updateTask(
 
   const updatedTitle =
     ((data as Record<string, unknown>)?.title as string) ?? (task.title as string);
-  const dueDateDisplay = updates.due_date
-    ? new Date(updates.due_date as string).toLocaleString(APP_LOCALE, {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      })
-    : null;
-  const displayMessage = dueDateDisplay
-    ? `📅 Updated "${updatedTitle}" — now due ${dueDateDisplay}`
-    : `✏️ Updated "${updatedTitle}"`;
+  const displayMessage = updates.due_date
+    ? `📅 Updated "${updatedTitle}", now due ${dueText(updates.due_date as string, opts)}`
+    : `✏️ Updated "${updatedTitle}"${updates.due_date === null ? '. It has no date now.' : ''}`;
 
   return { success: true, data: { ...data, displayMessage } };
 }
@@ -315,26 +344,31 @@ export async function readOpenTasks(
   if (error) {
     return null;
   }
-  return ((data ?? []) as Array<Record<string, unknown>>).map(t => ({
+  const tasks = ((data ?? []) as Array<Record<string, unknown>>).map(t => ({
     id: String(t.id),
     title: String(t.title ?? ''),
-    dueDate: (t.due_date as string | null) ?? null,
+    dueDate: knownDue(t.due_date as string | null),
     priority: String(t.priority ?? 'normal'),
     isReminder: t.is_reminder === true,
     delegate: delegateOf(t),
     attachments: taskAttachmentsOf(t.attachments),
   }));
+  // A date that was not one sorted first; without it the task goes with the undated.
+  return [...tasks.filter(t => t.dueDate), ...tasks.filter(t => !t.dueDate)];
 }
 
 /** The list as a model and a person both read it; each line carries the id a change needs. Pure. */
-export function openTasksText(tasks: readonly OpenTask[], now: Date = new Date()): string {
+export function openTasksText(
+  tasks: readonly OpenTask[],
+  zone: string | null,
+  now: Date = new Date()
+): string {
   if (tasks.length === 0) {
     return 'Nothing is open on your to-do list.';
   }
   const line = (t: OpenTask) => {
-    const due = t.dueDate ? new Date(t.dueDate) : null;
-    const when = due
-      ? `${due.getTime() < now.getTime() ? 'overdue since' : 'due'} ${t.dueDate!.slice(0, 16).replace('T', ' ')} UTC`
+    const when = t.dueDate
+      ? `${Date.parse(t.dueDate) < now.getTime() ? 'overdue since' : 'due'} ${whenText(t.dueDate, false, zone)}`
       : 'no date';
     const flag = t.priority === 'urgent' || t.priority === 'high' ? ` · ${t.priority}` : '';
     return `- ${t.title}${t.isReminder ? ' (reminder)' : ''} · ${when}${flag} [task_id: ${t.id}]`;

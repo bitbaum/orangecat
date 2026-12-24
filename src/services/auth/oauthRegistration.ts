@@ -27,7 +27,9 @@
  *  - Never trusted, never confidential: the consent screen always shows, says
  *    the app registered itself and is not verified, and names the host it will
  *    send the person back to. The person's consent is the gate, which is why
- *    the scope ceiling is every scope rather than a curated few.
+ *    the scope ceiling is every scope rather than a curated few: every scope
+ *    that exists on the day it asks (effectiveScopes in oauthProvider.ts), not
+ *    only those of the day it registered.
  *  - Nothing the app says about itself is shown except a trimmed name. Logos
  *    and homepage URLs are phishing props, so they are ignored.
  */
@@ -36,6 +38,8 @@ import { DATABASE_TABLES } from '@/config/database-tables';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { OAUTH_CLIENT_ORIGINS, SUPPORTED_SCOPE_NAMES } from '@/lib/oauth/config';
+import { cleanDisplayText } from '@/lib/oauth/displayText';
+import { isLoopbackHost } from '@/lib/oauth/loopback';
 
 export const DCR_LIMITS = {
   maxRedirectUris: 5,
@@ -54,7 +58,6 @@ const GRANT_TYPES = ['authorization_code', 'refresh_token'] as const;
  */
 export const ACCEPTED_AUTH_METHODS = ['none', 'client_secret_post', 'client_secret_basic'] as const;
 const RESPONSE_TYPES = ['code'] as const;
-const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 export interface RegistrationMetadata {
   clientName: string;
@@ -90,23 +93,7 @@ export function isAllowedRedirectUri(raw: string): boolean {
   if (url.protocol === 'https:') {
     return true;
   }
-  return url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname);
-}
-
-/** Printable, single-line, bounded — this string is shown on the consent screen. */
-function cleanClientName(raw: unknown): string {
-  if (typeof raw !== 'string') {
-    return DCR_LIMITS.defaultClientName;
-  }
-  // Control and bidi-override characters could make the name read as something
-  // it is not; collapse them to spaces before trimming.
-  const cleaned = raw
-    .replace(/[\p{Cc}\p{Cf}]/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, DCR_LIMITS.maxClientNameLength)
-    .trim();
-  return cleaned || DCR_LIMITS.defaultClientName;
+  return url.protocol === 'http:' && isLoopbackHost(url.hostname);
 }
 
 /**
@@ -197,7 +184,11 @@ export function validateRegistration(body: unknown): RegistrationValidation {
   return {
     ok: true,
     metadata: {
-      clientName: cleanClientName(b.client_name),
+      clientName: cleanDisplayText(
+        b.client_name,
+        DCR_LIMITS.maxClientNameLength,
+        DCR_LIMITS.defaultClientName
+      ),
       redirectUris: Array.from(new Set(uris as string[])),
       policyUri: cleanDocumentUri(b.policy_uri),
       tosUri: cleanDocumentUri(b.tos_uri),

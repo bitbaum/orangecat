@@ -10,6 +10,7 @@ const app = (clientId: string) => ({
   grantedAt: '2026-10-23T00:00:00Z',
   lastUsedAt: null,
   liveSessions: 1,
+  signIns: [],
   registeredVia: 'manual',
 });
 afterEach(() => vi.unstubAllGlobals());

@@ -18,7 +18,8 @@ vi.mock('@/app/oauth/authorize/actions', () => ({
 
 import { ConsentForm } from '@/app/oauth/authorize/ConsentForm';
 import { continueAsIdentity } from '@/app/oauth/authorize/actions';
-import { OAUTH_SCOPES } from '@/lib/oauth/config';
+import { oauthClientNote } from '@/config/oauth-client-notes';
+import { OAUTH_RESOURCES, OAUTH_SCOPES } from '@/lib/oauth/config';
 import { ROUTES } from '@/config/routes';
 
 type Props = Parameters<typeof ConsentForm>[0];
@@ -39,7 +40,7 @@ function html(overrides: Partial<Props> = {}): string {
       account={{ name: 'Ada', username: 'ada', email: 'ada@example.com' }}
       policyUri={null}
       tosUri={null}
-      resourceName={null}
+      resources={[]}
       scopes={rowsFor('openid', 'messages.write')}
       hidden={{ client_id: 'loki' }}
       {...overrides}
@@ -124,6 +125,55 @@ describe('consent screen', () => {
     expect(sensitive).not.toContain('email');
     for (const s of OAUTH_SCOPES.filter(x => /\.(write|act)$/.test(x.name))) {
       expect(sensitive).toContain(s.name);
+    }
+  });
+});
+
+describe('consent screen: several products in one sign-in', () => {
+  const both = [OAUTH_RESOURCES.orangecat, OAUTH_RESOURCES.loki];
+
+  it('lists each permission under the name of its product', () => {
+    const t = text(
+      html({ resources: both, scopes: rowsFor('openid', 'bots.read', 'planner.write', 'loki.act') })
+    );
+    const at = (s: string) => {
+      expect(t).toContain(s);
+      return t.indexOf(s);
+    };
+    expect(t).toContain('use OrangeCat and Loki on your behalf');
+    expect(at('In OrangeCat')).toBeLessThan(at('Add, change and tick off to-dos'));
+    // The risky one first, inside its product as well.
+    expect(at('Add, change and tick off to-dos')).toBeLessThan(at('See your bots'));
+    expect(at('See your bots')).toBeLessThan(at('In Loki'));
+    expect(at('In Loki')).toBeLessThan(at('Let Loki act for you'));
+    expect(at('Let Loki act for you')).toBeLessThan(at('About you'));
+    expect(at('About you')).toBeLessThan(at('Sign you in'));
+    expect(t).toContain('can act as you or see private data');
+  });
+
+  it('sends every resource along, one field each', () => {
+    const h = html({ hidden: { client_id: 'virgil', resource: both.map(r => r.uri) } });
+    for (const r of both) {
+      expect(h).toContain(`name="resource" value="${r.uri}"`);
+    }
+  });
+
+  it('names one product as before, without groups', () => {
+    const t = text(html({ resources: [OAUTH_RESOURCES.loki], scopes: rowsFor('loki.chat') }));
+    expect(t).toContain('It will be able to use Loki on your behalf');
+    expect(t).not.toContain('In Loki');
+  });
+});
+
+describe('consent screen: the line for one app', () => {
+  it('says an account is not needed, for the assistant on a computer only', () => {
+    const note = oauthClientNote('virgil');
+    expect(note).toBe('Tlonix works without this. You can take it back in Settings at any time.');
+    const h = html({ note });
+    expect(h.indexOf('Tlonix works without this')).toBeGreaterThan(h.indexOf('Send messages'));
+    expect(h.indexOf('Tlonix works without this')).toBeLessThan(h.indexOf('>Allow</button>'));
+    for (const other of ['loki', 'dcr_x', 'constructor', '__proto__']) {
+      expect(oauthClientNote(other)).toBeNull();
     }
   });
 });

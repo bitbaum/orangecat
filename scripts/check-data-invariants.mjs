@@ -483,6 +483,111 @@ async function checkCatAnswersAreReadable() {
   }
 }
 
+/**
+ * The two feeds run as the reader.
+ *
+ * get_user_timeline_feed and get_following_feed once ran with their owner's
+ * rights, so the read rule on timeline_events never applied to what they
+ * returned: a follower's feed carried the "Only me" posts and draft articles of
+ * the people they follow, and anyone signed out could ask for any account's
+ * private rows by its id. Shown in production on 2026-12-24 with a throwaway
+ * account, and closed by 20261224100000.
+ *
+ * Gated here because the failure is SILENT. The feeds look right and nothing
+ * errors; private rows simply travel with them. Whoever rewrites either
+ * function next gets no warning if SECURITY DEFINER comes back.
+ */
+async function checkFeedsRunAsTheReader() {
+  const closed = await rpc('feed_functions_run_as_the_reader');
+
+  if (closed !== true) {
+    violation(
+      'timeline.feeds_run_as_the_reader',
+      `a feed function runs with its owner's rights again or is open to signed-out callers, so ` +
+        `private posts and draft articles can leave through a feed`,
+      []
+    );
+  } else {
+    notes.push('timeline: the feeds hand out nothing the reader may not read');
+  }
+}
+
+/**
+ * What a visitor or a signed-in person can reach that runs with the owner's
+ * rights. Each name here was read and answers only for the caller, or tells
+ * nothing private. A new function is open until a migration closes it, so a
+ * name missing from this list is a finding, not a formality.
+ */
+const MAY_RUN_WITH_FULL_RIGHTS = new Set([
+  'accept_group_invitation',
+  'actor_track_record',
+  'add_timeline_comment',
+  'can_check_in_at',
+  'cancel_free_ticket',
+  'cancel_guest_ticket',
+  'check_booking_conflict',
+  'check_in_ticket',
+  'check_platform_limit',
+  'claim_free_ticket',
+  'claim_guest_ticket',
+  'create_post_with_visibility',
+  'create_quote_reply',
+  'create_timeline_event',
+  'deal_review_public_subject',
+  'deal_reviews_revealed',
+  'decline_group_invitation',
+  'delete_timeline_comment',
+  'dislike_timeline_event',
+  'event_seats_left',
+  'get_entities_funding_stats',
+  'get_entity_funding_stats',
+  'get_user_group_role',
+  'global_search',
+  'guest_ticket',
+  'i_run_entity',
+  'increment_platform_usage',
+  'is_active_conversation_member',
+  'is_contract_party',
+  'is_event_co_manager',
+  'is_group_member',
+  'join_public_group',
+  'like_timeline_event',
+  'lookup_public_documents',
+  'owns_private_parent_event',
+  'places_i_can_list_events_at',
+  'public_counts',
+  'public_deal_reviews',
+  'public_search_text',
+  'refund_ticket',
+  'resolve_username_history',
+  'search_public',
+  'soft_delete_timeline_event',
+  'task_asked_of_me',
+  'task_visible_to_me',
+  'transfer_group_founder',
+  'undislike_timeline_event',
+  'unlike_timeline_event',
+  'update_timeline_comment',
+  'user_is_participant',
+  'wallet_may_be_paid_for',
+]);
+
+async function checkNothingNewRunsWithFullRights() {
+  const open = await rpc('open_with_full_rights');
+  const news = open.filter(o => o.kind === 'view write' || !MAY_RUN_WITH_FULL_RIGHTS.has(o.name));
+
+  if (news.length > 0) {
+    violation(
+      'database.open_with_full_rights',
+      `${news.length} function(s) or view(s) run with full rights and are open to people nobody ` +
+        `decided on: revoke them, or read them and add them to the list`,
+      news.map(o => `${o.kind} ${o.name} (${o.who})`)
+    );
+  } else {
+    notes.push(`database: ${open.length} open functions, each one read and listed`);
+  }
+}
+
 async function checkOrphanedProfiles() {
   const count = Number(await rpc('count_orphaned_profiles'));
 
@@ -618,6 +723,8 @@ async function main() {
     checkEmailDerivedNames,
     checkCatHandle,
     checkCatAnswersAreReadable,
+    checkFeedsRunAsTheReader,
+    checkNothingNewRunsWithFullRights,
     checkBrokenFunctions,
     checkOrphanedCatConversations,
     checkOrphanedActors,

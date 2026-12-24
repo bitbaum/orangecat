@@ -47,6 +47,7 @@ import { fetchProjectActivityForCat, fetchStakeholdersForCat } from './project-a
 import { fetchGitHubReposForCat } from './github-repos-fetcher';
 import { fetchNotificationsForCat } from './notification-context-fetcher';
 import { countUnreadNotifications } from '@/services/notifications/unread-count';
+import { knownDue } from '@/services/planner/when-text';
 import { getUserActorId } from '@/domain/actors';
 
 // Re-export types so existing callers stay unchanged
@@ -202,7 +203,7 @@ async function fetchTasksForCat(
       return [];
     }
 
-    return (tasks || []) as TaskSummary[];
+    return ((tasks || []) as TaskSummary[]).map(t => ({ ...t, due_date: knownDue(t.due_date) }));
   } catch (error) {
     logger.error('Exception fetching tasks for cat', error, 'DocumentContext');
     return [];

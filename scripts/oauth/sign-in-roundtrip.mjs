@@ -141,7 +141,8 @@ if (me.sub !== idToken.sub) {
 }
 log('✓ userinfo', JSON.stringify(me));
 
-// 6. Refresh — rotates.
+// 6. Refresh — rotates. The new token is used before the old one is tried again:
+// until then an old one reads as a lost answer, and is renewed on purpose.
 const refreshed = await post({
   grant_type: 'refresh_token',
   refresh_token: tokens.body.refresh_token,
@@ -149,6 +150,14 @@ const refreshed = await post({
 });
 if (refreshed.status !== 200 || !refreshed.body.refresh_token) {
   fail(`refresh: ${refreshed.status} ${JSON.stringify(refreshed.body)}`);
+}
+const next = await post({
+  grant_type: 'refresh_token',
+  refresh_token: refreshed.body.refresh_token,
+  client_id: reg.client_id,
+});
+if (next.status !== 200 || !next.body.refresh_token) {
+  fail(`second refresh: ${next.status} ${JSON.stringify(next.body)}`);
 }
 const reused = await post({
   grant_type: 'refresh_token',
@@ -158,7 +167,7 @@ const reused = await post({
 if (reused.status !== 400 || reused.body.error !== 'invalid_grant') {
   fail(`a spent refresh token must be refused with invalid_grant, got ${reused.status}`);
 }
-log('✓ refresh rotated; the spent token is refused with invalid_grant');
+log('✓ refresh rotated; the spent token is refused with invalid_grant, and ends this sign-in');
 
 log('\nStore for this person:');
 log(
@@ -166,12 +175,12 @@ log(
     {
       sub: idToken.sub,
       refresh_token: '<rotated>',
-      expires_at: Math.floor(Date.now() / 1000) + refreshed.body.expires_in,
+      expires_at: Math.floor(Date.now() / 1000) + next.body.expires_in,
     },
     null,
     2
   )
 );
 log(
-  '\nDisconnect this app under Settings → Integrations → Connected apps: the next refresh answers invalid_grant.'
+  '\nThe app is still listed under Settings → Integrations → Connected apps. Disconnect it there.'
 );

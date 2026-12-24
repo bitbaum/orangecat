@@ -321,7 +321,14 @@ const nextConfig = {
                     "connect-src 'self' https://supabase.orangecat.ch wss://supabase.orangecat.ch https://*.cloudflarestorage.com",
                     "frame-ancestors 'none'",
                     "base-uri 'self'",
-                    "form-action 'self'",
+                    // Saying yes on /oauth/authorize is a form whose answer
+                    // redirects to a program on the person's computer, and a
+                    // browser holds that redirect to form-action too. The port
+                    // is the program's choice. Before this policy is enforced:
+                    // http://[::1]:* cannot be written here (a source has no
+                    // form for IPv6), and the https apps people sign in to
+                    // (registered in oauth_clients) would be stopped as well.
+                    "form-action 'self' http://127.0.0.1:* http://localhost:*",
                     "object-src 'none'",
                   ].join('; '),
                 },

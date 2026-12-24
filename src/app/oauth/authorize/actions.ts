@@ -11,15 +11,15 @@
 import { redirect } from 'next/navigation';
 import { createServerClient } from '@/lib/supabase/server';
 import { getOrCreateUserActor } from '@/services/actors/getOrCreateUserActor';
-import { OAUTH_PATHS, findOAuthResource, withheldFromChoices } from '@/lib/oauth/config';
-import { authHandoffUrl } from '@/lib/oauth/handoff';
+import { findOAuthResources, withheldFromChoices } from '@/lib/oauth/config';
+import { authHandoffUrl, authorizePath } from '@/lib/oauth/handoff';
 import {
   getClient,
   clientAllowsRedirect,
   grantableScopes,
   createAuthCode,
-  recordGrant,
 } from '@/services/auth/oauthProvider';
+import { recordGrant } from '@/services/auth/rememberedConsent';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { sessionMethods } from '@/lib/auth/session-methods';
 import { switchSessionTo } from '@/domain/identities/switching';
@@ -47,7 +47,6 @@ export async function approveAuthorization(formData: FormData): Promise<void> {
   const codeChallenge = f('code_challenge');
   const codeChallengeMethod = f('code_challenge_method') || 'S256';
   const nonce = f('nonce');
-  const resourceParam = f('resource');
 
   // Re-validate the client + redirect from the DB — never trust the form.
   const client = await getClient(clientId);
@@ -60,7 +59,10 @@ export async function approveAuthorization(formData: FormData): Promise<void> {
     data: { user },
   } = await (await createServerClient()).auth.getUser();
   if (!user) {
-    redirect(`/auth?from=${encodeURIComponent('/oauth/authorize')}`);
+    // The session ended while this screen was open. Come back to the same
+    // question, not to an empty one.
+    const { path } = authorizePathFrom(formData);
+    redirect(authHandoffUrl({ returnTo: path, clientId }));
   }
 
   // Mirrors the gate on the authorize page: hidden-field replays must not let
@@ -69,13 +71,13 @@ export async function approveAuthorization(formData: FormData): Promise<void> {
     redirect('/oauth/error?reason=anonymous_account');
   }
 
-  const resource = findOAuthResource(resourceParam);
-  if (resourceParam && !resource) {
+  const resources = findOAuthResources(allOf(formData, 'resource'));
+  if (!resources) {
     redirect(withParams(redirectUri, { error: 'invalid_target', state }));
   }
   // The scope field is already narrowed, so an empty one here means someone
-  // emptied it — never let that re-expand into the resource's defaults.
-  const scopes = scopeStr.trim() ? grantableScopes(client!, scopeStr, resource) : [];
+  // emptied it — never let that re-expand into the resources' defaults.
+  const scopes = scopeStr.trim() ? grantableScopes(client!, scopeStr, resources) : [];
   if (scopes.length === 0) {
     redirect(withParams(redirectUri, { error: 'invalid_scope', state }));
   }
@@ -100,7 +102,8 @@ export async function approveAuthorization(formData: FormData): Promise<void> {
       codeChallenge,
       codeChallengeMethod,
       nonce: nonce || null,
-      resource: resource?.uri ?? null,
+      resources: resources.map(r => r.uri),
+      deviceName: f('device_name'),
     });
     target = withParams(redirectUri, { code, state });
   } catch (error) {
@@ -132,20 +135,20 @@ const AUTHORIZE_FIELDS = [
   'code_challenge_method',
   'nonce',
   'resource',
+  'device_name',
 ] as const;
+
+/** Every value of a field: `resource` may be there more than once. */
+function allOf(formData: FormData, name: string): string[] {
+  return formData.getAll(name).filter((v): v is string => typeof v === 'string');
+}
 
 /** The authorize request these fields describe, as a path to come back to. */
 function authorizePathFrom(formData: FormData): { path: string; clientId?: string } {
-  const params = new URLSearchParams({ response_type: 'code' });
-  for (const k of AUTHORIZE_FIELDS) {
-    const v = formData.get(k);
-    if (typeof v === 'string' && v) {
-      params.set(k, v);
-    }
-  }
+  const fields = Object.fromEntries(AUTHORIZE_FIELDS.map(k => [k, allOf(formData, k)]));
   return {
-    path: `${OAUTH_PATHS.authorize}?${params.toString()}`,
-    clientId: params.get('client_id') ?? undefined,
+    path: authorizePath({ response_type: 'code', ...fields }),
+    clientId: fields.client_id[0],
   };
 }
 

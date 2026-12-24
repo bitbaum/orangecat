@@ -27,7 +27,7 @@ export interface CalendarAsk extends QuickAdd {
 
 const QUOTED = /["“„«]([^"”“«»]{2,200})["”“»]/u;
 
-const MONTH_NAMES =
+export const MONTH_NAMES =
   'jan(?:uary|uar)?|feb(?:ruary|ruar)?|mar(?:ch)?|m[aä]rz|apr(?:il)?|may|mai|jun[ei]?|jul[iy]?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|okt(?:ober)?|nov(?:ember)?|dec(?:ember)?|dez(?:ember)?';
 const MONTH_NUMBER: Record<string, number> = {
   jan: 1,
@@ -57,7 +57,7 @@ const WEEKDAY_NUMBER: ReadonlyArray<readonly [RegExp, number]> = [
   [/^(?:fri|fre)/i, 5],
   [/^(?:sat|sam)/i, 6],
 ];
-const WEEKDAY_WORD =
+export const WEEKDAY_WORD =
   '(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -67,7 +67,7 @@ function monthOf(name: string): number | null {
 }
 
 /** "4 December 2026", "4. Dezember 2026", "December 4th, 2026", "2026-12-04". */
-function explicitDay(text: string): { day: ISODate; rest: string } | null {
+export function explicitDay(text: string): { day: ISODate; rest: string } | null {
   const forms: Array<[RegExp, (m: RegExpExecArray) => [number, number, number]]> = [
     [/\b(\d{4})-(\d{2})-(\d{2})\b/, m => [+m[1], +m[2], +m[3]]],
     [

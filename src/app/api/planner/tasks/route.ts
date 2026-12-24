@@ -90,18 +90,18 @@ export const POST = withAuth(async (request: AuthenticatedRequest) => {
       return apiBadRequest(parsed.error.issues[0]?.message || 'Invalid request data');
     }
     const { title, day, zone, attachments: files } = parsed.data;
-    const due = day
-      ? dueInstant(day, await plannerZone(request.supabase, request.user.id, zone))
-      : null;
+    const own = await plannerZone(request.supabase, request.user.id, zone);
+    const due = day ? dueInstant(day, own) : null;
     const attachments = files?.length ? await storeTaskFiles(request.user.id, files) : [];
     if (!attachments) {
       return apiServiceUnavailable('A photo or file could not be saved just now. Try again.');
     }
-    const made = await createTask(request.supabase, request.user.id, {
-      title,
-      attachments,
-      ...(due ? { due_date: due } : {}),
-    });
+    const made = await createTask(
+      request.supabase,
+      request.user.id,
+      { title, attachments, ...(due ? { due_date: due } : {}) },
+      { zone: own }
+    );
     return made.success
       ? apiSuccess(made.data, { status: 201 })
       : apiBadRequest(made.error ?? 'That could not be added');

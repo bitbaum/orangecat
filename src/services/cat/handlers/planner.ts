@@ -11,8 +11,8 @@ import type { ActionHandler } from './types';
 
 const viaPlanner =
   (id: string): ActionHandler =>
-  (supabase, userId, _actorId, params) =>
-    PLANNER_HANDS[id](supabase, userId, params, 'cat');
+  (supabase, userId, _actorId, params, turn) =>
+    PLANNER_HANDS[id](supabase, userId, params, 'cat', turn?.zone);
 
 export const plannerHandlers: Record<string, ActionHandler> = {
   tasks_read: viaPlanner('tasks_read'),

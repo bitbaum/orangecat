@@ -17,17 +17,17 @@ import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { fromTable } from '@/lib/supabase/untyped';
 import {
   AGENDA_DAYS_MAX,
+  isWholeDay,
   parseWhen,
   readAgenda,
-  whenText,
   type AgendaDeps,
   type AgendaItem,
 } from './calendar';
 import type { PlannerOutcome } from './tasks';
+import { wallText, whenText } from './when-text';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const COLUMNS = 'id, title, starts_at, ends_at, all_day, location';
-const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 interface EntryRow {
   id: string;
@@ -126,7 +126,8 @@ export async function moveCalendarEntry(
   }
   const zone = opts.zone ?? null;
   const startText = typeof params.start === 'string' ? params.start.trim() : '';
-  const newStart = startText ? parseWhen(startText, zone) : null;
+  const { now } = opts;
+  const newStart = startText ? parseWhen(startText, zone, { now }) : null;
   if (startText && !newStart) {
     return {
       success: false,
@@ -139,7 +140,7 @@ export async function moveCalendarEntry(
   const minutes = Math.round(Number(params.minutes));
   const length =
     Number.isFinite(minutes) && minutes >= 5 && minutes <= 24 * 60 ? minutes * 60_000 : null;
-  const newEnd = parseWhen(params.end, zone);
+  const newEnd = parseWhen(params.end, zone, { now });
   if (!newStart && !newEnd && !length && !title && !location) {
     return {
       success: false,
@@ -152,13 +153,18 @@ export async function moveCalendarEntry(
     return { success: false, error: found.error };
   }
   const { row } = found;
-  const startsAt = newStart ?? row.starts_at;
+  // "Move it to 10" is ten on the entry's own day, and an end said as a time
+  // alone comes after the start; only now is it known which day that is.
+  const dayStart = parseWhen(wallText(row.starts_at, zone).slice(0, 10), zone);
+  const onItsDay = dayStart ? new Date(Date.parse(dayStart) - 1) : undefined;
+  const startsAt =
+    (newStart && parseWhen(startText, zone, { now, after: onItsDay })) ?? row.starts_at;
   const kept =
     row.ends_at && Date.parse(row.ends_at) >= Date.parse(row.starts_at)
       ? Date.parse(row.ends_at) - Date.parse(row.starts_at)
       : null;
   const endsAt =
-    newEnd ??
+    parseWhen(params.end, zone, { now, after: new Date(startsAt) }) ??
     (length !== null
       ? new Date(Date.parse(startsAt) + length).toISOString()
       : kept !== null
@@ -167,7 +173,7 @@ export async function moveCalendarEntry(
   if (endsAt && Date.parse(endsAt) < Date.parse(startsAt)) {
     return { success: false, error: 'It cannot end before it starts.' };
   }
-  const allDay = startText ? DATE_ONLY.test(startText) : row.all_day;
+  const allDay = startText ? isWholeDay(startText) : row.all_day;
 
   const { data, error } = await fromTable(supabase, DATABASE_TABLES.CALENDAR_ENTRIES)
     .update({

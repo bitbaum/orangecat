@@ -8,7 +8,6 @@
  * are sent, how long it lasts and how to undo it, and whose rules apply.
  */
 import Link from '@/components/ui/Link';
-import { AlertTriangle, Check } from 'lucide-react';
 import { ROUTES } from '@/config/routes';
 import { PROFILE_CLAIMS } from '@/lib/oauth/config';
 import { IDENTITIES_COPY } from '@/config/identities';
@@ -18,13 +17,7 @@ import {
   denyAuthorization,
   switchAccount,
 } from './actions';
-
-interface ScopeRow {
-  name: string;
-  description: string;
-  /** Reads private data or acts in the person's name (OAUTH_SCOPES). */
-  sensitive: boolean;
-}
+import { ConsentScopes, type ConsentResource, type ScopeRow } from './ConsentScopes';
 
 export interface ConsentAccount {
   name: string | null;
@@ -51,8 +44,9 @@ export function ConsentForm({
   identitySwitchFailed = false,
   policyUri,
   tosUri,
-  resourceName,
+  resources,
   scopes,
+  note = null,
   hidden,
 }: {
   clientName: string;
@@ -69,13 +63,14 @@ export function ConsentForm({
   /** The app's own privacy policy / terms (https, from oauth_clients). */
   policyUri: string | null;
   tosUri: string | null;
-  /** The resource the token is for (OrangeCat, Loki), when one was named. */
-  resourceName: string | null;
+  /** The products the app asked to use, when it named any. */
+  resources: readonly ConsentResource[];
   scopes: ScopeRow[];
-  hidden: Record<string, string>;
+  /** One quiet line for this app (src/config/oauth-client-notes.ts). */
+  note?: string | null;
+  /** The request, sent along; a list becomes one field per value. */
+  hidden: Record<string, string | string[]>;
 }) {
-  const risky = scopes.filter(s => s.sensitive);
-  const routine = scopes.filter(s => !s.sensitive);
   const primaryName = account.name || (account.username ? `@${account.username}` : account.email);
   const secondary = [
     account.name && account.username ? `@${account.username}` : null,
@@ -84,9 +79,11 @@ export function ConsentForm({
 
   return (
     <form className="oc-surface oc-surface-padding rounded-card">
-      {Object.entries(hidden).map(([k, v]) => (
-        <input key={k} type="hidden" name={k} value={v} />
-      ))}
+      {Object.entries(hidden).flatMap(([k, v]) =>
+        (typeof v === 'string' ? [v] : v).map(one => (
+          <input key={`${k} ${one}`} type="hidden" name={k} value={one} />
+        ))
+      )}
 
       <div className="mb-5 flex items-center justify-between gap-3 border-b border-border-default pb-4 text-sm">
         <p className="min-w-0 text-fg-secondary">
@@ -153,8 +150,8 @@ export function ConsentForm({
         OrangeCat account?
       </h1>
       <p className="mt-2 text-sm text-fg-secondary">
-        {resourceName
-          ? `It will be able to use ${resourceName} on your behalf, until you remove it:`
+        {resources.length > 0
+          ? `It will be able to use ${resources.map(r => r.name).join(' and ')} on your behalf, until you remove it:`
           : 'It will be able to act on your behalf, until you remove it:'}
       </p>
 
@@ -172,42 +169,9 @@ export function ConsentForm({
         </p>
       )}
 
-      {risky.length > 0 && (
-        <section className="mt-5">
-          <h2 className="text-xs font-medium uppercase tracking-wide text-status-warning">
-            Can act as you or see private data
-          </h2>
-          <ul className="mt-2 space-y-3">
-            {risky.map(s => (
-              <li key={s.name} className="flex gap-3 text-sm">
-                <AlertTriangle
-                  aria-hidden
-                  className="mt-0.5 h-4 w-4 shrink-0 text-status-warning"
-                />
-                <span className="text-fg-primary">{s.description}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <ConsentScopes scopes={scopes} resources={resources} />
 
-      {routine.length > 0 && (
-        <section className="mt-5">
-          {risky.length > 0 && (
-            <h2 className="text-xs font-medium uppercase tracking-wide text-fg-tertiary">
-              And also
-            </h2>
-          )}
-          <ul className="mt-2 space-y-3">
-            {routine.map(s => (
-              <li key={s.name} className="flex gap-3 text-sm">
-                <Check aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-fg-secondary" />
-                <span className="text-fg-primary">{s.description}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {note && <p className="mt-4 text-xs text-fg-tertiary">{note}</p>}
 
       {scopes.some(s => s.name === 'profile') && (
         <fieldset className="mt-5 rounded-card border border-border-default px-3 py-3">

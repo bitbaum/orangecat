@@ -8,22 +8,19 @@
  *     ignored): src/services/auth/tokenClientAuth.ts.
  *   - grant_type=refresh_token: refresh_token, client_id, [client_secret] → fresh access token
  *     (refresh token rotated for public clients, kept + slid for confidential ones).
- *   - Either grant may repeat `resource` (RFC 8707). It must be the resource the
- *     grant was bound to at /oauth/authorize; anything else is `invalid_target`.
- *     Omitting it keeps the bound one — the token's `aud` never changes.
+ *   - Either grant may name one `resource` (RFC 8707). It must be one the
+ *     sign-in covers (asked for at /oauth/authorize); anything else is
+ *     `invalid_target`. Omitting it means the only one covered; when the sign-in
+ *     covers several, the call must say which, and the answer lists them.
  *
  * Errors follow RFC 6749 §5.2 ({ error, error_description }, 400). Tokens are
  * never cached.
  */
 import { NextRequest, NextResponse } from 'next/server';
-import {
-  consumeAuthCode,
-  issueTokens,
-  rotateRefreshToken,
-  INVALID_TARGET,
-} from '@/services/auth/oauthProvider';
+import { consumeAuthCode, issueTokens, rotateRefreshToken } from '@/services/auth/oauthProvider';
+import { INVALID_TARGET, type ResourceNotNamed } from '@/services/auth/grantedResources';
 import { authenticateTokenClient } from '@/services/auth/tokenClientAuth';
-import { findOAuthResource } from '@/lib/oauth/config';
+import { findOAuthResources } from '@/lib/oauth/config';
 import { OPEN_CORS_HEADERS, corsPreflight } from '@/lib/oauth/metadata';
 import { logger } from '@/utils/logger';
 
@@ -64,13 +61,23 @@ export async function POST(req: NextRequest) {
   const { client } = auth;
 
   // RFC 8707: an unknown resource is refused before any grant is looked at.
-  const rawResource = get('resource');
-  const resource = rawResource ? findOAuthResource(rawResource) : null;
-  if (rawResource && !resource) {
+  const resources = findOAuthResources(
+    form.getAll('resource').filter((v): v is string => typeof v === 'string')
+  );
+  if (!resources) {
     return err(INVALID_TARGET, 'resource is not a resource this server issues tokens for');
   }
-  const targetMismatch = () =>
-    err(INVALID_TARGET, 'resource does not match the one this grant was issued for');
+  if (resources.length > 1) {
+    return err(INVALID_TARGET, 'an access token is for one resource: name one per call');
+  }
+  const resource = resources[0];
+  const targetRefused = (reason: typeof INVALID_TARGET | ResourceNotNamed) =>
+    err(
+      INVALID_TARGET,
+      reason === INVALID_TARGET
+        ? 'resource does not match one this grant was issued for'
+        : `this sign-in covers several resources: name one of them as resource: ${reason.nameOneOf.join(' ')}`
+    );
 
   try {
     if (grantType === 'authorization_code') {
@@ -86,11 +93,11 @@ export async function POST(req: NextRequest) {
         codeVerifier,
         resource: resource?.uri,
       });
-      if (consumed === INVALID_TARGET) {
-        return targetMismatch();
-      }
       if (!consumed) {
         return err('invalid_grant', 'authorization code invalid, expired, or already used');
+      }
+      if (consumed === INVALID_TARGET || 'nameOneOf' in consumed) {
+        return targetRefused(consumed);
       }
       const tokens = await issueTokens({
         client,
@@ -99,6 +106,8 @@ export async function POST(req: NextRequest) {
         scopes: consumed.scopes,
         nonce: consumed.nonce,
         resource: consumed.resource,
+        resources: consumed.resources,
+        deviceName: consumed.deviceName ?? null,
       });
       return NextResponse.json(tokens, { headers: NO_STORE });
     }
@@ -109,11 +118,11 @@ export async function POST(req: NextRequest) {
         return err('invalid_request', 'refresh_token is required');
       }
       const tokens = await rotateRefreshToken(refreshToken, client, { resource: resource?.uri });
-      if (tokens === INVALID_TARGET) {
-        return targetMismatch();
-      }
       if (!tokens) {
         return err('invalid_grant', 'refresh token invalid, expired, or revoked');
+      }
+      if (tokens === INVALID_TARGET || 'nameOneOf' in tokens) {
+        return targetRefused(tokens);
       }
       return NextResponse.json(tokens, { headers: NO_STORE });
     }

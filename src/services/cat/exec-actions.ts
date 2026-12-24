@@ -39,7 +39,9 @@ export async function runExecActions(
   supabase: AnySupabaseClient,
   userId: string,
   actorId: string | null,
-  actions: CatAction[]
+  actions: CatAction[],
+  /** The zone the person's browser sent with this turn. */
+  zone?: string | null
 ): Promise<ExecActionResult[]> {
   const execActions = actions
     .filter((a): a is ExecAction => a.type === 'exec_action')
@@ -64,6 +66,7 @@ export async function runExecActions(
       const result = await executor.executeAction(userId, actorId, {
         actionId: action.actionId,
         parameters: action.parameters,
+        ...(zone ? { zone } : {}),
       });
       // Handlers attach a user-facing sentence as data.displayMessage.
       const handlerData = result.data as Record<string, unknown> | undefined;

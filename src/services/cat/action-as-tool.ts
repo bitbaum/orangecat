@@ -36,7 +36,9 @@ export async function runActionAsTool(
   userId: string,
   actorId: string | null,
   toolCall: RawToolCall,
-  onToolCall?: OnToolCall
+  onToolCall?: OnToolCall,
+  /** The zone the person's browser sent with this turn. */
+  zone?: string | null
 ): Promise<string> {
   const actionId = toolCall.function?.name as string;
   onToolCall?.({ id: toolCall.id, name: actionId, status: 'running' });
@@ -61,7 +63,11 @@ export async function runActionAsTool(
 
   try {
     const executor = new CatActionExecutor(supabase);
-    const result = await executor.executeAction(userId, actorId, { actionId, parameters });
+    const result = await executor.executeAction(userId, actorId, {
+      actionId,
+      parameters,
+      ...(zone ? { zone } : {}),
+    });
     // The client renders these live. A denial is a failure; a pending
     // confirmation is neither — it used to be sent as 'failed' and the chat
     // read "Action failed" above a card that was waiting for a tap.

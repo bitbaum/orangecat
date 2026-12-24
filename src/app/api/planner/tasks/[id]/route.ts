@@ -47,13 +47,14 @@ export const PATCH = withAuth(async (request: AuthenticatedRequest, context: Rou
       return apiBadRequest(parsed.error.issues[0]?.message || 'Invalid request data');
     }
     const { day, zone } = parsed.data;
-    const moved = await updateTask(request.supabase, request.user.id, {
-      task_id: id,
-      // An empty date is "no date": the parser reads it as none.
-      due_date: day
-        ? (dueInstant(day, await plannerZone(request.supabase, request.user.id, zone)) ?? '')
-        : '',
-    });
+    const own = await plannerZone(request.supabase, request.user.id, zone);
+    const moved = await updateTask(
+      request.supabase,
+      request.user.id,
+      // An empty date is "no date": updateTask clears it.
+      { task_id: id, due_date: day ? (dueInstant(day, own) ?? '') : '' },
+      { zone: own }
+    );
     return moved.success ? apiSuccess({ id, day }) : apiNotFound('Task not found');
   } catch (error) {
     logger.error('task move failed', error, 'PlannerTasksAPI');
