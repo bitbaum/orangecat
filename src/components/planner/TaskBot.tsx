@@ -29,12 +29,20 @@ export const TASK_BOT_COPY = {
 } as const;
 
 /** Who put it on the list, when it was not the person. Pure. */
-export function madeByWords(madeBy: string | null | undefined, bots: Bot[] | null): string | null {
+export function madeByWords(
+  madeBy: string | null | undefined,
+  bots: Bot[] | null,
+  /** The program's own name, when a connected one wrote it. */
+  program?: string
+): string | null {
   if (!madeBy || madeBy === 'me') {
     return null;
   }
   if (madeBy === 'cat') {
     return TASK_BOT_COPY.madeByCat;
+  }
+  if (program) {
+    return TASK_BOT_COPY.madeBy(program);
   }
   // The bots are not read yet: say nothing rather than name the wrong one.
   if (!bots) {
@@ -58,7 +66,7 @@ export function TaskBot({
   const [busy, setBusy] = useState(false);
   const { delegate, loki } = task;
   const withBot = delegate?.state === 'working' || delegate?.state === 'needs_you';
-  const madeBy = madeByWords(task.madeBy, bots);
+  const madeBy = madeByWords(task.madeBy, bots, task.madeByName);
 
   async function give(bot: Bot) {
     setBusy(true);

@@ -20,8 +20,10 @@ export interface CalendarPageRow {
   /** "09:00", "09:00 to 09:30", "until 11:00" on the last of several days, or "All day". */
   time: string;
   location: string | null;
-  /** Who wrote an own entry: 'me', 'cat', or a bot's id. */
+  /** Who wrote an own entry: 'me', 'cat', or the id of a bot or a program. */
   madeBy?: string;
+  /** The name of the program, when a connected one wrote it. */
+  madeByName?: string;
   /** The name of the linked calendar it came from. */
   calendarName?: string;
   /** The page that acts on it: a booking to answer, an event to open. */
@@ -116,6 +118,7 @@ function rowsOf(
     ...(item.notes ? { notes: item.notes } : {}),
     ...(item.repeats ? { repeats: item.repeats.words } : {}),
     ...(item.madeBy ? { madeBy: item.madeBy } : {}),
+    ...(item.madeByName ? { madeByName: item.madeByName } : {}),
     ...(item.calendarName ? { calendarName: item.calendarName } : {}),
     ...(item.href ? { href: item.href } : {}),
     ...(lastDay > first.day ? { firstDay: first.day, lastDay } : {}),

@@ -81,7 +81,10 @@ export function EventSheet({
                 <dt className="text-xs uppercase tracking-wide text-fg-tertiary">From</dt>
                 <dd className="m-0 text-base text-fg-primary">
                   {row.madeBy
-                    ? CALENDAR_COPY.madeBy(row.madeBy)
+                    ? CALENDAR_COPY.madeBy(
+                        row.madeBy,
+                        row.madeByName ?? bots?.find(b => b.id === row.madeBy)?.title
+                      )
                     : row.calendarName
                       ? `Your ${row.calendarName} calendar`
                       : CALENDAR_COPY.source[row.source]}

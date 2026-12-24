@@ -326,6 +326,8 @@ export interface ListTask {
   delegate: TaskDelegate | null;
   loki?: LokiRunOnTodo | null;
   madeBy?: string | null;
+  /** The name of the program, when a connected one wrote it. */
+  madeByName?: string;
   attachments: TaskAttachment[];
 }
 

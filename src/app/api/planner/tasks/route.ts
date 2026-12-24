@@ -24,6 +24,7 @@ import {
   TASK_TEXT_CHARS_MAX,
 } from '@/services/planner/task-attachment-shape';
 import { storeTaskFiles } from '@/services/planner/task-attachments';
+import { withMakerNames } from '@/services/planner/makers';
 import { openTaskOf, taskListPage } from '@/services/planner/tasks';
 import { readTodos } from '@/services/planner/todo-read';
 import { addTodo } from '@/services/planner/todo-write';
@@ -74,9 +75,11 @@ export const GET = withAuth(async (request: AuthenticatedRequest) => {
     if (!page) {
       return apiInternalError('Your to-do list could not be loaded');
     }
-    return apiSuccess(taskListPage(page.todos.map(openTaskOf), zone, new Date(), page), {
-      headers: { 'Cache-Control': 'private, no-store' },
-    });
+    const list = taskListPage(page.todos.map(openTaskOf), zone, new Date(), page);
+    return apiSuccess(
+      { ...list, tasks: await withMakerNames(list.tasks) },
+      { headers: { 'Cache-Control': 'private, no-store' } }
+    );
   } catch (error) {
     logger.error('task list load failed', error, 'PlannerTasksAPI');
     return apiInternalError('Your to-do list could not be loaded');

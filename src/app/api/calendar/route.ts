@@ -20,6 +20,7 @@ import { entryAddSchema } from '@/lib/schemas/planner';
 import { daySpan, readAgenda, readAgendaBetween } from '@/services/planner/calendar';
 import { agendaForPage } from '@/services/planner/calendar-page';
 import { addEntry } from '@/services/planner/entry-write';
+import { withMakerNames } from '@/services/planner/makers';
 import { handZone } from '@/services/planner/zone';
 import { logger } from '@/utils/logger';
 
@@ -35,7 +36,8 @@ export const GET = withAuth(async (request: AuthenticatedRequest) => {
       : await readAgenda(request.supabase, request.user.id, params.get('days') ?? 30, new Date(), {
           zone,
         });
-    return apiSuccess(agendaForPage(agenda, zone), {
+    const items = await withMakerNames(agenda.items);
+    return apiSuccess(agendaForPage({ ...agenda, items }, zone), {
       headers: { 'Cache-Control': 'private, no-store' },
     });
   } catch (error) {

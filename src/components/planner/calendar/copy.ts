@@ -68,12 +68,18 @@ export const CALENDAR_COPY = {
     booking: 'Booking',
     event: 'Event',
   } as Record<string, string | null>,
-  madeBy: (who: string) =>
+  /** `name`: the bot's or the program's, when it is known. */
+  madeBy: (who: string, name?: string) =>
     who === 'me'
       ? 'Added by you'
       : who === 'cat'
         ? 'Added by your Cat'
-        : 'Added by one of your bots',
+        : name
+          ? `Added by ${name}`
+          : // A bot's id is a UUID, a program's is not.
+            /^[0-9a-f]{8}-/i.test(who)
+            ? 'Added by one of your bots'
+            : 'Added by a program you connected',
   emptyList: 'Nothing in the next 30 days. Tap the microphone and say what is coming up.',
   quick: {
     label: 'Add to your calendar',

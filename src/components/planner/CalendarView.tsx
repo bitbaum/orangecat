@@ -63,10 +63,15 @@ export function CalendarView() {
   const planned = params?.get(PLAN_PARAM) ?? null;
   const plannedDay = params?.get(DAY_PARAM) ?? null;
   useEffect(() => {
+    const asked = plannedDay && /^\d{4}-\d{2}-\d{2}$/.test(plannedDay) ? plannedDay : null;
     if (!planned) {
+      // A link to a day (an entry's own address): the calendar opens on it.
+      if (asked) {
+        setAnchor(asked);
+      }
       return;
     }
-    const day = plannedDay && /^\d{4}-\d{2}-\d{2}$/.test(plannedDay) ? plannedDay : browserToday();
+    const day = asked ?? browserToday();
     setAnchor(day);
     setAdding({ day, time: null, line: planned.slice(0, 200) });
   }, [planned, plannedDay]);

@@ -79,6 +79,7 @@ describe('who put it on the list', () => {
     expect(madeByWords('cat', null)).toBe('Added by your Cat');
     expect(madeByWords('b1', bots)).toBe('Added by Scout');
     expect(madeByWords('other', bots)).toBe('Added by a program you connected');
+    expect(madeByWords('dcr_1', null, 'Desk panel')).toBe('Added by Desk panel');
     expect(madeByWords('b1', null)).toBeNull();
   });
 });

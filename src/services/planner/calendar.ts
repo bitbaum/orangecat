@@ -57,8 +57,10 @@ export interface AgendaItem {
   end?: string | null;
   allDay: boolean;
   location?: string | null;
-  /** Who wrote an own entry: 'me', 'cat', or a bot's id. */
+  /** Who wrote an own entry: 'me', 'cat', or the id of a bot or a program. */
   madeBy?: string;
+  /** The program's name, where somebody looked it up (makers.ts). */
+  madeByName?: string;
   /** The name a linked calendar was given ("Work", "Family"). */
   calendarName?: string;
   /** The page that acts on it: a booking to answer, an event to open. */
