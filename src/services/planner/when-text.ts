@@ -46,7 +46,7 @@ export function momentText(iso: string, zone: string): string {
 }
 
 /** Nobody planned anything here before this day. */
-const EARLIEST_DUE = Date.parse('2015-01-01T00:00:00Z');
+export const EARLIEST_DUE = '2015-01-01T00:00:00.000Z';
 
 /**
  * A stored due date, or null when it cannot be one. Until 2026-12-24
@@ -54,7 +54,7 @@ const EARLIEST_DUE = Date.parse('2015-01-01T00:00:00Z');
  * no date, not as late since 2001.
  */
 export function knownDue(due: string | null | undefined): string | null {
-  return due && Date.parse(due) >= EARLIEST_DUE ? due : null;
+  return due && Date.parse(due) >= Date.parse(EARLIEST_DUE) ? due : null;
 }
 
 const COMING_DAYS = 14;
