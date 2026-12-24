@@ -11,6 +11,10 @@ import { render, screen } from '@testing-library/react';
 import { userProductSchema, userServiceSchema } from '@/lib/validation/commerce';
 import { assetSchema, loanSchema } from '@/lib/validation/finance';
 import { WizardTemplatePicker } from '@/components/create/templates/WizardTemplatePicker';
+import { plainIssue } from '@/components/create/EntityForm/hooks/plainIssue';
+import { withoutRefusedNulls } from '@/components/create/EntityForm/hooks/withoutRefusedNulls';
+import type { EntityConfig } from '@/components/create/types';
+import * as configs from '@/config/entity-configs';
 import { COMPONENT_STYLES } from '@/config/design-system';
 
 const firstMessage = (
@@ -43,6 +47,44 @@ describe('number fields speak plainly', () => {
   it('says what to do', () => {
     expect(firstMessage(loanSchema as never, 'interest_rate', 150)).toBe('Must be 100 or less');
     expect(firstMessage(assetSchema as never, 'min_rental_period', 1.5)).toBe('Use a whole number');
+  });
+});
+
+describe('every create form', () => {
+  const forms = Object.values(configs).filter(
+    (c): c is EntityConfig<Record<string, unknown>> =>
+      typeof c === 'object' && c !== null && 'fieldGroups' in c && 'validationSchema' in c
+  );
+
+  it('opens again with the fields that were left empty', () => {
+    for (const form of forms) {
+      const names = form.fieldGroups.flatMap(g => g.fields ?? []).map(f => f.name);
+      for (const name of names) {
+        // May it be left out? Then a saved null must not block the form.
+        const left = { ...form.defaultValues, [name]: undefined };
+        const says = (data: Record<string, unknown>) =>
+          form.validationSchema.safeParse(data).error?.issues.some(i => i.path[0] === name);
+        if (!says(left)) {
+          const saved = { ...form.defaultValues, [name]: null };
+          expect(says(withoutRefusedNulls(form, saved)) ?? false, `${form.name}: ${name}`).toBe(
+            false
+          );
+        }
+      }
+    }
+  });
+
+  it('says what to do under each field left empty, never developer text', () => {
+    expect(forms.length).toBeGreaterThan(8);
+    for (const form of forms) {
+      const data = { ...form.defaultValues };
+      const issues = form.validationSchema.safeParse(data).error?.issues ?? [];
+      for (const issue of issues) {
+        expect(plainIssue(issue, data), `${form.name}: ${String(issue.path[0])}`).not.toMatch(
+          /expected|received|Invalid|Too (small|big)/
+        );
+      }
+    }
   });
 });
 

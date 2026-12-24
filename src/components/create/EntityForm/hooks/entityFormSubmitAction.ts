@@ -1,5 +1,6 @@
 import { ZodError } from 'zod';
 import { focusFirstInvalidField } from './focusFirstInvalidField';
+import { plainIssue } from './plainIssue';
 import { toast } from 'sonner';
 import { logger } from '@/utils/logger';
 import { API_ROUTES } from '@/config/api-routes';
@@ -107,7 +108,7 @@ export async function executeEntityFormSubmit<T extends Record<string, unknown>>
         if (visibleErrors.length > 0) {
           const fieldErrors: Record<string, string> = {};
           visibleErrors.forEach(err => {
-            fieldErrors[err.path[0] as string] = err.message;
+            fieldErrors[err.path[0] as string] = plainIssue(err, dataToValidate);
           });
           setErrors(fieldErrors);
           focusFirstInvalidField(config.fieldGroups, Object.keys(fieldErrors));
@@ -288,7 +289,7 @@ export async function executeEntityFormSubmit<T extends Record<string, unknown>>
       const fieldErrors: Record<string, string> = {};
       error.issues.forEach(err => {
         const path = err.path[0] as string;
-        fieldErrors[path] = err.message;
+        fieldErrors[path] = plainIssue(err, formStateData);
       });
       // Also say it beside the button that was just tapped. Field errors alone
       // left "Create" looking dead: on a long phone form the field is off

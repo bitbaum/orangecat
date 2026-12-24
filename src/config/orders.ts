@@ -8,7 +8,7 @@ export const ORDERS_PAGE = {
   title: 'Orders',
   lede: 'What you sold and what you bought, once it is paid: who it is with, their note, and the reference you can both quote. The money went straight between your wallets.',
   empty:
-    'No orders yet. When something you sell or buy here is paid, it shows up with who it is with and their note.',
+    'When something you sell or buy here is paid, it shows up with who it is with and their note.',
   sold: 'Sold',
   bought: 'Bought',
   reviewsLink: 'Review the other side in Deals',

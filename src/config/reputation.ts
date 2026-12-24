@@ -126,7 +126,7 @@ export const DEALS_PAGE = {
   title: 'Your deals',
   lede: 'Everything you bought or sold here, and what each side said about the other. Reviews stay hidden until both of you have written, or the window closes, so neither of you can answer the other.',
   empty:
-    'No deals yet. When something you buy or sell is paid, it shows up here and you can review the other side.',
+    'When something you buy or sell is paid, it shows up here and you can review the other side.',
 } as const;
 
 /** What each side of a deal is called, from the reader's point of view. */

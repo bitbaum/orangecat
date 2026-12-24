@@ -11,6 +11,10 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-24
 
+- **A form says what is missing in plain words.** An empty amount read "Invalid input: expected number, received null". It now says "This is needed."
+- **Anything you made can be edited again.** An organization saved without a description refused every later change. A field you left empty no longer stands in the way of saving.
+- **Back in stock.** A product marked sold out, or a service marked unavailable, can be put back online.
+- **Your morning message knows about what repeats.** When the only thing in your calendar was a weekly entry begun some time ago, no message came.
 - **Your own research shows up in your list.** The page listed what everybody had published and none of your drafts. It is now the same list as for everything else you make, with editing and publishing in place.
 - **Leave out one day of something that repeats.** Open it on that day and tap "Remove only", or tell your Cat "no yoga this Monday". The other days stay, and a calendar that follows yours on your phone leaves it out too.
 - **Starting a study takes a title, a description and a field.** The rest can wait, the goal is typed in your own currency, and anything you leave empty is left off the page.

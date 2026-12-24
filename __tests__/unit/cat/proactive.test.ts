@@ -53,6 +53,7 @@ function mockAdmin(queues: Record<string, QueryResponse[]>) {
         'lte',
         'order',
         'limit',
+        'or',
         'single',
       ]) {
         builder[m] = chain;
