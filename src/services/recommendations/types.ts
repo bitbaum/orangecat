@@ -41,6 +41,8 @@ export interface UserContext {
   entityCounts: Partial<Record<EntityType, number>>;
   /** Whether user has at least one wallet configured */
   hasWallet: boolean;
+  /** An active way to be paid besides Bitcoin (Twint, PayPal, a bank account…). */
+  hasOtherWay?: boolean;
   /** Profile completion percentage (0-100) */
   profileCompletion: number;
   /** Days since last activity (entity creation, post, etc.) */

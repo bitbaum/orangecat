@@ -20,6 +20,11 @@ import PublicEntityHero from '@/components/public/PublicEntityHero';
 import { entityCoverImages } from '@/lib/entities/cover';
 import { PublicEntityPaymentSection } from '@/components/payment';
 import { resolveSellerReceiveInfo, type SellerReceiveInfo } from '@/domain/payments';
+import {
+  listPublicPaymentMethods,
+  type PublicPaymentMethod,
+} from '@/domain/payments/paymentMethodsService';
+import { takesOtherWays } from '@/config/payment-flow';
 import { resolveContributionBoundsBtc } from '@/domain/payments/contributionTerms';
 import type { ContributionBoundsBtc } from '@/config/contribution-terms';
 import { fetchEntityOwner } from '@/lib/entities/fetchEntityOwner';
@@ -161,6 +166,9 @@ export default async function PublicEntityDetailPage({
   const priceAmount = price && price.amount > 0 ? price.amount : undefined;
   let sellerReceive: SellerReceiveInfo | null = null;
   let contributionBounds: ContributionBoundsBtc | null = null;
+  // The owner's other ways to be paid (Twint, PayPal, a bank account…): the
+  // same list their pay page shows, so a listing is payable by them too.
+  let otherMethods: PublicPaymentMethod[] = [];
   const hasPaymentSurface =
     (config.showPaymentSection !== false || meta.canReceiveSupport) &&
     config.paymentSectionFor?.(entity) !== false;
@@ -174,9 +182,15 @@ export default async function PublicEntityDetailPage({
     contributionBounds = await resolveContributionBoundsBtc(config.entityType, entity).catch(
       () => null
     );
+    if (owner?.user_id) {
+      otherMethods = await listPublicPaymentMethods(owner.user_id);
+    }
   }
-  const showPayment =
-    hasPaymentSurface && (isOwner || !!sellerReceive || !config.paymentNeedsWallet);
+  // Payable when a Bitcoin payment can reach the owner, or when this kind of
+  // listing can be paid by another way they listed.
+  const payable =
+    !!sellerReceive || takesOtherWays(config.entityType, !!priceAmount, otherMethods.length);
+  const showPayment = hasPaymentSurface && (isOwner || payable || !config.paymentNeedsWallet);
 
   const jsonLd = generateEntityJsonLd({
     type: config.entityType,
@@ -283,7 +297,7 @@ export default async function PublicEntityDetailPage({
                 </Card>
               )}
 
-              {config.renderDetails?.(entity, !!sellerReceive, isOwner, !!user)}
+              {config.renderDetails?.(entity, payable, isOwner, !!user)}
             </div>
 
             <div className="contents lg:block lg:space-y-6">
@@ -343,6 +357,7 @@ export default async function PublicEntityDetailPage({
                       config.entityType === 'product' && grantsToAnAccount(entity.tags)
                     }
                     supportTitle={config.supportTitle?.(entity)}
+                    otherMethods={otherMethods}
                   />
                 </div>
               )}
@@ -357,7 +372,7 @@ export default async function PublicEntityDetailPage({
           <MobileStickyCTA
             config={config}
             entity={entity}
-            payable={!!sellerReceive}
+            payable={payable}
             isSignedIn={!!user}
             contactHref={contactHref}
           />

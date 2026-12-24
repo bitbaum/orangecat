@@ -24,7 +24,9 @@ import { ENTITY_REGISTRY, isValidEntityType, type EntityType } from '@/config/en
 import { resolvePublishStatus } from '@/config/entity-status';
 import { ENTITY_STATUS } from '@/config/database-constants';
 import { SellerWalletBanner } from '@/components/payment/SellerWalletBanner';
+import { ShareLinkCard } from '@/components/share/ShareLinkCard';
 import { useAuth } from '@/hooks/useAuth';
+import { useUserCurrency } from '@/hooks/useUserCurrency';
 import { Textarea } from '@/components/ui/Textarea';
 import { useSellerPaymentMethods } from '@/hooks/useSellerPaymentMethods';
 import { getEntityConfig } from '@/config/entity-configs/get-config';
@@ -49,7 +51,15 @@ function formHasField(type: EntityType, field: string): boolean {
   );
 }
 
-const EDITABLE_KEYS = ['title', 'name', 'description', 'price', 'price_btc', 'currency'];
+const EDITABLE_KEYS = [
+  'title',
+  'name',
+  'description',
+  'price',
+  'price_btc',
+  'currency',
+  'goal_amount',
+];
 
 const PREVIEW_LABELS: Record<string, string> = {
   category: 'Category',
@@ -122,6 +132,13 @@ export function PrefilledFormCard({ proposal }: PrefilledFormCardProps) {
           : ''
   );
   const currency = typeof data.currency === 'string' ? data.currency : undefined;
+  // A fundraiser is asked how much it needs, here, before it goes out. The
+  // draft used to publish with no goal unless the sentence happened to name
+  // one, and a page without a number gives a friend nothing to fill.
+  const hasGoal = valid && formHasField(entityType as EntityType, 'goal_amount');
+  // A goal with no currency in the draft is in the person's own.
+  const goalCurrency = useUserCurrency();
+  const [goal, setGoal] = useState(present(data.goal_amount) ? String(data.goal_amount) : '');
 
   const [phase, setPhase] = useState<Phase>('idle');
   const [published, setPublished] = useState(false);
@@ -133,7 +150,10 @@ export function PrefilledFormCard({ proposal }: PrefilledFormCardProps) {
   // Hooks run before the early return below so ordering stays stable.
   const { user } = useAuth();
   const receivesPayments = !!meta?.paymentPattern && meta.paymentPattern !== 'none';
-  const { hasWallet } = useSellerPaymentMethods(receivesPayments ? (user?.id ?? null) : null);
+  const { hasWallet, otherWays } = useSellerPaymentMethods(
+    receivesPayments ? (user?.id ?? null) : null
+  );
+  const payable = hasWallet || otherWays > 0;
 
   if (!valid || !meta) {
     return null;
@@ -176,6 +196,15 @@ export function PrefilledFormCard({ proposal }: PrefilledFormCardProps) {
     }
     if (currency) {
       payload.currency = currency;
+    }
+    if (hasGoal) {
+      const g = parseFloat(goal);
+      if (!isNaN(g) && g > 0) {
+        payload.goal_amount = g;
+        payload.currency = currency ?? goalCurrency;
+      } else {
+        delete payload.goal_amount;
+      }
     }
     return payload;
   };
@@ -245,6 +274,7 @@ export function PrefilledFormCard({ proposal }: PrefilledFormCardProps) {
           title,
           description,
           ...(hasPrice && !isNaN(parseFloat(price)) ? { price: parseFloat(price) } : {}),
+          ...(hasGoal && parseFloat(goal) > 0 ? { goal_amount: parseFloat(goal) } : {}),
         };
         window.localStorage.setItem(
           STORAGE_KEYS.ENTITY_PREFILL(entityType as EntityType),
@@ -277,14 +307,20 @@ export function PrefilledFormCard({ proposal }: PrefilledFormCardProps) {
         </div>
         {/* Payable state: reassure when ready, nudge to connect a wallet when not.
             SellerWalletBanner self-gates (renders nothing once a wallet exists). */}
-        {published && receivesPayments && hasWallet && (
+        {published && receivesPayments && payable && (
           <p className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-status-positive">
-            <Check className="h-3 w-3" /> Ready to receive payments
+            <Check className="h-3 w-3" /> People can pay you on it
           </p>
         )}
-        {published && receivesPayments && !hasWallet && (
+        {published && receivesPayments && !payable && (
           <div className="mt-3">
             <SellerWalletBanner isOwner hasWallet={hasWallet} />
+          </div>
+        )}
+        {/* Live means: send it. The link, the code and Share sit right here. */}
+        {publicUrl && (
+          <div className="mt-3 max-w-sm">
+            <ShareLinkCard path={publicUrl} title={title} />
           </div>
         )}
         {/* C-4: lead with the public, shareable page; keep the owner list secondary. */}
@@ -365,6 +401,26 @@ export function PrefilledFormCard({ proposal }: PrefilledFormCardProps) {
           disabled={saving}
           rows={2}
         />
+        {hasGoal && (
+          <label className="block">
+            <span className="text-xs uppercase tracking-wide text-fg-tertiary">
+              How much do you need?
+            </span>
+            <div className="mt-1 flex items-center gap-2">
+              <input
+                type="number"
+                inputMode="decimal"
+                min="0"
+                value={goal}
+                onChange={e => setGoal(e.target.value)}
+                disabled={saving}
+                placeholder="Optional"
+                className="w-40 rounded-md border border-subtle bg-surface-base px-3 py-2 text-sm text-fg-primary focus:border-fg-primary focus:outline-none"
+              />
+              <span className="text-sm text-fg-secondary">{currency ?? goalCurrency}</span>
+            </div>
+          </label>
+        )}
         {hasPrice && (
           <label className="block">
             <span className="text-xs uppercase tracking-wide text-fg-tertiary">Price</span>

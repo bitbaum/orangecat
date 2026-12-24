@@ -106,7 +106,10 @@ export function WalletForm({
   // Editing shows the name straight away: renaming is the commonest edit, and
   // it was folded under "Name and details" (review 2026-12-07, O4).
   const [showDetails, setShowDetails] = useState(!!initialData);
-  const [showGetWallet, setShowGetWallet] = useState(false);
+  // Open for someone adding a first destination to be paid at: the person
+  // most likely to have no wallet is the one who would never unfold a link to
+  // find out how to get one. Closed when sending, where a wallet is a given.
+  const [showGetWallet, setShowGetWallet] = useState(!initialData && !forSend);
   const [scanning, setScanning] = useState(false);
   // Each label names its control, so a screen reader reads "Your wallet", not
   // the placeholder.
@@ -308,9 +311,10 @@ export function WalletForm({
             <button
               type="button"
               onClick={() => setShowGetWallet(v => !v)}
+              aria-expanded={showGetWallet}
               className={cn('min-h-11 text-xs font-medium', COMPONENT_STYLES.link.text)}
             >
-              Don&apos;t have a wallet? Get one free →
+              Don&apos;t have a wallet? Get one free {showGetWallet ? '↓' : '→'}
             </button>
             {showGetWallet && (
               <div className="mt-2 space-y-2 rounded-md border border-subtle bg-surface-base p-3 text-xs">

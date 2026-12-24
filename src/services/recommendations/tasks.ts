@@ -39,6 +39,9 @@ import type { TaskDefinition, SmartQuestion, UserContext } from './types';
  * PROFILE COMPLETION FIELDS
  * Used to calculate profile completion percentage
  */
+/** Money can land somewhere: a Bitcoin wallet, or another way to be paid. */
+const canBePaid = (ctx: UserContext): boolean => ctx.hasWallet || !!ctx.hasOtherWay;
+
 const PROFILE_FIELDS = [
   'username',
   'display_name',
@@ -102,14 +105,14 @@ export const TASK_DEFINITIONS: TaskDefinition[] = [
     id: 'get-paid',
     title: 'Get paid: add where money lands',
     description:
-      'Paste a Lightning address or a Bitcoin wallet. Money people send you goes straight there.',
+      'Twint, PayPal, a bank account or a Bitcoin wallet. Money people send you goes straight there.',
     leads: true,
     priority: 'high',
     category: 'setup',
     action: { label: 'Add where money lands', href: ROUTES.RECEIVE },
     icon: Wallet,
-    // Done once an active wallet (or a receive address on the profile) exists.
-    condition: ctx => !ctx.hasWallet,
+    // Done once money can land somewhere: a wallet, or another way to be paid.
+    condition: ctx => !canBePaid(ctx),
   },
   // ==================== HIGH: The Cat sets you up ====================
   // Right after "Get paid" (definition order; the sort is stable): the Cat
@@ -175,7 +178,7 @@ export const TASK_DEFINITIONS: TaskDefinition[] = [
     icon: Rocket,
     relatedEntities: ['project'],
     condition: ctx =>
-      ctx.hasWallet && ctx.profileCompletion >= 50 && (ctx.entityCounts.project ?? 0) === 0,
+      canBePaid(ctx) && ctx.profileCompletion >= 50 && (ctx.entityCounts.project ?? 0) === 0,
   },
   {
     id: 'create-first-product',
@@ -187,7 +190,7 @@ export const TASK_DEFINITIONS: TaskDefinition[] = [
     icon: Package,
     relatedEntities: ['product'],
     condition: ctx =>
-      ctx.hasWallet &&
+      canBePaid(ctx) &&
       ctx.profileCompletion >= 50 &&
       (ctx.entityCounts.product ?? 0) === 0 &&
       (ctx.entityCounts.project ?? 0) > 0, // After they have a project
@@ -202,7 +205,7 @@ export const TASK_DEFINITIONS: TaskDefinition[] = [
     icon: Briefcase,
     relatedEntities: ['service'],
     condition: ctx =>
-      ctx.hasWallet &&
+      canBePaid(ctx) &&
       ctx.profileCompletion >= 50 &&
       (ctx.entityCounts.service ?? 0) === 0 &&
       (ctx.entityCounts.project ?? 0) > 0,
@@ -350,7 +353,7 @@ export const SMART_QUESTIONS: SmartQuestion[] = [
     id: 'explore-funding-q',
     question: 'Ready to explore funding opportunities?',
     action: { label: 'Browse projects', href: ROUTES.DISCOVER_TYPE('projects') },
-    condition: ctx => ctx.profileCompletion === 100 && ctx.hasWallet && !ctx.hasPublishedEntities,
+    condition: ctx => ctx.profileCompletion === 100 && canBePaid(ctx) && !ctx.hasPublishedEntities,
   },
   {
     id: 'grow-network-q',

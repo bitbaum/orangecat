@@ -8,6 +8,12 @@
  *   page leads with Book and the payment is asked for on the accepted booking
  * - Logged in, IS the seller: SellerWalletBanner (prompt to connect wallet)
  * - Logged in, NOT the seller: PaymentButton (opens PaymentDialog)
+ *
+ * Under whichever of those it is, the owner's other ways to be paid (Twint,
+ * PayPal, a bank account…) are listed, as on their pay page. A listing whose
+ * owner has one of those and no Bitcoin wallet is payable, and shows them in
+ * place of "hasn't connected a wallet yet": most people a link is sent to do
+ * not own Bitcoin.
  */
 
 'use client';
@@ -25,11 +31,13 @@ import { AccountPurchaseCard } from './AccountPurchaseCard';
 import { PublicSupportPanel } from './PublicSupportPanel';
 import { OptionalSupportPanel } from './OptionalSupportPanel';
 import { NoWalletYetNotice } from './NoWalletYetNotice';
+import { OtherWaysToPay } from './OtherWaysToPay';
 import GuestTicketPurchase from '@/components/events/GuestTicketPurchase';
 import type { ContributionBoundsBtc } from '@/config/contribution-terms';
 import { getEntityMetadata, type EntityType } from '@/config/entity-registry';
 import { ROUTES } from '@/config/routes';
-import { isBookedBeforePaid } from '@/config/payment-flow';
+import { isBookedBeforePaid, takesOtherWays } from '@/config/payment-flow';
+import type { PublicPaymentMethod } from '@/domain/payments/paymentMethodsService';
 import { inquiryHref } from '@/features/messaging/lib/draft';
 
 interface PublicEntityPaymentSectionProps {
@@ -62,6 +70,8 @@ interface PublicEntityPaymentSectionProps {
   purchaseNeedsAccount?: boolean;
   /** The support card's title when the entity itself is supported ("Support Mira"). */
   supportTitle?: string;
+  /** The owner's other ways to be paid, resolved server-side like their pay page's. */
+  otherMethods?: PublicPaymentMethod[];
 }
 
 export function PublicEntityPaymentSection({
@@ -78,6 +88,7 @@ export function PublicEntityPaymentSection({
   signInRedirect,
   purchaseNeedsAccount = false,
   supportTitle,
+  otherMethods = [],
 }: PublicEntityPaymentSectionProps) {
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
   const meta = getEntityMetadata(entityType);
@@ -91,11 +102,34 @@ export function PublicEntityPaymentSection({
   const isTicket = entityType === 'event' && !!priceAmount;
   const bookedFirst = isBookedBeforePaid(entityType);
 
-  // No wallet a payment can reach: say so, and give the visitor the one thing
-  // that still moves them forward — a message to the owner about this listing,
-  // through sign-in when needed. A bare sentence here was a dead end under a
-  // price and a stock count.
-  const noWalletNotice = (
+  // The ways besides Bitcoin, when this kind of listing can be paid by them.
+  // A stated price in a currency goes into a pay link as it stands.
+  const showsOtherWays =
+    !!sellerUserId && takesOtherWays(entityType, !!priceAmount, otherMethods.length);
+  const otherWays = (afterBitcoin: boolean) =>
+    showsOtherWays && sellerUserId ? (
+      <OtherWaysToPay
+        recipientName={recipientName || 'the owner'}
+        recipientId={sellerUserId}
+        methods={otherMethods}
+        amountBtc={priceAmount && (!priceCurrency || priceCurrency === 'BTC') ? priceAmount : 0}
+        price={
+          priceAmount && priceCurrency && priceCurrency !== 'BTC'
+            ? { value: priceAmount, currency: priceCurrency }
+            : undefined
+        }
+        afterBitcoin={afterBitcoin}
+      />
+    ) : null;
+
+  // No wallet a payment can reach. With another way listed, that way is the
+  // answer. With none, say so and give the visitor the one thing that still
+  // moves them forward — a message to the owner about this listing, through
+  // sign-in when needed. A bare sentence here was a dead end under a price and
+  // a stock count.
+  const noWalletNotice = showsOtherWays ? (
+    otherWays(false)
+  ) : (
     <NoWalletYetNotice payee={recipientName || undefined}>
       {sellerUserId && (
         <Button
@@ -127,14 +161,17 @@ export function PublicEntityPaymentSection({
   if (!isAuthenticated) {
     if (meta.canReceiveSupport && meta.paymentPattern !== 'fixed_price') {
       return sellerReceive ? (
-        <PublicSupportPanel
-          entityType={entityType}
-          entityId={entityId}
-          entityTitle={entityTitle}
-          recipientName={recipientName}
-          bounds={contributionBounds}
-          title={supportTitle}
-        />
+        <div className="space-y-4">
+          <PublicSupportPanel
+            entityType={entityType}
+            entityId={entityId}
+            entityTitle={entityTitle}
+            recipientName={recipientName}
+            bounds={contributionBounds}
+            title={supportTitle}
+          />
+          {otherWays(true)}
+        </div>
       ) : (
         noWalletNotice
       );
@@ -175,6 +212,7 @@ export function PublicEntityPaymentSection({
             />
           )}
           {optionalSupport}
+          {otherWays(true)}
         </div>
       );
     }
@@ -217,7 +255,13 @@ export function PublicEntityPaymentSection({
   const isOwner = !!sellerUserId && user?.id === sellerUserId;
   if (isOwner) {
     if (!hasWallet) {
-      return <SellerWalletBanner isOwner={true} hasWallet={hasWallet} />;
+      return (
+        <SellerWalletBanner
+          isOwner={true}
+          hasWallet={hasWallet}
+          otherWays={showsOtherWays ? otherMethods.length : 0}
+        />
+      );
     }
     return (
       <OwnerCollectPanel
@@ -252,13 +296,16 @@ export function PublicEntityPaymentSection({
 
   if (meta.paymentPattern === 'none') {
     return meta.canReceiveSupport ? (
-      <PublicSupportPanel
-        entityType={entityType}
-        entityId={entityId}
-        entityTitle={entityTitle}
-        recipientName={recipientName}
-        title={supportTitle}
-      />
+      <div className="space-y-4">
+        <PublicSupportPanel
+          entityType={entityType}
+          entityId={entityId}
+          entityTitle={entityTitle}
+          recipientName={recipientName}
+          title={supportTitle}
+        />
+        {otherWays(true)}
+      </div>
     ) : null;
   }
 
@@ -290,6 +337,7 @@ export function PublicEntityPaymentSection({
           recipientName={recipientName}
         />
       )}
+      {otherWays(true)}
     </div>
   );
 }

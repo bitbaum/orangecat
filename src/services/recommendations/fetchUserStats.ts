@@ -34,6 +34,8 @@ interface UserStatsData {
   profile: ProfileRecord;
   entityCounts: Partial<Record<EntityType, number>>;
   hasWallet: boolean;
+  /** An active way to be paid besides Bitcoin (Twint, PayPal, a bank account…). */
+  hasOtherWay: boolean;
   daysSinceLastActivity: number | null;
   hasPublishedEntities: boolean;
   wishlistItemCount: number;
@@ -90,6 +92,14 @@ export async function fetchUserStats(
     // A switched-off wallet receives nothing: "get paid" is not done by it.
     .eq('is_active', true);
 
+  // Twint, PayPal, a bank account: money can land there too, so "get paid" is
+  // done by one of these as much as by a wallet.
+  const otherWayCountPromise = supabase
+    .from(DATABASE_TABLES.PAYMENT_METHODS)
+    .select('id', { count: 'exact', head: true })
+    .eq('profile_id', userId)
+    .eq('is_active', true);
+
   const wishlistItemsPromise = actorId
     ? supabase
         .from(DATABASE_TABLES.WISHLIST_ITEMS)
@@ -118,12 +128,14 @@ export async function fetchUserStats(
   const [
     entityCountResults,
     walletResult,
+    otherWayResult,
     wishlistItemsResult,
     recentProjectResult,
     publishedResult,
   ] = await Promise.all([
     Promise.all(entityCountPromises),
     walletCountPromise,
+    otherWayCountPromise,
     wishlistItemsPromise,
     recentProjectPromise,
     publishedCountPromise,
@@ -137,6 +149,7 @@ export async function fetchUserStats(
 
   const hasWallet =
     (walletResult.count ?? 0) > 0 || !!profile.bitcoin_address || !!profile.lightning_address;
+  const hasOtherWay = (otherWayResult.count ?? 0) > 0;
   const wishlistItemCount = wishlistItemsResult.count || 0;
   const hasPublishedEntities = (publishedResult.count ?? 0) > 0;
 
@@ -151,6 +164,7 @@ export async function fetchUserStats(
     profile,
     entityCounts,
     hasWallet,
+    hasOtherWay,
     daysSinceLastActivity,
     hasPublishedEntities,
     wishlistItemCount,

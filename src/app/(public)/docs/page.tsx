@@ -126,10 +126,10 @@ export default function DocsPage() {
               ) anyone can pay at instantly, near-zero-fee. On-chain Bitcoin is also supported.
             </p>
             <p className="text-fg-secondary leading-relaxed">
-              Other rails are intentionally unavailable today. Fiat methods such as Twint rely on
-              banks and private reconciliation without producing a shared public ledger. Privacy
-              coins make public attribution impossible by design. Both stay on the roadmap while the
-              Bitcoin funding loop is hardened.
+              You can also list other ways to be paid on your page: Twint, PayPal, a bank account
+              and about twenty more. A payer opens that app and pays you there, so nobody needs
+              Bitcoin to pay you. OrangeCat only shows those details. It cannot see that money
+              arrive, so it does not count it toward a goal; Bitcoin payments it sees and counts.
             </p>
             <div className="grid sm:grid-cols-3 gap-4">
               {/* Highlight cards — uniform neutral tiles per migration 6/N */}

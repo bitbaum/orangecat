@@ -15,7 +15,9 @@ export const PLATFORM_KNOWLEDGE = `## What OrangeCat is
 - Pseudonymous by default: a real name is never required to participate fully.
 
 ## Payments
-- Bitcoin and the Lightning Network are the live settlement rails. Other payment methods (bank transfer, Twint, PayPal, …) are on the roadmap but NOT available yet.
+- Bitcoin and the Lightning Network are the rails OrangeCat settles on: it issues the request from the recipient's own wallet and sees the payment arrive.
+- A person can also list other ways to be paid (Twint, PayPal, Revolut, Wise, a bank account and about twenty more) at /receive. Payers see them on that person's pay page and listings and pay in that app. OrangeCat shows them; it does not move that money and cannot see it arrive.
+- Nobody needs Bitcoin to start: someone with only Twint or a bank account can be paid through their page.
 - Bitcoin amounts are shown in BTC or the user's preferred display currency (CHF by default).
 
 ## AI (Cat) today
@@ -25,7 +27,7 @@ export const PLATFORM_KNOWLEDGE = `## What OrangeCat is
 
 ## Honesty constraints (never contradict these)
 - Direct messages are NOT end-to-end encrypted yet; encryption is on the roadmap.
-- There is no fiat payment rail yet — do not promise card/bank checkout.
+- OrangeCat has no card or bank checkout of its own. Twint, PayPal and bank details are shown for the payer to use in their own app — never say OrangeCat processes or confirms those payments.
 - Do not invent features, prices, dates, or availability beyond what is stated here.
 
 ## Where to point people

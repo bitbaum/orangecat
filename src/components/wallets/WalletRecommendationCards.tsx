@@ -21,6 +21,15 @@ const CARD_EDITORIAL: Array<{
   downloadLinks?: RecommendedWallet['downloadLinks'];
   recommended: boolean;
 }> = [
+  // First, and the only two recommended: the ones that hand a newcomer a
+  // Lightning address in a minute, which is what the paste box asks for. The
+  // form's "no wallet yet" help and the guide name the same two.
+  ...LIGHTNING_ADDRESS_PROVIDERS.map(provider => ({
+    providerId: provider.id,
+    description: provider.oneLiner,
+    level: 'beginner' as const,
+    recommended: true,
+  })),
   {
     providerId: 'bluewallet',
     description: 'Simple, Bitcoin-only mobile wallet for on-chain payments',
@@ -29,7 +38,7 @@ const CARD_EDITORIAL: Array<{
       ios: 'https://apps.apple.com/app/bluewallet-bitcoin-wallet/id1376878040',
       android: 'https://play.google.com/store/apps/details?id=io.bluewallet.bluewallet',
     },
-    recommended: true,
+    recommended: false,
   },
   {
     providerId: 'phoenix',
@@ -39,7 +48,7 @@ const CARD_EDITORIAL: Array<{
       ios: 'https://apps.apple.com/app/phoenix-wallet/id6449854979',
       android: WALLET_PROVIDERS.phoenix.website,
     },
-    recommended: true,
+    recommended: false,
   },
   {
     providerId: 'breez',

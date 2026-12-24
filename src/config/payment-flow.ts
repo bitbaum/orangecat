@@ -88,3 +88,20 @@ export const PAY_AFTER_ACCEPT_LINE = 'You pay once they accept. Paid straight to
 /** The refusal when something booked-first is "bought" in the web app. */
 export const BOOK_FIRST_MESSAGE =
   'This is booked first and paid once the provider accepts. Book it on its page; the payment is asked for on the accepted booking.';
+
+/**
+ * Whether a listing can be paid by the ways its owner listed besides Bitcoin
+ * (Twint, PayPal, a bank account and the rest: src/config/payment-methods.ts).
+ *
+ * Two kinds cannot. A ticket has to reach a holder the door can scan, and a
+ * payment made in another app tells OrangeCat nothing, so nobody would get
+ * one. A booked service is paid on the accepted booking, not on the page.
+ * Everything else can: a listing whose owner has Twint and no Bitcoin wallet
+ * is payable, and says so.
+ */
+export function takesOtherWays(entityType: string, hasPrice: boolean, otherWays: number): boolean {
+  if (otherWays === 0 || isBookedBeforePaid(entityType)) {
+    return false;
+  }
+  return !(entityType === 'event' && hasPrice);
+}
