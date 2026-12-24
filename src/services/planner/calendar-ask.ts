@@ -57,7 +57,7 @@ const WEEKDAY_NUMBER: ReadonlyArray<readonly [RegExp, number]> = [
   [/^(?:fri|fre)/i, 5],
   [/^(?:sat|sam)/i, 6],
 ];
-const WEEKDAY_WORD =
+export const WEEKDAY_WORD =
   '(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag';
 
 const pad = (n: number) => String(n).padStart(2, '0');

@@ -75,6 +75,11 @@ describe('a time from now', () => {
       ['in 3 Stunden', '2026-12-24T13:00Z'],
       ['in einer Stunde', '2026-12-24T11:00Z'],
       ['in einer halben Stunde', '2026-12-24T10:30Z'],
+      ['in 30 min', '2026-12-24T10:30Z'],
+      ['in 10 mins', '2026-12-24T10:10Z'],
+      ['in 2 hrs', '2026-12-24T12:00Z'],
+      ['in 2 Std', '2026-12-24T12:00Z'],
+      ['in 1 h', '2026-12-24T11:00Z'],
     ]);
   });
 
@@ -140,6 +145,45 @@ describe('days and times as people say them', () => {
       ['tonight at 8am', null],
       ['tomorrow morning at 15:00', null],
     ]);
+  });
+
+  it('knows the German "Morgen" that is a morning from the one that is tomorrow', () => {
+    all([
+      ['Montag Morgen um 8', '2026-12-28T08:00+01:00'],
+      ['am Montagmorgen', '2026-12-28T09:00+01:00'],
+      ['Mittwochabend um 8', '2026-12-30T20:00+01:00'],
+      ['Montagmittag', '2026-12-28T12:00+01:00'],
+      ['um 8 Uhr morgens', '2026-12-25T08:00+01:00'],
+      ['morgen am Morgen', '2026-12-25T09:00+01:00'],
+      // Tomorrow, and the weekday it is.
+      ['Freitag, morgen um 15 Uhr', '2026-12-25T15:00+01:00'],
+      ['Montag, morgen um 15 Uhr', null],
+    ]);
+    // At five in the morning, "am Morgen" is still to come today.
+    expect(zurich('am Morgen', new Date('2026-12-24T04:00:00Z'))).toBe('2026-12-24T08:00:00.000Z');
+  });
+
+  it('refuses two different days, even when both fall on the same weekday', () => {
+    // 25 December 2026 and 1 January 2027 are both Fridays.
+    all([
+      ['25. Dezember und 1. Januar', null],
+      ['25.12. 1.1.', null],
+      ['2026-12-25 2027-01-01', null],
+      ['1 January 2027 tomorrow', null],
+      ['25 December 2026 tomorrow', '2026-12-25T09:00+01:00'],
+      ['Friday, 25 December', '2026-12-25T09:00+01:00'],
+    ]);
+  });
+
+  it('turns the year on the person’s own clock', () => {
+    // Half past midnight on 1 January in Zurich, still 31 December in New York.
+    const turn = new Date('2026-12-31T23:30:00Z');
+    expect(zurich('tomorrow', turn)).toBe('2027-01-02T08:00:00.000Z');
+    expect(zurich('31 December', turn)).toBe('2027-12-31T08:00:00.000Z');
+    expect(zurich('next month', turn)).toBe('2027-02-01T08:00:00.000Z');
+    const there = { zone: 'America/New_York', now: turn };
+    expect(parseReminderDate('tomorrow', there)).toBe('2027-01-01T14:00:00.000Z');
+    expect(parseReminderDate('next month', there)).toBe('2027-01-01T14:00:00.000Z');
   });
 
   it('takes a time alone as today while it is ahead, else tomorrow', () => {

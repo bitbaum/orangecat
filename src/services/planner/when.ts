@@ -16,7 +16,7 @@
 import { addDays, isISODate, isWallTime, todayIn, weekday } from '@bitbaum/whenkit';
 import type { ISODate, WallTime } from '@bitbaum/whenkit';
 import { instantToWallTime, isValidTimeZone, wallTimeToUtc } from '@/utils/timezone';
-import { explicitDay, MONTH_NAMES } from './calendar-ask';
+import { explicitDay, MONTH_NAMES, WEEKDAY_WORD } from './calendar-ask';
 import { readDayTime } from './quick-add';
 import { FALLBACK_ZONE } from './zone';
 
@@ -34,14 +34,14 @@ const DAY_AT: WallTime = '09:00';
 
 /** A part of the day: the time it means alone, and the hours a time said with it must fall in. */
 const DAY_PARTS: ReadonlyArray<{ words: string; at: WallTime; from: number; to: number }> = [
-  { words: 'morning|vormittags?|fr[uü]h', at: '09:00', from: 0, to: 12 },
+  { words: 'morning|morgens|vormittags?|fr[uü]h', at: '09:00', from: 0, to: 12 },
   { words: 'afternoon|nachmittags?', at: '15:00', from: 12, to: 18 },
   { words: 'evening|tonight|abends?', at: '19:00', from: 17, to: 24 },
 ];
 
 /** Words that join a day and a time and say nothing themselves. */
 const JOINING = new Set(
-  'on by until till due the this coming of in and am bis den der dem diesen diese dieser kommenden kommende und'.split(
+  'on by until till due the this coming of in and am bis den der dem diesen diese dieser kommenden kommende'.split(
     ' '
   )
 );
@@ -79,7 +79,7 @@ function readIso(text: string, zone: string, dayAt: WallTime): string | null | u
 
 const MINUTE = 60_000;
 const RELATIVE =
-  /^in\s+(?:(\d{1,4})|an?|one|eine[rmn]?|(half an|einer halben))\s+(minuten?|minutes?|stunden?|hours?|tag(?:en?)?|days?|wochen?|weeks?|monat(?:en?)?|months?)$/i;
+  /^in\s+(?:(\d{1,4})|an?|one|eine[rmn]?|(half an|einer halben))\s+(min(?:ute[ns]?|s)?|std|stunden?|h(?:(?:ou)?rs?)?|tag(?:en?)?|days?|wochen?|weeks?|monat(?:en?)?|months?)$/i;
 
 /** The same day some months on; the 31st becomes the last day of a shorter month. */
 function addMonths(day: ISODate, months: number): ISODate {
@@ -130,6 +130,25 @@ function timeInPart(
     : null;
 }
 
+const GERMAN_DAY = '(?:mon|diens|donners|frei|sams|sonn)tag|mittwoch';
+/** "am Morgen", "Montag Morgen", "Montagmorgen": the morning, where "morgen" alone is tomorrow. */
+const MORGEN_AS_MORNING = new RegExp(
+  `(?<!\\p{L})(am(?=\\s)|${GERMAN_DAY})\\s*morgen(?!\\p{L})`,
+  'giu'
+);
+/** "Freitagabend" is a day and a part of it in one word. */
+const DAY_AND_PART = new RegExp(
+  `(?<!\\p{L})(${GERMAN_DAY})(fr[uü]h|vormittag|mittag|nachmittag|abend)(?!\\p{L})`,
+  'giu'
+);
+
+/**
+ * Whether a second day said in the words is the first one again. A weekday
+ * agrees by its name; any other day ("25.12. 1.1.") must be the very same.
+ */
+const sameDay = (day: ISODate, second: ISODate, words: string): boolean =>
+  whole(WEEKDAY_WORD).test(words) ? weekday(second) === weekday(day) : second === day;
+
 /** The words that are neither a day nor a time, once the joining ones are gone. */
 const unread = (rest: string): string =>
   rest
@@ -146,6 +165,8 @@ function readWords(
   today: ISODate
 ): { day: ISODate | null; time: WallTime | null } | null {
   const text = words
+    .replace(MORGEN_AS_MORNING, '$1 früh')
+    .replace(DAY_AND_PART, '$1 $2')
     // A full stop after the last word; "16.11." keeps its own.
     .replace(/(?<!\d\.\d{1,2})[.!]+$/, '')
     .replace(/[(),;]/g, ' ')
@@ -169,12 +190,12 @@ function readWords(
   let rest = part ? read.rest.replace(whole(part.words, 'giu'), ' ') : read.rest;
   if (dated && read.day) {
     // The reader took a second day: the weekday said beside the date.
-    if (weekday(read.day) !== weekday(dated.day)) {
+    if (!sameDay(dated.day, read.day, dated.rest)) {
       return null;
     }
   } else if (day && unread(rest) && !/week|woche/i.test(rest)) {
     const beside = readDayTime(rest, today);
-    if (!beside.day || beside.time || weekday(beside.day) !== weekday(day)) {
+    if (!beside.day || beside.time || !sameDay(day, beside.day, rest)) {
       return null;
     }
     rest = beside.rest;
