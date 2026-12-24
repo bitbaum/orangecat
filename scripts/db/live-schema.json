@@ -1294,7 +1294,8 @@
     "deletion_reason",
     "is_cross_post_duplicate",
     "thread_depth",
-    "is_quote_reply"
+    "is_quote_reply",
+    "article_slug"
   ],
   "timeline_interactions": ["id", "user_id", "event_id", "interaction_type", "created_at"],
   "timeline_likes": ["id", "event_id", "user_id", "created_at"],

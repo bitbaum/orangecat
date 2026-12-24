@@ -60,7 +60,6 @@ export function loanToApiPayload(
     minimum_offer_amount: loan.minimum_offer_amount ?? null,
     preferred_terms: loan.preferred_terms ?? null,
     contact_method: loan.contact_method ?? 'platform',
-    collateral: [],
   };
 }
 

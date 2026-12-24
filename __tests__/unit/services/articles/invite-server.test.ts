@@ -11,6 +11,7 @@ vi.mock('@/lib/supabase/admin', () => ({
       from: () => chain,
       select: () => chain,
       eq: () => chain,
+      order: () => chain,
       limit: () => chain,
       maybeSingle: async () => {
         queried++;

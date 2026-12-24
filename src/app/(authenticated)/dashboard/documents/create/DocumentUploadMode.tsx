@@ -1,8 +1,10 @@
 'use client';
 
 import { ArrowLeft } from 'lucide-react';
-import { DocumentFileUpload } from '@/components/documents/DocumentFileUpload';
-import type { ExtractedContent } from './useDocumentCreate';
+import {
+  DocumentFileUpload,
+  type ExtractedContent,
+} from '@/components/documents/DocumentFileUpload';
 
 interface Props {
   onBack: () => void;
@@ -24,7 +26,7 @@ export function DocumentUploadMode({ onBack, onWrite, onContentExtracted, onErro
         </button>
         <h1 className="text-2xl font-bold text-fg-primary mb-2">Upload a file</h1>
         <p className="text-fg-secondary">
-          Upload a text file and we&apos;ll extract the content for you.
+          Upload a text file or a PDF. Its text is put into the form for you to check.
         </p>
       </div>
 

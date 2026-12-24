@@ -11,6 +11,7 @@ import { usePostInteractions } from '@/hooks/usePostInteractions';
 import { submitReplyAction } from './postCardReplyAction';
 import { apiErrorMessage } from '@/lib/api/errorMessage';
 import { ROUTES } from '@/config/routes';
+import { articleSlugFromPost } from '@/lib/unfurl/link-card';
 
 interface UsePostCardActionsParams {
   event: TimelineDisplayEvent;
@@ -63,10 +64,19 @@ export function usePostCardActions({
 
   const handleMenuToggle = useCallback(() => setShowMenu(prev => !prev), []);
 
+  // An article's row holds its headline and summary where a short post holds
+  // its text. The short-post box would write the summary over the headline, so
+  // an article only ever opens in the article editor.
+  const articleSlug = articleSlugFromPost(event);
+
   const handleEditClick = useCallback(() => {
     setShowMenu(false);
+    if (articleSlug) {
+      router.push(ROUTES.ARTICLE_EDIT(articleSlug));
+      return;
+    }
     setShowEditModal(true);
-  }, []);
+  }, [articleSlug, router]);
 
   const handleEditSave = useCallback(
     async (updates: { title: string; description: string; visibility: TimelineVisibility }) => {
@@ -165,6 +175,7 @@ export function usePostCardActions({
 
   return {
     canEdit,
+    isArticle: articleSlug !== null,
     showReplyInput,
     replyText,
     setReplyText,

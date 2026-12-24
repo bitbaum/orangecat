@@ -8,6 +8,7 @@ import { useLinkCard } from '@/hooks/useLinkCard';
 import { postShareTarget } from '@/lib/seo/post-share';
 import { articleCardUrl, postCardUrl } from '@/lib/seo/post-metadata';
 import { findInternalLink } from '@/lib/unfurl/internal-link';
+import { articleSlugFromPost } from '@/lib/unfurl/link-card';
 import { postAuthor, postAuthorSource } from '@/utils/byline';
 import type { TimelineDisplayEvent } from '@/types/timeline';
 
@@ -74,10 +75,7 @@ export function PostShareSheet({
         newTab: false,
       };
 
-  const articleSlug =
-    event.metadata?.is_article === true && typeof event.metadata?.article?.slug === 'string'
-      ? event.metadata.article.slug
-      : null;
+  const articleSlug = articleSlugFromPost(event);
   const shareCardPreviewUrl =
     target.audience === 'public'
       ? articleSlug

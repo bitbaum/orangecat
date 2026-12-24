@@ -1,7 +1,7 @@
 /**
  * GUARD (F1): every user-editable field must round-trip through the entity's
  * update-payload builder. The generic PUT handler only writes fields the
- * builder lists (`createUpdatePayloadBuilder([{ from: '…' }, …])`), so a field
+ * builder in ENTITY_UPDATES lists, so a field
  * that's in the form AND the Zod schema but MISSING from the builder is silently
  * dropped on edit — exactly the `show_on_profile` bug (fixed 2026-07-13).
  *
@@ -13,29 +13,40 @@
  * key in the entity's Zod schema. Such a field must appear in the update builder
  * or in EXCEPTIONS below (fields persisted by a separate mechanism).
  */
-import * as fs from 'fs';
-import * as path from 'path';
 import { getEntityConfig } from '@/config/entity-configs/get-config';
-import { ENTITY_REGISTRY, ENTITY_TYPES, type EntityType } from '@/config/entity-registry';
+import { ENTITY_TYPES, type EntityType } from '@/config/entity-registry';
+import { ENTITY_UPDATES, isFormEdited } from '@/domain/entities/update-definitions';
 
 /**
  * Editable fields intentionally NOT in the standard update-payload builder,
  * because a dedicated code path persists them. Each entry is a deliberate
  * decision, not an oversight — add here only with a reason.
  */
-const EXCEPTIONS: Partial<Record<EntityType, string[]>> = {
-  loan: ['collateral'], // persisted via LoanCollateralField / collateral tables, not the row builder
+const EXCEPTIONS: Partial<Record<EntityType, string[]>> = {};
+
+/**
+ * Types whose edit does not go through createUpdatePayloadBuilder, and why.
+ * Named here, so a type that stops being checked is a decision: this guard
+ * looked at nothing for months and stayed green.
+ */
+const OWN_UPDATE_PATH: Partial<Record<EntityType, string>> = {
+  wallet: 'no entity form; wallets have their own screens',
+  group: 'edited by slug through the groups service',
+  research: 'PUT writes the parsed update schema as it is',
+  document: 'PUT writes the parsed update schema as it is',
 };
 
+/** Zod 4 wrappers, as in entity-form-schema-drift.test.ts. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function unwrap(s: any): any {
+function unwrap(schema: any): any {
+  let s = schema;
   const seen = new Set();
-  while (s?._def && !seen.has(s)) {
+  while (s?._zod?.def && !seen.has(s)) {
     seen.add(s);
-    const tn = s._def.typeName;
-    if (tn === 'ZodEffects') s = s._def.schema;
-    else if (tn === 'ZodDefault' || tn === 'ZodOptional' || tn === 'ZodNullable')
-      s = s._def.innerType;
+    const def = s._zod.def;
+    if (def.type === 'pipe') s = def.in;
+    else if (['optional', 'nullable', 'default', 'readonly', 'catch'].includes(def.type))
+      s = def.innerType;
     else break;
   }
   return s;
@@ -43,10 +54,8 @@ function unwrap(s: any): any {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function schemaKeys(schema: any): Set<string> {
-  const s = unwrap(schema);
-  if (s?._def?.typeName !== 'ZodObject') return new Set();
-  const shape = typeof s.shape === 'function' ? s.shape() : s.shape;
-  return new Set(Object.keys(shape ?? {}));
+  const def = unwrap(schema)?._zod?.def;
+  return new Set(def?.type === 'object' ? Object.keys(def.shape ?? {}) : []);
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -60,36 +69,23 @@ function formFields(config: any): string[] {
   return out;
 }
 
-/** Extract the field names a `createUpdatePayloadBuilder([...])` covers. */
-function builderFields(source: string): Set<string> {
-  const fields = new Set<string>();
-  // { from: 'x' }
-  for (const m of source.matchAll(/from:\s*['"]([a-z0-9_]+)['"]/gi)) fields.add(m[1]);
-  // commonFieldMappings.uuidField('x') / dateField / arrayField / urlField(...)
-  for (const m of source.matchAll(/commonFieldMappings\.\w+\(\s*['"]([a-z0-9_]+)['"]/gi))
-    fields.add(m[1]);
-  return fields;
-}
-
 describe('GUARD: editable field ↔ update-builder coverage', () => {
   const offenders: Record<string, string[]> = {};
 
   it('every editable field is covered by the entity update builder', () => {
     const report: string[] = [];
     for (const type of ENTITY_TYPES as readonly EntityType[]) {
+      // Every type has a builder or a reason, never both and never neither.
+      expect({ type, builder: isFormEdited(type) }).toEqual({
+        type,
+        builder: !OWN_UPDATE_PATH[type],
+      });
+      if (!isFormEdited(type)) continue;
       const config = getEntityConfig(type);
-      if (!config) continue;
-      const endpoint = ENTITY_REGISTRY[type]?.apiEndpoint; // e.g. /api/products
-      if (!endpoint) continue;
-      const dir = endpoint.replace('/api/', '');
-      const routeFile = path.join(process.cwd(), 'src/app/api', dir, '[id]/route.ts');
-      if (!fs.existsSync(routeFile)) continue;
-      const source = fs.readFileSync(routeFile, 'utf8');
-      if (!source.includes('createUpdatePayloadBuilder')) continue; // non-standard update path
-
-      const keys = schemaKeys(config.validationSchema);
+      const keys = schemaKeys(config?.validationSchema);
       const editable = formFields(config).filter(n => keys.has(n));
-      const covered = builderFields(source);
+      expect({ type, looked: editable.length > 0 }).toEqual({ type, looked: true });
+      const covered = new Set(ENTITY_UPDATES[type].buildUpdatePayload.fields);
       const allowed = new Set(EXCEPTIONS[type] ?? []);
       const missing = editable.filter(n => !covered.has(n) && !allowed.has(n));
 

@@ -78,7 +78,7 @@ interface UseCreatePrefillReturn<T extends Record<string, unknown>> {
  * 1. URL params (title, description, category)
  * 2. localStorage (entity-specific prefill key)
  *
- * localStorage is automatically cleared after reading.
+ * localStorage is cleared once a form has the data.
  *
  * @example
  * const { initialData, isLoaded } = useCreatePrefill<ProjectData>({
@@ -185,6 +185,21 @@ function buildUrlPrefill<T extends Record<string, unknown>>(
   return prefillData as Partial<T>;
 }
 
+/** The draft waiting in this browser for the type's form, left where it is. */
+function readStoredPrefill<T extends Record<string, unknown>>(
+  entityType: EntityType
+): Partial<T> | undefined {
+  if (typeof window === 'undefined') {
+    return undefined;
+  }
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.ENTITY_PREFILL(entityType));
+    return raw ? (JSON.parse(raw) as Partial<T>) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function useCreatePrefill<T extends Record<string, unknown>>({
   entityType,
   enabled = true,
@@ -201,31 +216,36 @@ export function useCreatePrefill<T extends Record<string, unknown>>({
     [enabled, searchParams]
   );
 
-  // localStorage fallback (legacy AI-chat prefill) — inherently a side effect
-  // (read + clear), so it stays async. Only consulted when no URL prefill.
-  const [lsData, setLsData] = useState<Partial<T> | undefined>(undefined);
+  // The Cat's draft card hands its draft over in localStorage. Read on the
+  // FIRST render, for the same reason as the URL: the form copies its initial
+  // data once. It used to be read in an effect, one render too late, and removed
+  // there too, so "Open full form" opened an empty form and the draft was gone.
+  const [lsData, setLsData] = useState<Partial<T> | undefined>(() =>
+    enabled && !urlData ? readStoredPrefill<T>(entityType) : undefined
+  );
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
     if (!enabled) {
       return;
     }
-    if (urlData) {
-      setIsLoaded(true);
-      return;
-    }
-    try {
-      const storageKey = STORAGE_KEYS.ENTITY_PREFILL(entityType);
-      const raw = localStorage.getItem(storageKey);
-      if (raw) {
-        setLsData(JSON.parse(raw) as Partial<T>);
-        localStorage.removeItem(storageKey);
-      }
-    } catch {
-      // Ignore parse errors
+    if (!urlData) {
+      // Enabled only after the first render (leaving ?edit= for a new one).
+      setLsData(prev => prev ?? readStoredPrefill<T>(entityType));
     }
     setIsLoaded(true);
   }, [enabled, urlData, entityType]);
+
+  // Taken out of storage only once a render that carries it is on screen.
+  useEffect(() => {
+    if (lsData) {
+      try {
+        localStorage.removeItem(STORAGE_KEYS.ENTITY_PREFILL(entityType));
+      } catch {
+        // Storage unavailable: nothing to remove.
+      }
+    }
+  }, [lsData, entityType]);
 
   return {
     initialData: urlData ?? lsData,

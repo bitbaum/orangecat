@@ -19,15 +19,32 @@ import type { NextResponse } from 'next/server';
 
 const MAX_RESEARCH_PER_USER = 10;
 
+export const RESEARCH_LIMIT_MESSAGE = `You can have ${MAX_RESEARCH_PER_USER} research entries. Delete one you no longer need, then create this one.`;
+
 interface CreateResearchResult {
   response: NextResponse<unknown>;
 }
 
+/** The route's answer: 201 with the row, or 429 when this person has the most one can have. */
 export async function createResearch(
   supabase: SupabaseClient,
   userId: string,
   validatedData: ResearchEntityCreate
 ): Promise<CreateResearchResult> {
+  const row = await insertResearch(supabase, userId, validatedData);
+  return {
+    response: row ? apiSuccess(row, { status: 201 }) : apiRateLimited(RESEARCH_LIMIT_MESSAGE, 3600),
+  };
+}
+
+/** The stored row; null when this person already has the most one can have. */
+export async function insertResearch(
+  supabase: SupabaseClient,
+  userId: string,
+  validatedData: ResearchEntityCreate,
+  /** Who it belongs to, when that is not the person's own actor. */
+  ownerActorId?: string
+): Promise<Record<string, unknown> | null> {
   // Enforce per-user limit
   const tableName = getTableName('research');
   const { count, error: countError } = await supabase
@@ -40,12 +57,7 @@ export async function createResearch(
   }
 
   if (count && count >= MAX_RESEARCH_PER_USER) {
-    return {
-      response: apiRateLimited(
-        'Maximum 10 research entities per user. Please complete or archive existing projects.',
-        3600
-      ),
-    };
+    return null;
   }
 
   const fundingGoalBtc =
@@ -53,7 +65,7 @@ export async function createResearch(
 
   // research_entities.actor_id is NOT NULL — an insert without it violates the
   // constraint. Dual-write user_id + actor_id like ai_assistants does.
-  const actor = await getOrCreateUserActor(userId);
+  const actorId = ownerActorId ?? (await getOrCreateUserActor(userId)).id;
   const prereg = decidePreregistration(
     validatedData.preregistration as string | null | undefined,
     null
@@ -61,7 +73,7 @@ export async function createResearch(
 
   const insertData = {
     user_id: userId,
-    actor_id: actor.id,
+    actor_id: actorId,
     title: validatedData.title,
     description: validatedData.description,
     field: validatedData.field,
@@ -151,9 +163,8 @@ export async function createResearch(
         errorHint: error?.hint,
         fullError: JSON.stringify(error, Object.getOwnPropertyNames(error || {})),
       });
-      throw new Error(
-        error?.message || `Database error (status ${status}): ${statusText || 'Unknown error'}`
-      );
+      // As it is, with its code: the route tells the person which field it was.
+      throw error ?? new Error(`Database error (status ${status}): ${statusText || 'unknown'}`);
     }
 
     logger.info('Research entity created successfully', {
@@ -161,7 +172,7 @@ export async function createResearch(
       userId,
     });
 
-    return { response: apiSuccess(researchEntity, { status: 201 }) };
+    return researchEntity as Record<string, unknown>;
   } catch (insertError) {
     logger.error('Supabase insert threw exception', {
       message: (insertError as Error).message,

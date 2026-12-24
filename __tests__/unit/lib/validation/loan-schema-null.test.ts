@@ -29,7 +29,6 @@ describe('loanSchema tolerates a loaded loan row with null optionals', () => {
       current_lender: null,
       current_interest_rate: null,
       desired_rate: null,
-      collateral: [],
     };
 
     const result = loanSchema.safeParse(loadedRow);

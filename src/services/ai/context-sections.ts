@@ -301,8 +301,10 @@ export function renderEntities(entities: EntitySummary[]): string | null {
         if (item.status !== ENTITY_STATUS.ACTIVE) {
           parts.push(` [${item.status}]`);
         }
-        if (item.price_btc) {
-          parts.push(` (${item.price_btc} BTC)`);
+        if (item.price && item.currency) {
+          parts.push(
+            ` (${item.price} ${item.currency}${item.price_per ? ` per ${item.price_per}` : ''})`
+          );
         }
         if (item.category) {
           parts.push(` [${item.category}]`);

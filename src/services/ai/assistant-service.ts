@@ -119,15 +119,16 @@ export async function createAssistant(
   supabase: AnySupabaseClient,
   userId: string,
   d: AiAssistantInput,
-  origin: { clonedFrom?: string } = {}
+  /** `actorId`: who it belongs to, when that is not the person's own actor (an organization). */
+  origin: { clonedFrom?: string; actorId?: string } = {}
 ): Promise<AssistantResult<Record<string, unknown>>> {
-  const actor = await getOrCreateUserActor(userId);
+  const actorId = origin.actorId ?? (await getOrCreateUserActor(userId)).id;
 
   const { data: assistant, error } = await supabase
     .from(getTableName('ai_assistant'))
     .insert({
       user_id: userId,
-      actor_id: actor.id,
+      actor_id: actorId,
       title: d.title,
       description: d.description,
       category: d.category,

@@ -11,7 +11,6 @@
 
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
 import { FileText } from 'lucide-react';
-import { ROUTES } from '@/config/routes';
 import { documentSchema, type DocumentFormData } from '@/lib/validation';
 import {
   documentGuidanceContent,
@@ -105,8 +104,8 @@ export const documentFormConfig = createEntityConfig<DocumentFormData>({
   namePlural: 'Documents',
   icon: FileText,
   colorTheme: 'tiffany',
-  backUrl: `${ROUTES.DASHBOARD.CAT}?tab=context`,
-  successUrl: `${ROUTES.DASHBOARD.CAT}?tab=context`,
+  backUrl: ENTITY_REGISTRY.document.basePath,
+  successUrl: ENTITY_REGISTRY.document.basePath,
   pageTitle: `Add a ${ENTITY_REGISTRY.document.name.toLowerCase()}`,
   pageDescription: 'Add a document to help your Cat understand your goals, skills, and situation.',
   formTitle: 'Document Details',
@@ -128,6 +127,6 @@ export const documentFormConfig = createEntityConfig<DocumentFormData>({
       'Documents you mark as "Cat Only" or "Public" will be used by your Cat to give you personalized advice.',
     variant: 'info',
   },
-  successMessage: 'Document saved. Your Cat now has more context to help you.',
-  successRedirectDelay: 1500,
+  // A document has no draft and nothing to publish: go back to the documents.
+  redirectAfterCreate: true,
 });

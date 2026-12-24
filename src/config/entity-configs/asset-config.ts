@@ -187,7 +187,8 @@ export const assetConfig = createEntityConfig<AssetFormData>({
   backUrl: ENTITY_REGISTRY['asset'].basePath,
   successUrl: `${ENTITY_REGISTRY['asset'].basePath}/[id]`,
   pageTitle: 'Create Asset',
-  pageDescription: 'List an asset you own. You can use it later as collateral for loans.',
+  pageDescription:
+    'List an asset you own. You can publish it for others to see, or keep it as a draft.',
   formTitle: 'Asset Details',
   formDescription: 'Provide accurate, concise information. Do not include sensitive personal data.',
   fieldGroups,

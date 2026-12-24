@@ -15,6 +15,7 @@ import { PostLinkBody } from '@/components/timeline/PostLinkBody';
 import PostImagesGrid from '@/components/timeline/PostImagesGrid';
 import { findInternalLink } from '@/lib/unfurl/internal-link';
 import { articleCardFromPost } from '@/lib/unfurl/link-card';
+import { promotedPageUrl } from '@/lib/unfurl/promoted-page';
 
 interface PostContentProps {
   event: TimelineDisplayEvent;
@@ -47,6 +48,10 @@ export function PostContent({ event }: PostContentProps) {
 
   const displayContent = getDisplayContent();
 
+  // Read-only surfacing of an externally-published build event (e.g. Loki):
+  // a status pill + a "via <source>" deep-link back to the originating surface.
+  const attribution = getExternalAttribution(event.metadata);
+
   // Article posts carry their long-form body in metadata; the feed shows the
   // article's card instead of the raw excerpt — the same card any post that
   // links to the article shows (PostLinkBody), so one article has one look.
@@ -54,10 +59,10 @@ export function PostContent({ event }: PostContentProps) {
 
   // A link to one of our pages unfurls from our own data, in place of the URL.
   const internalLink = !articleCard && displayContent ? findInternalLink(displayContent) : null;
-
-  // Read-only surfacing of an externally-published build event (e.g. Loki):
-  // a status pill + a "via <source>" deep-link back to the originating surface.
-  const attribution = getExternalAttribution(event.metadata);
+  // A post made to promote something shows that thing's card, link or no link.
+  const cardUrl =
+    internalLink?.url ??
+    (!articleCard && !isRepost && !attribution ? promotedPageUrl(event) : null);
 
   // Threads-like: never show separate titles; keep posts conversational
   const _shouldShowTitle = false;
@@ -159,10 +164,10 @@ export function PostContent({ event }: PostContentProps) {
               </div>
             </details>
           </div>
-        ) : internalLink ? (
+        ) : cardUrl ? (
           <PostLinkBody
             text={displayContent}
-            url={internalLink.url}
+            url={cardUrl}
             authorName={isRepost ? originalAuthor.name : event.actor?.name}
           />
         ) : (
@@ -190,6 +195,7 @@ export function PostContent({ event }: PostContentProps) {
       {!isRepost &&
         (event.subject || event.target) &&
         (!attribution || event.target) &&
+        !cardUrl &&
         event.metadata?.is_user_post !== true && (
           <div className="flex gap-2">
             {event.subject && event.subject.url && (

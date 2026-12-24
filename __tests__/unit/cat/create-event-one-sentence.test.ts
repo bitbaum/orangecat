@@ -241,7 +241,7 @@ describe('Cat create_event — one sentence, one complete event', () => {
     expect(row.asset_id).toBeNull();
     expect(row.venue_address).toBe('Langstrasse 120');
     expect((result.data as { displayMessage: string }).displayMessage).toMatch(
-      /Espresso Bar has no page you run/
+      /You have no page for Espresso Bar yet/
     );
   });
 

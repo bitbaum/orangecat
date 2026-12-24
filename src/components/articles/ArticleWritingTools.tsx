@@ -36,6 +36,11 @@ export default function ArticleWritingTools({
       });
     },
   });
+  // What is selected now, not what was selected when Ask Cat was last opened.
+  const rewrite = (...what: Parameters<typeof ai.transform>) => {
+    ai.captureSelection();
+    ai.transform(...what);
+  };
   const quickBtn =
     'min-h-11 shrink-0 rounded-md border border-subtle bg-surface-page px-3 text-xs font-medium text-fg-secondary transition-colors hover:bg-surface-raised hover:text-fg-primary disabled:opacity-40';
 
@@ -46,7 +51,7 @@ export default function ArticleWritingTools({
           <button
             type="button"
             disabled={disabled || ai.busy !== null}
-            onClick={() => ai.transform('improve')}
+            onClick={() => rewrite('improve')}
             className={quickBtn}
           >
             Improve
@@ -54,7 +59,7 @@ export default function ArticleWritingTools({
           <button
             type="button"
             disabled={disabled || ai.busy !== null}
-            onClick={() => ai.transform('tighten')}
+            onClick={() => rewrite('tighten')}
             className={quickBtn}
           >
             Tighten
@@ -62,7 +67,7 @@ export default function ArticleWritingTools({
           <button
             type="button"
             disabled={disabled || ai.busy !== null}
-            onClick={() => ai.transform('clarify')}
+            onClick={() => rewrite('clarify')}
             className={quickBtn}
           >
             Clearer
@@ -70,7 +75,7 @@ export default function ArticleWritingTools({
           <button
             type="button"
             disabled={disabled || ai.busy !== null}
-            onClick={() => ai.transform('tone', 'punchy')}
+            onClick={() => rewrite('tone', 'punchy')}
             className={quickBtn}
           >
             Punchier
