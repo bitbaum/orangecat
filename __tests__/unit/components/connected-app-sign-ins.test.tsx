@@ -76,3 +76,18 @@ it('renames one, and shows the name the server kept', async () => {
   expect(await screen.findByText('Work laptop')).toBeInTheDocument();
   expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ name: 'Work  laptop' });
 });
+
+it('takes one that ended meanwhile off the list instead of asking to try again', async () => {
+  const user = userEvent.setup();
+  render(<ConnectedAppsCard />);
+  fetchMock.mockResolvedValueOnce({ ok: false, status: 404 });
+  await user.click(await screen.findByRole('button', { name: 'Rename Laptop' }));
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(toast.error).toHaveBeenCalledWith(
+      'This sign-in has already ended, so the name was not saved.'
+    )
+  );
+  expect(screen.queryByRole('textbox', { name: 'Name for Laptop' })).not.toBeInTheDocument();
+  expect(screen.getByText('Home')).toBeInTheDocument();
+});

@@ -45,6 +45,12 @@ function SignInRow({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name }),
       });
+      // Ended meanwhile, so trying again would never work: take it off the list.
+      if (res.status === 404) {
+        toast.error('This sign-in has already ended, so the name was not saved.');
+        onRemoved();
+        return;
+      }
       if (!res.ok) {
         throw new Error(`Rename refused (${res.status})`);
       }
