@@ -1,13 +1,14 @@
 /**
- * Whether someone runs an entity they do not own. Today only an event has
- * people like that: its co-managers (and a placeholder's steward), the same
- * answer the event API gives (`eventManagementRole`). A co-manager's
+ * Whether someone runs an entity that is not theirs alone: what an organization
+ * owns is run by its founders and admins, and an event also has co-managers
+ * (and a placeholder's steward), the same answer the APIs give. A co-manager's
  * /dashboard/events/<id> answered "This page isn't here" for a draft, because
  * the detail page asked only "is this the owner?" (QA, 2026-12-04).
  */
 
 import type { EntityType } from '@/config/entity-registry';
 import { eventManagementRole, mayChangeEventStatus } from '@/domain/events/managers';
+import { actsForOwner } from '@/services/actors/actingRow';
 
 export async function managesEntity(
   userId: string,
@@ -16,7 +17,7 @@ export async function managesEntity(
   entity: Record<string, unknown>
 ): Promise<boolean> {
   if (entityType !== 'event') {
-    return false;
+    return actsForOwner(userId, entity.actor_id);
   }
   const role = await eventManagementRole(userId, {
     id: entityId,
