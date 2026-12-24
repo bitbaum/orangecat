@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, type RefObject } from 'react';
+import type { VisualEditorHandle } from './useVisualEditor';
 
 /**
  * Selection-aware markdown editing for a controlled <textarea>. Each action
@@ -33,7 +34,9 @@ export interface MarkdownActions {
 export function useMarkdownTextarea(
   ref: RefObject<HTMLTextAreaElement | null>,
   value: string,
-  onChange: (next: string) => void
+  onChange: (next: string) => void,
+  /** The visual editor, which stands in for the text area while it is shown. */
+  visualRef?: RefObject<VisualEditorHandle | null>
 ): MarkdownActions {
   const apply = useCallback(
     (next: string, selStart: number, selEnd: number) => {
@@ -105,12 +108,15 @@ export function useMarkdownTextarea(
   const getSelection = useCallback((): EditorSelection => {
     const el = ref.current;
     if (!el) {
-      return { start: 0, end: 0, text: '' };
+      // Never the top of the article: that is where Cat's text used to land.
+      return (
+        visualRef?.current?.getSelection() ?? { start: value.length, end: value.length, text: '' }
+      );
     }
     const start = el.selectionStart;
     const end = el.selectionEnd;
     return { start, end, text: value.slice(start, end) };
-  }, [ref, value]);
+  }, [ref, value, visualRef]);
 
   const replaceRange = useCallback(
     (start: number, end: number, replacement: string) => {

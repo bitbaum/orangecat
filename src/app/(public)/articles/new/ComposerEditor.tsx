@@ -11,6 +11,8 @@ import { ARTICLE_COPY, ARTICLE_LIMITS } from '@/config/articles';
 import MarkdownToolbar from '@/components/articles/MarkdownToolbar';
 import VisualArticleEditor from '@/components/articles/VisualArticleEditor';
 import type { useMarkdownTextarea } from '@/components/articles/useMarkdownTextarea';
+import type { VisualEditorHandle } from '@/components/articles/useVisualEditor';
+import { uploadInlinePicture } from '@/services/articles/inline-picture';
 import ArticlePile from '@/components/articles/ArticlePile';
 import ArticleWritingTools from '@/components/articles/ArticleWritingTools';
 import CoverImageUpload from '@/components/articles/CoverImageUpload';
@@ -38,6 +40,7 @@ export default function ComposerEditor({
   userId,
   md,
   bodyRef,
+  visualRef,
   imagePicker,
   setImagePicker,
   onPickImage,
@@ -68,6 +71,7 @@ export default function ComposerEditor({
   userId: string;
   md: ReturnType<typeof useMarkdownTextarea>;
   bodyRef: RefObject<HTMLTextAreaElement | null>;
+  visualRef: RefObject<VisualEditorHandle | null>;
   imagePicker: null | 'cover' | 'inline';
   setImagePicker: (v: null | 'cover' | 'inline') => void;
   onPickImage: (img: StockImage) => void;
@@ -178,6 +182,8 @@ export default function ComposerEditor({
             markdown={body}
             onChange={setBody}
             disabled={publishing}
+            handleRef={visualRef}
+            uploadPicture={file => uploadInlinePicture(userId, file)}
             onRequestImage={() => setImagePicker(imagePicker === 'inline' ? null : 'inline')}
           />
         ) : (

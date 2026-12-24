@@ -28,6 +28,15 @@ function safeHref(url: string): string | null {
 }
 
 /**
+ * Marks go tight around the words: `**two **` is not bold to a Markdown
+ * reader, and a selection or a split often ends on a space.
+ */
+function marked(inner: string, mark: string): string {
+  const words = inner.trim();
+  return words ? inner.replace(words, () => `${mark}${words}${mark}`) : inner;
+}
+
+/**
  * Serialize a contentEditable node back to inline Markdown, keeping only
  * bold, italic, code, and safe links.
  */
@@ -48,10 +57,10 @@ export function domNodeToInlineMarkdown(node: Node): string {
     return '';
   }
   if (tag === 'strong' || tag === 'b') {
-    return `**${inner}**`;
+    return marked(inner, '**');
   }
   if (tag === 'em' || tag === 'i') {
-    return `*${inner}*`;
+    return marked(inner, '*');
   }
   if (tag === 'code') {
     return `\`${inner}\``;

@@ -1,12 +1,8 @@
 import type { KeyboardEvent } from 'react';
 import type { MarkdownActions } from './useMarkdownTextarea';
 
-/** Keyboard bindings shared by the article editor's write surface. */
-export function handleArticleKeyDown(
-  e: KeyboardEvent<HTMLTextAreaElement>,
-  md: MarkdownActions,
-  saveDraft: () => unknown
-) {
+/** Bold, italic and link in the Markdown text area; the visual editor has its own. */
+export function handleArticleKeyDown(e: KeyboardEvent<HTMLTextAreaElement>, md: MarkdownActions) {
   if (!(e.metaKey || e.ctrlKey)) {
     return;
   }
@@ -20,9 +16,5 @@ export function handleArticleKeyDown(
   } else if (k === 'k') {
     e.preventDefault();
     md.insertLink();
-  } else if (k === 's') {
-    // Flush the draft now instead of letting the browser offer to save the page.
-    e.preventDefault();
-    saveDraft();
   }
 }

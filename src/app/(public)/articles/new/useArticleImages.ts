@@ -4,6 +4,7 @@ import { useState, type RefObject } from 'react';
 import { CHART_TEMPLATE, figureMarkdown, insertBlock } from '@bitbaum/writingkit';
 import type { StockImage } from '@/services/images/types';
 import type { ArticleMediaPlan } from '@/services/cat/writing-types';
+import type { VisualEditorHandle } from '@/components/articles/useVisualEditor';
 
 /**
  * Pictures and charts in the composer: which picker is open (cover or
@@ -15,12 +16,14 @@ export function useArticleImages({
   setBody,
   setCoverImage,
   bodyRef,
+  visualRef,
   onWrite,
 }: {
   body: string;
   setBody: (value: string) => void;
   setCoverImage: (value: string) => void;
   bodyRef: RefObject<HTMLTextAreaElement | null>;
+  visualRef: RefObject<VisualEditorHandle | null>;
   onWrite: () => void;
 }) {
   // Which target the image picker is open for (null = closed).
@@ -40,6 +43,12 @@ export function useArticleImages({
   /** A block (picture, chart) on its own paragraph: at Cat's spot, else at the caret. */
   function insertBodyBlock(snippet: string, at?: number | null) {
     const el = bodyRef.current;
+    if (!el && visualRef.current && (at === null || at === undefined)) {
+      // The visual editor knows which paragraph the writer was in.
+      visualRef.current.insertMarkdown(snippet);
+      onWrite();
+      return;
+    }
     const start = at ?? el?.selectionStart ?? body.length;
     const end = at ?? el?.selectionEnd ?? body.length;
     const edit = insertBlock(body, start, end, snippet);

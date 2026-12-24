@@ -14,6 +14,7 @@ import type { ArticleResponseRef } from '@/services/articles/types';
 import { type LocalArticleDraft } from '@/services/articles/local-drafts';
 import { handleArticleKeyDown } from '@/components/articles/article-keyboard-shortcuts';
 import { useMarkdownTextarea } from '@/components/articles/useMarkdownTextarea';
+import type { VisualEditorHandle } from '@/components/articles/useVisualEditor';
 import { useLocalArticleDrafts } from './useLocalArticleDrafts';
 import DraftsPanel from './DraftsPanel';
 import ArticlePreview from './ArticlePreview';
@@ -79,12 +80,14 @@ export default function ArticleComposer({
 
   const [prefillDraftId] = useState(drafts.draftId);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
-  const md = useMarkdownTextarea(bodyRef, body, setBody);
+  const visualRef = useRef<VisualEditorHandle>(null);
+  const md = useMarkdownTextarea(bodyRef, body, setBody, visualRef);
   const images = useArticleImages({
     body,
     setBody,
     setCoverImage,
     bodyRef,
+    visualRef,
     onWrite: () => setTab('write'),
   });
   const { imagePicker, setImagePicker } = images;
@@ -168,7 +171,16 @@ export default function ArticleComposer({
   }
 
   return (
-    <div className="min-h-screen bg-surface-page pt-8 pb-24 text-fg-primary [&_button]:min-h-11 [&_button]:min-w-11">
+    <div
+      className="min-h-screen bg-surface-page pt-8 pb-24 text-fg-primary [&_button]:min-h-11 [&_button]:min-w-11"
+      onKeyDown={event => {
+        // Save now, from any field, instead of the browser offering to save the page.
+        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+          event.preventDefault();
+          drafts.flushDraftNow();
+        }
+      }}
+    >
       <div className="mx-auto w-full max-w-[720px] px-5">
         <Link
           href={isEditing ? ROUTES.ARTICLE(initial!.slug) : ROUTES.ARTICLES}
@@ -259,13 +271,14 @@ export default function ArticleComposer({
             userId={user.id}
             md={md}
             bodyRef={bodyRef}
+            visualRef={visualRef}
             imagePicker={imagePicker}
             setImagePicker={setImagePicker}
             onPickImage={images.pickImage}
             pictureIdeas={images.pictureIdea?.plan}
             onFindPicture={images.findPicture}
             onInsertChart={images.insertChart}
-            onBodyKeyDown={event => handleArticleKeyDown(event, md, drafts.flushDraftNow)}
+            onBodyKeyDown={event => handleArticleKeyDown(event, md)}
           />
         </div>
         {tab === 'preview' && (
