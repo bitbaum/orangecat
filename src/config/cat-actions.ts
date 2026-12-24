@@ -1538,7 +1538,7 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
   post_to_timeline: {
     id: 'post_to_timeline',
     name: 'Post to Timeline',
-    description: 'Create a public post on your timeline',
+    description: 'Create a post on your timeline',
     category: 'communication',
     icon: Megaphone,
     riskLevel: 'medium',
@@ -1549,7 +1549,7 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
         name: 'visibility',
         type: 'string',
         required: false,
-        description: 'public (default) or private',
+        description: 'public (default), followers or private',
         default: 'public',
       },
       {

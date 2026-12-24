@@ -2,7 +2,6 @@ import supabase from '@/lib/supabase/browser';
 import { logger } from '@/utils/logger';
 import { TimelineVisibility } from '@/types/timeline';
 import { API_ROUTES } from '@/config/api-routes';
-import { TIMELINE_CONTENT_LIMITS } from '@/config/timeline';
 import { timelineService } from '@/services/timeline';
 import { offlineQueueService } from '@/lib/offline-queue';
 import type { TimelineSubjectType, TimelineDisplayEvent, PostImageMeta } from '@/types/timeline';
@@ -13,6 +12,7 @@ import {
   isEventRecent,
 } from '@/services/timeline/formatters';
 import { apiErrorMessage } from '@/lib/api/errorMessage';
+import { titleFromPost } from '../post-writer';
 import { buildTimelineContexts } from './timeline-contexts';
 import { readUserProjects, type UserProject } from './user-projects';
 
@@ -197,15 +197,6 @@ export function formatPostError(err: unknown): string {
   return 'An unexpected error occurred.';
 }
 
-/**
- * Truncates post content into a title that satisfies a DB NOT NULL constraint.
- */
-function truncateToTitle(postContent: string): string {
-  return postContent.length <= TIMELINE_CONTENT_LIMITS.title
-    ? postContent
-    : `${postContent.slice(0, TIMELINE_CONTENT_LIMITS.titleTruncateAt).trimEnd()}...`;
-}
-
 // =============================================================================
 // POST SUBMISSION
 // =============================================================================
@@ -253,7 +244,7 @@ export async function submitPost(options: PostSubmitOptions): Promise<PostSubmit
   }
 
   const postContent = content.trim();
-  const title = truncateToTitle(postContent);
+  const title = titleFromPost(postContent);
 
   const optimisticEvent = createOptimisticEvent({
     user,
@@ -346,7 +337,7 @@ export async function queueOfflinePost(options: PostSubmitOptions): Promise<void
       actorId: user.id,
       subjectType,
       subjectId: subjectId || user.id,
-      title: truncateToTitle(postContent),
+      title: titleFromPost(postContent),
       description: postContent,
       visibility,
       metadata: {

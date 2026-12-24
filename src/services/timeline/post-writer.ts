@@ -10,6 +10,7 @@
 import { callRpc, fromTable } from '@/lib/supabase/untyped';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { TIMELINE_TABLES } from '@/config/database-tables';
+import { TIMELINE_CONTENT_LIMITS } from '@/config/timeline';
 import type { ServiceResult } from '@/types/common';
 import type {
   CreateTimelineEventRequest,
@@ -27,6 +28,15 @@ export type PostRequest = CreateTimelineEventRequest & { timelineContexts?: Time
 
 export function buildSafeTitle(title?: string, description?: string): string {
   return title?.trim() || description?.trim()?.slice(0, 140) || 'Update';
+}
+
+/**
+ * Truncates post content into a title that satisfies a DB NOT NULL constraint.
+ */
+export function titleFromPost(postContent: string): string {
+  return postContent.length <= TIMELINE_CONTENT_LIMITS.title
+    ? postContent
+    : `${postContent.slice(0, TIMELINE_CONTENT_LIMITS.titleTruncateAt).trimEnd()}...`;
 }
 
 /** One post as it is stored, or null when it could not be read back. */

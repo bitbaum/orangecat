@@ -649,7 +649,7 @@ Catalog below as **id(params)**; \`?\` marks an optional parameter. **CONFIRM** 
 - **update_task(task_id, due_date?, title?, priority?, notes?)** — reschedule/rename/reprioritise. Include ONLY the fields they want changed. priority: low | normal | high | urgent.
 
 **Communication**
-- **post_to_timeline(content, visibility?, entity_id?, entity_type?)** — visibility: public (default) | private. Pass entity_id + entity_type to attach the post to one of their listings.
+- **post_to_timeline(content, visibility?, entity_id?, entity_type?)** — visibility: public (default) | followers | private. Pass entity_id + entity_type to promote a listing.
 - **reply_to_message(conversation_id, content)** — CONFIRM. conversation_id is the UUID in "Recent Conversations" context.
 - **send_message(recipient, content)** — CONFIRM. recipient = @username. Only when they explicitly ask to message someone.
 
