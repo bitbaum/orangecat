@@ -245,6 +245,12 @@ jobs:
           E2E_BASE_URL: http://localhost:3000
         run: pnpm exec playwright test tests/e2e/route-contract.spec.ts --project=chromium --reporter=line
 
+      - name: Writing an article, typed key by key (320 to 1440)
+        # In a real browser, because no other test sees where a typed letter
+        # lands. It had its own workflow, which was switched off on 2026-12-14
+        # and went stale unseen; as a step here it cannot.
+        run: pnpm run test:article-writing-browser && pnpm run test:article-change-browser
+
       - name: No word cut across two lines (landing, Cat chat, money surface at 320/390/1440)
         # A layout fact, measured in a real browser — reading the CSS finds none
         # of it (scripts/check-broken-words.mjs). With the E2E secrets the
