@@ -1438,6 +1438,9 @@ async function walkCompletionChain(
   let result: Completion | undefined;
   let fellBackTo: FallbackProvider | null = null;
   let lastErr: unknown = null;
+  /** A link that was only out of allowance. It names the turn's failure even when a
+   *  later link broke: "busy, try again" is true, "unexpected error" is not. */
+  let rationed: unknown = null;
   // Same pre-flight as the streaming path: never pay a guaranteed 413 on a
   // platform-Groq link when another link can serve this prompt.
   if (fallbacks.length > 0 && overflowsPlatformGroq(provider, hasByok, modelToUse, messages)) {
@@ -1465,6 +1468,7 @@ async function walkCompletionChain(
   let fallbackIndex = 0;
   let lastTried = { provider: provider as string, model: modelToUse, platform: !hasByok };
   while (!result && lastErr && fallbackIndex < fallbacks.length) {
+    rationed ??= isAiRateLimitError(lastErr) ? lastErr : null;
     markFailedLink(lastTried.platform, lastTried.provider, lastTried.model, lastErr);
     const next = fallbacks[fallbackIndex++];
     lastTried = { provider: next.provider, model: next.modelToUse, platform: !next.hasByok };
@@ -1508,7 +1512,7 @@ async function walkCompletionChain(
   if (!result) {
     markFailedLink(lastTried.platform, lastTried.provider, lastTried.model, lastErr);
     recordCatCompletionFailure();
-    throw lastErr ?? new Error('Cat chat: no AI provider produced a response');
+    throw rationed ?? lastErr ?? new Error('Cat chat: no AI provider produced a response');
   }
   logServed(lastTried.provider, lastTried.model);
   return { result, fellBackTo, activeProvider };

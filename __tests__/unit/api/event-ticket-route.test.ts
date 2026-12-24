@@ -24,7 +24,8 @@ vi.mock('@/lib/api/standardResponse', () => ({
   apiError: (message: string, code: string, status: number) => ({ status, message, code }),
   apiRateLimited: () => ({ status: 429 }),
 }));
-vi.mock('@/lib/supabase/server', () => ({ createServerClient: async () => ({}) }));
+vi.mock('@/lib/supabase/server', () => ({ createServerClient: async () => ({ who: 'visitor' }) }));
+vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => ({ who: 'server' }) }));
 vi.mock('@/lib/rate-limit', () => ({
   rateLimitGuestTicket: () => guestLimit(),
   rateLimitWriteAsync: () => writeLimit(),
@@ -81,7 +82,8 @@ describe('a guest ticket', () => {
       data: { ticketPath: string };
     };
     expect(res.status).toBe(200);
-    expect(claimGuest).toHaveBeenCalledWith(expect.anything(), 'ev-1', 'Anna');
+    // With the server's client: the database refuses a browser this function.
+    expect(claimGuest).toHaveBeenCalledWith({ who: 'server' }, 'ev-1', 'Anna');
     expect(res.data.ticketPath).toBe('/events/ev-1/ticket/c0de');
     expect(notify).not.toHaveBeenCalled();
     // The host is told, by the name the guest gave.

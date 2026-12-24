@@ -16,6 +16,7 @@ import {
 import { validateUUID, getValidationError } from '@/lib/api/validation';
 import { rateLimitWriteAsync, retryAfterSeconds } from '@/lib/rate-limit';
 import { withAuth, type AuthenticatedRequest } from '@/lib/api/withAuth';
+import { getAdminClient } from '@/lib/supabase/admin';
 import { logger } from '@/utils/logger';
 import { castVote } from '@/services/groups/mutations/votes';
 import { z } from 'zod';
@@ -52,7 +53,11 @@ export const POST = withAuth(async (request: AuthenticatedRequest, context: Rout
     if (!parsed.success) {
       return apiBadRequest('vote must be one of: yes, no, abstain');
     }
-    const result = await castVote({ proposal_id: id, vote: parsed.data.vote }, supabase);
+    const result = await castVote(
+      { proposal_id: id, vote: parsed.data.vote },
+      supabase,
+      getAdminClient()
+    );
     if (!result.success) {
       return apiBadRequest(result.error);
     }

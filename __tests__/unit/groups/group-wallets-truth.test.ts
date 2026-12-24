@@ -82,13 +82,18 @@ describe("a group wallet's balance says when it was read", () => {
   it('stores the read time with the balance', async () => {
     chain.fetchAddressBalance.mockResolvedValue({ balance_btc: 0.25 });
     const updates: Record<string, unknown>[] = [];
-    const client = {
+    const filters: Record<string, unknown> = {};
+    const read = {
+      eq: (column: string, value: unknown) => {
+        filters[column] = value;
+        return read;
+      },
+      single: async () => ({ data: { bitcoin_address: 'bc1qtreasury' }, error: null }),
+    };
+    // The member's client reads and cannot write: a balance is the server's.
+    const member = { from: () => ({ select: () => read }) };
+    const server = {
       from: () => ({
-        select: () => ({
-          eq: () => ({
-            single: async () => ({ data: { bitcoin_address: 'bc1qtreasury' }, error: null }),
-          }),
-        }),
         update: (payload: Record<string, unknown>) => {
           updates.push(payload);
           return { eq: async () => ({ error: null }) };
@@ -96,7 +101,8 @@ describe("a group wallet's balance says when it was read", () => {
       }),
     };
     const { refreshWalletBalance } = await import('@/services/groups/mutations/treasury');
-    const result = await refreshWalletBalance('w1', client as never);
+    const result = await refreshWalletBalance('w1', 'g1', member as never, server as never);
+    expect(filters).toEqual({ id: 'w1', group_id: 'g1' });
     expect(result).toEqual({ success: true, balance: 0.25 });
     expect(updates).toHaveLength(1);
     expect(updates[0].current_balance_btc).toBe(0.25);

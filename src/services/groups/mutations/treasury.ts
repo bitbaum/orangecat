@@ -11,7 +11,6 @@
 
 import { logger } from '@/utils/logger';
 import { DATABASE_TABLES } from '@/config/database-tables';
-import supabase from '@/lib/supabase/browser';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import type { ServiceResult } from '@/types/common';
 import { fetchAddressBalance } from '@/lib/bitcoin/addressBalance';
@@ -22,17 +21,15 @@ import { fromTable } from '../db-helpers';
  *
  * @param walletId - Wallet ID to update
  * @param balanceBtc - New balance in BTC
- * @param client - Optional Supabase client override
+ * @param server - The server's client: a balance is not a member's to write
  */
 async function updateWalletBalance(
   walletId: string,
   balanceBtc: number,
-  client?: AnySupabaseClient
+  server: AnySupabaseClient
 ): Promise<ServiceResult> {
   try {
-    const sb = client || supabase;
-
-    const { error } = await fromTable(sb, DATABASE_TABLES.GROUP_WALLETS)
+    const { error } = await fromTable(server, DATABASE_TABLES.GROUP_WALLETS)
       .update({
         current_balance_btc: balanceBtc,
         // Without a read time the card cannot tell this from the column's
@@ -57,19 +54,24 @@ async function updateWalletBalance(
  * Update treasury balance for a group wallet by fetching from blockchain
  *
  * @param walletId - Wallet ID to update
- * @param client - Optional Supabase client override
+ * @param groupId - The group the caller was checked against
+ * @param client - The caller's client, which decides whether they see the wallet
+ * @param server - The server's client, which stores the balance
  */
 export async function refreshWalletBalance(
   walletId: string,
-  client?: AnySupabaseClient
+  groupId: string,
+  client: AnySupabaseClient,
+  server: AnySupabaseClient
 ): Promise<{ success: boolean; balance?: number; error?: string }> {
   try {
-    const sb = client || supabase;
-    // Get wallet with Bitcoin address
-
-    const { data: wallet, error: fetchError } = await fromTable(sb, DATABASE_TABLES.GROUP_WALLETS)
+    const { data: wallet, error: fetchError } = await fromTable(
+      client,
+      DATABASE_TABLES.GROUP_WALLETS
+    )
       .select('bitcoin_address')
       .eq('id', walletId)
+      .eq('group_id', groupId)
       .single();
 
     if (fetchError || !wallet) {
@@ -89,7 +91,7 @@ export async function refreshWalletBalance(
     }
 
     // Update wallet balance
-    const updateResult = await updateWalletBalance(walletId, balanceBtc, sb);
+    const updateResult = await updateWalletBalance(walletId, balanceBtc, server);
 
     if (!updateResult.success) {
       return updateResult;
