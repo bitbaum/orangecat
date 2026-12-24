@@ -58,64 +58,65 @@ export function FormFieldGroups<T extends Record<string, unknown>>({
           );
         }
 
+        // A "Currency" field of its own is there for the Cat to fill in; on
+        // screen the chooser on the amount is that question.
+        const shown = (group.fields ?? []).filter(
+          field => isFieldVisible(field) && !(field.name === 'currency' && chooserField)
+        );
+        // Nothing to ask here now: no heading over an empty space either. "Pricing"
+        // stood alone under a product's More details, its price being above.
+        if (shown.length === 0) {
+          return null;
+        }
+
         return (
           <div key={group.id} className="space-y-4">
             <GroupHeading group={group} />
 
-            {group.fields && group.fields.length > 0 && (
-              // Single-column, full-width fields. A 2-up grid halved every input
-              // (~half width on desktop), which cramped long titles/text and
-              // couldn't be widened. Single-column forms are the best-practice
-              // default — faster to complete and readable at any text length.
-              <div className="space-y-4">
-                {group.fields.map(field => {
-                  // A "Currency" field of its own is there for the Cat to fill
-                  // in; on screen the chooser on the amount is that question.
-                  if (!isFieldVisible(field) || (field.name === 'currency' && chooserField)) {
-                    return null;
-                  }
+            {/* Single-column, full-width fields. A 2-up grid halved every input
+                (~half width on desktop), which cramped long titles/text and
+                couldn't be widened. Single-column forms are the best-practice
+                default — faster to complete and readable at any text length. */}
+            <div className="space-y-4">
+              {shown.map(field => {
+                const isAIGenerated = aiGeneratedFields.fields.has(field.name);
+                const aiConfidence = aiGeneratedFields.confidence[field.name] || 0.7;
 
-                  const isAIGenerated = aiGeneratedFields.fields.has(field.name);
-                  const aiConfidence = aiGeneratedFields.confidence[field.name] || 0.7;
-
-                  return (
-                    <div key={field.name} className={isAIGenerated ? 'relative' : ''}>
-                      {isAIGenerated && <AIGeneratedIndicator confidence={aiConfidence} />}
-                      <div
-                        className={
-                          isAIGenerated ? 'ring-1 ring-border-strong rounded-md p-0.5' : ''
+                return (
+                  <div key={field.name} className={isAIGenerated ? 'relative' : ''}>
+                    {isAIGenerated && <AIGeneratedIndicator confidence={aiConfidence} />}
+                    <div
+                      className={isAIGenerated ? 'ring-1 ring-border-strong rounded-md p-0.5' : ''}
+                    >
+                      <FormField
+                        config={field}
+                        value={formState.data[field.name as keyof T]}
+                        error={formState.errors[field.name]}
+                        onChange={value => handleFieldChange(field.name as keyof T, value)}
+                        onFocus={() => handleFieldFocus(field.name)}
+                        onBlur={() => handleFieldBlur(field.name)}
+                        disabled={formState.isSubmitting}
+                        subject={{
+                          title: String(formState.data['title' as keyof T] ?? ''),
+                          description: String(formState.data['description' as keyof T] ?? ''),
+                        }}
+                        currency={
+                          sharesCurrency
+                            ? (formState.data['currency' as keyof T] as string)
+                            : undefined
                         }
-                      >
-                        <FormField
-                          config={field}
-                          value={formState.data[field.name as keyof T]}
-                          error={formState.errors[field.name]}
-                          onChange={value => handleFieldChange(field.name as keyof T, value)}
-                          onFocus={() => handleFieldFocus(field.name)}
-                          onBlur={() => handleFieldBlur(field.name)}
-                          disabled={formState.isSubmitting}
-                          subject={{
-                            title: String(formState.data['title' as keyof T] ?? ''),
-                            description: String(formState.data['description' as keyof T] ?? ''),
-                          }}
-                          currency={
-                            sharesCurrency
-                              ? (formState.data['currency' as keyof T] as string)
-                              : undefined
-                          }
-                          choosesCurrency={!sharesCurrency || field.name === chooserField}
-                          onCurrencyChange={
-                            field.type === 'currency' && sharesCurrency
-                              ? currency => handleFieldChange('currency' as keyof T, currency)
-                              : undefined
-                          }
-                        />
-                      </div>
+                        choosesCurrency={!sharesCurrency || field.name === chooserField}
+                        onCurrencyChange={
+                          field.type === 'currency' && sharesCurrency
+                            ? currency => handleFieldChange('currency' as keyof T, currency)
+                            : undefined
+                        }
+                      />
                     </div>
-                  );
-                })}
-              </div>
-            )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
         );
       })}

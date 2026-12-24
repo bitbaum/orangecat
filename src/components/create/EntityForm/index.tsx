@@ -74,6 +74,7 @@ export function EntityForm<T extends Record<string, unknown>>({
   const {
     formState,
     initialFormData,
+    untouchedFormData,
     aiGeneratedFields,
     lastSavedAt,
     handleFieldChange,
@@ -200,7 +201,7 @@ export function EntityForm<T extends Record<string, unknown>>({
       {/* A wizard already asks in steps, and on edit every field may be the
           one the person came for. */}
       {mode === 'create' && !wizardMode ? (
-        <FoldedFieldGroups {...fieldGroupsProps} defaultValues={config.defaultValues} />
+        <FoldedFieldGroups {...fieldGroupsProps} untouched={untouchedFormData} />
       ) : (
         <FormFieldGroups {...fieldGroupsProps} />
       )}

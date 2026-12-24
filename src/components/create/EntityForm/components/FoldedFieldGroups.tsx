@@ -2,15 +2,20 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { currencyChooserField, hasFilledField, splitFieldGroups } from '../hooks/formLayout';
+import {
+  currencyChooserField,
+  hasFieldInError,
+  hasFilledField,
+  splitFieldGroups,
+} from '../hooks/formLayout';
 import { FormFieldGroups, type FormFieldGroupsProps } from './FormFieldGroups';
 
 interface FoldedFieldGroupsProps<T extends Record<string, unknown>> extends Omit<
   FormFieldGroupsProps<T>,
   'chooserField'
 > {
-  /** The values an untouched form starts with. */
-  defaultValues: T;
+  /** The values this form has before anybody or anything fills it in. */
+  untouched: T;
 }
 
 /**
@@ -21,21 +26,23 @@ interface FoldedFieldGroupsProps<T extends Record<string, unknown>> extends Omit
  * The rest is always on the page, only closed: the wallet picker still
  * chooses the person's main wallet, and a draft keeps every field. It opens by
  * itself when something in it is already filled in, so nothing is saved that
- * was not seen; a field in error opens it too (focusFirstInvalidField).
+ * was not seen, and when something in it is in error: a picture, a choice or
+ * the wallet has no field of its own name for focusFirstInvalidField to find.
  */
 export function FoldedFieldGroups<T extends Record<string, unknown>>({
-  defaultValues,
+  untouched,
   ...props
 }: FoldedFieldGroupsProps<T>) {
   const { visibleFieldGroups, isGroupVisible, isFieldVisible, formState } = props;
   const { first, more } = useMemo(() => splitFieldGroups(visibleFieldGroups), [visibleFieldGroups]);
-  const filled = hasFilledField(more, formState.data, defaultValues);
+  const filled = hasFilledField(more, formState.data, untouched);
+  const inError = hasFieldInError(more, formState.errors);
   const [open, setOpen] = useState(filled);
   useEffect(() => {
-    if (filled) {
+    if (filled || inError) {
       setOpen(true);
     }
-  }, [filled]);
+  }, [filled, inError]);
   const chooserField = currencyChooserField([...first, ...more], isGroupVisible, isFieldVisible);
 
   return (

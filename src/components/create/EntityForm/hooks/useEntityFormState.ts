@@ -3,6 +3,7 @@ import type { FormState, AIGeneratedFields, FieldConfidence, EntityConfig } from
 import { useEntityFormDraft } from './useEntityFormDraft';
 import { convertFormAmounts, NO_RATE_FOR_SWITCH } from './convertFormAmounts';
 import { currencyFieldIssue } from './currencyFieldIssue';
+import { sameFormValue } from './formLayout';
 import { slugify } from '@/utils/string';
 import { scrollBehavior } from '@/lib/scroll-behavior';
 
@@ -24,6 +25,11 @@ export function useEntityFormState<T extends Record<string, unknown>>({
   const initialFormData = useMemo(
     () => buildInitialData(config, initialValues, userCurrency),
     [config, initialValues, userCurrency]
+  );
+  // The same form with nothing brought to it: no template, no draft from the Cat.
+  const untouchedFormData = useMemo(
+    () => buildInitialData(config, undefined, userCurrency),
+    [config, userCurrency]
   );
   // The reset below must fill the currency too, but must NOT re-run when the
   // preference finishes loading — that would wipe what was typed meanwhile.
@@ -70,7 +76,7 @@ export function useEntityFormState<T extends Record<string, unknown>>({
       if (mode === 'create' && prev.isDirty) {
         const merged = { ...data } as Record<string, unknown>;
         for (const [key, value] of Object.entries(prev.data as Record<string, unknown>)) {
-          if (!sameValue(value, (previousBaseline as Record<string, unknown>)[key])) {
+          if (!sameFormValue(value, (previousBaseline as Record<string, unknown>)[key])) {
             merged[key] = value;
           }
         }
@@ -178,7 +184,7 @@ export function useEntityFormState<T extends Record<string, unknown>>({
           continue;
         }
         const atSend = sent && key in sent ? sent[key] : baseline[key];
-        if (sent && !sameValue(current[key], atSend)) {
+        if (sent && !sameFormValue(current[key], atSend)) {
           continue;
         }
         patch[key] = data[key];
@@ -237,6 +243,7 @@ export function useEntityFormState<T extends Record<string, unknown>>({
     setAiGeneratedFields,
     lastSavedAt,
     initialFormData,
+    untouchedFormData,
     handleFieldChange,
     handleFieldFocus,
     handleAIPrefill,
@@ -245,10 +252,6 @@ export function useEntityFormState<T extends Record<string, unknown>>({
     setErrors,
     validateField,
   };
-}
-
-function sameValue(a: unknown, b: unknown): boolean {
-  return a === b || JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 }
 
 /** Defaults + supplied values, the user's currency where none is set, then

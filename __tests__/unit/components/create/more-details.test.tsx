@@ -17,7 +17,7 @@ const names = (groups: FieldGroup[]) => groups.flatMap(g => (g.fields ?? []).map
 // The wallet picker reads the network; what is under test is the fold.
 const groups = productConfig.fieldGroups.filter(group => !group.customComponent);
 
-function form(data: Record<string, unknown> = {}) {
+function form(data: Record<string, unknown> = {}, errors: Record<string, string> = {}) {
   const defaults = productConfig.defaultValues as Record<string, unknown>;
   return (
     <FoldedFieldGroups
@@ -26,7 +26,7 @@ function form(data: Record<string, unknown> = {}) {
       isFieldVisible={() => true}
       formState={{
         data: { ...defaults, currency: 'CHF', ...data },
-        errors: {},
+        errors,
         isSubmitting: false,
         isDirty: false,
         activeField: null,
@@ -35,7 +35,7 @@ function form(data: Record<string, unknown> = {}) {
       handleFieldFocus={vi.fn()}
       handleFieldBlur={vi.fn()}
       aiGeneratedFields={{ fields: new Set<string>(), confidence: {} }}
-      defaultValues={defaults}
+      untouched={defaults}
     />
   );
 }
@@ -107,6 +107,30 @@ describe('More details', () => {
     const { rerender } = render(form());
     rerender(form({ description: 'Blue, 12oz' }));
     expect(fold().open).toBe(true);
+  });
+
+  it('opens for a choice that was made for the person, not only for typed words', () => {
+    render(form({ show_on_profile: false }));
+    expect(fold().open).toBe(true);
+  });
+
+  it('stays closed when only the currency is another one: that is chosen on the price', () => {
+    render(form({ currency: 'BTC' }));
+    expect(fold().open).toBe(false);
+  });
+
+  it('opens for an error on a choice, which has no single field to jump to', () => {
+    const { rerender } = render(form());
+    rerender(form({}, { fulfillment_type: 'Choose one' }));
+    expect(focusFirstInvalidField(groups, ['fulfillment_type'])).toBeNull();
+    expect(fold().open).toBe(true);
+    expect(screen.getByText('Choose one')).toBeInTheDocument();
+  });
+
+  it('has no heading over nothing: the price is above, so "Pricing" is not in it', () => {
+    render(form());
+    expect(screen.queryByText('Pricing')).toBeNull();
+    expect(screen.getByText('Inventory & Fulfillment')).toBeInTheDocument();
   });
 
   it('opens for a field in error', () => {

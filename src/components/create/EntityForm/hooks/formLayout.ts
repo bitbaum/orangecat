@@ -60,39 +60,41 @@ export function currencyChooserField(
   return null;
 }
 
-/** Kinds whose stored value is the person's own, never a preset choice. */
-const TYPED: readonly FieldConfig['type'][] = [
-  'text',
-  'textarea',
-  'number',
-  'currency',
-  'url',
-  'tags',
-  'image',
-  'date',
-  'datetime',
-];
-
 const isBlank = (value: unknown): boolean =>
   value === undefined ||
   value === null ||
   value === '' ||
   (Array.isArray(value) && value.length === 0);
 
-/** Whether something is already filled in among these fields (a draft, a template, the Cat). */
+/** Two form values that mean the same: `null` and "not set" do, and so do equal lists. */
+export function sameFormValue(a: unknown, b: unknown): boolean {
+  return a === b || JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+}
+
+/**
+ * Whether something among these fields is no longer as an untouched form has
+ * it (a draft, a template, the Cat). Every kind of field counts: a ticked "Not
+ * free" or a chosen place is saved just like typed words are. The currency
+ * does not: it is chosen on the amount, and is not drawn here.
+ */
 export function hasFilledField(
   groups: FieldGroup[],
   data: Record<string, unknown>,
-  defaults: Record<string, unknown>
+  untouched: Record<string, unknown>
 ): boolean {
   return groups.some(
     group =>
       !group.customComponent &&
       group.fields?.some(
         field =>
-          TYPED.includes(field.type) &&
+          field.name !== 'currency' &&
           !isBlank(data[field.name]) &&
-          data[field.name] !== defaults[field.name]
+          !sameFormValue(data[field.name], untouched[field.name])
       )
   );
+}
+
+/** Whether one of these fields is in error, those a section of its own draws included. */
+export function hasFieldInError(groups: FieldGroup[], errors: Record<string, string>): boolean {
+  return groups.some(group => group.fields?.some(field => Boolean(errors[field.name])));
 }
