@@ -59,6 +59,8 @@ export function ChatInput({
 
   return (
     <div
+      // The feedback tab must not lie beside Send (loki widget, host contract).
+      data-fc-avoid=""
       className={cn(
         '[--ck-accent:hsl(var(--text-primary))] [--ck-on-accent:hsl(var(--text-inverted))]',
         isInline ? 'w-full' : 'oc-chat-composer-wrap'
