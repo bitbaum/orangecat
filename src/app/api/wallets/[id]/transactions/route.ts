@@ -22,6 +22,7 @@ import { validateUUID, getValidationError } from '@/lib/api/validation';
 import { fetchWalletAndVerifyOwner } from '@/domain/wallets/updateWallet';
 import { readWalletChain } from '@/domain/wallets/onchainTransactions';
 import { DATABASE_TABLES } from '@/config/database-tables';
+import { getAdminClient } from '@/lib/supabase/admin';
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -61,7 +62,8 @@ export const GET = withAuth(async (request: AuthenticatedRequest, context: Route
     // contradicts the list it sits above. A failed write is not worth failing
     // the history for: the response carries the fresh balance either way.
     const balanceUpdatedAt = new Date().toISOString();
-    const { error: storeError } = await supabase
+    // The server writes it, because an owner may not set a balance by hand.
+    const { error: storeError } = await getAdminClient()
       .from(DATABASE_TABLES.WALLETS)
       .update({ balance_btc: chain.balanceBtc, balance_updated_at: balanceUpdatedAt })
       .eq('id', id);

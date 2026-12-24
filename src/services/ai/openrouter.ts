@@ -15,7 +15,7 @@ import { countCalls } from './usage-events';
 import { PROVIDER_BASE_URLS } from '@/config/ai-provider-runtime';
 
 import {
-  getModelMetadata,
+  callableModel,
   calculateCostBtc,
   isModelFree,
   DEFAULT_BTC_PRICE_USD,
@@ -184,7 +184,7 @@ export class OpenRouterService {
     } = params;
 
     // Validate model exists
-    const modelMeta = getModelMetadata(model);
+    const modelMeta = callableModel(model);
     if (!modelMeta) {
       throw new OpenRouterAPIError(`Unknown model: ${model}`, 'invalid_model');
     }
@@ -258,7 +258,7 @@ export class OpenRouterService {
   }): AsyncGenerator<StreamChunk> {
     const { model, messages, temperature = 0.7, maxTokens, systemPrompt } = params;
 
-    const modelMeta = getModelMetadata(model);
+    const modelMeta = callableModel(model);
     if (!modelMeta) {
       throw new OpenRouterAPIError(`Unknown model: ${model}`, 'invalid_model');
     }
