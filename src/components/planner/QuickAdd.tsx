@@ -60,6 +60,7 @@ export function QuickAdd({
   initialTime = null,
   initialLine = '',
   autoFocus = false,
+  compact = false,
 }: {
   /** A calendar entry has a time and a length; a task has at most a day. */
   kind: 'calendar' | 'task';
@@ -78,6 +79,8 @@ export function QuickAdd({
   /** Words already known (a task being given a time): the line starts with them. */
   initialLine?: string;
   autoFocus?: boolean;
+  /** One line until something is written in it: what it is added to stays in sight. */
+  compact?: boolean;
 }) {
   const [line, setLine] = useState(initialLine);
   // What a tap chose. `undefined` follows the line; a tap wins until the line is sent.
@@ -95,6 +98,8 @@ export function QuickAdd({
     minutes: minutes ?? read.minutes,
   };
   const ready = (entry.title.length > 0 || entry.links.length > 0) && !busy;
+
+  const asks = !compact || line.trim() !== '' || files.attachments.length > 0;
 
   async function add() {
     if (!ready) {
@@ -151,39 +156,48 @@ export function QuickAdd({
             .join(' · ')}
         </p>
       )}
-      <DayStrip
-        label={copy.when}
-        today={today}
-        days={kind === 'task' ? 7 : 14}
-        locale={APP_LOCALE}
-        value={entry.day}
-        allowClear={kind === 'task'}
-        otherDateLabel={copy.otherDate}
-        onChange={next => setDay(next.date)}
-      />
-      {kind === 'calendar' && (
+      {asks && (
         <>
-          <TimeChips label={copy.time} none={copy.allDay} value={entry.time} onChange={setTime} />
-          {entry.time && (
-            <ChipGroup<number>
-              label={copy.length}
-              options={LENGTHS.map(m => ({ value: m, label: formatLength(m, APP_LOCALE) }))}
-              value={entry.minutes}
-              onChange={setMinutes}
-            />
+          <DayStrip
+            label={copy.when}
+            today={today}
+            days={kind === 'task' ? 7 : 14}
+            locale={APP_LOCALE}
+            value={entry.day}
+            allowClear={kind === 'task'}
+            otherDateLabel={copy.otherDate}
+            onChange={next => setDay(next.date)}
+          />
+          {kind === 'calendar' && (
+            <>
+              <TimeChips
+                label={copy.time}
+                none={copy.allDay}
+                value={entry.time}
+                onChange={setTime}
+              />
+              {entry.time && (
+                <ChipGroup<number>
+                  label={copy.length}
+                  options={LENGTHS.map(m => ({ value: m, label: formatLength(m, APP_LOCALE) }))}
+                  value={entry.minutes}
+                  onChange={setMinutes}
+                />
+              )}
+            </>
           )}
+          <Button
+            type="button"
+            variant="primary"
+            size="lg"
+            disabled={!ready}
+            onClick={() => void add()}
+            className="w-full sm:w-auto sm:self-start"
+          >
+            {busy ? copy.adding : copy.add}
+          </Button>
         </>
       )}
-      <Button
-        type="button"
-        variant="primary"
-        size="lg"
-        disabled={!ready}
-        onClick={() => void add()}
-        className="w-full sm:w-auto sm:self-start"
-      >
-        {busy ? copy.adding : copy.add}
-      </Button>
     </div>
   );
 }

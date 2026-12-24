@@ -3,7 +3,8 @@
 /**
  * Your to-do list: one line to add a task (said or typed), a tap to tick one
  * off, a tap on its words to open it, a tap on its day to move it. What is
- * late is on top. The same list your Cat and your bots read and add to.
+ * late is on top. The same list your Cat and your bots read and add to. The
+ * calendar comes after it: the list is what the page is for.
  */
 
 import { useEffect, useMemo, useState } from 'react';
@@ -126,9 +127,8 @@ export default function MyListView() {
         busy={busy}
         onAdd={add}
         autoFocus={params?.get(ADD_PARAM) === '1'}
+        compact
       />
-      <TodayInCalendar today={today} taskTitles={titles} onTaskAdded={() => void load()} />
-
       {failed && <TryAgain message={COPY.failed} onRetry={() => void load()} />}
       {!failed && !page && <LoadingRows label={COPY.loading} />}
       {page && page.tasks.length === 0 && (
@@ -138,23 +138,33 @@ export default function MyListView() {
           <p className="mb-0 max-w-sm text-base text-fg-secondary">{COPY.empty}</p>
         </div>
       )}
-      {Boolean(page?.tasks.length) && !chosen && <GiveMyList bots={bots} onChanged={load} />}
-      {(page?.tasks.length ?? 0) > 1 &&
-        (chosen ? (
-          <HandSeveral
-            ids={inOrder}
-            bots={bots}
-            onCancel={() => setChosen(null)}
-            onHanded={left => {
-              setChosen(left.length > 0 ? left : null);
-              void load();
-            }}
-          />
-        ) : (
-          <button type="button" onClick={() => setChosen([])} className={LINK_BUTTON}>
-            {COPY.several}
-          </button>
-        ))}
+      {chosen ? (
+        <HandSeveral
+          ids={inOrder}
+          bots={bots}
+          onCancel={() => setChosen(null)}
+          onHanded={left => {
+            setChosen(left.length > 0 ? left : null);
+            void load();
+          }}
+        />
+      ) : (
+        Boolean(page?.tasks.length) && (
+          <div className="flex items-center gap-2">
+            <GiveMyList bots={bots} onChanged={load} />
+            {(page?.tasks.length ?? 0) > 1 && (
+              <button
+                type="button"
+                onClick={() => setChosen([])}
+                aria-label={COPY.several}
+                className={`${LINK_BUTTON} shrink-0`}
+              >
+                {COPY.severalShort}
+              </button>
+            )}
+          </div>
+        )
+      )}
       {sections.map(section => (
         <section key={section.key} aria-label={COPY.sections[section.key]}>
           <h2
@@ -192,6 +202,7 @@ export default function MyListView() {
           {COPY.more(more.count)}
         </button>
       )}
+      <TodayInCalendar today={today} taskTitles={titles} onTaskAdded={() => void load()} />
       <TodoSheet
         id={opened}
         bots={bots}
