@@ -244,11 +244,14 @@ async function supersedeOldBriefs(admin: SupabaseClient, userId: string): Promis
  * "Your day" even when they have not talked to the Cat this week.
  */
 export async function findPlannerUsers(admin: SupabaseClient, limit: number): Promise<string[]> {
+  // One that repeats is one row with the day it began, maybe long ago. Whether
+  // it falls on today is worked out with the rest of the person's day.
   const { data, error } = await admin
     .from(DATABASE_TABLES.CALENDAR_ENTRIES)
     .select('user_id')
-    .gte('starts_at', hoursAgoIso(12))
     .lte('starts_at', hoursAheadIso(36))
+    .or(`starts_at.gte.${hoursAgoIso(12)},repeat_rule.gte.FREQ=`)
+    .order('starts_at', { ascending: false })
     .limit(5000);
   if (error) {
     logger.warn('findPlannerUsers failed', { error }, LOG_SOURCE);

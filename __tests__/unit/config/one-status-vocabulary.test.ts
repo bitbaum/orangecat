@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { getStatusInfo, STATUS_CONFIG } from '@/config/status-config';
-import { getStatusBadge, ENTITY_STATUS_BADGES } from '@/config/entity-status';
+import {
+  getAllowedStatusTransitions,
+  getStatusBadge,
+  ENTITY_STATUS_BADGES,
+} from '@/config/entity-status';
 import { BADGE_VARIANT_CLASSES } from '@/config/badge-colors';
 import { PROJECT_STATUSES, VALID_PROJECT_STATUSES } from '@/config/project-statuses';
 import type { EntityType } from '@/config/entity-registry';
@@ -19,6 +23,12 @@ import type { EntityType } from '@/config/entity-registry';
  * the same answer. These tests are the thing that keeps it that way — a fifth
  * table, or a colour edited in one place, fails here.
  */
+
+describe('a status is not a dead end', () => {
+  it.each(['draft', 'paused', 'sold_out', 'unavailable'])('%s can go live again', status => {
+    expect(getAllowedStatusTransitions(status)).toContain('active');
+  });
+});
 
 describe('every surface agrees about an entity status', () => {
   const entries = Object.entries(ENTITY_STATUS_BADGES) as Array<

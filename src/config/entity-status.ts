@@ -49,6 +49,9 @@ export const ENTITY_STATUS_TRANSITIONS: Record<string, string[]> = {
   ongoing: ['completed', 'cancelled'],
   funded: ['active', 'closed', 'cancelled'],
   closed: ['draft'],
+  // Back in stock, or taking work again.
+  sold_out: ['active', 'draft'],
+  unavailable: ['active', 'draft'],
 };
 
 const STATUS_BADGES = {

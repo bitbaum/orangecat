@@ -32,15 +32,18 @@ export interface HostMetrics {
 // B2). Overridable so the box can point elsewhere without a code change. The app
 // process only needs read+traverse on this dir; if it lacks that, the metric is
 // null (no false "stale" alert — absence of signal, not a bad signal).
-const BACKUP_DIR = process.env.OC_BACKUP_DIR || '/opt/backups/pg';
+// Two jobs have made them: today's writes the first folder, an older one the second.
+const BACKUP_DIRS = process.env.OC_BACKUP_DIR
+  ? [process.env.OC_BACKUP_DIR]
+  : ['/var/backups/pg', '/opt/backups/pg'];
 
-async function getLastBackupAgeHours(): Promise<number | null> {
+async function newestFileMs(dir: string): Promise<number> {
+  let newestMtimeMs = 0;
   try {
-    const entries = await readdir(BACKUP_DIR);
-    let newestMtimeMs = 0;
+    const entries = await readdir(dir);
     for (const name of entries) {
       try {
-        const st = await stat(join(BACKUP_DIR, name));
+        const st = await stat(join(dir, name));
         if (st.isFile() && st.mtimeMs > newestMtimeMs) {
           newestMtimeMs = st.mtimeMs;
         }
@@ -48,14 +51,15 @@ async function getLastBackupAgeHours(): Promise<number | null> {
         // Unreadable entry — skip it, don't fail the whole scan.
       }
     }
-    if (newestMtimeMs === 0) {
-      return null; // dir exists but holds no backup files yet
-    }
-    return Math.round((Date.now() - newestMtimeMs) / 3_600_000);
   } catch {
     // Dir missing/unreadable (dev, CI, restricted perms) → unknown, not stale.
-    return null;
   }
+  return newestMtimeMs;
+}
+
+async function getLastBackupAgeHours(): Promise<number | null> {
+  const newest = Math.max(...(await Promise.all(BACKUP_DIRS.map(newestFileMs))));
+  return newest === 0 ? null : Math.round((Date.now() - newest) / 3_600_000);
 }
 
 export async function getHostMetrics(): Promise<HostMetrics> {
