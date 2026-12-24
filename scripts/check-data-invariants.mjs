@@ -483,6 +483,35 @@ async function checkCatAnswersAreReadable() {
   }
 }
 
+/**
+ * The two feeds run as the reader.
+ *
+ * get_user_timeline_feed and get_following_feed once ran with their owner's
+ * rights, so the read rule on timeline_events never applied to what they
+ * returned: a follower's feed carried the "Only me" posts and draft articles of
+ * the people they follow, and anyone signed out could ask for any account's
+ * private rows by its id. Shown in production on 2026-12-24 with a throwaway
+ * account, and closed by 20261224100000.
+ *
+ * Gated here because the failure is SILENT. The feeds look right and nothing
+ * errors; private rows simply travel with them. Whoever rewrites either
+ * function next gets no warning if SECURITY DEFINER comes back.
+ */
+async function checkFeedsRunAsTheReader() {
+  const closed = await rpc('feed_functions_run_as_the_reader');
+
+  if (closed !== true) {
+    violation(
+      'timeline.feeds_run_as_the_reader',
+      `a feed function runs with its owner's rights again or is open to signed-out callers, so ` +
+        `private posts and draft articles can leave through a feed`,
+      []
+    );
+  } else {
+    notes.push('timeline: the feeds hand out nothing the reader may not read');
+  }
+}
+
 async function checkOrphanedProfiles() {
   const count = Number(await rpc('count_orphaned_profiles'));
 
@@ -618,6 +647,7 @@ async function main() {
     checkEmailDerivedNames,
     checkCatHandle,
     checkCatAnswersAreReadable,
+    checkFeedsRunAsTheReader,
     checkBrokenFunctions,
     checkOrphanedCatConversations,
     checkOrphanedActors,
