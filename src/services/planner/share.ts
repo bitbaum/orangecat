@@ -12,7 +12,7 @@
 
 import { randomBytes } from 'crypto';
 import { API_ROUTES } from '@/config/api-routes';
-import { SITE_URL } from '@/config/brand';
+import { APP_NAME, SITE_URL } from '@/config/brand';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { fromTable } from '@/lib/supabase/untyped';
@@ -143,7 +143,7 @@ export async function feedForToken(
   }
   const committed = await commitments(userId, from, until).catch(() => []);
   return writeCalendarFile(
-    'OrangeCat',
+    APP_NAME,
     [...entries, ...committed.map(commitmentEvent), ...todos],
     now
   );
