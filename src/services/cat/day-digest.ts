@@ -79,10 +79,10 @@ export function composeDayDigest(
   ready: readonly PrepEntry[] = []
 ): DayDigest | null {
   // The agenda keeps what is still running from yesterday; an all-day entry
-  // only counts on its own day.
+  // only counts on its own days.
+  const dayOf = (at: string) => (at.length === 10 ? at : instantToWallTime(at, zone).slice(0, 10));
   const onToday = (i: AgendaItem) =>
-    !i.allDay ||
-    (i.start.length === 10 ? i.start : instantToWallTime(i.start, zone).slice(0, 10)) === today;
+    !i.allDay || (dayOf(i.start) <= today && today <= dayOf(i.end ?? i.start));
   const events = items.filter(i => !isTask(i) && onToday(i));
   const due = items.filter(isTask);
   if (events.length === 0 && due.length === 0 && overdue.length === 0 && ready.length === 0) {
@@ -187,11 +187,11 @@ export async function readDayDigest(
     if (!span) {
       return null;
     }
-    const agenda = await readAgendaBetween(admin, userId, span.from, span.until);
+    const agenda = await readAgendaBetween(admin, userId, span.from, span.until, { zone });
     const ahead = addDays(today, READY_DAYS_AHEAD);
     const aheadSpan = daySpan(ahead, ahead, zone);
     const later = aheadSpan
-      ? await readAgendaBetween(admin, userId, aheadSpan.from, aheadSpan.until)
+      ? await readAgendaBetween(admin, userId, aheadSpan.from, aheadSpan.until, { zone })
       : null;
     const ready = later ? entriesToGetReadyFor(later.items, zone, ahead) : [];
     return composeDayDigest(agenda.items, overdue, zone, today, ready);

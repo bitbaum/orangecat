@@ -4,6 +4,9 @@
  */
 import { CAT_ACTIONS, type ActionCategory } from '@/config/cat-actions';
 import { COMPANION_HANDS, handsActions } from './hands';
+import { isConnectorHand } from '@/services/connectors/hands';
+import { isLokiHand } from '@/services/loki/hands';
+import { isPlannerHand } from '@/services/planner/hands';
 import { canRunOnItsOwn, handMode, type HandGrants, type HandMode } from './hand-grants';
 
 export interface HandRow {
@@ -50,4 +53,31 @@ export function handRows(grants: HandGrants, held?: ReadonlySet<string>): HandRo
     available: canRunOnItsOwn(action.id) && (held ? held.has(action.id) : true),
     category: CAT_ACTIONS[action.id].category,
   }));
+}
+
+/**
+ * What a bot does alone and what it asks about, in one line, from the switches
+ * as they are stored. Pure.
+ */
+export function mayDoLine(rows: ReadonlyArray<Pick<HandRow, 'id' | 'mode' | 'readOnly'>>): string {
+  const own = rows.filter(r => r.mode === 'auto');
+  const planner = own.filter(r => isPlannerHand(r.id));
+  const loki = own.filter(r => isLokiHand(r.id));
+  const alone = [
+    planner.some(r => !r.readOnly)
+      ? 'change your to-dos and calendar'
+      : planner.length
+        ? 'read your to-dos and calendar'
+        : null,
+    own.some(r => isConnectorHand(r.id)) ? 'read the accounts you connected' : null,
+    loki.some(r => !r.readOnly) ? 'start work in your Loki' : loki.length ? 'read your Loki' : null,
+  ].filter((part): part is string => part !== null);
+  const list =
+    alone.length > 1 ? `${alone.slice(0, -1).join(', ')} and ${alone.at(-1)}` : (alone[0] ?? '');
+  const first = list ? `On its own it may ${list}.` : 'It does nothing on its own.';
+  // Work in Loki can cost money and a page it opens can be somebody else's, so
+  // the promise is only made while the owner has not switched those on.
+  return loki.some(r => !r.readOnly)
+    ? `${first} It asks you before everything else.`
+    : `${first} It asks you before everything else, and nothing reaches other people or costs money without your yes.`;
 }

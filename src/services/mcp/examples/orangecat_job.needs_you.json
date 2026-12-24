@@ -1,0 +1,20 @@
+{
+  "job": {
+    "id": "5d0f3c0a-7a53-4f0e-9a0e-2b1d2f4c9e02",
+    "title": "Find three venues for the winter concert",
+    "bot": {
+      "id": "c2a0b8a4-41e6-4b0d-8f27-6a7f0c1d2e33",
+      "name": "Scout"
+    },
+    "state": "needs_you",
+    "started_at": "2026-12-24T08:00:00+01:00",
+    "finished_at": null,
+    "waiting_ids": ["9a1e4a55-2a5d-4c79-8a3b-0d3c2f6b7a02"],
+    "result": {
+      "text": "I found three places and wrote the event. Say yes and I publish it.",
+      "text_from": "bot",
+      "url": "https://orangecat.ch/companions/talk?with=c2a0b8a4-41e6-4b0d-8f27-6a7f0c1d2e33"
+    },
+    "url": "https://orangecat.ch/dashboard/tasks?open=5d0f3c0a-7a53-4f0e-9a0e-2b1d2f4c9e02"
+  }
+}

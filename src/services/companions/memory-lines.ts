@@ -2,11 +2,13 @@
  * The lines a companion writes for its own memory — `Method log | …`,
  * `Do not | …`, `About | …` — and the one rule for recognising them.
  *
- * Pure and dependency-free on purpose: the server stores these lines (they
- * are how a companion remembers what was tried), and the talk room hides them
+ * Pure on purpose: the server stores these lines (they are how a companion
+ * remembers what was tried), and the talk room hides them
  * from the person reading the reply. Both sides must agree on what a log line
  * IS, so both import it from here rather than each writing a regex.
  */
+
+import { withoutTaskMarks } from '@/services/planner/hand-over-shape';
 
 /** A line starting with one of these is a memory the companion chose to keep. */
 export const STATED_MEMORY_PREFIXES = ['Method log |', 'Do not |', 'About |'] as const;
@@ -33,7 +35,8 @@ export function statedMemoryLines(assistantMessage: string): string[] {
  * A reply that is nothing BUT log lines is shown as written, never as blank.
  */
 export function visibleReply(assistantMessage: string): string {
-  const kept = assistantMessage.split('\n').filter(l => !isStatedLine(l));
+  const said = withoutTaskMarks(assistantMessage);
+  const kept = said.split('\n').filter(l => !isStatedLine(l));
   const text = kept.join('\n').trim();
-  return text || assistantMessage;
+  return text || said;
 }

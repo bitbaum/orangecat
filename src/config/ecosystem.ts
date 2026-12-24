@@ -139,6 +139,19 @@ export function lokiPageUrl(path: (typeof LOKI_PAGES)[keyof typeof LOKI_PAGES]):
   return new URL(path, ECOSYSTEM.loki.siteUrl).toString();
 }
 
+/** An address another program gave, when it is a page of Loki's; anything else is null. Pure. */
+export function lokiAddress(value: unknown): string | null {
+  if (typeof value !== 'string') {
+    return null;
+  }
+  try {
+    const url = new URL(value);
+    return url.origin === lokiOrigin.origin ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Open any public OrangeCat article inside BiasLens for examination, perspective rewriting and Q&A. */
 export function biasLensExamineUrl(articleUrl: string): string {
   return `${ECOSYSTEM.biasLens.siteUrl.replace(/\/+$/, '')}/${articleUrl}`;

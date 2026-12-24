@@ -1,4 +1,5 @@
 import type { PendingAction } from '@/services/cat/action-types';
+import type { WaitedRun } from '@/services/planner/hand-over-shape';
 /**
  * Shared types for the AI assistant message-send pipeline (sendMessage.ts +
  * sendMessage-internals.ts). Kept in their own module so the entry point and the
@@ -24,6 +25,18 @@ export interface AssistantRecord {
   free_messages_per_day: number | null;
 }
 
+/** What a turn is for, when it is not a person typing in the bot's chat. */
+export interface TurnOptions {
+  /** The to-do this turn works on. Work it sends to Loki carries it. */
+  taskId?: string;
+  /** Only an answer is wanted: the bot is given no hands and nothing is done in code. */
+  answerOnly?: boolean;
+  /** The words of this turn are somebody else's: nothing they ask for is done in code. */
+  othersWords?: boolean;
+  /** Asked before each step the bot takes on its own. False: the work was taken back, so it stops. */
+  stillWanted?: () => Promise<boolean>;
+}
+
 export interface SendMessageResult {
   userMessage: Record<string, unknown>;
   assistantMessage: Record<string, unknown>;
@@ -31,6 +44,8 @@ export interface SendMessageResult {
   pendingAction?: PendingAction;
   /** How many hands the bot ran on its own this turn; their lines are in the thread. */
   steps?: number;
+  /** Work it started in Loki that was still going when the turn ended. */
+  waitingRuns?: WaitedRun[];
   usage: {
     inputTokens: number;
     outputTokens: number;

@@ -15,6 +15,7 @@ import { useRequireAuth } from '@/hooks/useAuth';
 import Loading from '@/components/Loading';
 import { ModernChatPanel } from '@/components/ai-chat/ModernChatPanel/index';
 import { useCatQuota } from '@/components/ai-chat/ModernChatPanel/hooks/useCatQuota';
+import { WaitingForYou } from '@/components/planner/WaitingForYou';
 import { CatDrawerPlaces } from '@/components/ai-chat/CatChatToolbar';
 import {
   QuotaMeter,
@@ -51,8 +52,13 @@ export default function CatHubPage() {
     // Viewport-locked to the region below the fixed header (the mobile bottom
     // nav is hidden on this route — see getRouteChrome), so the composer
     // stays above the keyboard and the thread scrolls under it.
-    <div className={`relative flex min-h-0 ${APP_CONTENT_HEIGHT_CLASS}`}>
+    <div className={`relative flex min-h-0 flex-col ${APP_CONTENT_HEIGHT_CLASS}`}>
       <h1 className="sr-only">{CAT_HUB_COPY.title}</h1>
+      {/* It scrolls inside itself: however much waits, the composer stays on the screen. */}
+      <WaitingForYou
+        onlyBots
+        className="mx-auto mb-2 max-h-[40dvh] w-full max-w-3xl shrink-0 overflow-y-auto"
+      />
       <ModernChatPanel
         className="min-h-0 min-w-0 flex-1"
         // The header is chatkit's: Chats, title, New chat, "…". The Cat's own

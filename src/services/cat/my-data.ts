@@ -13,13 +13,16 @@ import { STATUS } from '@/config/database-constants';
 import { ENTITY_REGISTRY, type EntityType } from '@/config/entity-registry';
 import { CAT_CREATABLE_ENTITY_TYPES } from '@/types/cat';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
+import { fromTable } from '@/lib/supabase/untyped';
 
 export { MY_DATA_TOPICS, type MyDataTopic } from './my-data-topics';
 import type { MyDataTopic } from './my-data-topics';
 import { listInterests } from './interests';
 import { ledgerSection } from './my-data-ledger';
 import { countUnreadNotifications } from '@/services/notifications/unread-count';
+import { dueWords } from '@/services/planner/due';
 import { knownDue } from '@/services/planner/when-text';
+import { handZone } from '@/services/planner/zone';
 import { displayBTC } from '@/services/currency/formatting';
 
 const DEFAULT_WINDOW_DAYS = 30;
@@ -291,9 +294,8 @@ async function notificationsSection(supabase: AnySupabaseClient, userId: string)
 
 async function tasksSection(supabase: AnySupabaseClient, userId: string): Promise<string> {
   try {
-    const { data, error } = await supabase
-      .from(DATABASE_TABLES.TASKS)
-      .select('title, priority, due_date, is_reminder')
+    const { data, error } = await fromTable(supabase, DATABASE_TABLES.TASKS)
+      .select('title, priority, due_date, due_has_time, is_reminder')
       .eq('created_by', userId)
       .eq('is_archived', false)
       .eq('is_completed', false)
@@ -307,16 +309,18 @@ async function tasksSection(supabase: AnySupabaseClient, userId: string): Promis
         title: string;
         priority: string | null;
         due_date: string | null;
+        due_has_time?: boolean | null;
         is_reminder: boolean;
       }>
     ).map(t => ({ ...t, due_date: knownDue(t.due_date) }));
     if (rows.length === 0) {
       return 'TASKS: no open tasks or reminders.';
     }
+    const zone = await handZone(supabase, userId);
     const overdue = rows.filter(t => t.due_date && t.due_date < new Date().toISOString()).length;
     const lines = rows.map(
       t =>
-        `- ${t.is_reminder ? '⏰ ' : ''}${t.title}${t.due_date ? ` (due ${t.due_date})` : ''}${t.priority && t.priority !== 'normal' ? ` [${t.priority}]` : ''}`
+        `- ${t.is_reminder ? '⏰ ' : ''}${t.title}${t.due_date ? ` (due ${dueWords(t.due_date, t.due_has_time, zone)})` : ''}${t.priority && t.priority !== 'normal' ? ` [${t.priority}]` : ''}`
     );
     return (
       `TASKS (${rows.length} open${overdue > 0 ? `, ${overdue} overdue` : ''}):\n` +

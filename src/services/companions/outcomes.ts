@@ -17,17 +17,27 @@ import type { AnySupabaseClient } from '@/lib/supabase/types';
 import type { ActionResult } from '@/services/cat/action-types';
 import { logger } from '@/utils/logger';
 
-/** The one line the thread keeps: what happened, and the page if there is one. */
-export function outcomeLine(result: ActionResult, description: string): string {
+/** What happened, and the page of it if there is one. Pure. */
+export function outcomeParts(
+  result: ActionResult,
+  description: string
+): { text: string; url: string | null } {
   const data = (result.data ?? {}) as { displayMessage?: unknown; url?: unknown };
   if (!result.success) {
-    return (result.error && result.error.trim()) || `${description}: that did not go through.`;
+    const why = (result.error && result.error.trim()) || `${description}: that did not go through.`;
+    return { text: why, url: null };
   }
   const text =
     typeof data.displayMessage === 'string' && data.displayMessage.trim()
       ? data.displayMessage.trim()
       : description;
-  return typeof data.url === 'string' && data.url ? `${text} [Open](${data.url})` : text;
+  return { text, url: typeof data.url === 'string' && data.url ? data.url : null };
+}
+
+/** The one line the thread keeps of it. Pure. */
+export function outcomeLine(result: ActionResult, description: string): string {
+  const { text, url } = outcomeParts(result, description);
+  return url ? `${text} [Open](${url})` : text;
 }
 
 /** Record a confirmed card's outcome in the bot thread it was proposed in, if any. */

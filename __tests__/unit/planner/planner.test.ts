@@ -171,7 +171,17 @@ describe('a calendar entry', () => {
 
   it('is removed only by its owner', async () => {
     const id = '11111111-1111-4111-8111-111111111111';
-    const db = fakeDb({ calendar_entries: [{ id, user_id: 'u1', title: 'Dentist' }] });
+    const db = fakeDb({
+      calendar_entries: [
+        {
+          id,
+          user_id: 'u1',
+          title: 'Dentist',
+          starts_at: '2026-11-16T08:00:00.000Z',
+          ends_at: null,
+        },
+      ],
+    });
     expect((await removeCalendarEntry(db.client, 'u2', { entry_id: id })).success).toBe(false);
     expect(db.tables.calendar_entries).toHaveLength(1);
     expect((await removeCalendarEntry(db.client, 'u1', { entry_id: 'not-an-id' })).success).toBe(

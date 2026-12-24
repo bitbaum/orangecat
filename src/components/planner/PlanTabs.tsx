@@ -1,16 +1,19 @@
 'use client';
 
 /**
- * The Plan hub: Calendar, To-do and All tasks — one surface, three views.
+ * The Plan hub: Calendar, To-do and Done — one surface, three views.
  *
  * Mirrors MoneyTabs (SegmentedControl) so planning your days, ticking off
  * tasks and delegating them to Cat/bots feel like one connected workspace.
  */
 
 import { usePathname, useSearchParams } from 'next/navigation';
-import { CalendarDays, ClipboardList, ListChecks } from 'lucide-react';
+import { CalendarDays, CheckCheck, ListChecks } from 'lucide-react';
 import { SegmentedControl, type SegmentedItem } from '@/components/ui/SegmentedControl';
 import { ROUTES } from '@/config/routes';
+
+/** The part of the list at `?view=done`. */
+export const DONE_VIEW = 'done';
 
 const TABS: readonly SegmentedItem<string>[] = [
   {
@@ -26,10 +29,10 @@ const TABS: readonly SegmentedItem<string>[] = [
     icon: ListChecks,
   },
   {
-    value: 'all',
-    href: `${ROUTES.DASHBOARD.TASKS}?view=all`,
-    label: 'All tasks',
-    icon: ClipboardList,
+    value: DONE_VIEW,
+    href: `${ROUTES.DASHBOARD.TASKS}?view=${DONE_VIEW}`,
+    label: 'Done',
+    icon: CheckCheck,
   },
 ];
 
@@ -38,8 +41,8 @@ export function PlanTabs({ className }: { className?: string }) {
   const searchParams = useSearchParams();
   const active = pathname.startsWith(ROUTES.DASHBOARD.CALENDAR)
     ? 'calendar'
-    : searchParams?.get('view') === 'all'
-      ? 'all'
+    : searchParams?.get('view') === DONE_VIEW
+      ? DONE_VIEW
       : 'tasks';
 
   return <SegmentedControl className={className} label="Plan" items={TABS} value={active} />;

@@ -1,6 +1,6 @@
 /**
  * AI form assist beyond registry entities — target resolution, output
- * sanitizing, and the standalone form catalog (tasks, proposals).
+ * sanitizing, and the standalone form catalog (proposals).
  *
  * These lock the contract that made the assist bar generalizable: any form is
  * a resolved target (name + declared fields + instructions), and AI output is
@@ -14,8 +14,6 @@ import { AI_ASSIST_FORMS } from '@/config/ai-assist-forms';
 import { getExampleDescriptions } from '@/config/ai-form-assist';
 import { ENTITY_TYPES } from '@/config/entity-registry';
 import { servingChain } from '@/services/cat/provider-catalog';
-import { applyTaskAiData } from '@/app/(authenticated)/dashboard/tasks/task-form-types';
-import type { TaskFormData } from '@/app/(authenticated)/dashboard/tasks/task-form-types';
 import type { FieldConfig } from '@/components/create/types';
 
 /**
@@ -64,10 +62,10 @@ describe('resolveAiAssistTarget — one resolver for every form kind', () => {
   });
 
   it('resolves a standalone assist form', () => {
-    const target = resolveAiAssistTarget('task');
+    const target = resolveAiAssistTarget('proposal');
     expect(target).not.toBeNull();
-    expect(target?.name).toBe('Task');
-    expect(target?.fields.map(field => field.name)).toContain('task_type');
+    expect(target?.name).toBe('Proposal');
+    expect(target?.fields.map(field => field.name)).toContain('proposal_type');
   });
 
   it('resolves the proposal form with its own instructions on top of universal ones', () => {
@@ -275,62 +273,11 @@ describe('generateFormPrefill — survives one provider failing (the 2026-08-25 
 });
 
 describe('getExampleDescriptions — standalone forms get starters too', () => {
-  it('returns the declared examples for task and proposal', () => {
-    expect(getExampleDescriptions('task')).toEqual(AI_ASSIST_FORMS.task.examples);
+  it('returns the declared examples for a proposal', () => {
     expect(getExampleDescriptions('proposal')).toEqual(AI_ASSIST_FORMS.proposal.examples);
   });
 
   it('returns nothing for an unknown form instead of a fake fallback', () => {
     expect(getExampleDescriptions('nonsense')).toEqual([]);
-  });
-});
-
-describe('applyTaskAiData — AI output lands safely in task form state', () => {
-  const base: TaskFormData = {
-    title: 'Old',
-    description: '',
-    instructions: '',
-    task_type: 'one_time',
-    schedule_cron: '',
-    schedule_human: '',
-    category: 'other',
-    tags: [],
-    priority: 'normal',
-    estimated_minutes: '',
-    project_id: 'keep-me',
-  };
-
-  it('applies valid values and keeps untouched state', () => {
-    const next = applyTaskAiData(base, {
-      title: 'Clean workshop',
-      task_type: 'recurring_scheduled',
-      schedule_human: 'Every Friday',
-      category: 'cleaning',
-      estimated_minutes: 45,
-      tags: ['workshop'],
-    });
-    expect(next.title).toBe('Clean workshop');
-    expect(next.task_type).toBe('recurring_scheduled');
-    expect(next.schedule_human).toBe('Every Friday');
-    expect(next.category).toBe('cleaning');
-    expect(next.estimated_minutes).toBe(45);
-    expect(next.tags).toEqual(['workshop']);
-    expect(next.project_id).toBe('keep-me');
-  });
-
-  it('rejects invalid enum values and malformed types', () => {
-    const next = applyTaskAiData(base, {
-      task_type: 'sometimes',
-      category: 42,
-      priority: 'asap',
-      estimated_minutes: 'soon',
-      tags: 'not-an-array',
-    });
-    expect(next).toEqual(base);
-  });
-
-  it('caps tags at the form limit of 10', () => {
-    const next = applyTaskAiData(base, { tags: Array.from({ length: 15 }, (_, i) => `t${i}`) });
-    expect(next.tags).toHaveLength(10);
   });
 });

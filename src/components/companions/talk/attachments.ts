@@ -19,6 +19,7 @@ import { COMPANION_COPY } from '@/config/companions';
 import { catUserTurn } from '@/lib/chat/cat-messages';
 import { isImageMime } from '@bitbaum/chatkit';
 import type { ChatImage } from '@/services/cat/chat-images';
+import { withoutTaskMarks } from '@/services/planner/hand-over-shape';
 
 export const COMPANION_ATTACH: AttachOptions = { ...CAT_ATTACH_LIMITS, readFile: readCatFile };
 
@@ -50,7 +51,7 @@ export function outgoing(
 export function shownUserTurn(
   content: string
 ): Pick<ChatMessageData, 'content' | 'attachments' | 'chips'> {
-  return catUserTurn(content);
+  return catUserTurn(withoutTaskMarks(content));
 }
 
 /** Any stored line as the thread shows it; a bot's words are shown as they are. */
@@ -58,5 +59,5 @@ export function shownTurn(
   role: 'user' | 'assistant',
   content: string
 ): Pick<ChatMessageData, 'content' | 'attachments' | 'chips'> {
-  return role === 'user' ? catUserTurn(content) : { content };
+  return role === 'user' ? shownUserTurn(content) : { content };
 }

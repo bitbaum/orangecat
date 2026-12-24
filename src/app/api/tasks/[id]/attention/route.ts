@@ -12,6 +12,7 @@ import { DATABASE_TABLES } from '@/config/database-tables';
 import { attentionFlagSchema } from '@/lib/schemas/tasks';
 import { TASK_STATUSES } from '@/config/tasks';
 import { NotificationService } from '@/lib/services/notifications';
+import { getAdminClient } from '@/lib/supabase/admin';
 import { logger } from '@/utils/logger';
 
 export const POST = createTaskActionRoute({
@@ -43,7 +44,10 @@ export const POST = createTaskActionRoute({
       return apiInternalError('Failed to flag task');
     }
 
-    await supabase
+    // The flag was just accepted by the row rules; the state it puts the task in
+    // is not a change of the task, which only its maker may make, so it is
+    // written with the service role.
+    await getAdminClient()
       .from(DATABASE_TABLES.TASKS)
       .update({ current_status: TASK_STATUSES.NEEDS_ATTENTION })
       .eq('id', taskId);
@@ -54,7 +58,7 @@ export const POST = createTaskActionRoute({
       .eq('id', user.id)
       .single();
     const flaggerName = profile?.display_name || profile?.username || 'Someone';
-    const notificationService = new NotificationService(supabase);
+    const notificationService = new NotificationService(getAdminClient());
 
     if (task.created_by !== user.id) {
       await notificationService.createNotification({

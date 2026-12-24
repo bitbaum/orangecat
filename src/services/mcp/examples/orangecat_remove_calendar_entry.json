@@ -1,0 +1,28 @@
+{
+  "removed": {
+    "id": "0b6f1c1e-5a0a-4c0b-9a55-7c7a3b0b1f10",
+    "source": "calendar",
+    "title": "Dentist",
+    "text_from": "me",
+    "start": "2026-12-24T09:00:00+01:00",
+    "end": "2026-12-24T09:45:00+01:00",
+    "all_day": false,
+    "where": "Bahnhofstrasse 12",
+    "notes": null,
+    "repeats": null,
+    "calendar": null,
+    "editable": true,
+    "url": "https://orangecat.ch/dashboard/calendar?day=2026-12-24"
+  },
+  "undo": {
+    "tool": "orangecat_add_calendar_entry",
+    "arguments": {
+      "title": "Dentist",
+      "start": "2026-12-24T09:00:00+01:00",
+      "end": "2026-12-24T09:45:00+01:00",
+      "where": "Bahnhofstrasse 12",
+      "zone": "Europe/Zurich",
+      "text_from": "me"
+    }
+  }
+}

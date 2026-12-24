@@ -16,6 +16,7 @@ import { companionAnswer } from '@/services/companions/answer';
 import { enqueueMention } from '@/services/mentions/queue';
 import { logger } from '@/utils/logger';
 import { MAX_BOTS_PER_MESSAGE, namedBots, spokenTo } from '../lib/named-bots';
+import { ownBotAnswer } from './own-bot-answer';
 import {
   mediaForAgent,
   mediaOfMessages,
@@ -300,7 +301,18 @@ async function answerOne(
 
   let reply = '';
   let settle: ((messageId: string) => Promise<void>) | null = null;
-  if (!refusal && seat.assistantId) {
+  const own =
+    !refusal && room.direct && seat.assistantId
+      ? await ownBotAnswer(admin, senderId, seat.assistantId, {
+          content: last.content,
+          images: media.images,
+        })
+      : null;
+  if (own && 'refusal' in own) {
+    refusal = own.refusal;
+  } else if (own) {
+    reply = own.reply;
+  } else if (!refusal && seat.assistantId) {
     const asker = params.namedBy ?? room.names.get(senderId) ?? 'Someone';
     const answer = await companionAnswer({
       supabase: admin,

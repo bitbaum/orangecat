@@ -115,7 +115,7 @@ export function QuotaMeter({ quota, className }: QuotaMeterProps) {
   return (
     <span
       className={cn(
-        'inline-flex min-w-0 items-center gap-2 rounded-md border px-2 py-1 text-xs',
+        'inline-flex min-w-0 items-center gap-2 rounded-md border px-2 py-1 text-xs pointer-coarse:py-0',
         isNearCap && 'border-status-warning/30 bg-status-warning-subtle text-status-warning',
         !isNearCap && isPro && 'border-default bg-surface-raised text-fg-primary',
         !isNearCap && !isPro && 'border-subtle bg-surface-raised text-fg-secondary',
@@ -128,7 +128,7 @@ export function QuotaMeter({ quota, className }: QuotaMeterProps) {
       )}
       <Link
         href={ROUTES.SETTINGS_USAGE}
-        className="truncate whitespace-nowrap hover:underline"
+        className="content-center truncate whitespace-nowrap hover:underline"
         aria-live="polite"
         title="See your full usage — what counts, when it resets, and your plan"
       >

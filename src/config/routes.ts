@@ -575,6 +575,8 @@ export const ROUTES = {
     TALK_CAT: `${ENTITY_REGISTRY['ai_assistant'].publicBasePath}/talk?with=cat`,
     TALK_WITH: (id: string) =>
       `${ENTITY_REGISTRY['ai_assistant'].publicBasePath}/talk?with=${encodeURIComponent(id)}`,
+    /** The list of bots with the sheet that makes one already open: a name, a picture, done. */
+    TALK_NEW: `${ENTITY_REGISTRY['ai_assistant'].publicBasePath}/talk?new=bot`,
     TALK_ROOM: (roomId: string) =>
       `${ENTITY_REGISTRY['ai_assistant'].publicBasePath}/talk?room=${encodeURIComponent(roomId)}`,
     TALK_FLEET: (slug: string) =>

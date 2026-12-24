@@ -79,7 +79,8 @@ export interface LokiActorStatus {
 
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 3000;
-const MAX_PROJECTS = 25;
+/** Projects one read hands over; a person can have more. */
+export const LOKI_PROJECTS_READ_MAX = 25;
 const MAX_MODEL_KEYS = 20;
 const MAX_NEEDS_YOU = 10;
 const MAX_LINE_CHARS = 200;
@@ -193,7 +194,7 @@ export function parseActorStatus(body: string): LokiActorStatus | null {
     projects: (Array.isArray(projects) ? projects : [])
       .map(parseProject)
       .filter((p): p is LokiProjectStatus => !!p)
-      .slice(0, MAX_PROJECTS),
+      .slice(0, LOKI_PROJECTS_READ_MAX),
   };
 }
 

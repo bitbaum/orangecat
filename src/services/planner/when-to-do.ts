@@ -123,7 +123,7 @@ export async function readTimesForTask(
     if (!span) {
       return [];
     }
-    const agenda = await readAgendaBetween(supabase, userId, span.from, span.until);
+    const agenda = await readAgendaBetween(supabase, userId, span.from, span.until, { zone });
     return suggestTimes({ items: agenda.items, now, zone, deadlineDay });
   } catch {
     return [];

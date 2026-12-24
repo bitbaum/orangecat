@@ -26,6 +26,7 @@ import { z } from 'zod';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { attachmentSummary } from '@bitbaum/chatkit';
 import { DATABASE_TABLES } from '@/config/database-tables';
+import { userOfActor } from '@/domain/actors';
 import { ATTACHMENT_PREVIEW_LABELS } from '@/features/messaging/api-helpers.server';
 import { VALIDATION } from '@/features/messaging/lib/constants';
 import {
@@ -87,16 +88,6 @@ export type TelegramInboundResult =
       /** One line for the person in Telegram: Loki shows it as the reason. */
       message: string;
     };
-
-/** The person behind a user actor; null for a group's actor or none. */
-async function userOfActor(admin: SupabaseClient, actorId: string): Promise<string | null> {
-  const { data } = await fromTable(admin, DATABASE_TABLES.ACTORS)
-    .select('user_id')
-    .eq('id', actorId)
-    .eq('actor_type', 'user')
-    .maybeSingle();
-  return ((data as { user_id: string | null } | null)?.user_id ?? null) || null;
-}
 
 /** The same Telegram message already stored (Loki retried): its id, or null. */
 async function alreadyStored(

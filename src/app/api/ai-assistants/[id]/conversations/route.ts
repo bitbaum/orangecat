@@ -12,7 +12,9 @@ import { withAuth, type AuthenticatedRequest } from '@/lib/api/withAuth';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { STATUS } from '@/config/database-constants';
 import { logger } from '@/utils/logger';
+import { ownersGreeting } from '@/config/companions';
 import { decideConversationAccess } from '@/services/companions/access';
+import { getHandGrants, plannerAlone } from '@/services/companions/hand-grants';
 import {
   apiSuccess,
   apiCreated,
@@ -120,11 +122,16 @@ export const POST = withAuth(async (request: AuthenticatedRequest, context: Rout
     // The prompt is composed per turn (definition + memory), never stored as a row.
 
     // Add welcome message if exists
-    if (assistant.welcome_message) {
+    const mine = assistant.user_id === user.id;
+    const welcome = ownersGreeting(
+      assistant.welcome_message,
+      mine && plannerAlone(await getHandGrants(supabase, user.id, assistantId))
+    );
+    if (welcome) {
       await supabase.from(DATABASE_TABLES.AI_MESSAGES).insert({
         conversation_id: conversation.id,
         role: 'assistant',
-        content: assistant.welcome_message,
+        content: welcome,
       });
     }
 

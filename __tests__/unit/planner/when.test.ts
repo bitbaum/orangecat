@@ -22,6 +22,7 @@ const all = (rows: Array<[string, string | null]>) => {
 describe('the three that were stored in 2001', () => {
   it('"tomorrow at 9" is tomorrow, not 1 September 2001', () => {
     expect(zurich('tomorrow at 9')).toBe('2026-12-25T08:00:00.000Z');
+    expect(zurich('tomorrow 9')).toBe('2026-12-25T08:00:00.000Z');
   });
   it('"Monday at 10" is the coming Monday, not 1 October 2001', () => {
     expect(zurich('Monday at 10')).toBe('2026-12-28T09:00:00.000Z');

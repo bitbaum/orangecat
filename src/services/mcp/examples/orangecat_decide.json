@@ -1,0 +1,10 @@
+{
+  "decision": "yes",
+  "outcome": {
+    "ok": true,
+    "sentence": "Event \"Winter concert\" created (live) Starts Sat 16 Jan, 20:00 (Europe/Zurich).",
+    "text_from": "bot",
+    "url": "https://orangecat.ch/events/3f0c7c1e-1a62-4c39-9d5e-0f1b2a3c4d5e"
+  },
+  "undo": null
+}

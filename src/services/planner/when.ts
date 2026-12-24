@@ -142,6 +142,8 @@ const DAY_AND_PART = new RegExp(
   'giu'
 );
 
+const DAY_AND_HOUR = /^(today|tomorrow|heute|morgen)\s+(\d|1\d|2[0-3])$/i;
+
 /**
  * Whether a second day said in the words is the first one again. A weekday
  * agrees by its name; any other day ("25.12. 1.1.") must be the very same.
@@ -171,7 +173,9 @@ function readWords(
     .replace(/(?<!\d\.\d{1,2})[.!]+$/, '')
     .replace(/[(),;]/g, ' ')
     .replace(/(?<!\p{L})([ap])\.\s?m\b\.?/giu, '$1m')
-    .replace(/\b(\d{1,2})(?:st|nd|rd|th)\b(?:\s+of\b)?/gi, '$1');
+    .replace(/\b(\d{1,2})(?:st|nd|rd|th)\b(?:\s+of\b)?/gi, '$1')
+    // "tomorrow 9": the day is said, so the number can only be the hour.
+    .replace(DAY_AND_HOUR, '$1 at $2');
   // quick-add takes any word that starts like a month ("maybe 5" as 5 May).
   // In a title that costs a tap; here it would be a wrong date.
   const months = new RegExp(`^(?:${MONTH_NAMES})$`, 'i');

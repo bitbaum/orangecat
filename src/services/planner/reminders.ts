@@ -17,6 +17,7 @@ import { ROUTES } from '@/config/routes';
 import { NotificationService } from '@/lib/services/notifications';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { fromTable } from '@/lib/supabase/untyped';
+import { notesOf } from './todo-shape';
 
 export const REMINDER_STALE_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -30,12 +31,7 @@ interface DueReminder {
 
 /** The notice for one reminder. Pure. */
 export function reminderNotice(task: Pick<DueReminder, 'id' | 'title' | 'description'>) {
-  const notes = (task.description ?? '')
-    .split('\n')
-    .filter(line => line.trim() && line.trim() !== 'Reminder set by My Cat')
-    .join(' ')
-    .replace(/^Notes:\s*/i, '')
-    .trim();
+  const notes = (notesOf(task.description) ?? '').replace(/\s*\n\s*/g, ' ').trim();
   return {
     title: `Reminder: ${task.title}`,
     message: notes ? (notes.length > 160 ? `${notes.slice(0, 159)}…` : notes) : null,
@@ -65,6 +61,8 @@ export async function sendDueReminders(
     .select('id, created_by, title, due_date, description')
     .eq('is_reminder', true)
     .eq('is_completed', false)
+    // A deleted one is quiet.
+    .eq('is_archived', false)
     .is('reminded_at', null)
     .lte('due_date', now.toISOString())
     .order('due_date', { ascending: true })

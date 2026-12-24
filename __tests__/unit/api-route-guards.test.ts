@@ -49,7 +49,7 @@ const DELEGATED_REEXPORT = /export\s*\{[^}]*\}\s*from\s*['"]@\/app\/api\//;
  * for that resource, or an integration key).
  */
 const AUTH_TOKENS =
-  /withAuth|withOptionalAuth|createEntityCrudHandlers|createEntityPostHandler|entityPostHandler|createTaskActionRoute|resolveRequestAuth|authorizeV1Write|authenticateMcpRequest|verifyCronSecret|getAuthenticatedUserId|auth\.getUser|REINDEX_SECRET/;
+  /withAuth|withOptionalAuth|createEntityCrudHandlers|createEntityPostHandler|entityPostHandler|createTaskActionRoute|createPlannerRoute|resolveRequestAuth|authorizeV1Write|authenticateMcpRequest|verifyCronSecret|getAuthenticatedUserId|auth\.getUser|REINDEX_SECRET/;
 
 /** Intentionally-public mutating routes. Every entry needs a reason. */
 const AUTH_ALLOWLIST: Record<string, string> = {
@@ -87,6 +87,8 @@ const AUTH_ALLOWLIST: Record<string, string> = {
   // minutes, checked before any work (services/loki/signed-inbound.ts).
   'integrations/loki/telegram-inbound/route.ts':
     'HMAC-authenticated Loki rail (x-loki-signature + issuedAt), no session by design',
+  'integrations/loki/run-update/route.ts':
+    'HMAC-authenticated Loki rail (x-loki-signature + issuedAt), no session by design',
   // A blog reader has no account by definition. Per-IP rate limited; the
   // insert goes through the service-role client into a policy-less RLS table,
   // and the response never reveals whether an address was already subscribed.
@@ -113,7 +115,7 @@ const AUTH_ALLOWLIST: Record<string, string> = {
  */
 const RATE_LIMIT_TOKENS =
   // authorizeV1Write (src/lib/api/v1WriteAuth.ts) is auth + scope + write quota in one step.
-  /rateLimit|authorizeV1Write|createEntityCrudHandlers|createEntityPostHandler|createTaskActionRoute/i;
+  /rateLimit|authorizeV1Write|createEntityCrudHandlers|createEntityPostHandler|createTaskActionRoute|createPlannerRoute/i;
 
 /** Mutating routes intentionally left without a write quota. Reasons required. */
 const RATE_LIMIT_ALLOWLIST: Record<string, string> = {

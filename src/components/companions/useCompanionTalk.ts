@@ -14,6 +14,7 @@ import { API_ROUTES } from '@/config/api-routes';
 import { logger } from '@/utils/logger';
 import type { PendingAction } from '@/components/ai-chat/usePendingActions';
 import type { ChatImage } from '@/services/cat/chat-images';
+import { waitingActions } from '@/stores/waiting';
 import { readChosenModel } from './talk/chosen-model';
 
 export interface TalkMessage {
@@ -77,11 +78,13 @@ export function useCompanionTalk(assistantId: string) {
 
   const loadThread = useCallback(
     async (threadId: string) => {
-      const detail = await getJson<{ messages: StoredMessage[] }>(
+      const detail = await getJson<{ messages: StoredMessage[]; waiting?: PendingAction | null }>(
         API_ROUTES.AI_ASSISTANTS.CONVERSATION(assistantId, threadId)
       );
       setActiveId(threadId);
       setMessages(conversationTurns(detail?.messages ?? []));
+      // What the bot asked here and nobody answered is asked again after a reload.
+      setPendingAction(detail?.waiting ?? null);
     },
     [assistantId]
   );
@@ -204,6 +207,7 @@ export function useCompanionTalk(assistantId: string) {
         ]);
         if (json.data.pendingAction) {
           setPendingAction(json.data.pendingAction);
+          void waitingActions.refresh();
         }
         if (json.data.steps) {
           // The bot worked through steps of its own: each is a stored line.
@@ -260,7 +264,7 @@ export function useCompanionTalk(assistantId: string) {
     }
     try {
       await loadThread(activeId);
-      setPendingAction(null);
+      void waitingActions.refresh();
     } catch (err) {
       logger.warn('thread did not refresh after a card ran', err, 'useCompanionTalk');
     }

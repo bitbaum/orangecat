@@ -921,6 +921,12 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
         required: false,
         description: 'Separate session for a one-off',
       },
+      {
+        name: 'ref',
+        type: 'string',
+        required: false,
+        description: '"todo:<task_id>" when it is one of their to-dos',
+      },
     ],
     examples: [
       'Send this to OrangeCat and Loki: make it so I can post prompts in both',
@@ -1093,6 +1099,12 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
       },
       { name: 'minutes', type: 'number', required: false, description: 'How long' },
       { name: 'location', type: 'string', required: false, description: 'Where' },
+      {
+        name: 'repeats',
+        type: 'string',
+        required: false,
+        description: 'How often: "every day", "every Monday", "every month"',
+      },
     ],
     examples: [
       'Put dentist on Monday at 9 in my calendar',
@@ -1105,8 +1117,9 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     id: 'calendar_move',
     name: 'Move in Calendar',
     description:
-      'Move or change an own calendar entry, by entry_id: time, length, title or place. Keeps its length.',
-    summary: 'Move or change an entry in your own calendar: its time, length, title or place.',
+      'Move or change an own calendar entry, by entry_id. Keeps its length. A repeating one changes as a whole.',
+    summary:
+      'Change an entry in your own calendar: its time, length, title, place, notes or repeat.',
     category: 'context',
     icon: Calendar,
     riskLevel: 'low',
@@ -1127,6 +1140,14 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
       { name: 'minutes', type: 'number', required: false, description: 'New length' },
       { name: 'title', type: 'string', required: false, description: 'New title' },
       { name: 'location', type: 'string', required: false, description: 'New place' },
+      { name: 'end', type: 'string', required: false, description: 'New end, or the last day' },
+      { name: 'notes', type: 'string', required: false, description: 'New notes' },
+      {
+        name: 'repeats',
+        type: 'string',
+        required: false,
+        description: 'How often, as for calendar_add; empty for once',
+      },
     ],
     examples: ['Move the dentist to 10', 'Reschedule Visit Anja to 7pm'],
     enabled: true,
@@ -1158,7 +1179,14 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     icon: FileText,
     riskLevel: 'low',
     requiresConfirmation: false,
-    parameters: [],
+    parameters: [
+      {
+        name: 'page',
+        type: 'number',
+        required: false,
+        description: 'The next page, when the list says there are more',
+      },
+    ],
     examples: ['What is on my to-do list?', 'What is overdue?'],
     enabled: true,
   },
@@ -2495,7 +2523,13 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
         name: 'due_date',
         type: 'string',
         required: false,
-        description: 'Due date (ISO format)',
+        description: 'A date (2026-12-28), a date and time, or words ("Friday")',
+      },
+      {
+        name: 'repeats',
+        type: 'string',
+        required: false,
+        description: 'How often: "every day", "every Monday", "every month"',
       },
     ],
     examples: [
@@ -2576,6 +2610,18 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
         type: 'string',
         required: false,
         description: 'New priority: low, normal, high, urgent',
+      },
+      {
+        name: 'repeats',
+        type: 'string',
+        required: false,
+        description: 'How often: "every day", "every Monday", "every month"',
+      },
+      {
+        name: 'reminder',
+        type: 'boolean',
+        required: false,
+        description: 'true: ring at the due time; false: do not',
       },
     ],
     examples: [
@@ -2702,6 +2748,12 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
         type: 'string',
         required: false,
         description: 'Optional additional context',
+      },
+      {
+        name: 'repeats',
+        type: 'string',
+        required: false,
+        description: 'How often: "every day", "every Monday", "every month"',
       },
     ],
     examples: [

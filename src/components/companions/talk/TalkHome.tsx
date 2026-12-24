@@ -64,6 +64,14 @@ export function TalkHome() {
   const [home, setHome] = useState<TalkHomeData | null>(null);
   const [fleetPreviews, setFleetPreviews] = useState<Record<string, string | null>>({});
   const [sheet, setSheet] = useState<'companion' | 'room' | null>(null);
+  // "Make a bot" from anywhere else lands here with the sheet already open.
+  const wantsNew = params?.get('new') === 'bot';
+  useEffect(() => {
+    if (wantsNew) {
+      setSheet('companion');
+      router.replace(ROUTES.AI_ASSISTANTS.TALK);
+    }
+  }, [wantsNew, router]);
   const wide = useMediaQuery(LANE_QUERY);
   const [collapsedPref, toggleCollapsed] = useLaneCollapsed();
   const collapsed = wide && collapsedPref;

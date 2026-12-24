@@ -81,12 +81,20 @@ function startOf(time) {
   return time.isDate ? time.toString().slice(0, 10) : time.toJSDate().toISOString();
 }
 
+/** A whole-day event ends the day after; here it is its last day, when that is a later one. */
+function lastDay(start, end) {
+  const last = new Date(Date.parse(`${end.toString().slice(0, 10)}T00:00:00Z`) - 86400000)
+    .toISOString()
+    .slice(0, 10);
+  return last > startOf(start) ? last : null;
+}
+
 function itemOf(event, start, end, calendarName) {
   return {
     source: 'linked',
     title: String(event.summary || '(no title)').slice(0, 200),
     start: startOf(start),
-    end: end && !end.isDate ? end.toJSDate().toISOString() : null,
+    end: end && end.isDate ? lastDay(start, end) : end ? end.toJSDate().toISOString() : null,
     allDay: start.isDate,
     location: event.location ? String(event.location).slice(0, 300) : null,
     calendarName,

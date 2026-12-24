@@ -142,8 +142,8 @@ async function runLane(steps, live, results) {
         process.stdout.write(result.output);
       }
     }
-    if (!result.ok) {
-      return; // the rest of THIS lane depends on nothing, but a red lane is red
+    if (!result.ok && live) {
+      return; // on a laptop, fix the first one; in CI every red step is worth one round
     }
   }
 }
@@ -170,7 +170,8 @@ async function main() {
 
   if (failed.length > 0) {
     console.error(`\nverify FAILED: ${failed.map(r => r.step).join(', ')}`);
-    process.exit(1);
+    // Not process.exit: that cut a long log off before the failures at its end.
+    process.exitCode = 1;
   }
 }
 

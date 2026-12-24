@@ -1,21 +1,24 @@
 /**
  * Task Analytics API
  *
- * GET /api/task-analytics - Get dashboard stats
+ * GET /api/task-analytics?zone=Europe/Zurich - Get dashboard stats
  */
 
 import { withAuth, type AuthenticatedRequest } from '@/lib/api/withAuth';
 import { apiInternalError, apiSuccess } from '@/lib/api/standardResponse';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { TASK_STATUSES, REQUEST_STATUSES } from '@/config/tasks';
+import { handZone } from '@/services/planner/zone';
+import { dayStart } from '@/services/tasks/analyticsPeriod';
 import { logger } from '@/utils/logger';
 
 export const GET = withAuth(async (request: AuthenticatedRequest) => {
   const { user, supabase } = request;
   try {
-    const now = new Date();
-    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
-    const weekStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7).toISOString();
+    const offered = new URL(request.url).searchParams.get('zone');
+    const zone = await handZone(supabase, user.id, offered);
+    const todayStart = dayStart(zone);
+    const weekStart = dayStart(zone, 7);
 
     const [
       total,

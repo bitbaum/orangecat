@@ -294,7 +294,7 @@ export class CatActionExecutor {
       });
     }
 
-    return this.performAction(
+    const result = await this.performAction(
       userId,
       actorId,
       action,
@@ -302,6 +302,7 @@ export class CatActionExecutor {
       pending.conversation_id,
       pending.message_id
     );
+    return { ...result, claimed: true };
   }
 
   /**
@@ -311,8 +312,8 @@ export class CatActionExecutor {
     userId: string,
     pendingActionId: string,
     reason?: string
-  ): Promise<void> {
-    await this.supabase
+  ): Promise<boolean> {
+    const { data, error } = await this.supabase
       .from(DATABASE_TABLES.CAT_PENDING_ACTIONS)
       .update({
         status: STATUS.CAT_PENDING_ACTIONS.REJECTED,
@@ -321,7 +322,12 @@ export class CatActionExecutor {
       })
       .eq('id', pendingActionId)
       .eq('user_id', userId)
-      .eq('status', STATUS.CAT_PENDING_ACTIONS.PENDING);
+      .eq('status', STATUS.CAT_PENDING_ACTIONS.PENDING)
+      .select('id');
+    if (error) {
+      throw error;
+    }
+    return Array.isArray(data) && data.length > 0;
   }
 
   /**

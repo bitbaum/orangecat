@@ -98,6 +98,19 @@ export async function getUserActorId(
   return result.actorId;
 }
 
+/** The person behind a user actor; null for a group's actor or none. */
+export async function userOfActor(
+  supabase: AnySupabaseClient,
+  actorId: string
+): Promise<string | null> {
+  const { data } = await fromTable(supabase, DATABASE_TABLES.ACTORS)
+    .select('user_id')
+    .eq('id', actorId)
+    .eq('actor_type', 'user')
+    .maybeSingle();
+  return ((data as { user_id: string | null } | null)?.user_id ?? null) || null;
+}
+
 /**
  * Every user actor this person holds, oldest first — for reads that must find
  * rows recorded against a duplicate as well as the primary (their own deals,

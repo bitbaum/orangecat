@@ -13,6 +13,8 @@
   - "lorem ipsum"      — never legitimately shipped
   - "tbd" / "todo" / "wip" / "work in progress" — productionised
                          laziness when in src code
+                         ("TODO" in capitals only: a to-do is a thing people
+                         keep here, and code calls it `todo`)
   - "beta only"        — usually a planning artifact, shouldn't ship
 
   Phrases deliberately NOT scanned:
@@ -27,14 +29,7 @@
 const { glob } = require('glob');
 const fs = require('fs');
 
-const PHRASES = [
-  /tbd/i,
-  /\btodo\b/i,
-  /\bwip\b/i,
-  /work in progress/i,
-  /lorem ipsum/i,
-  /beta only/i,
-];
+const PHRASES = [/tbd/i, /\bTODO\b/, /\bwip\b/i, /work in progress/i, /lorem ipsum/i, /beta only/i];
 
 async function main() {
   const patterns = ['src/**/*.{ts,tsx,md}', 'app/**/*.{ts,tsx,md}'];

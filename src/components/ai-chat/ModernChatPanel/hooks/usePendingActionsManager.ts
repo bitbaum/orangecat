@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { usePendingActions } from '../../PendingActionsCard';
+import { useWaiting, waitingActions } from '@/stores/waiting';
 import { logger } from '@/utils/logger';
 import type { PendingAction } from '../types';
 
@@ -20,6 +21,8 @@ export function usePendingActionsManager({
 }: UsePendingActionsManagerOptions = {}) {
   const [pendingActions, setPendingActions] = useState<PendingAction[]>([]);
   const { confirmAction, rejectAction, getPendingActions } = usePendingActions();
+  // What a bot asks stands on top of this page (WaitingForYou); here is only what this chat asked.
+  const askedByBots = new Set(useWaiting().flatMap(item => (item.bot ? [item.id] : [])));
 
   const fetchPendingActions = useCallback(async () => {
     try {
@@ -45,6 +48,7 @@ export function usePendingActionsManager({
         const action = pendingActions.find(a => a.id === actionId);
         // Remove from local state
         setPendingActions(prev => prev.filter(a => a.id !== actionId));
+        waitingActions.drop(actionId);
         // Notify parent
         if (action && onActionConfirmed) {
           onActionConfirmed(action, outcome);
@@ -71,6 +75,7 @@ export function usePendingActionsManager({
         await rejectAction(actionId);
         // Remove from local state
         setPendingActions(prev => prev.filter(a => a.id !== actionId));
+        waitingActions.drop(actionId);
         onActionRejected?.(actionId);
       } catch (e) {
         logger.error('Failed to reject action', { error: e, actionId }, 'usePendingActionsManager');
@@ -81,7 +86,7 @@ export function usePendingActionsManager({
   );
 
   return {
-    pendingActions,
+    pendingActions: pendingActions.filter(a => !askedByBots.has(a.id)),
     handleConfirmAction,
     handleRejectAction,
     refreshPendingActions: fetchPendingActions,

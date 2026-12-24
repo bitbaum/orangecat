@@ -9,8 +9,8 @@ export default function AIAssistantsDashboardPage() {
     <EntityDashboardPage<AIAssistant>
       config={aiAssistantEntityConfig}
       title={`My ${aiAssistantEntityConfig.namePlural}`}
-      description="Beings with their own voice that remember whoever talks to them"
-      createButtonLabel="Create a companion"
+      description="Each has its own job and remembers the person it talks to"
+      createButtonLabel="Make a bot"
     />
   );
 }

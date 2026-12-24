@@ -158,7 +158,13 @@ async function eventItems(userId: string, from: string, until: string): Promise<
     source: 'event' as const,
     title: e.title,
     start: e.is_all_day ? e.start_date.slice(0, 10) : e.start_date,
-    end: e.is_all_day ? null : e.end_date,
+    // For a whole day, its last day, when it is not the first.
+    end:
+      e.is_all_day && (e.end_date ?? '').slice(0, 10) <= e.start_date.slice(0, 10)
+        ? null
+        : e.is_all_day
+          ? (e.end_date ?? '').slice(0, 10)
+          : e.end_date,
     allDay: e.is_all_day === true,
     location: eventPlace(e),
     href: ROUTES.EVENTS.VIEW(e.id),

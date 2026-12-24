@@ -554,7 +554,7 @@ ${
   }${lines.join('\n')}`;
 }
 
-export function renderTasks(tasks: FullUserContext['tasks'], locale: string): string | null {
+export function renderTasks(tasks: FullUserContext['tasks']): string | null {
   if (tasks.length === 0) {
     return null;
   }
@@ -579,21 +579,13 @@ export function renderTasks(tasks: FullUserContext['tasks'], locale: string): st
       parts.push(` status:${t.current_status}`);
     }
     if (t.due_date) {
-      const due = new Date(t.due_date);
-      const isOverdue = due < now;
-      const dueStr =
-        due.toLocaleString(locale, {
-          month: 'short',
-          day: 'numeric',
-          year: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-          timeZone: 'UTC',
-          hour12: false,
-        }) + ' UTC';
+      const isOverdue = new Date(t.due_date) < now;
+      // Already on the person's clock, with no time where none was named.
+      const dueStr = t.due_text ?? t.due_date.slice(0, 10);
       parts.push(isOverdue ? ` ⚠️ OVERDUE (was due ${dueStr})` : ` — due ${dueStr}`);
-    } else if (t.task_type !== 'one_time' && t.schedule_human) {
-      parts.push(` — ${t.schedule_human}`);
+    }
+    if (t.repeats) {
+      parts.push(` (${t.repeats})`);
     }
     // Always include task ID so Cat can reference it in complete_task exec_action
     parts.push(` [task_id: ${t.id}]`);

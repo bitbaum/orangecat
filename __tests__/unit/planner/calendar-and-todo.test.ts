@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { askCatHref, planHref } from '@/components/planner/task-actions';
+import { planHref, todoHref } from '@/components/planner/task-actions';
 import { todoCounts, todoWords } from '@/components/planner/calendar/TodoLine';
 import { calendarRowsToday } from '@/app/(authenticated)/dashboard/tasks/components/TodayInCalendar';
-import { NEXT_STEPS_COPY } from '@/app/(authenticated)/dashboard/tasks/components/TaskNextSteps';
 import { agendaForPage } from '@/services/planner/calendar-page';
 import type { Agenda } from '@/services/planner/calendar';
 
@@ -65,15 +64,11 @@ describe('the calendar and the to-do list are one planner', () => {
     expect(calendarRowsToday(page).map(r => r.title)).toEqual(['Dentist']);
   });
 
-  it('a task leads to the calendar with its own words, and to the Cat and Loki as a sentence', () => {
+  it('a task leads to the calendar with its own words, and to its own sheet', () => {
     expect(planHref('Fix the checkout bug', '2026-11-18')).toBe(
       '/dashboard/calendar?plan=Fix+the+checkout+bug&day=2026-11-18'
     );
     expect(planHref('Fix it', null)).toBe('/dashboard/calendar?plan=Fix+it');
-    const loki = askCatHref(NEXT_STEPS_COPY.lokiWords('Fix "it" & ship'));
-    expect(loki.startsWith('/dashboard/cat?')).toBe(true);
-    expect(new URL(loki, 'https://x').searchParams.values().next().value).toBe(
-      'Send this task to Loki: "Fix "it" & ship"'
-    );
+    expect(todoHref('t1')).toBe('/dashboard/tasks?open=t1');
   });
 });

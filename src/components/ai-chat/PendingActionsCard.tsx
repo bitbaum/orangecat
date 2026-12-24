@@ -22,7 +22,12 @@ interface PendingActionsCardProps {
   /** Returns the handler's displayMessage if the action produced one */
   onConfirm: (actionId: string) => Promise<{ message?: string; url?: string }>;
   onReject: (actionId: string) => Promise<void>;
+  /** Who asks: a bot in its own chat, by name; without it, the Cat. */
+  asker?: string;
 }
+
+/** Ids the server put in for itself; they tell a person nothing. */
+const OURS: ReadonlySet<string> = new Set(['ref', 'bot_id', 'assistant_id', 'task_ids']);
 
 const FALLBACK_ICON = FileText;
 
@@ -84,7 +89,12 @@ function formatTimeLeft(expiresAt: string): string {
   return `${minutes}m left`;
 }
 
-export function PendingActionsCard({ action, onConfirm, onReject }: PendingActionsCardProps) {
+export function PendingActionsCard({
+  action,
+  onConfirm,
+  onReject,
+  asker = 'Your Cat',
+}: PendingActionsCardProps) {
   const [confirming, setConfirming] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [completed, setCompleted] = useState<'confirmed' | 'rejected' | null>(null);
@@ -180,14 +190,16 @@ export function PendingActionsCard({ action, onConfirm, onReject }: PendingActio
     typeof action.parameters.title === 'string' && action.parameters.title.trim()
       ? action.parameters.title.trim()
       : null;
-  const details = Object.entries(action.parameters).filter(([key]) => key !== 'title');
+  const details = Object.entries(action.parameters).filter(
+    ([key]) => key !== 'title' && !OURS.has(key)
+  );
 
   return (
     <div className="space-y-3 rounded-lg border border-default border-l-4 border-l-status-warning bg-surface-base p-4">
       <div className="flex items-center justify-between gap-3 text-xs text-fg-secondary">
         <span className="inline-flex min-w-0 items-center gap-1.5">
           <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span className="truncate">Your Cat asks first</span>
+          <span className="truncate">{asker} asks first</span>
         </span>
         <span className="inline-flex shrink-0 items-center gap-1">
           <Clock className="h-3.5 w-3.5" aria-hidden="true" />

@@ -14,6 +14,7 @@
  */
 
 import { addDays, isISODate, weekday, type ISODate, type WallTime } from '@bitbaum/whenkit';
+import { firstDay, ruleText, takeRepeat } from './repeat';
 import { linksIn } from './task-attachment-shape';
 
 export interface QuickAdd {
@@ -23,6 +24,8 @@ export interface QuickAdd {
   /** How long, in minutes. */
   minutes: number | null;
   place: string | null;
+  /** How often, as a rule, when the line says so ("every Monday"). */
+  repeats?: string;
   /** Web addresses in the line, kept out of the words the day is read from. */
   links: string[];
 }
@@ -231,13 +234,20 @@ export function parseQuickAdd(line: string, today: ISODate): QuickAdd {
     place: null,
     links: found.links.map(l => l.url),
   };
+  // Before the day: "every Monday" is not next Monday.
+  const often = takeRepeat(text);
+  if (often) {
+    out.repeats = ruleText(often.rule);
+    text = `${often.rest} `;
+  }
   const length = takeLength(text);
   if (length) {
     out.minutes = length.value;
     text = length.rest;
   }
   const when = readDayTime(text, today);
-  out.day = when.day;
+  // What repeats starts on its first such day, unless another was said.
+  out.day = when.day ?? (often ? firstDay(often.rule, today) : null);
   out.time = when.time;
   text = when.rest;
   const place = takePlace(text.replace(/\s+/g, ' ').trimEnd());
