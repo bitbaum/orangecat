@@ -49,7 +49,7 @@ export function ProfileListingThumb({
           className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
         />
       ) : (
-        <EntityCoverPlaceholder type={type} />
+        <EntityCoverPlaceholder type={type} seed={title} />
       )}
     </div>
   );

@@ -69,3 +69,38 @@ describe('createProfileWallet', () => {
     );
   });
 });
+
+describe('the wallets page save path', () => {
+  it('accepts a Lightning address on its own', async () => {
+    const { addWallet } =
+      await import('@/app/(authenticated)/dashboard/wallets/hooks/walletApiUtils');
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ data: { wallet: { id: 'w1' } } }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    const setWallets = vi.fn();
+    await addWallet({
+      data: {
+        label: 'Main',
+        category: 'general',
+        address_or_xpub: '',
+        lightning_address: 'lena@coinos.io',
+      } as never,
+      userId: 'u1',
+      profileId: 'u1',
+      router: { push: vi.fn() } as never,
+      setWallets,
+      setDuplicateDialog: vi.fn(),
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const sent = JSON.parse(
+      (fetchMock.mock.calls[0] as unknown as [string, { body: string }])[1].body
+    );
+    expect(sent.lightning_address).toBe('lena@coinos.io');
+    expect('address_or_xpub' in sent).toBe(false);
+    expect(setWallets).toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+});

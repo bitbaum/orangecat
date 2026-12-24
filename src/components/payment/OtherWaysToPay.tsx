@@ -39,6 +39,12 @@ interface OtherWaysToPayProps {
   amountBtc: number;
   /** True when a Bitcoin way sits above this list, so the heading says "other". */
   afterBitcoin: boolean;
+  /**
+   * A price the listing states in a currency of its own. It goes into a pay
+   * link as it stands, so a CHF 20 print is CHF 20 in the payer's app and not
+   * 20 francs turned into Bitcoin and back.
+   */
+  price?: PayAmount;
 }
 
 const ACTION = 'shrink-0';
@@ -49,6 +55,7 @@ export function OtherWaysToPay({
   methods,
   amountBtc,
   afterBitcoin,
+  price,
 }: OtherWaysToPayProps) {
   const { copied, copy } = useCopyToClipboard();
   const currency = useUserCurrency();
@@ -71,9 +78,10 @@ export function OtherWaysToPay({
 
   // The payer thinks in their own currency; a link gets that number, not BTC.
   const amount: PayAmount | undefined =
-    amountBtc > 0 && currency !== 'BTC'
+    price ??
+    (amountBtc > 0 && currency !== 'BTC'
       ? { value: convertFromBTC(amountBtc, currency), currency }
-      : undefined;
+      : undefined);
 
   return (
     <section>

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
-import { walletOptions } from './config';
+import { RECOMMENDED_WALLET_ID, walletOptions } from './config';
 import { ProgressSteps } from './ProgressSteps';
 import { WalletCard } from './WalletCard';
 import { WalletDetail } from './WalletDetail';
@@ -12,7 +12,7 @@ import { PUBLIC_PAGE_WIDTH, PublicPageHeader } from '@/components/layout/PublicP
 import { cn } from '@/lib/utils';
 
 export default function BitcoinWalletGuidePage() {
-  const [selectedWallet, setSelectedWallet] = useState<string>('brave');
+  const [selectedWallet, setSelectedWallet] = useState<string>(RECOMMENDED_WALLET_ID);
   const [currentStep, setCurrentStep] = useState(0);
 
   const selectedWalletData = walletOptions.find(w => w.id === selectedWallet);
