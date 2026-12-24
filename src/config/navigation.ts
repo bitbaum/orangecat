@@ -10,8 +10,8 @@
  * Progressive disclosure: Only most-used sections expanded by default to reduce clutter.
  *
  * Created: 2025-01-07
- * Last Modified: 2026-12-07
- * Last Modified Summary: Main list kept, the rest under one More; Finances moved to the Money hub
+ * Last Modified: 2026-12-24
+ * Last Modified Summary: To-do, Calendar and Bots each have their own row in the main list
  */
 
 import { ComponentType, SVGProps } from 'react';
@@ -28,6 +28,7 @@ import {
   LayoutGrid,
   QrCode,
   Users,
+  ListChecks,
   Settings,
   User as UserIcon,
   MessageSquare,
@@ -51,13 +52,10 @@ import { SOURCE_REPO_URL } from './brand';
 import { CTA_LABELS } from './landing-page';
 
 /**
- * Counter source identifier for nav items showing a live numeric badge.
- * Mirrors the same union in src/hooks/useNavigation.ts NavItem.counter
- * — kept duplicate-named because NavigationItem (this file) is used by
- * the public/header nav and NavItem (useNavigation) by the sidebar; both
- * agreed surfaces should accept the same set of sources.
+ * What a live number on a nav item counts: unread messages, or what waits for
+ * the person's yes. Read through src/hooks/useNavCounts.ts.
  */
-export type NavCounterSource = 'messages';
+export type NavCounterSource = 'messages' | 'waiting';
 
 export interface NavigationItem {
   name: string;
@@ -102,7 +100,7 @@ interface NavItem {
 export const PUBLIC_PAGES = {
   [ROUTES.HOW_IT_WORKS]: {
     name: 'How it works',
-    description: 'How people and agents publish and fund work with Bitcoin',
+    description: 'How people and agents publish, sell and fund work',
   },
   [ROUTES.WHAT_YOU_CAN_DO]: {
     name: 'What you can do',
@@ -133,7 +131,7 @@ export const PUBLIC_PAGES = {
   [ROUTES.CHANGELOG]: { name: 'Changelog', description: 'Every shipped improvement' },
   [ROUTES.DOCS]: {
     name: 'Docs',
-    description: 'Entities, Bitcoin payments, and security',
+    description: 'What you can make, how payments work, and security',
     keywords: 'documentation help guide',
   },
   [ROUTES.WHITEPAPER]: { name: 'Whitepaper', description: 'The economic coordination thesis' },
@@ -248,10 +246,11 @@ export function getHeaderNavigationItems(): NavigationItem[] {
  * Sidebar navigation sections for authenticated users
  *
  * Two sections, nothing more:
- * 1. Main — the calm daily seven (Cat, Home, Discover, Plan, My things, Money,
- *    Messages). Plan owns Calendar + To-do + All tasks via PlanTabs; Money owns
- *    Receive/Send/Requests/Wallets/Finances via MoneyTabs; Cat owns Bots.
- * 2. More — secondary destinations (Bots, Studio, People, Work, About) in ONE
+ * 1. Main — the daily places (Cat, Home, Discover, To-do, Calendar, Bots, My
+ *    things, Money, Messages). Money owns Receive/Send/Requests/Wallets/Finances
+ *    via MoneyTabs. To-do and Calendar were one row called "Plan" and Bots sat
+ *    under More: a person looking for their to-do list found no such word.
+ * 2. More — secondary destinations (Studio, People, Work, About) in ONE
  *    collapsible group so every shipped feature stays reachable without crowding
  *    the primary list.
  * Your page, Edit profile, Settings and Help live in the account menu
@@ -267,8 +266,36 @@ const MONEY_PATHS: readonly string[] = [
   ROUTES.DASHBOARD.FINANCES,
 ];
 
-/** Calendar and To-do share one Plan hub via PlanTabs (components/planner/PlanTabs.tsx). */
-const PLAN_PATHS: readonly string[] = [ROUTES.DASHBOARD.CALENDAR, ROUTES.DASHBOARD.TASKS];
+/**
+ * What a day is run from. Rows of the main list, and on a phone also in the
+ * Cat's own drawer: the Cat page has no header there, so no menu to open.
+ */
+export const everydayNavItems: Array<
+  NavigationItem & { href: string; icon: NonNullable<NavigationItem['icon']> }
+> = [
+  {
+    name: 'To-do',
+    href: ROUTES.DASHBOARD.TASKS,
+    icon: ListChecks,
+    description: 'What you mean to do',
+    requiresAuth: true,
+  },
+  {
+    name: 'Calendar',
+    href: ROUTES.DASHBOARD.CALENDAR,
+    icon: CalendarDays,
+    description: 'What is planned, and when',
+    requiresAuth: true,
+  },
+  {
+    // The bots list (the Cat, the fleet's specialists, your own).
+    name: COMPANION_COPY.talk.title,
+    href: ROUTES.AI_ASSISTANTS.TALK,
+    icon: ENTITY_REGISTRY['ai_assistant'].icon,
+    description: 'The Cat, the fleet’s specialists and your own bots, one list',
+    requiresAuth: true,
+  },
+];
 
 /**
  * The destinations about PEOPLE rather than things. The four entity sections
@@ -353,10 +380,11 @@ const workItems: NavigationItem[] = [
     requiresAuth: true,
   },
   {
-    name: 'Analytics',
+    // Named for what it counts: "Analytics" alone read as money or visitors.
+    name: 'To-do analytics',
     href: ROUTES.DASHBOARD.TASKS_ANALYTICS,
     icon: BarChart3,
-    description: 'Task analytics',
+    description: 'What got done, and by whom',
     requiresAuth: true,
   },
 ];
@@ -397,7 +425,7 @@ export const accountNavItems: NavigationItem[] = [
   },
 ];
 
-// Main navigation: the calm daily seven, then everything else under More.
+// Main navigation: the daily places, then everything else under More.
 const simplifiedSections: NavSection[] = [
   {
     id: 'main',
@@ -413,6 +441,8 @@ const simplifiedSections: NavSection[] = [
         icon: BrandMarkIcon,
         description: 'Your AI agent and assistants',
         requiresAuth: true,
+        // What the Cat may not do before the person says yes is answered there.
+        counter: 'waiting',
       },
       {
         // The one home: every sign-in lands here, with the Cat's prompt in it.
@@ -430,15 +460,7 @@ const simplifiedSections: NavSection[] = [
         description: 'Find people and projects',
         requiresAuth: false,
       },
-      {
-        // Calendar + To-do unified in one hub with PlanTabs.
-        name: 'Plan',
-        href: ROUTES.DASHBOARD.CALENDAR,
-        icon: CalendarDays,
-        description: 'Calendar, to-do list, and tasks for your Cat',
-        requiresAuth: true,
-        activeFor: PLAN_PATHS,
-      },
+      ...everydayNavItems,
       {
         // Everything the person made or joined, one list.
         name: 'My things',
@@ -458,7 +480,7 @@ const simplifiedSections: NavSection[] = [
         name: 'Money',
         href: ROUTES.RECEIVE,
         icon: QrCode,
-        description: 'Get paid or send Bitcoin',
+        description: 'Get paid, and send Bitcoin',
         requiresAuth: true,
         activeFor: MONEY_PATHS,
       },
@@ -483,14 +505,6 @@ const simplifiedSections: NavSection[] = [
     collapsible: true,
     requiresAuth: false,
     items: [
-      {
-        // The bots list (the Cat, the fleet's specialists, your own).
-        name: COMPANION_COPY.talk.title,
-        href: ROUTES.AI_ASSISTANTS.TALK,
-        icon: ENTITY_REGISTRY['ai_assistant'].icon,
-        description: 'The Cat, the fleet’s specialists and your own bots, one list',
-        requiresAuth: true,
-      },
       {
         name: 'Studio',
         href: ROUTES.STUDIO,
@@ -554,7 +568,7 @@ export interface MobileTabItem {
 }
 
 export const mobileTabBar: MobileTabItem[] = [
-  { name: 'Cat', href: ROUTES.DASHBOARD.CAT, icon: BrandMarkIcon },
+  { name: 'Cat', href: ROUTES.DASHBOARD.CAT, icon: BrandMarkIcon, counter: 'waiting' },
   { name: 'Home', href: ROUTES.DASHBOARD.HOME, icon: Home },
   // Same name as the sidebar's entry: one destination, one word.
   { name: 'Create', href: ROUTES.CREATE, icon: Plus, opensCreate: true, primary: true },

@@ -10,7 +10,14 @@
 import { describe, expect, it } from 'vitest';
 import { isNavHrefActive } from '@/lib/navigation/isActive';
 import { getVisibleSections } from '@/components/sidebar/SidebarNavigation';
-import { accountNavItems, mobileTabBar, sidebarSections } from '@/config/navigation';
+import { dropTabBarItems } from '@/components/sidebar/drawer-items';
+import {
+  accountNavItems,
+  everydayNavItems,
+  mobileTabBar,
+  sidebarSections,
+} from '@/config/navigation';
+import { countedName } from '@/hooks/useNavCounts';
 import { buildPages, rankItems } from '@/components/search/command-palette-items';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
 import { ROUTES } from '@/config/routes';
@@ -49,12 +56,15 @@ describe('a nav item owns the screens it stands for', () => {
     expect(mobileTabBar.find(t => t.href === ROUTES.RECEIVE)?.name).toBe('Money');
   });
 
-  it('lights Plan on Calendar and To-do', () => {
-    const plan = item(ROUTES.DASHBOARD.CALENDAR);
-    expect(plan?.name).toBe('Plan');
-    for (const path of [ROUTES.DASHBOARD.CALENDAR, ROUTES.DASHBOARD.TASKS]) {
-      expect(isNavHrefActive(path, plan?.href, plan?.activeFor)).toBe(true);
-    }
+  it('lights To-do and Calendar each on their own page only', () => {
+    const todo = item(ROUTES.DASHBOARD.TASKS);
+    const calendar = item(ROUTES.DASHBOARD.CALENDAR);
+    expect(todo?.name).toBe('To-do');
+    expect(calendar?.name).toBe('Calendar');
+    expect(isNavHrefActive(ROUTES.DASHBOARD.TASKS, todo?.href, todo?.activeFor)).toBe(true);
+    expect(isNavHrefActive(ROUTES.DASHBOARD.TASKS, calendar?.href, calendar?.activeFor)).toBe(
+      false
+    );
   });
 
   it("lights My things on each type's own list", () => {
@@ -95,6 +105,7 @@ describe('the sidebar', () => {
     for (const href of [
       ROUTES.AI_ASSISTANTS.TALK,
       ROUTES.DASHBOARD.CALENDAR,
+      ROUTES.DASHBOARD.TASKS,
       ROUTES.STUDIO,
       ROUTES.DASHBOARD.PEOPLE,
       ROUTES.TIMELINE,
@@ -115,9 +126,8 @@ describe('the sidebar', () => {
     }
   });
 
-  it('does not duplicate tab-hub sub-pages (Finances, To-do) as separate sidebar rows', () => {
+  it('does not repeat a tab of the Money hub (Finances) as a row of its own', () => {
     expect(allItems.map(i => i.href)).not.toContain(ROUTES.DASHBOARD.FINANCES);
-    expect(allItems.map(i => i.href)).not.toContain(ROUTES.DASHBOARD.TASKS);
   });
 });
 
@@ -143,16 +153,36 @@ describe('places under "you"', () => {
 });
 
 describe('calm primary navigation', () => {
-  it('keeps the main list at seven core hubs', () => {
+  // To-do, Calendar and Bots are what a day is run from: visible without
+  // opening a group. On a phone the drawer lists the same rows (minus the tab
+  // bar's), so each is two taps away: the menu, then the row.
+  it('keeps the main list at the nine daily places', () => {
     const main = sidebarSections.find(s => s.id === 'main')?.items.map(i => i.href) ?? [];
     expect(main).toEqual([
       ROUTES.DASHBOARD.CAT,
       ROUTES.DASHBOARD.HOME,
       ROUTES.DISCOVER,
+      ROUTES.DASHBOARD.TASKS,
       ROUTES.DASHBOARD.CALENDAR,
+      ROUTES.AI_ASSISTANTS.TALK,
       ROUTES.DASHBOARD.THINGS,
       ROUTES.RECEIVE,
       ROUTES.MESSAGES,
     ]);
+  });
+
+  it('keeps To-do, Calendar and Bots in the phone drawer', () => {
+    const drawer = dropTabBarItems(sidebarSections).find(s => s.id === 'main');
+    expect(drawer?.collapsible).toBeFalsy();
+    expect(drawer?.items.map(i => i.href)).toEqual(
+      expect.arrayContaining(everydayNavItems.map(i => i.href))
+    );
+  });
+
+  it('counts what waits for a yes on the Cat, on both surfaces', () => {
+    expect(item(ROUTES.DASHBOARD.CAT)?.counter).toBe('waiting');
+    expect(mobileTabBar.find(t => t.href === ROUTES.DASHBOARD.CAT)?.counter).toBe('waiting');
+    expect(countedName('Cat', 'waiting', 2)).toBe('Cat (2 waiting for your yes)');
+    expect(countedName('Cat', 'waiting', 0)).toBe('Cat');
   });
 });

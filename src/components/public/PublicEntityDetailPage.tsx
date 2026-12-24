@@ -50,6 +50,7 @@ import {
 import { rowForActor } from '@/services/actors/actingRow';
 import { MobileStickyCTA } from './PublicEntityStickyCTA';
 import LokiBuildCta from '@/components/integrations/LokiBuildCta';
+import { isLokiBuildable } from '@/config/loki-buildable';
 import SolonGovernCta from '@/components/integrations/SolonGovernCta';
 import { chosenName } from '@/utils/byline';
 
@@ -317,7 +318,7 @@ export default async function PublicEntityDetailPage({
                 description={entity.description}
               />
 
-              {isOwner && config.entityType !== 'wallet' && config.entityType !== 'document' && (
+              {isOwner && isLokiBuildable(config.entityType) && (
                 <LokiBuildCta
                   variant="card"
                   entityType={config.entityType}

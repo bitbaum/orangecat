@@ -9,8 +9,8 @@ import { INTENT_IDS, INTENTS } from '@/config/intents';
 
 describe('CREATE_OPTIONS', () => {
   it('offers writing first, then every registry create path', () => {
-    expect(CREATE_OPTIONS[0]?.href).toBe('/articles/new');
-    expect(CREATE_OPTIONS[1]?.href).toBe('/timeline?compose=true');
+    expect(CREATE_OPTIONS[0]?.href).toBe('/timeline?compose=true');
+    expect(CREATE_OPTIONS[1]?.href).toBe('/articles/new');
     const hrefs = CREATE_OPTIONS.slice(2).map(option => option.href);
     expect([...hrefs].sort()).toEqual(
       getEntitiesForCreateMenu()
@@ -39,7 +39,7 @@ describe('CREATE_OPTIONS', () => {
 
   it('groups by intent, in the intents order, each intent once', () => {
     const groups = groupCreateOptions();
-    expect(groups[0]).toMatchObject({ category: 'content', label: 'Share' });
+    expect(groups[0]).toMatchObject({ category: 'content', label: 'Every day' });
     const intents = groups.slice(1).map(group => group.category);
     expect(intents).toEqual(INTENT_IDS.filter(id => intents.includes(id)));
     expect(new Set(intents).size).toBe(intents.length);

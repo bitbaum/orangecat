@@ -17,7 +17,7 @@ export default function EventsDashboardPage() {
     <EntityDashboardPage<Event>
       config={eventEntityConfig}
       title="My Events"
-      description="Organize in-person gatherings and meetups with Bitcoin-powered ticketing"
+      description="Your parties, meetups and concerts. Tickets can be free or paid."
       createButtonLabel="Create Event"
     />
   );

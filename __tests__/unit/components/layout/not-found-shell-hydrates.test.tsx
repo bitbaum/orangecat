@@ -69,7 +69,7 @@ vi.mock('@/components/ai-chat/GlobalCatLauncher', () => ({ default: () => null }
 vi.mock('@/components/MessageSyncManagerInitializer', () => ({
   MessageSyncManagerInitializer: () => null,
 }));
-vi.mock('@/components/create/MobileCreateSheet', () => ({ MobileCreateSheet: () => null }));
+vi.mock('@/components/create/CreateSheet', () => ({ CreateSheet: () => null }));
 
 const page = (
   <AppShell>

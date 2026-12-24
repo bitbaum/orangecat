@@ -261,7 +261,7 @@ export const wishlistItemGuidanceContent: Record<
 export const wishlistDefaultGuidance: DefaultGuidance = {
   title: 'Create Your Wishlist',
   description:
-    'Build a wishlist for any occasion. Add items from OrangeCat or anywhere on the web, and let friends and family contribute directly in Bitcoin.',
+    'Build a wishlist for any occasion. Add items from OrangeCat or anywhere on the web, and let friends and family give to it directly.',
   features: [
     {
       icon: React.createElement(Link, { className: 'w-4 h-4 text-rose-600' }),

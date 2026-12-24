@@ -28,7 +28,8 @@ describe('companion room chrome', () => {
       // (IMMERSIVE_CHAT_ATTR, immersive-chat.test.ts); its own back button
       // returns to the list.
       immersiveChat: false,
-      feedbackTab: true,
+      // Its composer reaches the edge: feedback is in the account menu here.
+      feedbackTab: false,
       quietHeaderSignup: false,
       ownApp: null,
     });

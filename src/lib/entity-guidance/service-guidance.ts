@@ -198,7 +198,7 @@ export const serviceGuidanceContent: Record<NonNullable<ServiceFieldType>, Guida
 export const serviceDefaultGuidance: DefaultGuidance = {
   title: 'What is a Service?',
   description:
-    'Services are your skills and expertise offered to clients. Consulting, development, design, teaching - get paid in Bitcoin for your work.',
+    'A service is work you do for others: consulting, building, design, teaching. You are paid directly.',
   features: [
     {
       icon: React.createElement(Briefcase, { className: 'w-4 h-4 text-fg-primary' }),

@@ -114,7 +114,7 @@ describe('switching a form’s currency', () => {
     });
   });
 
-  it("the product's Currency select converts the price instead of re-labelling it", () => {
+  it("the product's currency converts the price instead of re-labelling it", () => {
     withRates();
     const { result } = form(productConfig);
     act(() => result.current.handleFieldChange('price', 25));
@@ -160,9 +160,14 @@ describe('on the form', () => {
 
     expect(amount.value).toBe('0.16666667');
     expect(balance.value).toBe('0.13333333');
-    expect(
-      (screen.getByRole('combobox', { name: 'Still owed currency' }) as HTMLSelectElement).value
-    ).toBe('BTC');
+    // The second amount follows the one chooser; it has none of its own.
+    expect(screen.queryByRole('combobox', { name: 'Still owed currency' })).toBeNull();
+  });
+
+  it('asks for the currency once, on the price', () => {
+    render(<Form config={productConfig} groups={['pricing']} />);
+    expect(screen.getAllByRole('combobox')).toHaveLength(1);
+    expect(screen.getByRole('combobox', { name: 'Price currency' })).toBeTruthy();
   });
 
   it('typing 25 into an untouched price enters 25', () => {
@@ -184,7 +189,7 @@ describe('on the form', () => {
     const rent = document.getElementById('rental_price_btc') as HTMLInputElement;
     expect(rent.value).toBe('3000.00');
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'Rental Price currency' }), {
+    fireEvent.change(screen.getByRole('combobox', { name: 'Estimated Value currency' }), {
       target: { value: 'BTC' },
     });
     expect(rent.value).toBe('0.05');

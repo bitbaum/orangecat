@@ -257,7 +257,7 @@ const fieldGroups: FieldGroup[] = [
         type: 'currency',
         placeholder: '50.00',
         min: 1,
-        hint: 'Price per ticket. Enter in your preferred currency. All transactions settle in Bitcoin. Tip: price in BTC for Bitcoin-native pricing (no conversion).',
+        hint: 'The price of one ticket. Tickets are paid in Bitcoin: that payment is seen here, so the ticket is made at once.',
         showWhen: {
           field: 'is_free',
           value: false,

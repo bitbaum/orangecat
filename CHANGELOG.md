@@ -21,6 +21,16 @@ to the map, sub-bullets stay here for the human reader.
 - **PDFs can be uploaded as documents.** Their text goes into the form. When a file is longer than one document can hold, the page says how much of it is there. Word files are still not read; save them as PDF.
 - **A draft is dated the day you publish it,** so it appears at the top of the feeds and not on the day you began it.
 - **Fixed:** a change that could not be saved is no longer reported as saved.
+- **Every thing you make says who can see it.** The page after saving, and the page itself, say whether it is only yours or open to others, with the button that changes it beside it.
+- **Publishing really opens it.** When you publish something, other people can open its link. If it could not be published, it says why.
+- **An organization's founders and admins can edit and publish its things,** not only the person who made them.
+- **The Cat makes things in your own currency.** Say "sell my bike for 200" and it is 200 francs if francs are your currency.
+- **To-do, Calendar and Bots are in the menu, each under its own name.** On a phone, open the menu, or the list of chats on the Cat's page, and tap one. A number on the Cat shows how many things wait for your yes.
+- **The plus opens one short list on every device.** Post, article, to-do and calendar entry come first, then things to offer or raise money for, then a bot. A to-do and a calendar entry are saved right there. Or write what you want to make in the line on top, and the Cat takes it from there.
+- **Forms ask first for what they need.** A product needs a name and a price. Everything else is under "More details" and can wait. The currency is asked once, on the amount.
+- **The Feedback tab no longer covers the page on a phone.** It lay over buttons and text. "Report a problem" is in the menu under your picture now.
+- **Money is described as it works.** You can be paid in Bitcoin, and also by Twint, PayPal or a bank account if you list it under Money, Receive. Several pages said Bitcoin was the only way.
+- **"Build it with Loki" says what you get:** a website, which you see before anyone else does. It stands only on what a website can be made for.
 
 ## 2026-12-23
 
