@@ -221,10 +221,10 @@ AI apps — claude.ai custom connectors, ChatGPT connectors, Claude Code, Cursor
 connect to both products with **one OrangeCat sign-in**. OrangeCat is the
 authorization server for both; each product runs its own MCP server:
 
-| Connector URL                       | Server    | Scopes it honours                                 |
-| ----------------------------------- | --------- | ------------------------------------------------- |
-| `https://orangecat.ch/api/mcp`      | OrangeCat | `project.read`, `project.write`, `timeline.write` |
-| `https://loki.orangecat.ch/api/mcp` | Loki      | `loki.chat`, `loki.act`                           |
+| Connector URL                       | Server    | Scopes it honours                                               |
+| ----------------------------------- | --------- | --------------------------------------------------------------- |
+| `https://orangecat.ch/api/mcp`      | OrangeCat | `OAUTH_RESOURCES.orangecat.scopes` in `src/lib/oauth/config.ts` |
+| `https://loki.orangecat.ch/api/mcp` | Loki      | `loki.chat`, `loki.act`                                         |
 
 Paste either URL into the app. What happens next is standard MCP authorization,
 with nothing to configure by hand:
@@ -249,6 +249,20 @@ checks, rate limits, audit and webhooks are identical. Clients configured by
 hand (a Claude Code or Cursor config file) may send an integration key
 (`Authorization: Bearer ock_…`) instead of signing in. Resource URIs and scopes
 are SSOT in `src/lib/oauth/config.ts` → `OAUTH_RESOURCES`.
+
+The to-dos, the calendar, the bots and the approvals are thirteen more tools in
+`src/services/mcp/planner/`, one file per family. They are thin: the rules live in
+`src/services/planner` and `src/services/cat/answer-waiting.ts`, which the pages
+use too. `src/services/mcp/examples/` holds one answer of each, and
+`__tests__/unit/mcp/examples.test.ts` holds them to the declared shapes. Three
+things to know before changing them:
+
+- The tools read with the service role, so every query names the owner. A yes
+  (`orangecat_decide`) is the exception: it runs actions that rely on row-level
+  security, so it runs on a short sign-in made for the person
+  (`src/services/auth/clientAsPerson.ts`). When that cannot be made nothing runs.
+- Their scopes have to be named. A key with full access (`*`) does not have them.
+- Every write answers with `undo`, and a test calls it.
 
 ## North star
 
