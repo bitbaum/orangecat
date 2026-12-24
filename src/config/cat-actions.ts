@@ -1162,8 +1162,14 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     requiresConfirmation: true,
     parameters: [
       { name: 'entry_id', type: 'string', required: true, description: 'From calendar_read' },
+      {
+        name: 'day',
+        type: 'string',
+        required: false,
+        description: 'YYYY-MM-DD: only this day of a repeating entry. Left out: all of it',
+      },
     ],
-    examples: ['Take the dentist entry out of my calendar'],
+    examples: ['Take the dentist entry out of my calendar', 'No yoga this Monday'],
     enabled: true,
   },
 

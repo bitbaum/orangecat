@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createPlannerDb } from '../../../test-utils/plannerDb';
-import { addEntry } from '@/services/planner/entry-write';
+import { addEntry, changeEntry } from '@/services/planner/entry-write';
 import { readCalendarFile } from '@/services/planner/ics-read';
 import { feedForToken, readShare, shareTodos } from '@/services/planner/share';
 
@@ -52,6 +52,26 @@ describe('the subscribed calendar', () => {
       ['Choir', '2027-03-22T18:00:00.000Z', '2027-03-22T19:30:00.000Z'],
       ['Choir', '2027-03-29T17:00:00.000Z', '2027-03-29T18:30:00.000Z'],
     ]);
+  });
+
+  it('leaves out a day that was taken out, timed or whole', async () => {
+    const { db, file, read } = setup();
+    const daily = { repeats: 'every day' };
+    for (const [title, start] of [
+      ['Walk', '2026-12-28T07:00'],
+      ['Diet', '2026-12-28'],
+    ]) {
+      const added = await addEntry(db.client, 'u1', { title, start, ...daily }, { zone, now });
+      const id = (added.ok && added.entry.id) as string;
+      await changeEntry(db.client, 'u1', id, { skip: '2026-12-29' }, { zone, now });
+    }
+    expect(await file()).toContain('EXDATE;TZID=Europe/Zurich:20261229T070000');
+    expect(await file()).toContain('EXDATE;VALUE=DATE:20261229');
+    const starts = (await read('2026-12-28T00:00:00Z', '2026-12-31T00:00:00Z')).map(([, at]) =>
+      String(at).slice(0, 10)
+    );
+    expect(starts).toContain('2026-12-30');
+    expect(starts).not.toContain('2026-12-29');
   });
 
   it('gives several whole days as several, also when they come back every year', async () => {

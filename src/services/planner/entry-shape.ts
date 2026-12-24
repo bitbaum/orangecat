@@ -25,11 +25,13 @@ export interface EntryRow {
   repeat_rule?: string | null;
   zone?: string | null;
   words_from?: string | null;
+  /** Days a repeating one leaves out, on its own clock. */
+  skipped?: ISODate[] | null;
   updated_at?: string | null;
 }
 
 export const ENTRY_COLUMNS =
-  'id, title, starts_at, ends_at, all_day, location, notes, made_by, repeat_rule, zone, words_from, updated_at';
+  'id, title, starts_at, ends_at, all_day, location, notes, made_by, repeat_rule, zone, words_from, skipped, updated_at';
 
 /** Something at a time, wherever it lives. */
 export interface CalendarEntry {
@@ -150,6 +152,7 @@ export function itemsWithin(
     ? daysOf(t.rule, t.day, addDays(dayOf(from), -spanDays), dayOf(until))
     : [t.day];
   return days
+    .filter(day => !row.skipped?.includes(day))
     .filter(day => {
       const start = Date.parse(instantsOf(t, day).start);
       const end =
@@ -160,6 +163,28 @@ export function itemsWithin(
       return !over && start < until.getTime();
     })
     .map(day => itemOf(row, t, day));
+}
+
+/**
+ * The day a repeating entry starts on when it is seen on `seen`, the reader's
+ * day: another one when it runs past midnight or the clocks differ. Null when
+ * nothing of it is on that day. Pure.
+ */
+export function startDayOn(row: EntryRow, seen: ISODate, reader: string): ISODate | null {
+  const t = timesOf(row, reader);
+  if (!t.rule) {
+    return null;
+  }
+  const dayFor = (iso: string) =>
+    instantToWallTime(new Date(iso).toISOString(), reader).slice(0, 10);
+  const more = t.time === null ? t.moreDays : Math.ceil((t.lengthMs ?? 0) / DAY_MS);
+  const days = daysOf(t.rule, t.day, addDays(seen, -more - 1), addDays(seen, 1)).filter(day => {
+    const { start, end } = instantsOf(t, day);
+    const first = t.time === null ? day : dayFor(start);
+    const last = t.time === null ? addDays(day, t.moreDays) : dayFor(end ?? start);
+    return !row.skipped?.includes(day) && first <= seen && seen <= last;
+  });
+  return days.pop() ?? null;
 }
 
 /** What an agenda holds, in the shape programs outside read. Pure. */
