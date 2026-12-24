@@ -69,27 +69,11 @@ export const GET = withAuth(async (_req: AuthenticatedRequest) => {
       }
 
       try {
-        conversationId = await insertConversationAndParticipant(supabase, user.id);
-      } catch (serverError) {
-        if (process.env.NODE_ENV !== 'production') {
-          try {
-            conversationId = await insertConversationAndParticipant(createAdminClient(), user.id);
-          } catch (e) {
-            logger.error(
-              'Self conversation creation failed (admin fallback)',
-              { error: e, userId: user.id },
-              'Messages'
-            );
-            return apiInternalError('Self conversation creation failed');
-          }
-        } else {
-          logger.error(
-            'Failed to create conversation',
-            { error: serverError, userId: user.id },
-            'Messages'
-          );
-          return apiInternalError('Failed to create conversation');
-        }
+        // As the server: people are seated in conversations by it alone.
+        conversationId = await insertConversationAndParticipant(createAdminClient(), user.id);
+      } catch (error) {
+        logger.error('Failed to create conversation', { error, userId: user.id }, 'Messages');
+        return apiInternalError('Failed to create conversation');
       }
     }
 

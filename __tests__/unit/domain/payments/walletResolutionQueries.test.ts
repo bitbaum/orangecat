@@ -227,14 +227,17 @@ describe('resolveSpecificUserWallet — ownership is part of the query', () => {
 describe('resolveSellerWallet — a wallet tied to one specific entity', () => {
   const product = getEntityMetadata('product');
 
-  function linkedWorld(links: Row[], wallets: Row[]) {
-    const fake = createFakeSupabase({
+  function linkedWorld(links: Row[], wallets: Row[], mayReceive = true) {
+    const tables = {
       [DATABASE_TABLES.ENTITY_WALLETS]: links,
       [product.tableName]: [{ id: 'prod-1', [product.userIdField]: 'actor-1' }],
       [DATABASE_TABLES.ACTORS]: [
         { id: 'actor-1', actor_type: 'user', user_id: OWNER, group_id: null },
       ],
       [DATABASE_TABLES.WALLETS]: wallets,
+    };
+    const fake = createFakeSupabase(tables, {
+      rpc: { wallet_may_be_paid_for: { data: mayReceive } },
     });
     getAdminClientMock.mockReturnValue(fake.client);
     return fake;
@@ -271,6 +274,25 @@ describe('resolveSellerWallet — a wallet tied to one specific entity', () => {
 
     expect(await resolveSellerWallet('product', 'prod-1')).toMatchObject({
       wallet_id: 'w-chosen',
+    });
+  });
+
+  it('pays nobody through a link whose wallet belongs to someone who does not run it', async () => {
+    const fake = linkedWorld(
+      [{ entity_type: 'product', entity_id: 'prod-1', wallet_id: 'w-stranger', is_primary: true }],
+      [
+        wallet({ id: 'w-stranger', profile_id: STRANGER, lightning_address: 'stranger@ln' }),
+        wallet({ id: 'w-default', is_primary: true, lightning_address: 'default@ln' }),
+      ],
+      false
+    );
+
+    expect(await resolveSellerWallet('product', 'prod-1')).toMatchObject({
+      wallet_id: 'w-default',
+    });
+    expect(fake.rpcs[0]).toEqual({
+      fn: 'wallet_may_be_paid_for',
+      args: { p_wallet_id: 'w-stranger', p_type: 'product', p_entity_id: 'prod-1' },
     });
   });
 
