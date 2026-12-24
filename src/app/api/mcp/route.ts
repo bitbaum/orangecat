@@ -14,6 +14,7 @@
  * speaks RFC 6750 / RFC 9728 because that is what MCP clients parse.
  */
 import { authenticateMcpRequest } from '@/services/mcp/auth';
+import { plannerLimit, slowDown } from '@/services/mcp/limits';
 import { handleMcpPost } from '@/services/mcp/server';
 import { OPEN_CORS_HEADERS, corsPreflight } from '@/lib/oauth/metadata';
 import { rateLimitMcp, rateLimitHeaders } from '@/lib/rate-limit';
@@ -44,12 +45,14 @@ export async function POST(req: Request) {
   if (!auth.ok) {
     return auth.response;
   }
-  const rl = await rateLimitMcp(auth.caller.userId);
-  if (!rl.success) {
+  const { userId } = auth.caller;
+  const whole = await rateLimitMcp(userId);
+  const rl = whole.success ? await plannerLimit(req, userId) : whole;
+  if (rl) {
     return Response.json(
       {
         jsonrpc: '2.0',
-        error: { code: -32000, message: 'Too many requests. Slow down.' },
+        error: { code: -32000, message: slowDown(rl) },
         id: null,
       },
       { status: 429, headers: { ...OPEN_CORS_HEADERS, ...rateLimitHeaders(rl) } }
