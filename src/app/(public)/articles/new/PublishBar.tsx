@@ -1,8 +1,7 @@
 'use client';
 
 import Button from '@/components/ui/Button';
-import { SegmentedControl } from '@/components/ui/SegmentedControl';
-import { TIMELINE_VISIBILITY_OPTIONS } from '@/config/timeline';
+import AudienceControl from '@/components/timeline/AudienceControl';
 import { ARTICLE_COPY } from '@/config/articles';
 import type { TimelineVisibility } from '@/types/timeline';
 import BylineField, { type BylinePrompt } from './BylineField';
@@ -40,16 +39,7 @@ export default function PublishBar({
         {byline && <BylineField prompt={byline} disabled={publishing} />}
         <fieldset disabled={publishing} className="min-w-0">
           <legend className="mb-2 text-sm font-medium text-fg-primary">Who can read this?</legend>
-          <SegmentedControl
-            label="Article visibility"
-            value={visibility}
-            onChange={setVisibility}
-            items={TIMELINE_VISIBILITY_OPTIONS.map(option => ({
-              value: option.key,
-              label: option.label,
-              icon: option.Icon,
-            }))}
-          />
+          <AudienceControl label="Article visibility" value={visibility} onChange={setVisibility} />
         </fieldset>
         {projectWalls && <ProjectWallsField walls={projectWalls} disabled={publishing} />}
       </div>

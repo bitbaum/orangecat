@@ -21,6 +21,8 @@ interface PostHeaderProps {
   onEdit?: () => void;
   onDelete?: () => void;
   canEdit?: boolean;
+  /** The post is an article, so the menu says so: its Edit opens the article. */
+  isArticle?: boolean;
   isSimpleRepost?: boolean;
 }
 
@@ -31,6 +33,7 @@ export function PostHeader({
   onEdit,
   onDelete,
   canEdit,
+  isArticle = false,
   isSimpleRepost,
 }: PostHeaderProps) {
   const menuRef = useRef<HTMLDivElement>(null);
@@ -164,7 +167,7 @@ export function PostHeader({
                   role="menuitem"
                 >
                   <Pencil className="w-4 h-4" />
-                  Edit post
+                  {isArticle ? 'Edit article' : 'Edit post'}
                 </button>
                 <button
                   onClick={e => {
@@ -175,7 +178,7 @@ export function PostHeader({
                   role="menuitem"
                 >
                   <Trash2 className="w-4 h-4" />
-                  Delete post
+                  {isArticle ? 'Delete article' : 'Delete post'}
                 </button>
               </div>
             </div>
