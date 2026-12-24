@@ -17,16 +17,34 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { getSigningKey } from '@/lib/oauth/keys';
 import {
+  OAUTH_CLIENT_ORIGINS,
   OAUTH_ISSUER,
   OAUTH_SIGNING_ALG,
   OAUTH_TTL,
+  SUPPORTED_SCOPE_NAMES,
   parseAndValidateScopes,
-  scopesForResource,
+  refreshTokenSeconds,
+  scopesForResources,
   type OAuthClientOrigin,
   type OAuthResource,
-  type ProfileClaim,
 } from '@/lib/oauth/config';
+import { sameLoopbackAddress } from '@/lib/oauth/loopback';
+import {
+  INVALID_TARGET,
+  accessScopes,
+  boundResources,
+  pickResource,
+  resourceColumns,
+  type ResourceNotNamed,
+} from '@/services/auth/grantedResources';
 import { profileClaims } from '@/services/auth/oidcProfileClaims';
+import {
+  cleanDeviceName,
+  createSignIn,
+  endSignIns,
+  renewalTurn,
+  takeTurn,
+} from '@/services/auth/signIns';
 import { logger } from '@/utils/logger';
 
 function adminDb(): AnySupabaseClient {
@@ -63,9 +81,14 @@ export async function getClient(clientId: string): Promise<OAuthClient | null> {
   return (data as OAuthClient | null) ?? null;
 }
 
-/** Exact redirect-uri match — no wildcards, ever. */
+/**
+ * Exact redirect-uri match — no wildcards, ever. The one difference allowed is
+ * the port of an address on the person's own computer (src/lib/oauth/loopback.ts).
+ */
 export function clientAllowsRedirect(client: OAuthClient, uri: string): boolean {
-  return client.redirect_uris.includes(uri);
+  return client.redirect_uris.some(
+    registered => registered === uri || sameLoopbackAddress(registered, uri)
+  );
 }
 
 export function verifyClientSecret(client: OAuthClient, secret: string | null): boolean {
@@ -75,35 +98,34 @@ export function verifyClientSecret(client: OAuthClient, secret: string | null): 
   return !!client.client_secret_hash && !!secret && sha256(secret) === client.client_secret_hash;
 }
 
-/** Narrow the requested scopes to what the client is allowed to ask for. */
+/**
+ * Narrow the requested scopes to what the client is allowed to ask for. A
+ * client we registered has a fixed ceiling, kept in its row. One that
+ * registered itself never had one: its row lists every scope of the day it
+ * registered, and reading that list as a ceiling shut it out of every scope
+ * added since. For it, the person's consent is the gate.
+ */
 export function effectiveScopes(client: OAuthClient, requested: string[]): string[] {
-  return requested.filter(s => client.allowed_scopes.includes(s));
+  const ceiling =
+    client.registered_via === OAUTH_CLIENT_ORIGINS.dcr
+      ? SUPPORTED_SCOPE_NAMES
+      : client.allowed_scopes;
+  return requested.filter(s => ceiling.includes(s));
 }
 
 /**
  * The scopes a consent may grant: known scopes only, narrowed to the target
- * resource (or defaulted to it when none were asked for — see
- * scopesForResource), then to the client's own ceiling. The authorize page and
+ * resources (or their defaults when none were asked for — see
+ * scopesForResources), then to the client's own ceiling. The authorize page and
  * the approve action both call this, so a replayed form can't widen it.
  */
 export function grantableScopes(
   client: OAuthClient,
   rawScope: string | null | undefined,
-  resource: OAuthResource | null
+  resources: readonly OAuthResource[]
 ): string[] {
   const { granted } = parseAndValidateScopes(rawScope);
-  return effectiveScopes(client, scopesForResource(granted, resource));
-}
-
-/**
- * RFC 8707 sentinel: the token request named a resource other than the one the
- * grant was bound to. The token endpoint answers `invalid_target`.
- */
-export const INVALID_TARGET = 'invalid_target' as const;
-
-/** A token request may repeat the bound resource, or omit it — nothing else. */
-function resourceMatches(bound: string | null, requested: string | null | undefined): boolean {
-  return !requested || requested === bound;
+  return effectiveScopes(client, scopesForResources(granted, resources));
 }
 
 // ── Authorization codes ────────────────────────────────────────────────────
@@ -117,8 +139,10 @@ export async function createAuthCode(params: {
   codeChallenge: string;
   codeChallengeMethod: string;
   nonce?: string | null;
-  /** RFC 8707 resource the eventual access token is bound to (its `aud`). */
-  resource?: string | null;
+  /** RFC 8707 resources asked for; each access token is for one of them (its `aud`). */
+  resources?: string[];
+  /** What the person calls the computer this sign-in is on. */
+  deviceName?: string | null;
 }): Promise<string> {
   const code = randomToken(32);
   const expiresAt = new Date(Date.now() + OAUTH_TTL.authCode * 1000).toISOString();
@@ -134,7 +158,8 @@ export async function createAuthCode(params: {
       code_challenge: params.codeChallenge,
       code_challenge_method: params.codeChallengeMethod,
       nonce: params.nonce ?? null,
-      resource: params.resource ?? null,
+      ...resourceColumns(params.resources ?? []),
+      device_name: params.deviceName ? cleanDeviceName(params.deviceName) : null,
       expires_at: expiresAt,
     });
   if (error) {
@@ -148,21 +173,25 @@ export interface ConsumedCode {
   userId: string;
   scopes: string[];
   nonce: string | null;
+  /** The one the access token is for, and all the sign-in covers. */
   resource: string | null;
+  resources: string[];
+  deviceName: string | null;
 }
 
 /**
  * Validate + single-use-consume an authorization code. Returns null on ANY
  * failure (unknown / replayed / expired / client or redirect mismatch / bad
- * PKCE) — callers must not branch on the reason (avoid an oracle). The one
- * distinguished answer is INVALID_TARGET, returned only AFTER every check above
- * has passed (so it reveals nothing to someone without the code + verifier)
- * and BEFORE the code is burned, so the client can retry without `resource`.
+ * PKCE) — callers must not branch on the reason (avoid an oracle). The only
+ * distinguished answers are about `resource` (INVALID_TARGET, ResourceNotNamed),
+ * returned only AFTER every check above has passed (so they reveal nothing to
+ * someone without the code + verifier) and BEFORE the code is burned, so the
+ * client can retry with another `resource`.
  */
 export async function consumeAuthCode(
   code: string,
   opts: { clientId: string; redirectUri: string; codeVerifier: string; resource?: string | null }
-): Promise<ConsumedCode | typeof INVALID_TARGET | null> {
+): Promise<ConsumedCode | typeof INVALID_TARGET | ResourceNotNamed | null> {
   const db = adminDb();
   const { data } = await db
     .from(DATABASE_TABLES.OAUTH_AUTH_CODES)
@@ -190,8 +219,10 @@ export async function consumeAuthCode(
     return null;
   }
 
-  if (!resourceMatches(data.resource ?? null, opts.resource)) {
-    return INVALID_TARGET;
+  const resources = boundResources(data);
+  const picked = pickResource(resources, opts.resource);
+  if (picked === INVALID_TARGET || 'nameOneOf' in picked) {
+    return picked;
   }
 
   // Single-use: conditional update guards against a concurrent second redeem.
@@ -211,7 +242,9 @@ export async function consumeAuthCode(
     userId: data.user_id,
     scopes: (data.scopes ?? []) as string[],
     nonce: data.nonce ?? null,
-    resource: data.resource ?? null,
+    resource: picked.resource,
+    resources,
+    deviceName: data.device_name ?? null,
   };
 }
 
@@ -239,9 +272,20 @@ export async function issueTokens(params: {
    * client_id (the original "Login with OrangeCat" shape).
    */
   resource?: string | null;
+  /** Everything the sign-in covers, when that is more than `resource`. */
+  resources?: string[];
+  /**
+   * Set when a code is redeemed (null: the app sent no name). A public client
+   * then gets a sign-in of its own, listed and ended in Settings.
+   */
+  deviceName?: string | null;
+  /** Set at renewal: the sign-in and the turn this call holds (takeTurn). */
+  renewal?: { signInId: string; turn: number };
 }): Promise<TokenResponse> {
   const { privateKey, kid } = await getSigningKey();
-  const scope = params.scopes.join(' ');
+  const resource = params.resource ?? null;
+  const resources = params.resources?.length ? params.resources : resource ? [resource] : [];
+  const scope = accessScopes(params.scopes, resources, resource).join(' ');
   const now = Math.floor(Date.now() / 1000);
   const header = { alg: OAUTH_SIGNING_ALG, kid };
 
@@ -255,7 +299,7 @@ export async function issueTokens(params: {
     .setProtectedHeader(header)
     .setIssuer(OAUTH_ISSUER)
     .setSubject(params.actorId) // sub = actor_id
-    .setAudience(params.resource ?? params.client.client_id)
+    .setAudience(resource ?? params.client.client_id)
     .setIssuedAt(now)
     .setJti(randomToken(16))
     .setExpirationTime(now + OAUTH_TTL.accessToken)
@@ -279,7 +323,20 @@ export async function issueTokens(params: {
 
   let refresh_token: string | undefined;
   if (params.withRefresh !== false) {
+    let place = params.renewal;
+    if (!place && params.deviceName !== undefined && !params.client.is_confidential) {
+      const signInId = await createSignIn({
+        userId: params.userId,
+        actorId: params.actorId,
+        clientId: params.client.client_id,
+        deviceName: params.deviceName,
+        scopes: params.scopes,
+        resources,
+      });
+      place = { signInId, turn: 0 };
+    }
     refresh_token = randomToken(32);
+    const lifetime = refreshTokenSeconds(params.client) * 1000;
     const { error } = await adminDb()
       .from(DATABASE_TABLES.OAUTH_REFRESH_TOKENS)
       .insert({
@@ -288,12 +345,17 @@ export async function issueTokens(params: {
         actor_id: params.actorId,
         user_id: params.userId,
         scopes: params.scopes,
-        resource: params.resource ?? null,
-        expires_at: new Date(Date.now() + OAUTH_TTL.refreshToken * 1000).toISOString(),
+        ...resourceColumns(resources),
+        ...(place ? { sign_in_id: place.signInId, turn: place.turn } : {}),
+        expires_at: new Date(Date.now() + lifetime).toISOString(),
       });
     if (error) {
       logger.warn('Failed to persist refresh token', { error: error.message }, 'OAuth');
       refresh_token = undefined; // degrade to no refresh rather than hand out an unusable one
+      if (place && !params.renewal) {
+        // Nobody holds a token for the sign-in just recorded; do not list it.
+        await endSignIns({ id: place.signInId });
+      }
     }
   }
 
@@ -312,10 +374,13 @@ export async function issueTokens(params: {
  * A mismatched `resource` answers INVALID_TARGET before anything changes, so
  * the client keeps a working token.
  *
- * PUBLIC clients (self-registered AI apps, no secret) get the token ROTATED:
- * the presented one is revoked and a new one issued. A leaked public-client
- * token is a bearer credential, and rotation is what detects its reuse
- * (RFC 9700 §4.14.2).
+ * PUBLIC clients (self-registered AI apps, programs on a computer; no secret)
+ * get the token ROTATED: the presented one is revoked and a new one issued. A
+ * leaked public-client token is a bearer credential, and rotation is what
+ * detects its reuse (RFC 9700 §4.14.2). Which token of a sign-in may still be
+ * renewed, and which one ends it, is decided in src/services/auth/signIns.ts.
+ * Tokens from before sign-ins were recorded have none and follow the older
+ * rule at the end of this function: once replaced, refused.
  *
  * CONFIDENTIAL clients (Loki, Solon, Heidi, Skif, Substrata) keep the SAME
  * token, with its expiry slid forward. Their token is already bound to the
@@ -334,7 +399,7 @@ export async function rotateRefreshToken(
   refreshToken: string,
   client: OAuthClient,
   opts: { resource?: string | null } = {}
-): Promise<TokenResponse | typeof INVALID_TARGET | null> {
+): Promise<TokenResponse | typeof INVALID_TARGET | ResourceNotNamed | null> {
   const db = adminDb();
   const { data } = await db
     .from(DATABASE_TABLES.OAUTH_REFRESH_TOKENS)
@@ -342,14 +407,22 @@ export async function rotateRefreshToken(
     .eq('token_hash', sha256(refreshToken))
     .maybeSingle();
 
-  if (!data || data.revoked_at || data.client_id !== client.client_id) {
+  if (!data || data.client_id !== client.client_id) {
     return null;
   }
   if (new Date(data.expires_at).getTime() < Date.now()) {
     return null;
   }
-  if (!resourceMatches(data.resource ?? null, opts.resource)) {
-    return INVALID_TARGET;
+  // The sign-in's own rules come first: a copied token must end it whatever
+  // else the request says.
+  const signInTurn = data.sign_in_id ? await renewalTurn(data) : null;
+  if (data.sign_in_id ? signInTurn === null : data.revoked_at) {
+    return null;
+  }
+  const resources = boundResources(data);
+  const picked = pickResource(resources, opts.resource);
+  if (picked === INVALID_TARGET || 'nameOneOf' in picked) {
+    return picked;
   }
 
   const now = new Date();
@@ -358,8 +431,16 @@ export async function rotateRefreshToken(
     actorId: data.actor_id,
     userId: data.user_id,
     scopes: (data.scopes ?? []) as string[],
-    resource: data.resource ?? null,
+    resource: picked.resource,
+    resources,
   };
+
+  if (signInTurn !== null) {
+    const turn = await takeTurn(data, signInTurn);
+    return turn === null
+      ? null
+      : issueTokens({ ...grant, renewal: { signInId: data.sign_in_id, turn } });
+  }
 
   if (client.is_confidential) {
     // Slide the expiry: a person who keeps using the app stays signed in; one
@@ -369,7 +450,7 @@ export async function rotateRefreshToken(
       .from(DATABASE_TABLES.OAUTH_REFRESH_TOKENS)
       .update({
         last_used_at: now.toISOString(),
-        expires_at: new Date(now.getTime() + OAUTH_TTL.refreshToken * 1000).toISOString(),
+        expires_at: new Date(now.getTime() + refreshTokenSeconds(client) * 1000).toISOString(),
       })
       .eq('id', data.id)
       .is('revoked_at', null)
@@ -397,49 +478,4 @@ export async function rotateRefreshToken(
   }
 
   return issueTokens({ ...grant, withRefresh: true });
-}
-
-// ── Remembered consent (skip screen for trusted clients) ────────────────────
-
-export async function hasRememberedGrant(
-  userId: string,
-  clientId: string,
-  scopes: string[]
-): Promise<boolean> {
-  const { data } = await adminDb()
-    .from(DATABASE_TABLES.OAUTH_USER_GRANTS)
-    .select('scopes')
-    .eq('user_id', userId)
-    .eq('client_id', clientId)
-    .maybeSingle();
-  if (!data) {
-    return false;
-  }
-  const granted = new Set((data.scopes ?? []) as string[]);
-  return scopes.every(s => granted.has(s));
-}
-
-/**
- * `withheld` is what the person chose on the consent screen. Left undefined,
- * the stored choice is kept (a re-consent for more scopes must not quietly
- * re-show a picture someone had hidden).
- */
-export async function recordGrant(
-  userId: string,
-  clientId: string,
-  scopes: string[],
-  withheld?: ProfileClaim[]
-): Promise<void> {
-  await adminDb()
-    .from(DATABASE_TABLES.OAUTH_USER_GRANTS)
-    .upsert(
-      {
-        user_id: userId,
-        client_id: clientId,
-        scopes,
-        granted_at: new Date().toISOString(),
-        ...(withheld ? { withheld_claims: withheld } : {}),
-      },
-      { onConflict: 'user_id,client_id' }
-    );
 }

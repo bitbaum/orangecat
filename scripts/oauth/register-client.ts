@@ -38,7 +38,7 @@ import { die, requireOwnerAdminClient } from '../lib/owner-gate';
 import { createHash, randomBytes } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { parseAndValidateScopes } from '../../src/lib/oauth/config';
-import { CALLBACK_PATH, CLIENT_SPECS } from './client-specs';
+import { CLIENT_SPECS, clientRedirectUris } from './client-specs';
 
 const admin = requireOwnerAdminClient();
 
@@ -58,9 +58,7 @@ const extraRedirects = (process.env[`${ENV_PREFIX}_REDIRECT_URIS`] ?? '')
   .map(s => s.trim())
   .filter(Boolean);
 
-const redirectUris = Array.from(
-  new Set([...spec.origins.map(o => `${o}${CALLBACK_PATH}`), ...extraRedirects])
-);
+const redirectUris = Array.from(new Set([...clientRedirectUris(spec), ...extraRedirects]));
 
 // Validate against the OAuth scope registry SSOT so a typo can't register an
 // unknown scope (parseAndValidateScopes drops unknowns into `.unknown`).
@@ -102,7 +100,8 @@ async function run(): Promise<void> {
   let secretHash: string | null = existing?.client_secret_hash ?? null;
   // A row the deploy created (clientRowInserts) has no secret yet: mint one,
   // or re-enabling it below would switch on a client nobody can authenticate.
-  if (!existing || rotate || !existing.client_secret_hash) {
+  // A public client has none: it could not keep one, and nothing checks one.
+  if (CLIENT.is_confidential && (!existing || rotate || !existing.client_secret_hash)) {
     newSecret = process.env[`${ENV_PREFIX}_OAUTH_SECRET`] || randomBytes(32).toString('base64url');
     secretHash = sha256(newSecret);
   }
@@ -148,6 +147,8 @@ async function run(): Promise<void> {
     if (process.env[`${ENV_PREFIX}_OAUTH_SECRET`]) {
       console.log(`  (used ${ENV_PREFIX}_OAUTH_SECRET from the environment)`);
     }
+  } else if (!CLIENT.is_confidential) {
+    console.log('\n  Public client: it has no secret.');
   } else {
     console.log('\n  Secret unchanged (pass --rotate to mint a new one).');
   }

@@ -15,9 +15,10 @@ import { toast } from 'sonner';
 import { FormattedDate } from '@/components/ui/FormattedDate';
 import { API_ROUTES } from '@/config/api-routes';
 import { OAUTH_CLIENT_ORIGINS, PROFILE_CLAIMS, type ProfileClaim } from '@/lib/oauth/config';
-import type { ConnectedApp } from '@/services/auth/connectedApps';
+import type { ConnectedApp, ConnectedSignIn } from '@/services/auth/connectedApps';
 import { logger } from '@/utils/logger';
 import Button from '@/components/ui/Button';
+import { ConnectedAppSignIns } from './ConnectedAppSignIns';
 
 export default function ConnectedAppsCard() {
   const [apps, setApps] = useState<ConnectedApp[]>([]);
@@ -93,6 +94,22 @@ export default function ConnectedAppsCard() {
     } finally {
       finish(app.clientId);
     }
+  }
+
+  function changeSignIns(
+    clientId: string,
+    update: (signIns: ConnectedSignIn[]) => ConnectedSignIn[]
+  ) {
+    setApps(prev =>
+      prev.map(a => {
+        if (a.clientId !== clientId) {
+          return a;
+        }
+        const signIns = update(a.signIns);
+        const removed = a.signIns.length - signIns.length;
+        return { ...a, signIns, liveSessions: a.liveSessions - removed };
+      })
+    );
   }
 
   // Optimistic: the box flips at once and snaps back, with a message, if the
@@ -202,6 +219,11 @@ export default function ConnectedAppsCard() {
             <Trash2 className="h-3.5 w-3.5" />
             {pending[app.clientId] === 'revoking' ? 'Disconnecting…' : 'Disconnect'}
           </button>
+          <ConnectedAppSignIns
+            appName={app.name}
+            signIns={app.signIns}
+            onChange={update => changeSignIns(app.clientId, update)}
+          />
           {app.scopes.includes('profile') && (
             <fieldset className="basis-full">
               <legend className="text-xs text-fg-secondary">Shown to {app.name}</legend>
