@@ -2,6 +2,8 @@ import Link from '@/components/ui/Link';
 import { Clock } from 'lucide-react';
 import { ROUTES } from '@/config/routes';
 import type { ArticleSummary } from '@/services/articles/types';
+import { Badge } from '@/components/ui/badge';
+import { ARTICLE_COPY } from '@/config/articles';
 import { FormattedDate } from '@/components/ui/FormattedDate';
 
 /** Shared presentational list of article cards — used by the /articles index and
@@ -32,6 +34,9 @@ export default function ArticleList({
                 <p className="mt-1.5 line-clamp-2 text-fg-secondary">{article.excerpt}</p>
               )}
               <div className="mt-3 flex items-center gap-3 text-sm text-fg-tertiary">
+                {article.visibility !== 'public' && (
+                  <Badge variant="secondary">{ARTICLE_COPY.marks[article.visibility]}</Badge>
+                )}
                 {showAuthor && (
                   <>
                     <span className="font-medium text-fg-secondary">{article.author.name}</span>

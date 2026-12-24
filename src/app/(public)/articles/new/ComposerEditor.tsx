@@ -2,7 +2,7 @@
 
 import { useState, type RefObject } from 'react';
 import { Code2, ImagePlus, Sparkles } from 'lucide-react';
-import Input from '@/components/ui/Input';
+import { SpeakButton } from '@/components/ui/SpeakButton';
 import Textarea from '@/components/ui/Textarea';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { COMPONENT_STYLES } from '@/config/design-system';
@@ -79,6 +79,15 @@ export default function ComposerEditor({
 }) {
   const empty = !title.trim() && !body.trim();
   const [editorMode, setEditorMode] = useState<'visual' | 'markdown'>('visual');
+  /** Where the cursor was, not at the end: the writer may be in the middle of the text. */
+  const addSpoken = (words: string) => {
+    if (visualRef.current) {
+      visualRef.current.insertMarkdown(words);
+      return;
+    }
+    const { end } = md.getSelection();
+    md.insertAtCursor(end > 0 && !/\s/.test(body[end - 1] ?? ' ') ? ` ${words}` : words);
+  };
   return (
     <div className="space-y-4">
       {empty && !publishing && (
@@ -94,14 +103,14 @@ export default function ComposerEditor({
           }}
         />
       )}
-      <Input
+      <Textarea
+        multiline={false}
         value={title}
-        onChange={e => setTitle(e.target.value)}
+        onValueChange={setTitle}
         label="Title"
         placeholder={ARTICLE_COPY.new.titlePlaceholder}
         maxLength={ARTICLE_LIMITS.title}
-        aria-label="Article title"
-        className="min-h-12 !text-xl !font-semibold"
+        className="[&_input]:!text-xl [&_input]:!font-semibold"
       />
       <div className="space-y-2">
         {coverImage ? (
@@ -167,15 +176,18 @@ export default function ComposerEditor({
         )}
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <span className={COMPONENT_STYLES.field.label}>Article body</span>
-          <SegmentedControl<'visual' | 'markdown'>
-            label="Editor mode"
-            value={editorMode}
-            onChange={setEditorMode}
-            items={[
-              { value: 'visual', label: 'Visual', icon: Sparkles },
-              { value: 'markdown', label: 'Markdown', icon: Code2 },
-            ]}
-          />
+          <div className="flex items-center gap-2">
+            <SpeakButton copy={ARTICLE_COPY.new.voice} disabled={publishing} onSpoken={addSpoken} />
+            <SegmentedControl<'visual' | 'markdown'>
+              label="Editor mode"
+              value={editorMode}
+              onChange={setEditorMode}
+              items={[
+                { value: 'visual', label: 'Visual', icon: Sparkles },
+                { value: 'markdown', label: 'Markdown', icon: Code2 },
+              ]}
+            />
+          </div>
         </div>
         {editorMode === 'visual' ? (
           <VisualArticleEditor

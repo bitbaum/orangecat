@@ -54,6 +54,14 @@ export const ARTICLE_COPY = {
     savePrivately: 'Save as a draft',
     savingPrivately: 'Saving…',
     cancel: 'Cancel',
+    /** The microphone over the text. What is said goes in where the cursor was. */
+    voice: {
+      speak: 'Speak your text',
+      listening: 'Listening. Tap when you are done.',
+      transcribing: 'Writing it down…',
+      notHeard: 'No words were heard, so nothing was added. Try again, or type it.',
+      micBlocked: 'The microphone is blocked. Allow it for this site, or type it instead.',
+    },
     /** "Also post on" — the walls of the writer's own projects. */
     projects: {
       add: 'Also post on a project',
@@ -96,6 +104,11 @@ export const ARTICLE_COPY = {
     byUnknown: 'Unknown',
     privateNotice: 'A draft. Only you can see it.',
     followersNotice: 'Visible to your followers.',
+    publicNotice: 'Everyone can read this.',
+    /** The author's row at the top: publishing a draft without opening the editor. */
+    publishFor: 'Publish for',
+    everyone: 'Everyone',
+    followers: 'Followers',
     edit: 'Edit',
     delete: 'Delete',
     deleting: 'Deleting…',
@@ -184,6 +197,8 @@ export const ARTICLE_COPY = {
     invitedNotice: 'A draft, not released. You were invited to read it.',
     signIn: 'Sign in to suggest a change',
   },
+  /** In a list, what tells an article not everyone can read from one they can. */
+  marks: { private: 'Draft', followers: 'Followers' },
   drafts: {
     heading: (count: number) => (count === 1 ? 'Your draft' : `Your ${count} drafts`),
     onlyYou: 'Only you see these',

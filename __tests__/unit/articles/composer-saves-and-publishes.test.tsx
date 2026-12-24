@@ -45,7 +45,7 @@ const open = (over: Partial<ArticleInitial> = {}) =>
       initial={{ ...ref, published: true, live: text, current: text, ...over }}
     />
   );
-const title = () => screen.getByRole('textbox', { name: 'Article title' });
+const title = () => screen.getByRole('textbox', { name: 'Title' });
 const press = (name: string) =>
   act(async () => void fireEvent.click(screen.getByRole('button', { name })));
 
