@@ -29,6 +29,8 @@ vi.mock('@/lib/supabase/admin', () => ({
       const call: Call = { table, op: 'select', filters: [] };
       calls.push(call);
       const result = () => {
+        // Sign-ins have their own tests (oauth/sign-ins.test.ts); none here.
+        if (table === 'oauth_sign_ins') return { data: [], error: null };
         if (call.op === 'delete') return { data: deleted, error: null };
         if (call.op === 'update') return { data: revokedRows, error: null };
         if (table === 'oauth_user_grants') return { data: grants, error: null };
@@ -94,6 +96,7 @@ describe('listConnectedApps', () => {
         grantedAt: '2026-09-01',
         lastUsedAt: '2026-09-28T10:00:00Z',
         liveSessions: 2,
+        signIns: [],
       },
     ]);
   });
@@ -144,7 +147,7 @@ describe('revokeConnectedApp', () => {
     expect(result).toEqual({ revoked: true, tokensRevoked: 2 });
 
     const del = calls.find(c => c.op === 'delete');
-    const upd = calls.find(c => c.op === 'update');
+    const upd = calls.find(c => c.op === 'update' && c.table !== 'oauth_sign_ins');
     expect(del?.table).toBe('oauth_user_grants');
     expect(del?.filters).toEqual(
       expect.arrayContaining([
@@ -176,7 +179,7 @@ describe('revokeAllConnectedApps', () => {
     revokedRows = [{ id: 't1' }, { id: 't2' }, { id: 't3' }];
     const result = await revokeAllConnectedApps(USER, { forgetConsents: false });
     expect(result).toEqual({ tokensRevoked: 3 });
-    const upd = calls.find(c => c.op === 'update');
+    const upd = calls.find(c => c.op === 'update' && c.table !== 'oauth_sign_ins');
     expect(upd?.table).toBe('oauth_refresh_tokens');
     expect(upd?.filters).toEqual(
       expect.arrayContaining([

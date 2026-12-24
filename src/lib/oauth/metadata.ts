@@ -20,12 +20,16 @@ import {
   oauthUrl,
 } from './config';
 
+/** Client authentication is one function for both endpoints (tokenClientAuth.ts). */
+const CLIENT_AUTH_METHODS = ['client_secret_post', 'client_secret_basic', 'none'];
+
 export function buildAuthorizationServerMetadata() {
   return {
     issuer: OAUTH_ISSUER,
     authorization_endpoint: oauthUrl(OAUTH_PATHS.authorize),
     token_endpoint: oauthUrl(OAUTH_PATHS.token),
     userinfo_endpoint: oauthUrl(OAUTH_PATHS.userinfo),
+    revocation_endpoint: oauthUrl(OAUTH_PATHS.revoke),
     jwks_uri: oauthUrl(OAUTH_PATHS.jwks),
     registration_endpoint: oauthUrl(OAUTH_PATHS.register),
     scopes_supported: SUPPORTED_SCOPE_NAMES,
@@ -36,7 +40,9 @@ export function buildAuthorizationServerMetadata() {
     grant_types_supported: ['authorization_code', 'refresh_token'],
     subject_types_supported: ['public'],
     id_token_signing_alg_values_supported: [OAUTH_SIGNING_ALG],
-    token_endpoint_auth_methods_supported: ['client_secret_post', 'client_secret_basic', 'none'],
+    token_endpoint_auth_methods_supported: CLIENT_AUTH_METHODS,
+    // Said, not left out: without it RFC 8414 means client_secret_basic only.
+    revocation_endpoint_auth_methods_supported: CLIENT_AUTH_METHODS,
     code_challenge_methods_supported: ['S256'],
     claims_supported: [
       'sub',

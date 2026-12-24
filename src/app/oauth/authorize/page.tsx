@@ -2,11 +2,16 @@
  * OAuth2 / OIDC authorization endpoint (consent screen).
  *
  * GET /oauth/authorize?response_type=code&client_id&redirect_uri&scope&state
- *   &code_challenge&code_challenge_method=S256&nonce[&resource]
+ *   &code_challenge&code_challenge_method=S256&nonce[&resource…][&device_name]
  *
- * `resource` (RFC 8707) binds the eventual access token to one of
- * OAUTH_RESOURCES — OrangeCat's MCP server or Loki's — and narrows (or, when no
- * scope was asked for, defaults) the scopes to that resource's.
+ * `resource` (RFC 8707) says which of OAUTH_RESOURCES the app wants to use —
+ * OrangeCat's MCP server, Loki's, or both: it may repeat. It narrows (or, when
+ * no scope was asked for, defaults) the scopes to what those accept. Each
+ * access token is for one of them, named at the token endpoint.
+ *
+ * `device_name` is what Settings calls this sign-in ("Anna's laptop"). It is
+ * not shown here: it comes from the link, and words from a link do not belong
+ * beside the question.
  *
  * Validates the client + redirect BEFORE any redirect (never bounce to an
  * unvalidated URI). Requires the user's Supabase session (else → login with a
@@ -21,21 +26,18 @@ import { redirect } from 'next/navigation';
 import { createServerClient } from '@/lib/supabase/server';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { getOrCreateUserActor } from '@/services/actors/getOrCreateUserActor';
-import {
-  OAUTH_CLIENT_ORIGINS,
-  OAUTH_PATHS,
-  OAUTH_SCOPES,
-  findOAuthResource,
-} from '@/lib/oauth/config';
+import { oauthClientNote } from '@/config/oauth-client-notes';
+import { OAUTH_CLIENT_ORIGINS, OAUTH_SCOPES, findOAuthResources } from '@/lib/oauth/config';
+import { isLoopbackHost } from '@/lib/oauth/loopback';
 import {
   getClient,
   clientAllowsRedirect,
   grantableScopes,
-  hasRememberedGrant,
-  recordGrant,
   createAuthCode,
 } from '@/services/auth/oauthProvider';
-import { authHandoffUrl } from '@/lib/oauth/handoff';
+import { hasRememberedGrant, recordGrant } from '@/services/auth/rememberedConsent';
+import { cleanDeviceName } from '@/services/auth/signIns';
+import { authHandoffUrl, authorizePath } from '@/lib/oauth/handoff';
 import { ConsentForm } from './ConsentForm';
 import { AddEmailForm } from './AddEmailForm';
 
@@ -43,6 +45,12 @@ type SearchParams = Record<string, string | string[] | undefined>;
 
 function one(v: string | string[] | undefined): string {
   return Array.isArray(v) ? (v[0] ?? '') : (v ?? '');
+}
+
+/** Where "Allow" leads, in words: an address on this computer says nothing to a person. */
+function destination(redirectUri: string): string {
+  const { host, hostname } = new URL(redirectUri);
+  return isLoopbackHost(hostname) ? `a program on this computer (${host})` : host;
 }
 
 function appendParams(base: string, params: Record<string, string>): string {
@@ -69,7 +77,7 @@ export default async function AuthorizePage({
   const codeChallenge = one(sp.code_challenge);
   const codeChallengeMethod = one(sp.code_challenge_method) || 'S256';
   const nonce = one(sp.nonce);
-  const resourceParam = one(sp.resource);
+  const deviceName = one(sp.device_name);
   // What the person already chose on the relying party's own screen — see
   // src/lib/oauth/handoff.ts. Only used to shape the sign-in screen.
   const prompt = one(sp.prompt);
@@ -98,15 +106,29 @@ export default async function AuthorizePage({
   }
 
   // RFC 8707 §2: a resource we don't issue tokens for is `invalid_target`.
-  const resource = findOAuthResource(resourceParam);
-  if (resourceParam && !resource) {
+  const resources = findOAuthResources(sp.resource);
+  if (!resources) {
     redirect(appendParams(redirectUri, { error: 'invalid_target', state }));
   }
 
-  const scopes = grantableScopes(client, scopeStr, resource);
+  const scopes = grantableScopes(client, scopeStr, resources);
   if (scopes.length === 0) {
     redirect(appendParams(redirectUri, { error: 'invalid_scope', state }));
   }
+
+  // This request, as checked: what every way back to this page carries, and
+  // what the form sends along.
+  const request = {
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    scope: scopes.join(' '),
+    state,
+    code_challenge: codeChallenge,
+    code_challenge_method: codeChallengeMethod,
+    nonce,
+    resource: resources.map(r => r.uri),
+    device_name: deviceName ? cleanDeviceName(deviceName) : '',
+  };
 
   // 3) Require a logged-in OrangeCat user; otherwise log in and come back here.
   const supabase = await createServerClient();
@@ -114,19 +136,7 @@ export default async function AuthorizePage({
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) {
-    const returnTo = `${OAUTH_PATHS.authorize}?${new URLSearchParams(
-      Object.entries({
-        response_type: responseType,
-        client_id: clientId,
-        redirect_uri: redirectUri,
-        scope: scopes.join(' '),
-        state,
-        code_challenge: codeChallenge,
-        code_challenge_method: codeChallengeMethod,
-        nonce,
-        resource: resource?.uri ?? '',
-      }).filter(([, v]) => v) as [string, string][]
-    ).toString()}`;
+    const returnTo = authorizePath({ response_type: responseType, ...request });
     redirect(authHandoffUrl({ returnTo, prompt, loginHint, idpHint, clientId }));
   }
 
@@ -134,9 +144,7 @@ export default async function AuthorizePage({
   // email would hand relying parties (Loki, Solon) an unattributable account,
   // so it is asked for here, once, on the same screen — never a dead end.
   if (user.is_anonymous) {
-    const returnTo = `${OAUTH_PATHS.authorize}?${new URLSearchParams(
-      Object.entries(sp).map(([k, v]) => [k, one(v)]) as [string, string][]
-    ).toString()}`;
+    const returnTo = authorizePath({ response_type: responseType, ...request });
     return (
       <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
         <AddEmailForm clientName={client.name} returnTo={returnTo} />
@@ -145,7 +153,13 @@ export default async function AuthorizePage({
   }
 
   // 4) Trusted client + remembered grant → skip the screen, mint + redirect.
-  if (client.is_trusted && (await hasRememberedGrant(user!.id, clientId, scopes))) {
+  // Never without a secret: any program can claim to be a public client, so the
+  // person's look at this screen is the only check there is, whatever its row says.
+  if (
+    client.is_trusted &&
+    client.is_confidential &&
+    (await hasRememberedGrant(user!.id, clientId, scopes))
+  ) {
     const actor = await getOrCreateUserActor(user!.id);
     await recordGrant(user!.id, clientId, scopes);
     const code = await createAuthCode({
@@ -157,7 +171,8 @@ export default async function AuthorizePage({
       codeChallenge,
       codeChallengeMethod,
       nonce: nonce || null,
-      resource: resource?.uri ?? null,
+      resources: request.resource,
+      deviceName: request.device_name,
     });
     redirect(appendParams(redirectUri, { code, state }));
   }
@@ -198,7 +213,7 @@ export default async function AuthorizePage({
       <ConsentForm
         clientName={client.name}
         selfRegistered={client.registered_via === OAUTH_CLIENT_ORIGINS.dcr}
-        redirectHost={new URL(redirectUri).host}
+        redirectHost={destination(redirectUri)}
         account={{
           name: profile?.name ?? null,
           username: profile?.username ?? null,
@@ -210,18 +225,10 @@ export default async function AuthorizePage({
         identitySwitchFailed={identitySwitchFailed}
         policyUri={client.policy_uri ?? null}
         tosUri={client.tos_uri ?? null}
-        resourceName={resource?.name ?? null}
+        resources={resources}
         scopes={scopeRows}
-        hidden={{
-          client_id: clientId,
-          redirect_uri: redirectUri,
-          scope: scopes.join(' '),
-          state,
-          code_challenge: codeChallenge,
-          code_challenge_method: codeChallengeMethod,
-          nonce,
-          resource: resource?.uri ?? '',
-        }}
+        note={oauthClientNote(clientId)}
+        hidden={request}
       />
     </div>
   );
