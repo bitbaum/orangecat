@@ -591,16 +591,14 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
         name: 'funding_goal_btc',
         type: 'btc',
         required: false,
-        description: 'Funding goal in BTC (default: 0.001)',
-        default: 0.001,
+        description: 'Funding goal in BTC. Leave out when nobody named one',
       },
       {
         name: 'methodology',
         type: 'string',
         required: false,
         description:
-          'Research methodology: experimental, theoretical, computational, empirical, mixed_methods (default: experimental)',
-        default: 'experimental',
+          'Research methodology: experimental, theoretical, computational, empirical, mixed_methods. Leave out when nobody said',
       },
       {
         name: 'lead_researcher',

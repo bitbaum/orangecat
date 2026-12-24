@@ -35,8 +35,6 @@ const AMOUNT_NAMES: Partial<Record<CreatableType, Record<string, readonly string
 const BITCOIN_ONLY: Partial<Record<CreatableType, readonly string[]>> = {
   research: ['funding_goal_btc', 'funding_goal'],
 };
-/** The goal a study starts with when nobody named one; its table wants an amount. */
-const DEFAULT_RESEARCH_GOAL_BTC = 0.001;
 
 interface Named {
   amount: number;
@@ -77,8 +75,8 @@ export async function readMoney(
 ): Promise<{ columns: Row } | { problem: string }> {
   const bitcoinNames = BITCOIN_ONLY[type];
   if (bitcoinNames) {
-    const goal = firstAmount(params, bitcoinNames)?.amount ?? DEFAULT_RESEARCH_GOAL_BTC;
-    return { columns: { funding_goal_btc: goal } };
+    const goal = firstAmount(params, bitcoinNames)?.amount;
+    return { columns: goal ? { funding_goal_btc: goal } : {} };
   }
   // An asset has no price of its own yet, but keeps the currency one will be in.
   const names = AMOUNT_NAMES[type] ?? {};

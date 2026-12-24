@@ -238,21 +238,21 @@ export default function ResearchDashboard() {
                 </Badge>
                 <div className="space-y-2">
                   <div className="flex justify-between text-sm">
-                    <span>Funding Progress</span>
+                    <span>Raised</span>
                     <span>
-                      {formatAmountBtc(entity.funding_raised_btc || 0)} /{' '}
-                      {formatAmountBtc(entity.funding_goal || 0)}
+                      {formatAmountBtc(entity.funding_raised_btc || 0)}
+                      {entity.funding_goal_btc
+                        ? ` of ${formatAmountBtc(entity.funding_goal_btc)}`
+                        : null}
                     </span>
                   </div>
-                  <Progress
-                    value={
-                      entity.funding_goal
-                        ? ((entity.funding_raised_btc || 0) / entity.funding_goal) * 100
-                        : 0
-                    }
-                    aria-label="Funding progress"
-                    className="h-2"
-                  />
+                  {entity.funding_goal_btc ? (
+                    <Progress
+                      value={((entity.funding_raised_btc || 0) / entity.funding_goal_btc) * 100}
+                      aria-label="Funding progress"
+                      className="h-2"
+                    />
+                  ) : null}
                 </div>
               </CardContent>
             </Card>

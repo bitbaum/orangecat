@@ -11,6 +11,7 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-24
 
+- **Starting a study takes a title, a description and a field.** The rest can wait, the goal is typed in your own currency, and anything you leave empty is left off the page.
 - **A bot's chat shows what you handed over, not our instructions to it.** The working instructions around a to-do used to read as if you had written them.
 - **Keep an AI key without using it.** In Cat's settings every key you saved has a switch, "Keep it, but don't use it". Cat, your bots, pictures and a group's shared AI leave that key alone, and nothing falls back to it, until you switch it off again.
 - **A tap on your bot opens its chat.** In My Bots it used to open the bot's public page. That page is one tap further, in the chat.

@@ -60,9 +60,6 @@ export async function insertResearch(
     return null;
   }
 
-  const fundingGoalBtc =
-    (validatedData as { funding_goal_btc?: number }).funding_goal_btc || 0.00001;
-
   // research_entities.actor_id is NOT NULL — an insert without it violates the
   // constraint. Dual-write user_id + actor_id like ai_assistants does.
   const actorId = ownerActorId ?? (await getOrCreateUserActor(userId)).id;
@@ -77,14 +74,14 @@ export async function insertResearch(
     title: validatedData.title,
     description: validatedData.description,
     field: validatedData.field,
-    methodology: validatedData.methodology,
-    expected_outcome: validatedData.expected_outcome,
-    timeline: validatedData.timeline,
-    funding_goal_btc: fundingGoalBtc,
+    methodology: validatedData.methodology ?? null,
+    expected_outcome: validatedData.expected_outcome ?? null,
+    timeline: validatedData.timeline ?? null,
+    funding_goal_btc: validatedData.funding_goal_btc ?? null,
     funding_raised_btc: 0,
     funding_model: validatedData.funding_model,
     wallet_address: null,
-    lead_researcher: validatedData.lead_researcher,
+    lead_researcher: validatedData.lead_researcher ?? null,
     team_members: validatedData.team_members || [],
     open_collaboration: validatedData.open_collaboration ?? true,
     resource_needs: validatedData.resource_needs || [],
