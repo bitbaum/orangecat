@@ -53,7 +53,9 @@ export async function executeToolCall(
    *  without their allow-list. */
   web?: WebTurnContext,
   /** Unknown conversation privacy must not permit durable memory writes. */
-  ephemeral = true
+  ephemeral = true,
+  /** The zone the person's browser sent, for an action that names a time. */
+  zone?: string | null
 ): Promise<ToolResultMessage> {
   const toolName = toolCall.function?.name;
 
@@ -83,7 +85,14 @@ export async function executeToolCall(
   // confirmation, the cat_action_log row. This changes WHEN the model learns
   // the outcome, not who may cause it.
   if (isCatActionTool(toolName)) {
-    const summary = await runActionAsTool(supabase, userId, actorId ?? null, toolCall, onToolCall);
+    const summary = await runActionAsTool(
+      supabase,
+      userId,
+      actorId ?? null,
+      toolCall,
+      onToolCall,
+      zone
+    );
     return { role: 'tool', tool_call_id: toolCall.id, content: summary };
   }
 

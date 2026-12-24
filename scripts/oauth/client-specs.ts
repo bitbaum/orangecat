@@ -26,6 +26,12 @@ export interface ClientSpec {
   name: string;
   /** Production origins; the callback path is appended to each. */
   origins: string[];
+  /**
+   * Full return addresses, for a program that is not a site on an origin. An
+   * http address on 127.0.0.1 or [::1] is matched without its port
+   * (src/lib/oauth/loopback.ts), so none is written here.
+   */
+  redirects?: string[];
   /** Space-separated scope ceiling — validated against the scope registry. */
   scopes: string;
   is_confidential: boolean;
@@ -276,7 +282,30 @@ export const CLIENT_SPECS: Record<string, ClientSpec> = {
     is_confidential: true,
     is_trusted: true,
   },
+  // 2026-12-24 — Virgil, the assistant on a Tlonix computer: it reads and
+  // changes the person's to-dos and calendar, their bots and what waits for
+  // their yes, and talks to Loki, all with the person's own sign-in. It runs on
+  // the person's machine, so it can keep no secret (public), and any program
+  // could claim to be it. That is why it is NOT trusted: the consent screen
+  // shows every time, also to someone who said yes before. Nothing here
+  // publishes: no wall, projects, services, events or messages.
+  // The quiet line on its consent screen is in src/config/oauth-client-notes.ts.
+  virgil: {
+    name: 'Virgil on Tlonix',
+    origins: [],
+    redirects: ['http://127.0.0.1/signed-in', 'http://[::1]/signed-in'],
+    policy_uri: 'https://tlonix.com/privacy.html',
+    scopes:
+      'openid profile planner.read planner.write bots.read bots.run approvals.read approvals.decide loki.chat loki.act',
+    is_confidential: false,
+    is_trusted: false,
+  },
 };
+
+/** Every return address a client's spec names, in full. */
+export function clientRedirectUris(spec: ClientSpec): string[] {
+  return [...spec.origins.map(o => `${o}${CALLBACK_PATH}`), ...(spec.redirects ?? [])];
+}
 
 /** A client's scope ceiling as the registry knows it; unknown names are a bug, not a row. */
 export function clientScopes(clientId: string): string[] {
@@ -294,22 +323,25 @@ export function clientScopes(clientId: string): string[] {
 const sqlLiteral = (s: string): string => `'${s.replace(/'/g, "''")}'`;
 
 /**
- * One INSERT per registered client that has no row yet: switched off
- * (`disabled_at` set) and with no secret, so it can sign nobody in. getClient
- * reads only enabled rows, and a confidential client with no secret hash fails
- * verifyClientSecret, twice inert. It exists so that loki `app-secrets.sh`
- * can give it a secret ON THE BOX, writing the app's env and this row's hash
- * in one step without printing either; register-client.ts, by hand, remains
- * the other way. An existing row is never touched here.
+ * One INSERT per registered client that has no row yet. A client that keeps a
+ * secret is created switched off (`disabled_at` set) and with no secret, so it
+ * can sign nobody in. getClient reads only enabled rows, and a confidential
+ * client with no secret hash fails verifyClientSecret, twice inert. It exists
+ * so that loki `app-secrets.sh` can give it a secret ON THE BOX, writing the
+ * app's env and this row's hash in one step without printing either;
+ * register-client.ts, by hand, remains the other way. A public client is
+ * created switched ON: it has no secret to wait for, so nothing would ever
+ * switch it on. An existing row is never touched here, so one that was switched
+ * off by hand stays off.
  */
 export function clientRowInserts(): string[] {
   return Object.entries(CLIENT_SPECS).map(([clientId, spec]) => {
     const scopes = `ARRAY[${clientScopes(clientId).map(sqlLiteral).join(', ')}]::text[]`;
-    const redirects = `ARRAY[${spec.origins.map(o => sqlLiteral(`${o}${CALLBACK_PATH}`)).join(', ')}]::text[]`;
+    const redirects = `ARRAY[${clientRedirectUris(spec).map(sqlLiteral).join(', ')}]::text[]`;
     const uri = (u?: string) => (u ? sqlLiteral(u) : 'NULL');
     return (
       'INSERT INTO public.oauth_clients (client_id, client_secret_hash, name, redirect_uris, allowed_scopes, is_confidential, is_trusted, policy_uri, tos_uri, disabled_at) ' +
-      `SELECT ${sqlLiteral(clientId)}, NULL, ${sqlLiteral(spec.name)}, ${redirects}, ${scopes}, ${spec.is_confidential}, ${spec.is_trusted}, ${uri(spec.policy_uri)}, ${uri(spec.tos_uri)}, now() ` +
+      `SELECT ${sqlLiteral(clientId)}, NULL, ${sqlLiteral(spec.name)}, ${redirects}, ${scopes}, ${spec.is_confidential}, ${spec.is_trusted}, ${uri(spec.policy_uri)}, ${uri(spec.tos_uri)}, ${spec.is_confidential ? 'now()' : 'NULL'} ` +
       `WHERE NOT EXISTS (SELECT 1 FROM public.oauth_clients WHERE client_id = ${sqlLiteral(clientId)});`
     );
   });
@@ -317,8 +349,7 @@ export function clientRowInserts(): string[] {
 
 /**
  * One UPDATE per registered client, each a no-op when the row already matches.
- * Only rows that exist change; a missing row is created by clientRowInserts,
- * switched off and secretless.
+ * Only rows that exist change; a missing row is created by clientRowInserts.
  */
 export function clientScopeUpdates(): string[] {
   return Object.keys(CLIENT_SPECS).map(clientId => {
@@ -343,6 +374,9 @@ export function clientScopeUpdates(): string[] {
  * on @bitbaum/accountkit returns to /api/auth/oauth2/callback/orangecat, and
  * its new host must return to the same place.
  *
+ * A client with full addresses instead of origins (`redirects`) gets those that
+ * are missing, as written.
+ *
  * WHAT IT NEVER DOES. It removes nothing and reorders nothing: a URI
  * registered by hand (a preview, a local port) stays. Taking an origin away
  * stays a deliberate act (register-client.ts), because dropping one that is
@@ -351,6 +385,15 @@ export function clientScopeUpdates(): string[] {
 export function clientRedirectAdditions(): string[] {
   return Object.entries(CLIENT_SPECS).map(([clientId, spec]) => {
     const id = sqlLiteral(clientId);
+    if (spec.redirects?.length) {
+      const wanted = `ARRAY[${clientRedirectUris(spec).map(sqlLiteral).join(', ')}]::text[]`;
+      return (
+        'UPDATE public.oauth_clients AS c SET redirect_uris = c.redirect_uris || w.missing FROM (' +
+        `SELECT array_agg(u.uri ORDER BY u.uri) AS missing FROM unnest(${wanted}) AS u(uri) ` +
+        `WHERE NOT EXISTS (SELECT 1 FROM public.oauth_clients AS e WHERE e.client_id = ${id} AND u.uri = ANY (e.redirect_uris))` +
+        `) AS w WHERE c.client_id = ${id} AND w.missing IS NOT NULL;`
+      );
+    }
     const origins = `ARRAY[${spec.origins.map(sqlLiteral).join(', ')}]::text[]`;
     return (
       'UPDATE public.oauth_clients AS c SET redirect_uris = c.redirect_uris || w.missing FROM (' +

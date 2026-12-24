@@ -12,6 +12,8 @@ export interface ActionRequest {
   parameters: Record<string, unknown>;
   conversationId?: string;
   messageId?: string;
+  /** The zone the person's browser sent with this turn. */
+  zone?: string | null;
 }
 
 export interface ActionResult {

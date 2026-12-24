@@ -70,6 +70,7 @@ export const API_ROUTES = {
   CONNECTED_APPS: {
     BASE: '/api/connected-apps',
     BY_CLIENT: (clientId: string) => `/api/connected-apps/${encodeURIComponent(clientId)}`,
+    SIGN_IN: (id: string) => `/api/connected-apps/sign-ins/${encodeURIComponent(id)}`,
   },
   WEBHOOK_ENDPOINTS: {
     BASE: '/api/webhook-endpoints',

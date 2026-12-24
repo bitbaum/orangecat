@@ -11,13 +11,13 @@ import {
   parseWhen,
   readAgenda,
   removeCalendarEntry,
-  whenText,
   type Agenda,
 } from '@/services/planner/calendar';
 import { moveCalendarEntry } from '@/services/planner/calendar-move';
 import { agendaForPage } from '@/services/planner/calendar-page';
 import { PLANNER_HANDS, isPlannerHand } from '@/services/planner/hands';
 import { dueInstant, openTasksText, taskListPage } from '@/services/planner/tasks';
+import { whenText } from '@/services/planner/when-text';
 import { sectionOf } from '@/app/(authenticated)/dashboard/tasks/components/my-list';
 
 /**
@@ -112,9 +112,11 @@ describe('a time as a person writes it', () => {
   });
 
   it('is shown in their zone, and in labelled UTC when the zone is not known', () => {
-    expect(whenText('2026-11-16T08:00:00.000Z', false, 'Europe/Zurich')).toBe('2026-11-16 09:00');
-    expect(whenText('2026-11-16T08:00:00.000Z', false, null)).toBe('2026-11-16 08:00 UTC');
-    expect(whenText('2026-11-18', true, 'Europe/Zurich')).toBe('2026-11-18 (all day)');
+    expect(whenText('2026-11-16T08:00:00.000Z', false, 'Europe/Zurich')).toBe(
+      'Mon 2026-11-16 09:00'
+    );
+    expect(whenText('2026-11-16T08:00:00.000Z', false, null)).toBe('Mon 2026-11-16 08:00 UTC');
+    expect(whenText('2026-11-18', true, 'Europe/Zurich')).toBe('Wed 2026-11-18 (all day)');
   });
 });
 
@@ -137,7 +139,7 @@ describe('a calendar entry', () => {
       made_by: 'bot-7',
     });
     expect((out.data as { displayMessage: string }).displayMessage).toMatch(
-      /Added to your calendar: "Dentist" on 2026-11-16 09:00 \[entry_id: /
+      /Added to your calendar: "Dentist" on Mon 2026-11-16 09:00 \[entry_id: /
     );
   });
 
@@ -313,9 +315,9 @@ describe('the agenda', () => {
     ]);
     const text = agendaText(agenda, 'Europe/Zurich');
     expect(text).toMatch(/^3 in your calendar for the next 7 days \(times in Europe\/Zurich\):/);
-    expect(text).toMatch(/- 2026-11-16 09:00 to 09:30 · Dentist · Chur \[entry_id: e1\]/);
-    expect(text).toMatch(/- 2026-11-16 15:00 to 15:30 · Call with Ana · Google calendar/);
-    expect(text).toMatch(/- 2026-11-17 11:00 · Tax form · task due \[task_id: t1\]/);
+    expect(text).toMatch(/- Mon 2026-11-16 09:00 to 09:30 · Dentist · Chur \[entry_id: e1\]/);
+    expect(text).toMatch(/- Mon 2026-11-16 15:00 to 15:30 · Call with Ana · Google calendar/);
+    expect(text).toMatch(/- Tue 2026-11-17 11:00 · Tax form · task due \[task_id: t1\]/);
     // Nobody else's entry, and nothing already ticked off.
     expect(text).not.toMatch(/Someone else|Done already/);
   });
@@ -377,12 +379,13 @@ describe('the to-do list as words', () => {
         },
         { id: 't2', title: 'Call Ana', dueDate: null, priority: 'normal', isReminder: true },
       ],
+      'Europe/Zurich',
       new Date('2026-11-16T00:00:00Z')
     );
     expect(text).toMatch(/^2 open on your to-do list:/);
-    expect(text).toMatch(/- Tax form · overdue since 2026-11-10 10:00 UTC · high \[task_id: t1\]/);
+    expect(text).toMatch(/- Tax form · overdue since Tue 2026-11-10 11:00 · high \[task_id: t1\]/);
     expect(text).toMatch(/- Call Ana \(reminder\) · no date \[task_id: t2\]/);
-    expect(openTasksText([])).toBe('Nothing is open on your to-do list.');
+    expect(openTasksText([], 'Europe/Zurich')).toBe('Nothing is open on your to-do list.');
   });
 });
 

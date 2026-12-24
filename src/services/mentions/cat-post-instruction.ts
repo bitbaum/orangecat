@@ -36,6 +36,7 @@ import {
   type InstructionDecision,
   type InstructionOutcome,
 } from '@/services/mentions/cat-instruction';
+import { handZone } from '@/services/planner/zone';
 import { NotificationDispatcher } from '@/services/notifications/dispatcher';
 import { writeTimelineReply } from '@/services/timeline/write-timeline-reply';
 import type { ActionResult } from '@/services/cat/action-types';
@@ -74,6 +75,7 @@ export async function actOnPostInstruction(
     }
   }
 
+  const zone = await handZone(admin, taggerId);
   let raw: string | null = null;
   try {
     raw = await callPlatformJson(
@@ -93,6 +95,7 @@ export async function actOnPostInstruction(
             subjectId: e.subject_id,
           })),
         now: new Date(),
+        zone,
       }),
       { timeoutMs: 20_000 }
     );
@@ -114,7 +117,7 @@ export async function actOnPostInstruction(
     return false;
   }
 
-  const outcome = await carryOut(admin, taggerId, decision);
+  const outcome = await carryOut(admin, taggerId, decision, zone);
   if (outcome.status !== 'done') {
     await tellTaggerPrivately(admin, taggerId, outcome, taggerText);
   }
@@ -132,7 +135,8 @@ export async function actOnPostInstruction(
 async function carryOut(
   admin: SupabaseClient,
   taggerId: string,
-  decision: Exclude<InstructionDecision, { kind: 'question' }>
+  decision: Exclude<InstructionDecision, { kind: 'question' }>,
+  zone: string
 ): Promise<InstructionOutcome> {
   if (decision.kind === 'unclear') {
     logger.info('Instruction not acted on', { reason: decision.reason }, LOG);
@@ -157,7 +161,7 @@ async function carryOut(
       }
       result = await new CatActionExecutor(admin).executeAction(taggerId, actor.actorId, request);
     }
-    return toOutcome(result, decision.parameters);
+    return toOutcome(result, decision.parameters, zone);
   } catch (error) {
     logger.error(
       'Instruction from a post failed',
@@ -171,10 +175,14 @@ async function carryOut(
   }
 }
 
-function toOutcome(result: ActionResult, parameters: Record<string, unknown>): InstructionOutcome {
+function toOutcome(
+  result: ActionResult,
+  parameters: Record<string, unknown>,
+  zone: string
+): InstructionOutcome {
   switch (result.status) {
     case 'completed':
-      return { status: 'done', actionId: result.actionId, parameters, data: result.data };
+      return { status: 'done', actionId: result.actionId, parameters, data: result.data, zone };
     case 'pending_confirmation':
       return { status: 'waiting' };
     case 'denied':

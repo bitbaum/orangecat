@@ -42,56 +42,39 @@ describe('parseReminderDate', () => {
 
     it('parses "in 3 days"', () => {
       const expected = Date.now() + 3 * DAY;
-      expectApprox(parseReminderDate('in 3 days'), expected);
+      expectApprox(parseReminderDate('in 3 days', { zone: 'UTC' }), expected);
     });
 
     it('parses "in 1 day" (singular)', () => {
       const expected = Date.now() + DAY;
-      expectApprox(parseReminderDate('in 1 day'), expected);
+      expectApprox(parseReminderDate('in 1 day', { zone: 'UTC' }), expected);
     });
 
     it('parses "in 2 weeks"', () => {
       const expected = Date.now() + 14 * DAY;
-      expectApprox(parseReminderDate('in 2 weeks'), expected);
+      expectApprox(parseReminderDate('in 2 weeks', { zone: 'UTC' }), expected);
     });
 
     it('parses "in 1 week" (singular)', () => {
       const expected = Date.now() + 7 * DAY;
-      expectApprox(parseReminderDate('in 1 week'), expected);
+      expectApprox(parseReminderDate('in 1 week', { zone: 'UTC' }), expected);
     });
   });
 
+  // Nine on the PERSON's clock. These pinned nine in the server's own zone.
   describe('named shortcuts', () => {
+    const at = { zone: 'Europe/Zurich', now: new Date('2026-12-24T10:00:00Z') };
+
     it('parses "tomorrow" as next day at 9 AM', () => {
-      const result = parseReminderDate('tomorrow');
-      expect(result).not.toBeNull();
-      const date = new Date(result!);
-      expect(date.getHours()).toBe(9);
-      expect(date.getMinutes()).toBe(0);
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      expect(date.getDate()).toBe(tomorrow.getDate());
+      expect(parseReminderDate('tomorrow', at)).toBe('2026-12-25T08:00:00.000Z');
     });
 
     it('parses "next week" as 7 days out at 9 AM', () => {
-      const result = parseReminderDate('next week');
-      expect(result).not.toBeNull();
-      const date = new Date(result!);
-      expect(date.getHours()).toBe(9);
-      const nextWeek = new Date();
-      nextWeek.setDate(nextWeek.getDate() + 7);
-      expect(date.getDate()).toBe(nextWeek.getDate());
+      expect(parseReminderDate('next week', at)).toBe('2026-12-31T08:00:00.000Z');
     });
 
     it('parses "next month" as first of next month at 9 AM', () => {
-      const result = parseReminderDate('next month');
-      expect(result).not.toBeNull();
-      const date = new Date(result!);
-      expect(date.getDate()).toBe(1);
-      expect(date.getHours()).toBe(9);
-      const nextMonth = new Date();
-      nextMonth.setMonth(nextMonth.getMonth() + 1);
-      expect(date.getMonth()).toBe(nextMonth.getMonth());
+      expect(parseReminderDate('next month', at)).toBe('2027-01-01T08:00:00.000Z');
     });
   });
 

@@ -145,13 +145,14 @@ const OWN = new Set(['calendar_read', 'tasks_read', 'calc', 'btc_price', 'weathe
 
 /**
  * A read as the person should see it: ids gone, "2026-11-20 17:00" as
- * "Friday, November 20 at 5:00 PM". Pure.
+ * "Friday, November 20 at 5:00 PM" (the short weekday goes: the long form says it). Pure.
  */
 export function readForPerson(text: string): string {
   const day = (iso: string) => dayLabel(iso, { locale: APP_LOCALE }).long;
   return text
     .replace(/ \[(entry|task)_id: [^\]]*\]/g, '')
     .replace(/ \(times in [^)]*\)/g, '')
+    .replace(/\b(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat) (?=\d{4}-\d{2}-\d{2}\b)/g, '')
     .replace(/(\d{4}-\d{2}-\d{2}) \(all day\)/g, (_m, d: string) => `${day(d)} (all day)`)
     .replace(
       /(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})( UTC)?/g,
@@ -275,13 +276,15 @@ export async function preReadForTurn(
   }
   if (weather) {
     jobs.push(
-      readWeather(weather.place ?? placeFromZone(opts.zone), fetch, opts.zone ?? null).then(read => ({
-        handId: 'weather',
-        title: 'The weather, read just now',
-        text: read.text,
-        ok: read.ok,
-        outside: false,
-      }))
+      readWeather(weather.place ?? placeFromZone(opts.zone), fetch, opts.zone ?? null).then(
+        read => ({
+          handId: 'weather',
+          title: 'The weather, read just now',
+          text: read.text,
+          ok: read.ok,
+          outside: false,
+        })
+      )
     );
   }
   if (intent?.calendar) {
@@ -291,7 +294,7 @@ export async function preReadForTurn(
     });
   }
   if (intent?.tasks) {
-    run('tasks_read', 'Their to-do list', {});
+    run('tasks_read', 'Their to-do list', opts.zone ? { zone: opts.zone } : {});
   }
   if (intent?.mail) {
     run('gmail_read', 'Their mail', { query: intent.mail.query });
