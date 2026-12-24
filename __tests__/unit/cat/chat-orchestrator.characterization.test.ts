@@ -668,6 +668,23 @@ describe('streaming', () => {
     }
   );
 
+  it.each([true, false])(
+    'carries the zone the browser sent to the tools and the actions (stream=%s)',
+    async stream => {
+      const a = service('A', { chunks: [{ content: 'Hi', done: true }] }, result('Hi', 'm-a'));
+      (resolveProvider as Mock).mockResolvedValue(
+        resolved({ provider: 'groq', modelToUse: 'm-a', aiService: a })
+      );
+      const res = await run({ stream, timeZone: 'America/New_York' });
+      await (stream ? frames(res) : res.json());
+      const zones = (maybeEnrichWithSearchResults as Mock).mock.calls[0].map(
+        (arg: { zone?: string } | undefined) => arg?.zone
+      );
+      expect(zones).toContain('America/New_York');
+      expect((runExecActions as Mock).mock.calls[0][4]).toBe('America/New_York');
+    }
+  );
+
   it('a photo is stored, tagged in the saved message, and put on drafted proposals', async () => {
     (storeChatImages as Mock).mockResolvedValue(['u/new.png']);
     const a = service('A', { chunks: [{ content: 'ok', done: true }] });
