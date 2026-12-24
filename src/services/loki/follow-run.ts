@@ -18,6 +18,9 @@ import type { LokiTaskProjectResult } from './task-dispatch';
 /** States in which a run may still change (Loki's canonical words). */
 const IN_FLIGHT: ReadonlySet<string> = new Set(['queued', 'starting', 'working']);
 
+/** True while a run may still change by itself. */
+export const runMoves = (state: string): boolean => IN_FLIGHT.has(state);
+
 export interface FollowOptions {
   /** How long to wait for the run to settle. */
   waitMs?: number;
@@ -73,7 +76,7 @@ export async function followLokiRun(
     first = false;
     if (status.ok && status.sessions[0]) {
       statusLine = sessionLine(status.sessions[0]);
-      settled = !IN_FLIGHT.has(status.sessions[0].state);
+      settled = !runMoves(status.sessions[0].state);
     }
     if (settled || now() + interval > until) {
       break;

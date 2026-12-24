@@ -1,7 +1,8 @@
 /**
  * POST /api/planner/tasks/[id]/delegate — hand one of your own tasks to one
  * of your own bots: { assistantId }. Answers at once; the bot works after
- * the answer and reports on the task (services/planner/delegate.ts).
+ * the answer and reports on the task (services/planner/delegate.ts). A bot
+ * that is busy takes it when its turn comes.
  */
 
 import { after, type NextRequest } from 'next/server';
@@ -18,7 +19,8 @@ import { getValidationError, validateUUID } from '@/lib/api/validation';
 import { rateLimitWriteAsync, retryAfterSeconds } from '@/lib/rate-limit';
 import { getAdminClient } from '@/lib/supabase/admin';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
-import { DELEGATE_REFUSALS, runDelegation, startDelegation } from '@/services/planner/delegate';
+import { advanceBot } from '@/services/planner/delegate';
+import { DELEGATE_REFUSALS, startDelegation } from '@/services/planner/hand-over';
 import { logger } from '@/utils/logger';
 
 interface RouteContext {
@@ -52,7 +54,7 @@ export const POST = withAuth(async (request: AuthenticatedRequest, context: Rout
         ? apiNotFound(message)
         : apiBadRequest(message);
     }
-    after(() => runDelegation(admin, userId, assistantId, started));
+    after(() => advanceBot(admin, userId, assistantId));
     return apiSuccess({ assistantId, botTitle: started.botTitle, state: 'working' as const });
   } catch (error) {
     logger.error('task handover failed', error, 'PlannerTasksAPI');

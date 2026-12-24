@@ -31,13 +31,15 @@ import {
   OUTSIDE_CONTENT_NOTE,
   isConnectorHand,
 } from '@/services/connectors/hands';
-import { followLokiRun, runToFollow } from '@/services/loki/follow-run';
+import { followLokiRun, runMoves, runToFollow } from '@/services/loki/follow-run';
 import { LOKI_HANDS, isLokiHand } from '@/services/loki/hands';
 import { PLANNER_HANDS, isPlannerHand } from '@/services/planner/hands';
 import type { LokiSession } from '@/services/loki/sessions';
 import type { LokiTaskProjectResult } from '@/services/loki/task-dispatch';
 import { logger } from '@/utils/logger';
+import type { WaitedRun } from '@/services/planner/hand-over-shape';
 import type { Proposal } from './hands';
+import { noteInThread as writeInThread } from './thread';
 
 const LOG = 'CompanionWorkLoop';
 
@@ -72,7 +74,7 @@ export async function runAutoStep(
   proposal: Proposal,
   /** Who is acting, kept on what it writes in the owner's calendar: the bot's id. */
   madeBy?: string
-): Promise<{ ok: boolean; text: string }> {
+): Promise<{ ok: boolean; text: string; runs?: WaitedRun[] }> {
   // A read of a connected account, the owner's own planner, or a hand in
   // the owner's Loki.
   const reads = isConnectorHand(proposal.action);
@@ -129,7 +131,16 @@ export async function runAutoStep(
   }
   const followed = await followLokiRun(actorId, target);
   await noteInThread(supabase, conversationId, followed.text, 'loki_run_follow', true);
-  return { ok: true, text: `${line}\n\n${followed.text}` };
+  // What is still going when the wait is over is handed back by name, so a
+  // task handed over can wait for it and go on when it ends.
+  const runs = runsStarted(outcome.data).filter(
+    r => r.runId !== followed.runId || !followed.settled
+  );
+  return {
+    ok: true,
+    text: `${line}\n\n${followed.text}`,
+    runs: runs.length || followed.settled ? runs : [target],
+  };
 }
 
 /**
@@ -187,6 +198,14 @@ async function logStep(
   }
 }
 
+/** Every run a sent task opened, one per project that took it. Pure. */
+export function runsStarted(data: unknown): WaitedRun[] {
+  const results = (data as { results?: LokiTaskProjectResult[] } | null)?.results;
+  return (Array.isArray(results) ? results : []).flatMap(r =>
+    r?.ok && r.runId ? [{ project: r.project, runId: r.runId }] : []
+  );
+}
+
 /**
  * A run read back while it is still going is followed too, so "check again"
  * waits for the answer instead of spending a step on "still working".
@@ -195,9 +214,7 @@ export function runStillGoing(
   sessions: readonly LokiSession[] | undefined
 ): { project: string; runId: string } | null {
   const s = sessions?.[0];
-  return s?.runId && ['queued', 'starting', 'working'].includes(s.state)
-    ? { project: s.project, runId: s.runId }
-    : null;
+  return s?.runId && runMoves(s.state) ? { project: s.project, runId: s.runId } : null;
 }
 
 /** A step the owner's rules turned into a tap: said in the thread, as the bot's own line. */
@@ -218,15 +235,10 @@ async function noteInThread(
   actionId: string,
   ok: boolean
 ): Promise<void> {
-  const { error } = await fromTable(supabase, DATABASE_TABLES.AI_MESSAGES).insert({
-    conversation_id: conversationId,
-    role: 'assistant',
-    content,
-    tokens_used: 0,
-    cost_btc: 0,
-    api_cost_btc: 0,
-    creator_markup_btc: 0,
-    metadata: { outcome: { action_id: actionId, ok, own: true } },
+  const error = await writeInThread(supabase, conversationId, content, {
+    action_id: actionId,
+    ok,
+    own: true,
   });
   if (error) {
     logger.warn('step not noted in thread', { error, actionId }, LOG);

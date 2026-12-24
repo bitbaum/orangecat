@@ -10,6 +10,7 @@
 import { isValidTimeZone } from '@/utils/timezone';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { DUE_DAY_TIME, dueInstant, duePartsOf, dueWords } from './due';
+import type { LokiRunOnTodo } from './hand-over-shape';
 import type { PlannerRefusal } from './result';
 import type { TaskAttachment } from './task-attachment-shape';
 import { readTodos, type TodoPage } from './todo-read';
@@ -218,6 +219,10 @@ export interface OpenTask {
   askedBy?: Todo['asked_by'];
   /** Who it was handed to, and how that stands. */
   delegate: TaskDelegate | null;
+  /** The last word from Loki, when work on it was sent there. */
+  loki?: LokiRunOnTodo | null;
+  /** 'me', 'cat', or the id of the bot or program that made it. */
+  madeBy?: string | null;
   /** Photos, files and links it carries. */
   attachments: TaskAttachment[];
 }
@@ -234,6 +239,8 @@ export function openTaskOf(todo: Todo): OpenTask {
     repeats: todo.repeats?.words ?? null,
     askedBy: todo.asked_by,
     delegate: todo.bot,
+    loki: todo.loki,
+    madeBy: todo.made_by,
     attachments: todo.attachments,
   };
 }
@@ -317,6 +324,8 @@ export interface ListTask {
   priority: string;
   askedBy?: Todo['asked_by'];
   delegate: TaskDelegate | null;
+  loki?: LokiRunOnTodo | null;
+  madeBy?: string | null;
   attachments: TaskAttachment[];
 }
 
@@ -350,6 +359,8 @@ export function taskListPage(
         priority: t.priority,
         askedBy: t.askedBy ?? null,
         delegate: t.delegate,
+        loki: t.loki ?? null,
+        madeBy: t.madeBy ?? null,
         attachments: t.attachments,
       };
     }),

@@ -43,6 +43,11 @@
  *     The Cat's own routines run on the same tick and the same rule: the
  *     answer is worked out in code, and a model is asked only on the
  *     owner's own key (services/cat/routine-runner.ts, `skipReason`).
+ *     The same tick goes on with a to-do the person handed to their bot, when
+ *     what it waited for has come: at most five turns per hand-over, and each
+ *     question to a model is asked of the person's own key or their free daily
+ *     allowance first (services/ai/turn-allowance.ts), so it stops where their
+ *     own chat would.
  * Each is named here with the marker its source must keep, so the exception
  * stays one line and cannot drift into a timer that spends unasked.
  */
@@ -288,6 +293,9 @@ describe('no timer spends a key', () => {
     // The routine runner spends nothing without the person's own key.
     expect(read('src/services/companions/routines.ts')).toContain('skipReason(hasOwnKey)');
     expect(read('src/services/cat/routine-runner.ts')).toContain('skipReason(own.hasByok)');
+    // A hand-over ends after its turns, and none of them goes past the allowance.
+    expect(read('src/services/planner/hand-over.ts')).toContain('>= HAND_OVER_TURNS');
+    expect(read('src/services/ai/sendMessage.ts')).toContain('turnAllowance(keyService, userId');
   });
 
   it('no timer this repo installs runs a script that calls a model', () => {

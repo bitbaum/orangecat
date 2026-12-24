@@ -14,6 +14,7 @@
 
 import type { CatAction } from '@/config/cat-actions';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
+import { todoRef } from '@/services/loki/todo-ref';
 import { validateActionParameters } from '@/services/cat/action-schemas';
 import { canGrantOnConfirm, type PendingAction } from '@/services/cat/action-types';
 import { generateActionDescription } from '@/services/cat/action-descriptions';
@@ -128,7 +129,9 @@ export async function proposeFromReply(
   reply: string,
   conversationId: string,
   /** The bot whose turn this is: whose browser a use_browser step drives. */
-  botId?: string
+  botId?: string,
+  /** The to-do this turn works on, when it was handed over. */
+  taskId?: string
 ): Promise<{
   text: string;
   pendingAction: PendingAction | null;
@@ -169,6 +172,14 @@ export async function proposeFromReply(
     delete parameters.bot_id;
     if (botId) {
       parameters.bot_id = botId;
+    }
+  }
+  if (proposal.action === 'send_task_to_loki') {
+    // Which to-do this belongs to is the server's to say too: Loki sends it
+    // back with every word about the run, and that is written on the to-do.
+    delete parameters.ref;
+    if (taskId) {
+      parameters.ref = todoRef(taskId);
     }
   }
   if (offered.auto) {

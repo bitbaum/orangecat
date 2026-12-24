@@ -6,6 +6,15 @@
 import { todayIn, type ISODate, type WallTime } from '@bitbaum/whenkit';
 import { isValidTimeZone } from '@/utils/timezone';
 import { duePartsOf } from './due';
+import {
+  HAND_OVER_STOPPED,
+  HAND_OVER_UNANSWERED,
+  lokiRunOf,
+  turnLost,
+  waitOf,
+  type DelegateState,
+  type LokiRunOnTodo,
+} from './hand-over-shape';
 import { repeatsOf, type Repeats } from './repeat';
 import { readWordsFrom, type WordsFrom } from './result';
 import { taskAttachmentsOf, type TaskAttachment } from './task-attachment-shape';
@@ -14,9 +23,13 @@ import { knownDue, zonedIso } from './when-text';
 /** A task handed to a bot: who has it, and what came back. */
 export interface TaskDelegate {
   assistantId: string;
-  state: 'working' | 'reported' | 'failed';
+  state: DelegateState;
   /** The first lines of what the bot reported, or why it could not run. */
   note: string | null;
+  /** Working, but its turn has not come: the bot takes its tasks one by one. */
+  queued?: true;
+  /** What it asks (needs_you): the card to answer, and exactly what a yes does. */
+  ask?: { id: string; sentence: string; until: string };
 }
 
 /** Who asked, on a to-do somebody else made. */
@@ -58,6 +71,8 @@ export interface Todo {
   /** Set when somebody else asked this person to do it. */
   asked_by: TodoAsk | null;
   bot: TaskDelegate | null;
+  /** The last word from Loki, when work on this was sent there. */
+  loki: LokiRunOnTodo | null;
   attachments: TaskAttachment[];
   /** Changes with every change, for a program that asks "anything new?". */
   updated_at: string | null;
@@ -68,19 +83,42 @@ export type TodoRow = Record<string, unknown>;
 export const TODO_COLUMNS =
   'id, created_by, title, description, due_date, due_has_time, priority, is_reminder, reminded_at, ' +
   'repeat_rule, is_completed, completed_at, is_archived, made_by, words_from, attachments, ' +
-  'delegate_assistant_id, delegate_state, delegate_note, updated_at';
+  'delegate_assistant_id, delegate_state, delegate_note, delegate_turn_at, delegate_waits, ' +
+  'loki_run, updated_at';
 
-/** Pure. */
-export function delegateOf(t: TodoRow): TaskDelegate | null {
-  const state = t.delegate_state;
-  return typeof t.delegate_assistant_id === 'string' &&
-    (state === 'working' || state === 'reported' || state === 'failed')
-    ? {
-        assistantId: t.delegate_assistant_id,
-        state,
-        note: typeof t.delegate_note === 'string' ? t.delegate_note : null,
-      }
-    : null;
+const DELEGATE_STATES: readonly DelegateState[] = ['working', 'needs_you', 'reported', 'failed'];
+
+/**
+ * How a task that is with a bot stands now. A turn that was lost and a question
+ * nobody answered in time read as stopped from the minute they are, not from
+ * when the job next comes round. Pure.
+ */
+export function delegateOf(t: TodoRow, now: Date = new Date()): TaskDelegate | null {
+  const state = DELEGATE_STATES.find(s => s === t.delegate_state);
+  if (typeof t.delegate_assistant_id !== 'string' || !state) {
+    return null;
+  }
+  const assistantId = t.delegate_assistant_id;
+  const note = typeof t.delegate_note === 'string' ? t.delegate_note : null;
+  if (state === 'working') {
+    if (turnLost(t.delegate_turn_at, now)) {
+      return { assistantId, state: 'failed', note: HAND_OVER_STOPPED };
+    }
+    const queued = t.delegate_turn_at === null && t.delegate_waits === null;
+    return { assistantId, state, note, ...(queued ? { queued: true as const } : {}) };
+  }
+  if (state === 'needs_you') {
+    const waits = waitOf(t.delegate_waits);
+    return waits?.kind === 'yes' && Date.parse(waits.until) > now.getTime()
+      ? {
+          assistantId,
+          state,
+          note,
+          ask: { id: waits.action, sentence: waits.sentence, until: waits.until },
+        }
+      : { assistantId, state: 'failed', note: HAND_OVER_UNANSWERED };
+  }
+  return { assistantId, state, note };
 }
 
 /** What the Cat wrote into the notes of a reminder until 2026-12-24. */
@@ -141,7 +179,8 @@ export function todoOf(
     made_by: text(row.made_by),
     editable: mine,
     asked_by: mine ? null : (opts.askedBy ?? null),
-    bot: delegateOf(row),
+    bot: delegateOf(row, opts.now),
+    loki: lokiRunOf(row.loki_run),
     attachments: taskAttachmentsOf(row.attachments),
     updated_at: text(row.updated_at),
   };

@@ -91,6 +91,9 @@ export function RoutineForm({
       {routine?.skippedReason && !canRun && (
         <p className="mb-0 text-sm text-status-negative">{copy.skipped}</p>
       )}
+      {routine?.skippedReason === 'failed' && canRun && (
+        <p className="mb-0 text-sm text-status-negative">{copy.lastFailed}</p>
+      )}
       {error && <p className="mb-0 text-sm text-status-negative">{error}</p>}
       <div className="flex gap-2">
         <Button type="submit" variant="primary" size="sm" disabled={busy || !prompt.trim()}>

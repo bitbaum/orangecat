@@ -24,7 +24,9 @@ import {
   checkAffordability,
   settleAssistantCharge,
 } from '@/services/ai/assistant-charge';
-import type { SendMessageResult, SendMessageError } from './sendMessage-types';
+import type { SendMessageResult, SendMessageError, TurnOptions } from './sendMessage-types';
+import { turnAllowance } from './turn-allowance';
+import type { WaitedRun } from '@/services/planner/hand-over-shape';
 import { recallCompanionMemories, extractCompanionMemories } from '@/services/companions/memory';
 import { buildCompanionSystemPrompt } from '@/services/companions/system-prompt';
 import { afterModel, beforeModel } from '@/services/turn/in-code';
@@ -51,7 +53,7 @@ import {
   proposeFromReply,
   queueProposalAsCard,
 } from '@/services/companions/hands-server';
-import { FALLBACK_ZONE } from '@/services/planner/zone';
+import { handZone } from '@/services/planner/zone';
 import { logger } from '@/utils/logger';
 import { turnTimer } from './turn-timer';
 import {
@@ -83,7 +85,8 @@ export async function sendAiMessage(
   content: string,
   requestedModel?: string,
   /** Photos on this turn (the message carries their tags; see chat-images.ts). */
-  images?: ChatImage[]
+  images?: ChatImage[],
+  options: TurnOptions = {}
 ): Promise<SendMessageResult | SendMessageError> {
   const timer = turnTimer();
   // 1. Verify conversation
@@ -109,14 +112,12 @@ export async function sendAiMessage(
   const { hasByok, userKey: userOpenRouterKey, directKey } = own;
 
   // 4. Check platform usage limits (non-BYOK users)
-  if (!hasByok) {
-    const platformUsage = await keyService.checkPlatformUsage(userId);
-    if (!platformUsage.can_use_platform) {
-      return {
-        code: 'RATE_LIMITED',
-        message: 'Daily limit reached. Add your own OpenRouter API key for unlimited usage.',
-      };
-    }
+  const allowance = turnAllowance(keyService, userId, hasByok);
+  if (!(await allowance.left())) {
+    return {
+      code: 'RATE_LIMITED',
+      message: 'Daily limit reached. Add your own OpenRouter API key for unlimited usage.',
+    };
   }
 
   // 5. Get conversation history: the LATEST lines, oldest first. Read
@@ -195,10 +196,16 @@ export async function sendAiMessage(
   const isOwner = assistant.user_id === userId;
   const [recalled, hands, botSettings] = await Promise.all([
     recallCompanionMemories(supabase, memoryKey, content),
-    isOwner ? handsFor(supabase, userId, assistantId) : Promise.resolve(null),
+    isOwner && !options.answerOnly
+      ? handsFor(supabase, userId, assistantId)
+      : Promise.resolve(null),
     // The owner's own rules and time zone, for the owner's own bot only.
     isOwner ? getBotSettings(supabase, userId) : Promise.resolve(null),
   ]);
+  // The zone the owner chose, else the one their browser was last seen in.
+  const ownerZone = botSettings
+    ? (botSettings.timeZone ?? (await handZone(supabase, userId)))
+    : undefined;
   // What the turn does in code before the model, the same steps as the Cat's
   // (services/turn/in-code.ts). This bot reaches the owner's calendar, list
   // and mail only where it is offered that hand; it writes to the calendar
@@ -206,20 +213,21 @@ export async function sendAiMessage(
   // bitcoin price and "email me this" (to the person's own address) are for
   // anyone.
   const offered = new Set(hands?.allowed.map(h => h.action.id) ?? []);
-  const inCode = await beforeModel(supabase, {
-    userId,
-    message: content,
-    history,
-    zone: botSettings?.timeZone,
-    allowed: id => isOwner && offered.has(id),
-    writeCalendar:
-      isOwner && Boolean(hands?.allowed.some(h => h.action.id === 'calendar_add' && h.auto)),
-  });
+  const inCode = options.answerOnly
+    ? null
+    : await beforeModel(supabase, {
+        userId,
+        message: content,
+        history,
+        zone: ownerZone,
+        allowed: id => isOwner && offered.has(id),
+        writeCalendar:
+          isOwner && Boolean(hands?.allowed.some(h => h.action.id === 'calendar_add' && h.auto)),
+      });
   const readNow = inCode?.block;
   // An owner who saved no zone still gets a bot that knows what day it is.
-  const ownerRules = botSettings
-    ? rulesSection({ ...botSettings, timeZone: botSettings.timeZone ?? FALLBACK_ZONE })
-    : undefined;
+  const ownerRules =
+    botSettings && ownerZone ? rulesSection({ ...botSettings, timeZone: ownerZone }) : undefined;
   timer.mark('context');
   const systemPrompt = buildCompanionSystemPrompt({
     definition: assistant.system_prompt,
@@ -267,6 +275,8 @@ export async function sendAiMessage(
       .eq('id', (userMessage as { id: string }).id);
     return aiResult.error;
   }
+  // Counted now, not at the end: the steps below ask what is left of it.
+  await allowance.used(aiResult.response.totalTokens);
   // A proposal rides the end of the reply as a fence; it comes off before
   // the words are stored, spoken or remembered, and becomes a pending action.
   const proposed = hands
@@ -276,7 +286,8 @@ export async function sendAiMessage(
         hands,
         aiResult.response.content,
         convId,
-        assistant.id
+        assistant.id,
+        options.taskId
       )
     : null;
   const answered = proposed ? { ...aiResult.response, content: proposed.text } : aiResult.response;
@@ -316,6 +327,7 @@ export async function sendAiMessage(
   //      step by step, until it has nothing more to run or the turn's budget
   //      is spent (work-loop.ts). Every step is a stored line of the thread.
   let steps = 0;
+  const waiting = new Map<string, WaitedRun>();
   if (hands && proposed?.auto && proposed.proposal) {
     const actorId = await getUserActorId(supabase, userId);
     const loopHistory = [
@@ -325,6 +337,11 @@ export async function sendAiMessage(
     ];
     let step: Proposal | null = proposed.proposal;
     while (step && actorId && mayTakeStep(steps, timer.elapsedMs())) {
+      // A step is only worth running when the bot can be told what came of it.
+      // With the free allowance used up it is not run: it becomes the card below.
+      if (!(await allowance.left())) {
+        break;
+      }
       steps += 1;
       const ranStep: Proposal = step;
       // The owner's rules come first: a step a rule forbids, or says to ask
@@ -340,16 +357,29 @@ export async function sendAiMessage(
           history: [],
           content: reviewQuestion(botSettings.rules, ranStep.action, ranStep.parameters),
         });
+        if (!('error' in reviewed)) {
+          await allowance.used(reviewed.response.totalTokens);
+        }
         const verdict = readVerdict('error' in reviewed ? null : reviewed.response.content);
         if (!verdict.allow) {
           steps -= 1;
           await noteHeldStep(supabase, convId, heldLine(verdict.reason), ranStep.action);
           break;
         }
+        // The look at the rules may have been the last one of the day.
+        if (!(await allowance.left())) {
+          steps -= 1;
+          break;
+        }
       }
       // It has run: whatever happens next, it is never queued again.
       step = null;
       const ran = await runAutoStep(supabase, userId, actorId, convId, ranStep, assistantId);
+      // A run read again later in the turn may have ended by now.
+      if (typeof ranStep.parameters.run_id === 'string') {
+        waiting.delete(ranStep.parameters.run_id);
+      }
+      (ran.runs ?? []).forEach(r => waiting.set(r.runId, r));
       const resultMessage = stepResultMessage(ranStep.action, ran.text);
       const next = await generateReply({
         hasByok,
@@ -368,13 +398,15 @@ export async function sendAiMessage(
         logger.warn('work loop stopped: no reply', { steps }, 'AIMessagesService');
         break;
       }
+      await allowance.used(next.response.totalTokens);
       const again = await proposeFromReply(
         supabase,
         userId,
         hands,
         next.response.content,
         convId,
-        assistant.id
+        assistant.id,
+        options.taskId
       );
       const nextResponse = { ...next.response, content: again.text };
       const stored = await storeAssistantMessage(
@@ -393,9 +425,6 @@ export async function sendAiMessage(
       assistantMessage = stored.message;
       lastResponse = nextResponse;
       lastPending = again.pendingAction;
-      if (!hasByok) {
-        await keyService.incrementPlatformUsage(userId, 1, nextResponse.totalTokens);
-      }
       loopHistory.push(
         { role: 'user', content: resultMessage },
         {
@@ -416,11 +445,10 @@ export async function sendAiMessage(
 
   // 12. Post-message side effects. The owner's first answer to a born
   //     companion's question becomes the companion's definition (born.ts).
-  if (isJobAnswer(assistant, userId, history)) {
+  //     A task handed over is written by us, so it never becomes a job.
+  const typed = !options.taskId && !options.answerOnly;
+  if (typed && isJobAnswer(assistant, userId, history)) {
     await adoptJob(supabase, assistant, content);
-  }
-  if (!hasByok) {
-    await keyService.incrementPlatformUsage(userId, 1, aiResponse.totalTokens);
   }
 
   // 12b. Settle the charge: debit the payer's Cat Credits, credit the creator's share.
@@ -438,15 +466,19 @@ export async function sendAiMessage(
   }
 
   // 12c. Remember. Detached: a memory failure must never fail a served turn.
-  void extractCompanionMemories(supabase, {
-    ...memoryKey,
-    conversationId: convId,
-    userMessage: content,
-    // A reply that carried a read is the read, not the person (in-code.ts).
-    assistantMessage: inCode ? '' : lastResponse.content,
-    aiService: aiResult.chatService,
-    model: aiResponse.model,
-  });
+  //      Only what the person typed: a task's own words say nothing about them,
+  //      and reading them over costs another question to a model.
+  if (typed) {
+    void extractCompanionMemories(supabase, {
+      ...memoryKey,
+      conversationId: convId,
+      userMessage: content,
+      // A reply that carried a read is the read, not the person (in-code.ts).
+      assistantMessage: inCode ? '' : lastResponse.content,
+      aiService: aiResult.chatService,
+      model: aiResponse.model,
+    });
+  }
 
   await fromTable(supabase, DATABASE_TABLES.AI_CONVERSATIONS)
     .update({ last_message_at: new Date().toISOString() })
@@ -479,6 +511,7 @@ export async function sendAiMessage(
     // Steps the bot ran on its own this turn: the client re-reads the thread
     // to show each one where it happened.
     ...(steps > 0 ? { steps } : {}),
+    ...(waiting.size > 0 ? { waitingRuns: [...waiting.values()] } : {}),
     usage: {
       inputTokens: aiResponse.inputTokens,
       outputTokens: aiResponse.outputTokens,

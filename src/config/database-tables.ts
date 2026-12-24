@@ -140,6 +140,8 @@ export const DATABASE_TABLES = {
   TASK_ATTENTION_FLAGS: 'task_attention_flags',
   TASK_REQUESTS: 'task_requests',
   TASK_PROJECTS: 'task_projects',
+  /** What Loki said about a run, once per run and state; the server's own. */
+  LOKI_RUN_UPDATES: 'loki_run_updates',
 
   // Research
   RESEARCH_ENTITIES: 'research_entities',
