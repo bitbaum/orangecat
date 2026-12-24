@@ -171,7 +171,9 @@ describe('both ends of a link', () => {
 // ── 8
 describe('files', () => {
   it('sent to the assistant or put on a to-do are never public', () => {
-    expect(sql).toMatch(/UPDATE storage\.buckets SET public = false WHERE id = 'documents'/);
+    expect(sql).toMatch(
+      /UPDATE storage\.buckets SET public = false WHERE id IN \('documents', 'message-attachments'\)/
+    );
     expect(laterWith(/'documents'[^;]*public\s*=\s*true/)).toEqual([]);
   });
 });
