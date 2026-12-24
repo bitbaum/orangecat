@@ -4,6 +4,27 @@
  * Pure functions for extracting metadata from uploaded text files.
  */
 
+import { DOCUMENT_CONTENT_LIMIT } from '@/config/documents';
+import { formatNumber } from '@/utils/locale';
+
+/** Why a Word file is refused, and the way round it that keeps the text. */
+export const WORD_NOT_READ =
+  'Word files cannot be read here. In Word, choose Save as, pick PDF, and upload that file.';
+
+/**
+ * The text cut to what one document holds, and the sentence that says so.
+ * It used to be cut without a word, so the end of a long file was simply gone.
+ */
+export function fitDocument(text: string): { content: string; notice: string | null } {
+  if (text.length <= DOCUMENT_CONTENT_LIMIT) {
+    return { content: text, notice: null };
+  }
+  return {
+    content: text.slice(0, DOCUMENT_CONTENT_LIMIT),
+    notice: `This file is too long for one document. Only the first ${formatNumber(DOCUMENT_CONTENT_LIMIT)} of its ${formatNumber(text.length)} characters are here. Put the rest in a second document.`,
+  };
+}
+
 /** Generate a human-readable title from a filename */
 export function generateTitle(fileName: string): string {
   const nameWithoutExt = fileName.replace(/\.[^/.]+$/, '');

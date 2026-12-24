@@ -2,7 +2,8 @@
  * Document Text Extraction API
  *
  * POST /api/documents/extract - Extract text from uploaded files
- * Supports .txt, .md files natively. PDF/DOCX show helpful message.
+ * Reads .txt and .md. A PDF is read in the browser and never comes here; a
+ * Word file is refused with what to do instead.
  */
 
 import {
@@ -13,11 +14,16 @@ import {
 } from '@/lib/api/standardResponse';
 import { rateLimitWriteAsync, retryAfterSeconds } from '@/lib/rate-limit';
 import { withAuth, type AuthenticatedRequest } from '@/lib/api/withAuth';
-import { generateTitle, detectDocumentType } from '@/services/documents/textExtractor';
+import {
+  WORD_NOT_READ,
+  detectDocumentType,
+  fitDocument,
+  generateTitle,
+} from '@/services/documents/textExtractor';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 const ALLOWED_EXTENSIONS = ['.txt', '.md', '.markdown', '.text'];
-const PDF_DOCX_EXTENSIONS = ['.pdf', '.doc', '.docx'];
+const WORD_EXTENSIONS = ['.doc', '.docx'];
 
 export const POST = withAuth(async (request: AuthenticatedRequest) => {
   try {
@@ -44,10 +50,8 @@ export const POST = withAuth(async (request: AuthenticatedRequest) => {
       return apiValidationError(`File size must be less than ${MAX_FILE_SIZE / 1024 / 1024}MB`);
     }
 
-    if (PDF_DOCX_EXTENSIONS.includes(extension)) {
-      return apiValidationError(
-        `${extension.toUpperCase()} files are not yet supported. Please copy and paste the text content, or convert to .txt first. We're working on adding support for more file types!`
-      );
+    if (WORD_EXTENSIONS.includes(extension)) {
+      return apiValidationError(WORD_NOT_READ);
     }
 
     if (!ALLOWED_EXTENSIONS.includes(extension)) {
@@ -56,22 +60,19 @@ export const POST = withAuth(async (request: AuthenticatedRequest) => {
       );
     }
 
-    let content: string;
+    let text: string;
     try {
-      content = await file.text();
+      text = (await file.text()).trim();
     } catch {
       return apiValidationError(
         'Could not read file content. Please ensure it is a valid text file.'
       );
     }
 
-    content = content.trim();
-    if (!content) {
+    if (!text) {
       return apiValidationError('File is empty. Please upload a file with content.');
     }
-    if (content.length > 50000) {
-      content = content.substring(0, 50000);
-    }
+    const { content, notice } = fitDocument(text);
 
     return apiSuccess({
       title: generateTitle(fileName),
@@ -79,6 +80,7 @@ export const POST = withAuth(async (request: AuthenticatedRequest) => {
       fileType: extension,
       documentType: detectDocumentType(content, fileName),
       characterCount: content.length,
+      notice,
     });
   } catch (error) {
     return handleApiError(error);

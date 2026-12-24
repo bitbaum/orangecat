@@ -15,6 +15,11 @@ to the map, sub-bullets stay here for the human reader.
 - **Changes to a published article wait for Update.** You can work on a published article over several days. Readers see the new text when you press Update, and you can go back to the published text at any time before that.
 - **The visual article editor works the way you expect.** Enter starts a new paragraph, Backspace joins two, the arrow keys move between paragraphs, lists continue by themselves, and the toolbar changes the paragraph you are in. Bold, italic, links and saving have their usual keys. A picture, and what Cat writes, lands where your cursor was.
 - **Editing the right thing.** "Edit" on an article opens the article editor, and editing a short post shows who can read it: everyone, your followers, or only you.
+- **Ask the Cat for an article.** "Write an article about why I repair bikes" gives you a draft only you can read. "Change the ending" changes it, and "publish it" asks you first. On a published article, readers keep the earlier text until you publish the change. When the Cat posts something of yours, the post links to it.
+- **Publish and edit from the top of your article.** Who can read it, Publish, Edit and Delete are above the title. Your own lists mark which articles are drafts and which are for followers.
+- **Speak an article.** The title has a microphone, and the one over the text puts what you say where your cursor was.
+- **PDFs can be uploaded as documents.** Their text goes into the form. When a file is longer than one document can hold, the page says how much of it is there. Word files are still not read; save them as PDF.
+- **A draft is dated the day you publish it,** so it appears at the top of the feeds and not on the day you began it.
 - **Fixed:** a change that could not be saved is no longer reported as saved.
 
 ## 2026-12-23

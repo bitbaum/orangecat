@@ -14,6 +14,7 @@ import {
   sheetName,
   type PdfReading,
 } from '@bitbaum/chatkit/pdf';
+import { PDF_ASSETS_URL } from '@/config/pdf-assets';
 import { CHAT_IMAGE_MAX_COUNT } from '@/services/cat/chat-images';
 import type { ChatAttachment } from './attachments';
 
@@ -23,9 +24,6 @@ export interface PdfAttachResult {
   notice: string | null;
   error: string | null;
 }
-
-/** Where `pnpm run pdf-assets` puts pdf.js's worker and decoders. */
-export const PDF_ASSETS_URL = '/pdfjs/';
 
 const mb = (bytes: number) => Math.round(bytes / (1024 * 1024));
 
