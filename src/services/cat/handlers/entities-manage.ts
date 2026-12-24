@@ -22,16 +22,16 @@ import {
 import {
   currentStatusOf,
   hasPublishState,
+  isKeptPrivate,
   isOpenToOthers,
   isUnpublishedDraft,
   reachOf,
 } from '@/domain/entities/reach';
-import { changeEntityStatus, type StatusChangeResult } from '@/domain/entities/status';
+import { changeEntityStatus } from '@/domain/entities/status';
 import { fieldWord, mayEditEntity, updateEntityFields } from '@/domain/entities/update';
-import { fixableWriteError } from '@/lib/api/insertError';
 import { fromTable } from '@/lib/supabase/untyped';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
-import { namedThing, savedEntity, storedNow } from '@/services/cat/entity-outcome';
+import { namedThing, savedEntity, statusRefusal, storedNow } from '@/services/cat/entity-outcome';
 import type { ActionHandler } from './types';
 
 type Row = Record<string, unknown>;
@@ -41,22 +41,12 @@ const failure = (error: string) => ({ success: false, error });
 const unknownType = (type: unknown) =>
   failure(`There is no kind of thing called "${String(type)}" here. Nothing was changed.`);
 
-/** Why a status change did not happen, as a sentence for the person. */
-export function statusRefusal(result: Extract<StatusChangeResult, { ok: false }>): string {
-  if (result.reason === 'database') {
-    return (
-      fixableWriteError(result.error)?.message ??
-      'It could not be changed just now. Try again in a moment.'
-    );
-  }
-  if (result.reason === 'not_found') {
-    return 'There is nothing of yours with that id.';
-  }
-  return result.message.endsWith('.') ? result.message : `${result.message}.`;
-}
-
 /** The types whose table takes 'archived'; any other type comes back to a draft. */
-const ARCHIVABLE: ReadonlySet<EntityType> = new Set<EntityType>(['asset', 'circle', 'ai_assistant']);
+const ARCHIVABLE: ReadonlySet<EntityType> = new Set<EntityType>([
+  'asset',
+  'circle',
+  'ai_assistant',
+]);
 
 const isStatusIntent = (word: string): word is ClientStatusIntent =>
   (CLIENT_STATUS_INTENTS as readonly string[]).includes(word);
@@ -173,11 +163,6 @@ const updateEntity: ActionHandler = async (supabase, userId, _actorId, params) =
     data: savedEntity(type, row, [storedNow(type, row), ...said].join(' ')),
   };
 };
-
-/** The owner chose who may see it; publishing must not widen that. */
-const isKeptPrivate = (type: EntityType, row: Row): boolean =>
-  (type === 'wishlist' && row.visibility === 'private') ||
-  (type === 'circle' && Boolean(row.visibility) && row.visibility !== 'public');
 
 const publishEntity: ActionHandler = async (supabase, userId, _actorId, params) => {
   const type = params.entity_type as string;

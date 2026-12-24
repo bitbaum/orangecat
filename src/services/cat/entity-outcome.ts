@@ -13,6 +13,8 @@ import {
   sharePathFor,
   type EntityReach,
 } from '@/domain/entities/reach';
+import type { StatusChangeResult } from '@/domain/entities/status';
+import { fixableWriteError } from '@/lib/api/insertError';
 import { formatAmountSuffixed } from '@/services/currency/formatting';
 
 type Row = Record<string, unknown>;
@@ -89,4 +91,18 @@ export function savedEntity(type: EntityType, row: Row, displayMessage: string):
     url: sharePathFor(type, row) ?? ownerPathFor(type, row),
     displayMessage,
   };
+}
+
+/** Why a status change did not happen, as a sentence for the person. */
+export function statusRefusal(result: Extract<StatusChangeResult, { ok: false }>): string {
+  if (result.reason === 'database') {
+    return (
+      fixableWriteError(result.error)?.message ??
+      'It could not be changed just now. Try again in a moment.'
+    );
+  }
+  if (result.reason === 'not_found') {
+    return 'There is nothing of yours with that id.';
+  }
+  return result.message.endsWith('.') ? result.message : `${result.message}.`;
 }

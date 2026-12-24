@@ -6,9 +6,9 @@
  * save it as a draft right here in the chat** — no bounce to a separate form.
  *
  * Why post to the entity API (config.apiEndpoint) rather than the create_* Cat
- * action handler: the API path is the SAME one the create form uses, so price is
- * stored in the user's currency (the naive action handler hardcodes currency=BTC
- * and would mis-store "60 CHF" as 60 BTC) and full server-side validation applies.
+ * action handler: this is a click in the browser, so it takes the create form's
+ * own API path. The Cat's handlers end in the same create services, with the same
+ * validation and the same currency.
  *
  * "Open full form" remains as a graceful fallback for advanced fields or when
  * inline publish fails validation.

@@ -44,7 +44,10 @@ import { RESEARCH_FIELDS } from '@/config/research';
 import { RESEARCH_LICENSE_VALUES, REVIEW_VERDICT_VALUES } from '@/config/open-science';
 import { getApiEndpoint } from '@/config/entity-registry';
 import { EVENT_COVER_SOURCES, EVENT_TYPES } from '@/config/events';
+import { ASSET_TYPES } from '@/config/assets';
+import { CAUSE_CATEGORIES } from '@/config/causes';
 import { CURRENCY_CODES } from '@/config/currencies';
+import { INVESTMENT_TYPES } from '@/config/investments';
 import { GROUP_LABEL_IDS } from '@/config/group-labels';
 import { PROPOSAL_TYPES } from '@/config/proposal-constants';
 import { INVESTOR_ROOM_ACTIONS } from './cat-actions-room';
@@ -95,6 +98,13 @@ export interface CatAction {
 
 // ==================== ACTION DEFINITIONS ====================
 
+const CURRENCY_PARAMETER: ActionParameter = {
+  name: 'currency',
+  type: 'string',
+  required: false,
+  description: `${CURRENCY_CODES.join('/')} (default: the user's own; never assume BTC)`,
+};
+
 export const CAT_ACTIONS: Record<string, CatAction> = {
   ...INVESTOR_ROOM_ACTIONS,
   // ---------- ENTITY ACTIONS ----------
@@ -110,7 +120,8 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     parameters: [
       { name: 'title', type: 'string', required: true, description: 'Product title' },
       { name: 'description', type: 'string', required: false, description: 'Product description' },
-      { name: 'price_btc', type: 'btc', required: true, description: 'Price in BTC (e.g., 0.001)' },
+      { name: 'price', type: 'number', required: true, description: 'Price in `currency`' },
+      CURRENCY_PARAMETER,
       { name: 'category', type: 'string', required: false, description: 'Product category' },
       {
         name: 'publish',
@@ -121,7 +132,7 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
       },
     ],
     examples: [
-      'Create a product for my ebook',
+      'Create a product for my ebook, 20 francs',
       'List my consulting package for sale',
       'Set up a product page for my artwork',
     ],
@@ -152,12 +163,7 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
         required: false,
         description: 'Fixed price in `currency`',
       },
-      {
-        name: 'currency',
-        type: 'string',
-        required: false,
-        description: `${CURRENCY_CODES.join('/')} (default: the user's)`,
-      },
+      CURRENCY_PARAMETER,
       {
         name: 'category',
         type: 'string',
@@ -205,11 +211,12 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
         // model invent a number to get past validation, against the rule that
         // amounts come only from the user. The handler stores null and the
         // owner sets the goal when they know it.
-        name: 'goal_btc',
-        type: 'btc',
+        name: 'goal_amount',
+        type: 'number',
         required: false,
-        description: 'Funding goal in BTC — ONLY if the user named an amount; never invent one',
+        description: 'Goal in `currency`, ONLY if the user named an amount; never invent one',
       },
+      CURRENCY_PARAMETER,
       { name: 'category', type: 'string', required: false, description: 'Project category' },
       {
         name: 'publish',
@@ -222,7 +229,7 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     examples: [
       'Start a funded project',
       'Launch my network state project',
-      'Create a funding campaign for my book',
+      'Raise 5000 CHF for my book',
     ],
     apiEndpoint: getApiEndpoint('project'),
     enabled: true,
@@ -239,7 +246,19 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     parameters: [
       { name: 'title', type: 'string', required: true, description: 'Cause title' },
       { name: 'description', type: 'string', required: false, description: 'Cause description' },
-      { name: 'category', type: 'string', required: false, description: 'Cause category' },
+      {
+        name: 'category',
+        type: 'string',
+        required: false,
+        description: `One of: ${CAUSE_CATEGORIES.join(', ')} (default: Other)`,
+      },
+      {
+        name: 'goal_amount',
+        type: 'number',
+        required: false,
+        description: 'Goal in `currency`, ONLY if the user named an amount',
+      },
+      CURRENCY_PARAMETER,
       {
         name: 'publish',
         type: 'boolean',
@@ -384,7 +403,7 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
         name: 'asset_type',
         type: 'string',
         required: false,
-        description: 'Type of asset (equipment, space, vehicle, etc.)',
+        description: `One of: ${ASSET_TYPES.map(t => t.value).join(', ')} (default: other)`,
       },
       { name: 'location', type: 'string', required: false, description: 'Asset location' },
       {
@@ -433,7 +452,7 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
   create_investment: {
     id: 'create_investment',
     name: 'Create Investment',
-    description: 'Create a structured investment opportunity (equity, revenue-share, or debt)',
+    description: 'Create an investment others can put money into',
     category: 'entities',
     icon: TrendingUp,
     riskLevel: 'high',
@@ -448,29 +467,29 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
       {
         name: 'description',
         type: 'string',
-        required: false,
-        description: 'Investment description',
+        required: true,
+        description: 'What the money is for, at least one sentence',
       },
       {
         name: 'investment_type',
         type: 'string',
         required: false,
-        description: 'Type: revenue_share, equity, debt, convertible_note, token',
+        description: `One of: ${INVESTMENT_TYPES.map(t => t.value).join(', ')}`,
         default: 'revenue_share',
       },
       {
-        name: 'target_amount_btc',
-        type: 'btc',
+        name: 'target_amount',
+        type: 'number',
         required: true,
-        description: 'Funding target in BTC (e.g., 1.0)',
+        description: 'Funding target in `currency`',
       },
       {
-        name: 'minimum_investment_btc',
-        type: 'btc',
-        required: false,
-        description: 'Minimum investment per investor in BTC (default: 0.0001)',
-        default: 0.0001,
+        name: 'minimum_investment',
+        type: 'number',
+        required: true,
+        description: 'Smallest amount one investor can put in, in `currency`; ask, never invent',
       },
+      CURRENCY_PARAMETER,
       {
         name: 'publish',
         type: 'boolean',
@@ -482,7 +501,7 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     examples: [
       'Create a revenue-share investment for my startup',
       'Set up an equity round for my project',
-      'Launch a Bitcoin-denominated investment opportunity',
+      'Raise 100000 CHF for my bakery, from 500 CHF each',
     ],
     apiEndpoint: getApiEndpoint('investment'),
     enabled: true,
@@ -491,7 +510,7 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
   create_loan: {
     id: 'create_loan',
     name: 'Create Loan Request',
-    description: 'Create a peer-to-peer Bitcoin loan request',
+    description: 'Ask people for a loan',
     category: 'entities',
     icon: Coins,
     riskLevel: 'high',
@@ -505,11 +524,12 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
         description: 'Loan purpose and details',
       },
       {
-        name: 'amount_btc',
-        type: 'btc',
+        name: 'amount',
+        type: 'number',
         required: true,
-        description: 'Loan amount in BTC (e.g., 0.1)',
+        description: 'Loan amount in `currency`',
       },
+      CURRENCY_PARAMETER,
       {
         name: 'interest_rate',
         type: 'number',
@@ -523,9 +543,16 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
         description: 'Type: new_request (default) or existing_refinance',
         default: 'new_request',
       },
+      {
+        name: 'publish',
+        type: 'boolean',
+        required: false,
+        description: 'Publish immediately',
+        default: false,
+      },
     ],
     examples: [
-      'Request a Bitcoin loan for my project',
+      'Ask for a loan of 5000 CHF for my oven',
       'Borrow 0.05 BTC for equipment at 5% interest',
       'Refinance my existing loan at a lower rate',
     ],
@@ -577,8 +604,14 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
         name: 'lead_researcher',
         type: 'string',
         required: false,
-        description: 'Lead researcher — a name or a pseudonym; real identity is never required',
-        default: '',
+        description: 'A name or a pseudonym (default: the name on their profile)',
+      },
+      {
+        name: 'publish',
+        type: 'boolean',
+        required: false,
+        description: 'Publish immediately',
+        default: false,
       },
       {
         name: 'license',
@@ -664,8 +697,14 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
         name: 'visibility',
         type: 'string',
         required: false,
-        description: 'Visibility: public, unlisted (link-only), private (default: public)',
-        default: 'public',
+        description: 'public, unlisted (link-only), private (default: unlisted)',
+      },
+      {
+        name: 'publish',
+        type: 'boolean',
+        required: false,
+        description: 'Publish immediately',
+        default: false,
       },
       {
         name: 'event_date',
@@ -726,6 +765,13 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
         description:
           'Category: Writing & Content, Code & Development, Customer Support, Education & Tutoring, Business & Consulting, Research & Analysis, Entertainment, Other',
         default: 'Other',
+      },
+      {
+        name: 'publish',
+        type: 'boolean',
+        required: false,
+        description: 'Let other people use it at once; without it only its owner can',
+        default: false,
       },
     ],
     examples: [
@@ -1465,7 +1511,7 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
   update_entity: {
     id: 'update_entity',
     name: 'Update Entity',
-    description: 'Update an existing product, service, project, cause, or event',
+    description: 'Change any field its form has, on anything they own',
     category: 'entities',
     icon: Settings,
     riskLevel: 'medium',
@@ -1480,11 +1526,11 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
         name: 'updates',
         type: 'object',
         required: true,
-        description: 'Fields to update, as an object',
+        description: 'Form fields to change, as an object: { "price": 25, "currency": "CHF" }',
       },
     ],
     examples: [
-      'Update my product price',
+      'Make my ebook 25 francs',
       'Change the description of my service',
       'Update the funding goal',
     ],
@@ -1494,7 +1540,7 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
   publish_entity: {
     id: 'publish_entity',
     name: 'Publish Entity',
-    description: 'Make a draft entity live and visible',
+    description: 'Publish a draft, or open a private thing to others',
     category: 'entities',
     icon: Megaphone,
     riskLevel: 'medium',
@@ -1510,8 +1556,7 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
   archive_entity: {
     id: 'archive_entity',
     name: 'Archive Entity',
-    description:
-      'Archive (soft-delete) a product, service, project, cause, or event — sets status to archived and removes it from public view',
+    description: 'Take something out of public view; it is kept and can be published again',
     category: 'entities',
     icon: Settings,
     riskLevel: 'high',

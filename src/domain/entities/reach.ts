@@ -93,6 +93,18 @@ export function ownerPathFor(type: EntityType, row: Row): string {
 }
 
 /**
+ * True when the owner chose to keep it from the public. Publishing leaves that
+ * choice alone. A new list or circle is open by default, so a closed one was
+ * asked for.
+ */
+export function isKeptPrivate(type: EntityType, row: Row): boolean {
+  return (
+    (type === 'wishlist' && row.visibility === 'private') ||
+    (type === 'circle' && Boolean(row.visibility) && row.visibility !== 'public')
+  );
+}
+
+/**
  * The columns a status change writes, and nothing else. Null when the type has
  * no publish state.
  */
