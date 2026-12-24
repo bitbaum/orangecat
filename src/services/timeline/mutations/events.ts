@@ -63,14 +63,22 @@ export async function updateEvent(
 
     updateData.updated_at = new Date().toISOString();
 
-    const { error } = await supabase
+    // Ask for the row back. A save the access rules turn away is not an error
+    // to the database, it is an update of no rows, and reporting that as saved
+    // told an author their text was kept when nothing had been.
+    const { data, error } = await supabase
       .from(TIMELINE_TABLES.EVENTS)
       .update(updateData as TablesUpdate<'timeline_events'>)
-      .eq('id', eventId);
+      .eq('id', eventId)
+      .select('id');
 
     if (error) {
       logger.error('Failed to update timeline event', error, 'Timeline');
       return { success: false, error: error.message };
+    }
+    if (!data?.length) {
+      logger.warn('A timeline event update changed no row', { eventId }, 'Timeline');
+      return { success: false, error: 'Nothing was saved. Reload the page and try again.' };
     }
 
     return { success: true };
