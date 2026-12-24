@@ -29,7 +29,11 @@ import {
 const MIGRATIONS_DIR = join(process.cwd(), 'supabase', 'migrations');
 
 /** Every migration that states the free daily limit as a literal. */
-const MIGRATION_FILES = ['20240101000001_baseline_public_schema.sql'];
+const MIGRATION_FILES = [
+  '20240101000001_baseline_public_schema.sql',
+  // Restates both quota functions, each now answering only for the caller.
+  '20261224160000_a_row_carries_the_name_of_who_wrote_it.sql',
+];
 
 function readMigration(name: string): string {
   return readFileSync(join(MIGRATIONS_DIR, name), 'utf8');
@@ -38,14 +42,15 @@ function readMigration(name: string): string {
 describe('plan limit SSOT (TS ↔ SQL drift guard)', () => {
   const baseline = readMigration(MIGRATION_FILES[0]);
 
-  it('check_platform_limit / increment_platform_usage literals match CAT_FREE_DAILY_LIMIT', () => {
-    // All the shapes the baseline uses to state the free limit inside the
+  it.each(MIGRATION_FILES)('quota function literals in %s match CAT_FREE_DAILY_LIMIT', file => {
+    const sql = readMigration(file);
+    // All the shapes a migration uses to state the free limit inside the
     // two quota functions: `v_daily_limit INTEGER := N;`,
     // `COALESCE(up.daily_limit, N)`, `v_daily_limit := N;`.
     const literalSites = [
-      ...baseline.matchAll(/v_daily_limit\s+INTEGER\s*:=\s*(\d+)/gi),
-      ...baseline.matchAll(/COALESCE\(\s*up\.daily_limit\s*,\s*(\d+)\s*\)/gi),
-      ...baseline.matchAll(/v_daily_limit\s*:=\s*(\d+)\s*;/gi),
+      ...sql.matchAll(/v_daily_limit\s+INTEGER\s*:=\s*(\d+)/gi),
+      ...sql.matchAll(/COALESCE\(\s*up\.daily_limit\s*,\s*(\d+)\s*\)/gi),
+      ...sql.matchAll(/v_daily_limit\s*:=\s*(\d+)\s*;/gi),
     ].map(m => Number(m[1]));
 
     expect(literalSites.length).toBeGreaterThanOrEqual(4);

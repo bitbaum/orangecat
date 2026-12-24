@@ -2,20 +2,20 @@
  * auditLog swallows every failure by design — it must never break the operation
  * it records. That makes the client it writes through load-bearing: a write that
  * fails is invisible. These pin that a caller-supplied client is the one used,
- * and that the request session is only the fallback.
+ * and that without one the server writes.
  */
 
 import { auditLog, AUDIT_ACTIONS } from '@/lib/api/auditLog';
-import { createServerClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 
 import type { Mock } from 'vitest';
 
-vi.mock('@/lib/supabase/server', () => ({ createServerClient: vi.fn() }));
+vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: vi.fn() }));
 vi.mock('@/utils/logger', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
-const createServerClientMock = createServerClient as Mock;
+const createAdminClientMock = createAdminClient as Mock;
 
 function clientRecordingInserts() {
   const insert = vi.fn().mockResolvedValue({ error: null });
@@ -25,14 +25,14 @@ function clientRecordingInserts() {
 beforeEach(() => vi.clearAllMocks());
 
 describe('auditLog', () => {
-  it('writes through the client it is given, without touching the request session', async () => {
+  it('writes through the client it is given, and no other', async () => {
     const { client, insert } = clientRecordingInserts();
     await auditLog(
       { action: AUDIT_ACTIONS.PAYMENT_SENT, userId: 'u1', entityId: 'h1' },
       client as never
     );
 
-    expect(createServerClientMock).not.toHaveBeenCalled();
+    expect(createAdminClientMock).not.toHaveBeenCalled();
     expect(client.from).toHaveBeenCalledWith('audit_logs');
     expect(insert).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -44,12 +44,12 @@ describe('auditLog', () => {
     );
   });
 
-  it('falls back to the request session when no client is given', async () => {
+  it('writes as the server when no client is given: the table takes nothing from a person', async () => {
     const { client, insert } = clientRecordingInserts();
-    createServerClientMock.mockResolvedValue(client);
+    createAdminClientMock.mockReturnValue(client);
     await auditLog({ action: AUDIT_ACTIONS.WALLET_CREATED, userId: 'u1' });
 
-    expect(createServerClientMock).toHaveBeenCalledTimes(1);
+    expect(createAdminClientMock).toHaveBeenCalledTimes(1);
     expect(insert).toHaveBeenCalledTimes(1);
   });
 

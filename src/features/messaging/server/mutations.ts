@@ -211,7 +211,7 @@ export async function openConversation(
 
   // Group conversation
 
-  const { data: groupId, error: groupErr } = await callRpc(supabase, 'create_group_conversation', {
+  const { data: groupId, error: groupErr } = await callRpc(admin, 'create_group_conversation', {
     p_created_by: user.id,
     p_participant_ids: participantIds,
     p_title: title || null,

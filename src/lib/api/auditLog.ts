@@ -17,7 +17,7 @@
  */
 
 import { fromTable } from '@/lib/supabase/untyped';
-import { createServerClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { logger } from '@/utils/logger';
 import { DATABASE_TABLES } from '@/config/database-tables';
@@ -123,7 +123,9 @@ interface AuditLogEntry {
  */
 export async function auditLog(entry: AuditLogEntry, client?: AnySupabaseClient): Promise<void> {
   try {
-    const supabase = client ?? (await createServerClient());
+    // The table takes no writes from a person's own session: a trail that anyone
+    // can add to proves nothing.
+    const supabase = client ?? (createAdminClient() as unknown as AnySupabaseClient);
 
     // Create audit log entry in database
 
