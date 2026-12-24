@@ -175,17 +175,18 @@ const MobileBottomNav = React.memo(function MobileBottomNav() {
                 type="button"
               >
                 {item.primary ? (
-                  // LABELLED, like every other slot. It rendered as a bare
-                  // black circle holding a QR glyph — no text, its only
-                  // accessible name on the aria-label — so the most prominent
-                  // control in the bar was the one nobody could name. "Money"
-                  // is not guessable from a QR icon.
+                  // LABELLED, like every other slot. It once rendered as a bare
+                  // circle holding a glyph — no text, its only accessible name
+                  // on the aria-label — so the most prominent control in the
+                  // bar was the one nobody could name.
                   <>
                     <div
                       className={cn(
                         'absolute flex items-center justify-center rounded-full shadow-sm',
                         'transition-all duration-300 hover:scale-105 active:scale-95',
-                        'bg-fg-primary'
+                        // The one orange inside the app: the action everything
+                        // else here follows from. A fill, as the accent always is.
+                        'bg-accent-warm'
                       )}
                       style={{
                         width: isCompact ? '44px' : '48px',
@@ -196,7 +197,7 @@ const MobileBottomNav = React.memo(function MobileBottomNav() {
                     >
                       <Icon
                         className={cn(
-                          'text-fg-inverted transition-all duration-300',
+                          'text-on-accent transition-all duration-300',
                           isCompact ? 'w-5 h-5' : 'w-6 h-6'
                         )}
                         strokeWidth={2}

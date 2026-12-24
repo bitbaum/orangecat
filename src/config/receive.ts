@@ -65,7 +65,13 @@ export const RECEIVE_COPY = {
   onchainNote: 'On-chain payments need block confirmations — not ideal for in-person speed.',
   noWalletTitle: 'How should people pay you?',
   /** One sentence. "Don't have a wallet?" and "Not now" under the field say the rest. */
-  noWalletBody: 'Paste what your Bitcoin app shows when you tap Receive.',
+  noWalletBody: 'With what you already use, or with Bitcoin. One is enough to start.',
+  /** The first choice: no Bitcoin needed. Opens the list of Twint, PayPal, a bank and the rest. */
+  otherWaysTitle: 'Twint, PayPal, a bank account…',
+  otherWaysBody: 'Takes a minute. People pay you in that app.',
+  /** The second: Bitcoin, which is also the one a payment is confirmed on. */
+  bitcoinTitle: 'Bitcoin',
+  bitcoinBody: 'Paste what your Bitcoin app shows when you tap Receive.',
   saveWallet: 'Save wallet',
   notNow: 'Not now',
   /** The moment a payment arrives while the code is on screen. */

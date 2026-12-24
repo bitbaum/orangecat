@@ -1187,6 +1187,24 @@
   .oc-discover-grid {
     @apply grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:gap-4 lg:grid-cols-4;
   }
+  /* The light at the top of an app page (AppShell's main, dark theme): two
+     faint glows in the cover tones, so a page of dark cards has a sky and is
+     not one flat grey. It lies over the content, far too faint to change a
+     colour's contrast, and takes no taps. The light theme has none: a tint on
+     white reads as a stain. */
+  .dark .app-ambient {
+    position: relative;
+  }
+  .dark .app-ambient::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 26rem;
+    pointer-events: none;
+    background:
+      radial-gradient(60% 100% at 30% 0%, hsl(var(--cover-orange) / 0.16), transparent 70%),
+      radial-gradient(45% 90% at 90% 0%, hsl(var(--cover-violet) / 0.12), transparent 70%);
+  }
   /* A cover drawn for a listing that has no photo: two soft lights in the
      tone its title picked, a fine dot grid fading in from one corner, and the
      kind's icon on a glass tile. Sits on the raised surface, so it follows

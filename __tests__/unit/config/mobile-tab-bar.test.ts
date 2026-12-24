@@ -66,8 +66,17 @@ describe('authenticated mobile tab bar', () => {
     expect(mobileTabBar.filter(i => i.primary)).toHaveLength(1);
   });
 
-  it('puts getting paid in the emphasised slot', () => {
-    expect(mobileTabBar.find(i => i.primary)?.href).toBe(ROUTES.RECEIVE);
+  // Owner, 2026-12-24: "creating something should be there. It should be
+  // easier to do." The plus is the raised slot, in the middle; Money keeps a
+  // slot of its own beside it.
+  it('puts creating in the emphasised slot, in the middle', () => {
+    const raised = mobileTabBar.findIndex(i => i.primary);
+    expect(mobileTabBar[raised]?.opensCreate).toBe(true);
+    expect(raised).toBe(Math.floor(mobileTabBar.length / 2));
+  });
+
+  it('keeps getting paid one tap away', () => {
+    expect(mobileTabBar.some(i => i.href === ROUTES.RECEIVE && !i.opensCreate)).toBe(true);
   });
 
   it('agrees with the sidebar on where each destination goes', () => {

@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /**
  * One orange: it says Bitcoin, or it says the one action that brings a
- * visitor in. Nothing else is orange.
+ * visitor in. Inside the app it is on exactly one control, the raised plus of
+ * the phone bar (owner, 2026-12-24: creating "should be easier to do"), a
+ * fill like every accent action. Nothing else is orange.
  *
  * The rule was written down long before it held. The 2026-11-12 audit
  * (systemic#11) still found the orange on settings tabs, focus rings, hover
