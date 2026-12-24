@@ -27,7 +27,7 @@ import { storeTaskFiles } from '@/services/planner/task-attachments';
 import { openTaskOf, taskListPage } from '@/services/planner/tasks';
 import { readTodos } from '@/services/planner/todo-read';
 import { addTodo } from '@/services/planner/todo-write';
-import { handZone } from '@/services/planner/zone';
+import { handZone, rememberZone } from '@/services/planner/zone';
 import { logger } from '@/utils/logger';
 
 /** A base64 string of at most this many raw bytes. */
@@ -62,6 +62,9 @@ export const GET = withAuth(async (request: AuthenticatedRequest) => {
     const { supabase, user } = request;
     const search = new URL(request.url).searchParams;
     const zone = await handZone(supabase, user.id, search.get('zone'));
+    // The list is the page every hand-over starts from: a bot that works later
+    // has no browser to ask, so the clock is kept here.
+    await rememberZone(supabase, user.id, search.get('zone'));
     const page = await readTodos(supabase, user.id, {
       zone,
       state: search.get('state') === 'done' ? 'done' : 'open',

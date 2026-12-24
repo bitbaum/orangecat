@@ -433,19 +433,19 @@ export const ENTITY_REGISTRY: Record<EntityType, EntityMetadata> = {
     plain: {
       intent: 'earn',
       verb: 'Create a bot',
-      what: 'An AI with its own memory and its own purse, made by you — shared or sold if you choose.',
+      what: 'An AI made by you that remembers each person it talks to. Keep it to yourself, or share or sell it.',
       example: 'A language tutor that remembers every learner.',
       steps: [
-        'Give it a soul and a job',
-        'Talk to it; let it earn for you',
-        'Share or sell it — without its memories',
+        'Give it a name and say what it is for',
+        'Talk to it, or hand it your to-dos',
+        'Share or sell it, without its memories',
       ],
     },
     choose:
-      "an agent should work and earn on its owner's behalf, with its own purse and its own cap",
+      'you want an AI that does one job for you, or that others can use and pay for by the message',
     wallet: {
       holds: true,
-      why: "It earns and spends on its owner's behalf, so it needs its own purse and its own cap.",
+      why: 'People can support it or pay to use it, and that money stays apart from your own.',
     },
     // The TYPE stays `ai_assistant` and so do the tables, the API path and the
     // /companions URLs: only what a person reads is named here. "Bot" is the
