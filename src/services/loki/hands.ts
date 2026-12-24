@@ -11,6 +11,7 @@
  * Every one of them goes over the signed rail as the Loki account linked to
  * the actor, so none can reach anyone else's projects.
  */
+import { todoOfRef, todoRef } from './todo-ref';
 import { askLokiAsPerson } from './ask';
 import { browserAction, browserMessage, browserStepWithLoki } from './browser';
 import {
@@ -111,6 +112,7 @@ export const LOKI_HANDS: Readonly<Record<string, LokiHand>> = {
       params.builder === 'cloud' || params.builder === 'local' ? params.builder : undefined;
     const queueIfBusy = params.queue_if_busy === true || params.queue_if_busy === 'true';
     const freshSession = params.fresh_session === true || params.fresh_session === 'true';
+    const todoId = todoOfRef(params.ref);
 
     const outcome = await sendTaskToLoki({
       actorId,
@@ -119,6 +121,8 @@ export const LOKI_HANDS: Readonly<Record<string, LokiHand>> = {
       ...(builder ? { builder } : {}),
       ...(queueIfBusy ? { queueIfBusy } : {}),
       ...(freshSession ? { separateSession: true } : {}),
+      // Only a to-do is ever named: what else a model writes here goes nowhere.
+      ...(todoId ? { ref: todoRef(todoId) } : {}),
     });
     if (!outcome.ok) {
       return {

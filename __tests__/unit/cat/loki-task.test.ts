@@ -185,6 +185,55 @@ describe('summarise', () => {
   });
 });
 
+describe('work that waits', () => {
+  it('is never called started, and Loki’s own sentence says why', () => {
+    const s = summarise([
+      {
+        project: 'shop',
+        ok: true,
+        mode: 'queued',
+        queuedBehind: true,
+        message: 'This project is still on an earlier task.',
+      },
+      { project: 'blog', ok: true, mode: 'queued', warning: 'runner-offline' },
+    ]);
+    expect(s).not.toContain('starting');
+    expect(s).toContain('shop is queued: This project is still on an earlier task.');
+    expect(s).toContain('blog is queued, and no builder is there to take it now.');
+    expect(s).not.toContain('runner-offline');
+  });
+
+  it('says which started when only some wait, and names a changed tool', () => {
+    const s = summarise([
+      { project: 'shop', ok: true, mode: 'direct', agentNotice: 'Another tool took it.' },
+      { project: 'blog', ok: true, mode: 'queued' },
+    ]);
+    expect(s).toContain('Agents are starting on it in shop.');
+    expect(s).toContain('shop: Another tool took it.');
+    expect(s).toContain('blog is queued until a builder picks it up.');
+  });
+});
+
+describe('a task for a to-do', () => {
+  const todo = '22222222-2222-4222-8222-222222222222';
+  it.each([
+    [`todo:${todo}`, `todo:${todo}`],
+    ['anything else', undefined],
+  ])('ref %s is sent as %s', async (ref, expected) => {
+    let sent: Record<string, unknown> = {};
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      sent = JSON.parse(String((init as RequestInit).body));
+      return jsonResponse(200, { ok: true, results: [{ project: 'loki', ok: true }] });
+    });
+    await lokiTaskHandlers.send_task_to_loki({} as AnySupabaseClient, 'user-1', ACTOR, {
+      task: 'x',
+      projects: ['loki'],
+      ref,
+    });
+    expect(sent.ref).toBe(expected);
+  });
+});
+
 describe('the Cat handler', () => {
   it('fails the action when no project got the task', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(

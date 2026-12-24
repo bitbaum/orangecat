@@ -87,6 +87,8 @@ const AUTH_ALLOWLIST: Record<string, string> = {
   // minutes, checked before any work (services/loki/signed-inbound.ts).
   'integrations/loki/telegram-inbound/route.ts':
     'HMAC-authenticated Loki rail (x-loki-signature + issuedAt), no session by design',
+  'integrations/loki/run-update/route.ts':
+    'HMAC-authenticated Loki rail (x-loki-signature + issuedAt), no session by design',
   // A blog reader has no account by definition. Per-IP rate limited; the
   // insert goes through the service-role client into a policy-less RLS table,
   // and the response never reveals whether an address was already subscribed.

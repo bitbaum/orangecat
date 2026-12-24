@@ -19,6 +19,8 @@ export const API_ROUTES = {
   MCP: '/api/mcp',
   CAT: {
     CHAT: '/api/cat/chat',
+    /** What waits for the person's yes, from the Cat and their bots. */
+    WAITING: '/api/cat/waiting',
     /** One answer for a visitor with no account (the home page's door). */
     FIRST_ANSWER: '/api/cat/first-answer',
     PREPARE: '/api/cat/prepare',
@@ -206,6 +208,8 @@ export const API_ROUTES = {
     ANSWER: (id: string) => `/api/planner/tasks/${id}/answer`,
     /** Hand one of your own tasks to one of your own bots. */
     DELEGATE: (id: string) => `/api/planner/tasks/${id}/delegate`,
+    /** Ask one of your bots which of your open to-dos it can take. */
+    OFFER: '/api/planner/tasks/offer',
     /** One of your own task files, as a short-lived signed URL. */
     FILE: (path: string) => `/api/planner/tasks/files?path=${encodeURIComponent(path)}`,
     /** GET: free times for it; POST { start, zone }: put it in the calendar. */
@@ -296,6 +300,8 @@ export const API_ROUTES = {
     LOKI_BUILD_INTENTS: '/api/integrations/loki/build-intents',
     /** Loki hands over a message from the person's linked Telegram chat — signed. */
     LOKI_TELEGRAM_INBOUND: '/api/integrations/loki/telegram-inbound',
+    /** Loki says how a run stands. Signed. */
+    LOKI_RUN_UPDATE: '/api/integrations/loki/run-update',
     /** DELETE disconnects GitHub from Cat. */
     GITHUB: '/api/integrations/github',
     /** GET (full-page) starts the GitHub App authorisation. */

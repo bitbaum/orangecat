@@ -39,6 +39,8 @@ export interface LokiTaskInput {
    */
   separateSession?: boolean;
   originUrl?: string;
+  /** Handed back with every word about the run: which to-do it is for (todo-ref.ts). */
+  ref?: string;
 }
 
 export type LokiTaskProjectResult = {
@@ -50,6 +52,14 @@ export type LokiTaskProjectResult = {
   /** Where the run is followed in Loki. */
   statusUrl?: string;
   message?: string;
+  /** "runner-offline": kept, and no builder is there to take it now. */
+  warning?: string;
+  /** It waits for the project's open run to end. */
+  queuedBehind?: boolean;
+  /** Kept in Loki until a person starts it there: the account has no builder. */
+  queuedForLoki?: boolean;
+  /** Another tool than the project's own took it, and why. */
+  agentNotice?: string;
 };
 
 export type LokiTaskOutcome =
@@ -117,6 +127,7 @@ export async function sendTaskToLoki(input: LokiTaskInput): Promise<LokiTaskOutc
     ...(input.queueIfBusy ? { queueIfBusy: true } : {}),
     ...(input.separateSession ? { separateSession: true } : {}),
     ...(input.originUrl ? { originUrl: input.originUrl } : {}),
+    ...(input.ref ? { ref: input.ref } : {}),
   });
 
   if (!result.ok) {
@@ -165,31 +176,54 @@ export async function sendTaskToLoki(input: LokiTaskInput): Promise<LokiTaskOutc
           ? { statusUrl: row.statusUrl }
           : {}),
         message: typeof row.message === 'string' ? row.message : undefined,
+        ...(typeof row.warning === 'string' && row.warning ? { warning: row.warning } : {}),
+        ...(row.queuedBehind === true ? { queuedBehind: true } : {}),
+        ...(row.queuedForLoki === true ? { queuedForLoki: true } : {}),
+        ...(typeof row.agentNotice === 'string' && row.agentNotice
+          ? { agentNotice: row.agentNotice }
+          : {}),
       },
     ];
   });
   return { ok: true, results, summary: summarise(results) };
 }
 
-/** The sentence the model repeats. Sent ≠ done, and a failure is named. */
+/** Taken, but nobody works on it yet. Pure. */
+const isWaiting = (r: LokiTaskProjectResult): boolean =>
+  r.mode === 'queued' || Boolean(r.queuedBehind || r.queuedForLoki || r.warning);
+
+/** Why it waits: Loki's own sentence where it gave one. Pure. */
+function whyWaiting(r: LokiTaskProjectResult): string {
+  if (r.message) {
+    return `${r.project} is queued: ${r.message}`;
+  }
+  return r.queuedBehind
+    ? `${r.project} is queued behind the work already open in that project.`
+    : r.warning || r.queuedForLoki
+      ? `${r.project} is queued, and no builder is there to take it now.`
+      : `${r.project} is queued until a builder picks it up.`;
+}
+
+/** The sentence the model repeats. Sent is not started, and started is not done; a failure is named. */
 export function summarise(results: LokiTaskProjectResult[]): string {
   const sent = results.filter(r => r.ok);
   const failed = results.filter(r => !r.ok);
-  const queued = sent.filter(r => r.mode === 'queued').map(r => r.project);
+  const started = sent.filter(r => !isWaiting(r));
   const parts: string[] = [];
   if (sent.length > 0) {
     parts.push(
-      `The task was SENT to ${sent.map(r => r.project).join(', ')} in Loki. Agents are starting on it; nothing has been changed yet.`
+      `The task was SENT to ${sent.map(r => r.project).join(', ')} in Loki; nothing has been changed yet.`
     );
   }
+  if (started.length > 0) {
+    parts.push(`Agents are starting on it in ${started.map(r => r.project).join(', ')}.`);
+    parts.push(...started.flatMap(r => (r.message ? [`${r.project}: ${r.message}`] : [])));
+  }
+  parts.push(...sent.filter(isWaiting).map(whyWaiting));
+  parts.push(...sent.flatMap(r => (r.agentNotice ? [`${r.project}: ${r.agentNotice}`] : [])));
   const runs = sent.filter(r => r.runId);
   if (runs.length > 0) {
     parts.push(`Run ${runs.map(r => `${r.project}: ${r.runId}`).join(', ')}.`);
-  }
-  if (queued.length > 0) {
-    parts.push(
-      `${queued.join(', ')} ${queued.length === 1 ? 'is' : 'are'} queued until a builder picks it up.`
-    );
   }
   if (failed.length > 0) {
     parts.push(

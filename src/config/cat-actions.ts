@@ -873,6 +873,12 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
         required: false,
         description: 'Separate session for a one-off',
       },
+      {
+        name: 'ref',
+        type: 'string',
+        required: false,
+        description: '"todo:<task_id>" when it is one of their to-dos',
+      },
     ],
     examples: [
       'Send this to OrangeCat and Loki: make it so I can post prompts in both',
