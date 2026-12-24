@@ -323,7 +323,9 @@ export function fitCatPromptToBudget(
   // the arithmetic below can only under-fill, never overflow.
   if (parts.userContext) {
     const without = estimate(build(0));
-    const roomTokens = budgetTokens - without - estimateTokens(parts.groundingRules);
+    // The blank line that joins the context to the rest is charged too: without
+    // it, a prompt of an unlucky length missed by one token and lost it all.
+    const roomTokens = budgetTokens - without - estimateTokens(`\n\n${parts.groundingRules}`);
     const roomChars = Math.max(0, Math.floor(roomTokens * GROQ_CHARS_PER_TOKEN));
     if (roomChars < parts.userContext.length) {
       state.contextChars = roomChars;

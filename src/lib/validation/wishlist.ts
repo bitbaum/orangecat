@@ -19,16 +19,25 @@ export const wishlistSchema = z.object({
     .max(100, 'Title must be at most 100 characters'),
   description: optionalText(1000),
   type: z.enum(WISHLIST_TYPES.map(t => t.value) as [string, ...string[]]).default('general'),
-  // New wishlists land as drafts — not visible to anyone — so the
-  // EntityCreationSuccess "saved as a draft. not visible to anyone yet"
-  // message and the Publish Now button reflect reality. A wishlist with
-  // is_active=false is excluded from the public list query regardless of
-  // visibility; visibility='private' is belt-and-braces for the case where
-  // a caller flips is_active=true without going through the publish flow.
-  visibility: z.enum(WISHLIST_VISIBILITY_TYPES).default('private'),
+  // New wishlists are drafts: with is_active=false nobody else can read one,
+  // whatever its visibility says. Once published, the people who were sent the
+  // link can open it. The default was 'private', which kept a published list
+  // hidden from everybody it was made for.
+  visibility: z.enum(WISHLIST_VISIBILITY_TYPES).default('unlisted'),
   event_date: z.string().or(z.date()).optional().nullable(),
   cover_image_url: optionalUrl(),
   is_active: z.boolean().default(false),
+});
+
+/**
+ * An edit: what is left out stays as it is. With the create defaults, an edit
+ * that did not mention visibility would open a private list to anyone with the
+ * link.
+ */
+export const wishlistUpdateSchema = wishlistSchema.extend({
+  type: wishlistSchema.shape.type.unwrap().optional(),
+  visibility: z.enum(WISHLIST_VISIBILITY_TYPES).optional(),
+  is_active: z.boolean().optional(),
 });
 
 export const wishlistItemSchema = z.object({

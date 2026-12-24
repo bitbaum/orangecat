@@ -5,6 +5,11 @@
  * form field configs, and display label maps.
  */
 
+// ==================== DOCUMENT LENGTH ====================
+
+/** The most text one document holds, in characters. */
+export const DOCUMENT_CONTENT_LIMIT = 50_000;
+
 // ==================== DOCUMENT TYPES ====================
 
 export const DOCUMENT_TYPES = [

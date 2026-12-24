@@ -7,7 +7,7 @@ import type { Asset } from '@/types/asset';
 /**
  * Assets Dashboard Page
  *
- * Manage your assets and use them as collateral for loans.
+ * Manage your assets.
  *
  * Created: 2025-01-27
  * Last Modified: 2026-02-24
@@ -18,7 +18,7 @@ export default function AssetsPage() {
     <EntityDashboardPage<Asset>
       config={assetEntityConfig}
       title="My Assets"
-      description="Manage your assets and use them as collateral for loans"
+      description="What you own, and what you have published"
       createButtonLabel="Create Asset"
     />
   );

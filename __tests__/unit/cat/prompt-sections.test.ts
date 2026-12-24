@@ -336,7 +336,14 @@ describe('selection is worth doing', () => {
     // done (nothing is sent; the user sends the link). The permission rules
     // (what a co-manager may and may not do) are code (domain/events/managers),
     // not prose here.
-    expect(remaining).toBeLessThanOrEqual(9_290);
+    //
+    // Then +380 (9,290 -> 9,670, 2026-12-24) for `create_article`,
+    // `update_article` and `publish_article`: "write an article about X" could
+    // only be answered with a link to an empty editor. One clause each and nine
+    // short parameter names. Which article is meant, what part of a long one is
+    // changed, and that readers keep the earlier text until it is published are
+    // code (services/articles, handlers/articles.ts), not prose here.
+    expect(remaining).toBeLessThanOrEqual(9_670);
   });
 
   it('selects by default now, and still sends everything when told to', async () => {

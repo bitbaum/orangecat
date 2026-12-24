@@ -79,7 +79,8 @@ function makeEntity(
     title,
     status: 'active',
     description: 'A described thing',
-    price_btc: 0.001,
+    price: 25,
+    currency: 'CHF',
     ...overrides,
   };
 }
@@ -252,7 +253,7 @@ describe('detectOpeners', () => {
       makeContext({
         profile: PROFILE,
         paymentCapabilities: PAID_UP,
-        entities: [makeEntity('cause', 'Clean Water', { price_btc: 0 })],
+        entities: [makeEntity('cause', 'Clean Water', { price: 0 })],
       })
     );
     expect(openers.some(o => o.key.startsWith('price:'))).toBe(false);
@@ -277,7 +278,7 @@ describe('detectOpeners', () => {
         entities: [
           makeEntity('product', 'A', { status: 'draft' }),
           makeEntity('product', 'B', { description: '' }),
-          makeEntity('product', 'C', { price_btc: 0 }),
+          makeEntity('product', 'C', { price: 0 }),
         ],
       })
     );
@@ -494,7 +495,7 @@ describe('generateCatHome', () => {
       entities: [
         makeEntity('product', 'A', { status: 'draft' }),
         makeEntity('product', 'B', { description: '' }),
-        makeEntity('product', 'C', { price_btc: 0 }),
+        makeEntity('product', 'C', { price: 0 }),
       ],
     });
     const chipsOn = async (day: string) =>

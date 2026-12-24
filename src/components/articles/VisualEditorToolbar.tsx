@@ -1,5 +1,6 @@
 'use client';
 
+import { Fragment } from 'react';
 import {
   BarChart3,
   Bold,
@@ -11,173 +12,118 @@ import {
   Link2,
   List,
   ListOrdered,
+  Pilcrow,
   Quote,
   Sparkles,
+  type LucideIcon,
 } from 'lucide-react';
-import type { InsertBlockKind } from './EditableTextBlock';
+import { cn } from '@/lib/utils';
+import type { ConvertKind } from './block-edits';
+import type { InsertBlockKind, RichBlock } from './rich-blocks';
 
-interface VisualEditorToolbarProps {
-  disabled?: boolean;
-  onInline: (cmd: 'bold' | 'italic' | 'link') => void;
-  onInsert: (kind: InsertBlockKind) => void;
-  onRequestImage?: () => void;
+interface Tool {
+  label: string;
+  title?: string;
+  Icon: LucideIcon;
+  onPress: () => void;
+  /** Only the buttons that say what the current block is are on or off. */
+  pressed?: boolean;
 }
 
-const toolBtn =
-  'flex min-h-11 min-w-11 items-center justify-center rounded-md text-fg-secondary transition-colors hover:bg-surface-raised hover:text-fg-primary disabled:opacity-40';
+const CONVERT: ReadonlyArray<readonly [ConvertKind, string, LucideIcon]> = [
+  ['paragraph', 'Paragraph', Pilcrow],
+  ['h2', 'Heading', Heading2],
+  ['h3', 'Subheading', Heading3],
+  ['blockquote', 'Quote', Quote],
+  ['ul', 'Bullet list', List],
+  ['ol', 'Numbered list', ListOrdered],
+];
 
-/** Responsive visual formatting & block-insertion toolbar (6-col grid on phone, single row on desktop). */
+const INSERT: ReadonlyArray<readonly [InsertBlockKind, string, LucideIcon]> = [
+  ['stats', 'Add key numbers', Sparkles],
+  ['chart', 'Add a chart', BarChart3],
+  ['deep', 'Add a section that opens', ChevronDown],
+];
+
+/**
+ * The visual editor's buttons: the look of the selected words, what the
+ * current block is, and what can be added under it.
+ */
 export default function VisualEditorToolbar({
   disabled,
-  onInline,
+  current,
+  onFormat,
+  onLink,
+  onConvert,
   onInsert,
   onRequestImage,
-}: VisualEditorToolbarProps) {
+}: {
+  disabled?: boolean;
+  current?: RichBlock['type'];
+  onFormat: (command: 'bold' | 'italic') => void;
+  onLink: () => void;
+  onConvert: (kind: ConvertKind) => void;
+  onInsert: (kind: InsertBlockKind) => void;
+  onRequestImage?: () => void;
+}) {
+  const groups: Tool[][] = [
+    [
+      { label: 'Bold', title: 'Bold (Ctrl or ⌘ B)', Icon: Bold, onPress: () => onFormat('bold') },
+      {
+        label: 'Italic',
+        title: 'Italic (Ctrl or ⌘ I)',
+        Icon: Italic,
+        onPress: () => onFormat('italic'),
+      },
+      { label: 'Link', title: 'Link (Ctrl or ⌘ K)', Icon: Link2, onPress: onLink },
+    ],
+    CONVERT.map(([kind, label, Icon]) => ({
+      label,
+      Icon,
+      onPress: () => onConvert(kind),
+      pressed: current === kind,
+    })),
+    [
+      ...(onRequestImage ? [{ label: 'Add photo', Icon: ImagePlus, onPress: onRequestImage }] : []),
+      ...INSERT.map(([kind, label, Icon]) => ({ label, Icon, onPress: () => onInsert(kind) })),
+    ],
+  ];
+
   return (
     <div
       role="toolbar"
       aria-label="Visual editor tools"
-      className="grid grid-cols-6 gap-0.5 border-b border-subtle bg-surface-raised/30 p-1 sm:flex sm:items-center"
+      className="grid grid-cols-6 gap-0.5 border-b border-subtle bg-surface-raised/30 p-1 sm:flex sm:flex-wrap sm:items-center"
     >
-      <button
-        type="button"
-        className={toolBtn}
-        disabled={disabled}
-        onMouseDown={e => {
-          e.preventDefault();
-          onInline('bold');
-        }}
-        title="Bold (⌘B)"
-        aria-label="Bold"
-      >
-        <Bold className="h-4 w-4" />
-      </button>
-      <button
-        type="button"
-        className={toolBtn}
-        disabled={disabled}
-        onMouseDown={e => {
-          e.preventDefault();
-          onInline('italic');
-        }}
-        title="Italic (⌘I)"
-        aria-label="Italic"
-      >
-        <Italic className="h-4 w-4" />
-      </button>
-      <button
-        type="button"
-        className={toolBtn}
-        disabled={disabled}
-        onMouseDown={e => {
-          e.preventDefault();
-          onInline('link');
-        }}
-        title="Link (⌘K)"
-        aria-label="Link"
-      >
-        <Link2 className="h-4 w-4" />
-      </button>
-      <span
-        className="mx-1 hidden h-5 w-px shrink-0 bg-subtle sm:inline-block"
-        aria-hidden="true"
-      />
-      <button
-        type="button"
-        className={toolBtn}
-        disabled={disabled}
-        onClick={() => onInsert('h2')}
-        title="Add section heading"
-        aria-label="Add heading"
-      >
-        <Heading2 className="h-4 w-4" />
-      </button>
-      <button
-        type="button"
-        className={toolBtn}
-        disabled={disabled}
-        onClick={() => onInsert('h3')}
-        title="Add subheading"
-        aria-label="Add subheading"
-      >
-        <Heading3 className="h-4 w-4" />
-      </button>
-      <button
-        type="button"
-        className={toolBtn}
-        disabled={disabled}
-        onClick={() => onInsert('blockquote')}
-        title="Add quote"
-        aria-label="Add quote"
-      >
-        <Quote className="h-4 w-4" />
-      </button>
-      <button
-        type="button"
-        className={toolBtn}
-        disabled={disabled}
-        onClick={() => onInsert('ul')}
-        title="Add bullet list"
-        aria-label="Add bullet list"
-      >
-        <List className="h-4 w-4" />
-      </button>
-      <button
-        type="button"
-        className={toolBtn}
-        disabled={disabled}
-        onClick={() => onInsert('ol')}
-        title="Add numbered list"
-        aria-label="Add numbered list"
-      >
-        <ListOrdered className="h-4 w-4" />
-      </button>
-      <span
-        className="mx-1 hidden h-5 w-px shrink-0 bg-subtle sm:inline-block"
-        aria-hidden="true"
-      />
-      {onRequestImage && (
-        <button
-          type="button"
-          className={toolBtn}
-          disabled={disabled}
-          onClick={onRequestImage}
-          title="Add photo"
-          aria-label="Add photo"
-        >
-          <ImagePlus className="h-4 w-4" />
-        </button>
-      )}
-      <button
-        type="button"
-        className={toolBtn}
-        disabled={disabled}
-        onClick={() => onInsert('stats')}
-        title="Add key numbers strip"
-        aria-label="Add key numbers strip"
-      >
-        <Sparkles className="h-4 w-4" />
-      </button>
-      <button
-        type="button"
-        className={toolBtn}
-        disabled={disabled}
-        onClick={() => onInsert('chart')}
-        title="Add live chart"
-        aria-label="Add live chart"
-      >
-        <BarChart3 className="h-4 w-4" />
-      </button>
-      <button
-        type="button"
-        className={toolBtn}
-        disabled={disabled}
-        onClick={() => onInsert('deep')}
-        title="Add collapsible Under the hood section"
-        aria-label="Add collapsible section"
-      >
-        <ChevronDown className="h-4 w-4" />
-      </button>
+      {groups.map((tools, group) => (
+        <Fragment key={group}>
+          {group > 0 && (
+            <span
+              className="mx-1 hidden h-5 w-px shrink-0 bg-subtle sm:inline-block"
+              aria-hidden="true"
+            />
+          )}
+          {tools.map(({ label, title, Icon, onPress, pressed }) => (
+            <button
+              key={label}
+              type="button"
+              disabled={disabled}
+              // Pressing must not take the caret and the selection out of the text.
+              onMouseDown={e => e.preventDefault()}
+              onClick={onPress}
+              title={title ?? label}
+              aria-label={label}
+              aria-pressed={pressed}
+              className={cn(
+                'flex min-h-11 min-w-11 items-center justify-center rounded-md transition-colors hover:bg-surface-raised hover:text-fg-primary disabled:opacity-40',
+                pressed ? 'bg-surface-raised text-fg-primary' : 'text-fg-secondary'
+              )}
+            >
+              <Icon className="h-4 w-4" />
+            </button>
+          ))}
+        </Fragment>
+      ))}
     </div>
   );
 }

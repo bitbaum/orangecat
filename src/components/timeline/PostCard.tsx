@@ -55,6 +55,7 @@ export function PostCard({
 
   const {
     canEdit,
+    isArticle,
     showReplyInput,
     replyText,
     setReplyText,
@@ -159,6 +160,7 @@ export function PostCard({
             <PostHeader
               event={event}
               canEdit={canEdit}
+              isArticle={isArticle}
               isSimpleRepost={isSimpleRepost}
               showMenu={showMenu}
               onMenuToggle={handleMenuToggle}

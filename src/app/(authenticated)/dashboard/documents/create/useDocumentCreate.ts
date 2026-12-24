@@ -5,15 +5,9 @@ import { logger } from '@/utils/logger';
 import type { DocumentFormData } from '@/lib/validation';
 import { useCreatePrefill } from '@/hooks/useCreatePrefill';
 import { API_ROUTES } from '@/config/api-routes';
+import type { ExtractedContent } from '@/components/documents/DocumentFileUpload';
 
 type CreateMode = 'choose' | 'upload' | 'form';
-
-export interface ExtractedContent {
-  title: string;
-  content: string;
-  fileType: string;
-  fileName: string;
-}
 
 const BASE_FORM_VALUES: Partial<DocumentFormData> = {
   title: '',
@@ -42,6 +36,7 @@ export function useDocumentCreate() {
   const [isLoadingDocument, setIsLoadingDocument] = useState(!!editId);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
+  const [uploadNotice, setUploadNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (hasPrefill && mode === 'choose' && !editId) {
@@ -101,6 +96,7 @@ export function useDocumentCreate() {
       content: extracted.content,
     });
     setUploadedFileName(extracted.fileName);
+    setUploadNotice(extracted.notice);
     setMode('form');
   }, []);
 
@@ -126,6 +122,7 @@ export function useDocumentCreate() {
     isLoadingDocument,
     loadError,
     uploadedFileName,
+    uploadNotice,
     handleContentExtracted,
     handleUploadError,
     enterFormMode,

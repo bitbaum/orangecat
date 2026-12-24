@@ -56,7 +56,8 @@ export const GET = compose(
 export const POST = createEntityPostHandler({
   entityType: 'wishlist',
   schema: wishlistSchema,
-  createEntity: async (userId, data, _supabase) => {
-    return await createWishlist(userId, data as unknown as WishlistFormData);
+  createEntity: async (userId, data, supabase) => {
+    // The handler's client: a key has no session, and a group's list is written for it.
+    return await createWishlist(userId, data as unknown as WishlistFormData, supabase);
   },
 });

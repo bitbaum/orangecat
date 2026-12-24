@@ -186,6 +186,7 @@ function NewArticle() {
         prefill={prefill}
         projectParam={projectParam}
         respondTo={respondTo}
+        responding={!!respondToSlug}
       />
     </>
   );

@@ -101,9 +101,8 @@ it('only the organizer and the steward change status', () => {
 const bar = (extra: Record<string, unknown>) =>
   JSON.stringify(
     PublicEntityOwnerBar({
-      isOwnerPreview: true,
+      row: { status: 'draft' },
       entityName: 'Event',
-      entityStatus: 'draft',
       editHref: '/x',
       fundingLink: null,
       entityType: 'event',

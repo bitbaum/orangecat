@@ -97,3 +97,24 @@ describe('a post about an article', () => {
     await waitFor(() => expect(screen.queryByRole('link', { name: /Read article/ })).toBeNull());
   });
 });
+
+describe('a post that promotes a listing', () => {
+  const promoting = post({
+    description: 'New glaze today.',
+    metadata: {
+      is_user_post: true,
+      linked_entity: { type: 'product', id: 'p1', href: '/products/p1' },
+    } as unknown as TimelineDisplayEvent['metadata'],
+  });
+
+  it('shows the listing’s card under the words, with no link typed', async () => {
+    answer({
+      success: true,
+      data: { ...card, kind: 'entity', label: 'Product', title: 'Clay bowl', href: '/products/p1' },
+    });
+    render(<PostContent event={promoting} />);
+    const link = await screen.findByRole('link', { name: /Clay bowl/ });
+    expect(link).toHaveAttribute('href', '/products/p1');
+    expect(screen.getByText('New glaze today.')).toBeInTheDocument();
+  });
+});

@@ -10,6 +10,7 @@
 import { CatActionExecutor } from '@/services/cat/action-executor';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
 import { DATABASE_TABLES } from '@/config/database-tables';
+import { tableStore } from './helpers/table-store';
 
 vi.mock('@/services/cat/permission-service', () => ({
   CatPermissionService: vi.fn().mockImplementation(function () {
@@ -24,64 +25,36 @@ vi.mock('@/utils/logger', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
-function buildMockSupabase() {
-  const insertsByTable: Record<string, unknown[]> = {};
-  const updatesByTable: Record<string, unknown[]> = {};
+let supabase: ReturnType<typeof tableStore>;
+vi.mock('@/services/actors', () => ({ checkOwnership: async () => true }));
+// Some of the form's create services write with the service key; same rows here.
+vi.mock('@/lib/supabase/admin', () => ({
+  getAdminClient: () => supabase,
+  createAdminClient: () => supabase,
+}));
 
-  const makeChain = (tableName: string) => {
-    const chain: Record<string, unknown> = {};
-    chain.insert = vi.fn((payload: unknown) => {
-      if (!insertsByTable[tableName]) insertsByTable[tableName] = [];
-      insertsByTable[tableName].push(payload);
-      return chain;
-    });
-    chain.update = vi.fn((payload: unknown) => {
-      if (!updatesByTable[tableName]) updatesByTable[tableName] = [];
-      updatesByTable[tableName].push(payload);
-      return chain;
-    });
-    chain.single = vi
-      .fn()
-      .mockResolvedValue({ data: { id: 'mock-id', title: 'mock' }, error: null });
-    chain.maybeSingle = vi.fn().mockResolvedValue({ data: null, error: null });
-    chain.select = vi.fn().mockReturnThis();
-    chain.eq = vi.fn().mockReturnThis();
-    chain.neq = vi.fn().mockReturnThis();
-    chain.or = vi.fn().mockReturnThis();
-    chain.in = vi.fn().mockReturnThis();
-    chain.not = vi.fn().mockReturnThis();
-    chain.order = vi.fn().mockReturnThis();
-    chain.limit = vi.fn().mockReturnThis();
-    return chain;
-  };
-
-  return {
-    from: vi.fn((table: string) => makeChain(table)),
-    _insertsByTable: insertsByTable,
-    _updatesByTable: updatesByTable,
-  };
-}
+beforeEach(() => {
+  supabase = tableStore({
+    [DATABASE_TABLES.PROFILES]: [{ id: 'user-123', username: 'ada' }],
+    [ENTITY_REGISTRY.product.tableName]: [
+      { id: 'mock-id', title: 'mock', actor_id: 'actor-456', status: 'active' },
+    ],
+  });
+});
 
 const USER_ID = 'user-123';
 const ACTOR_ID = 'actor-456';
 
-async function run(
-  supabase: ReturnType<typeof buildMockSupabase>,
-  actionId: string,
-  parameters: Record<string, unknown>
-) {
+async function run(actionId: string, parameters: Record<string, unknown>) {
   return new CatActionExecutor(supabase as never).executeAction(USER_ID, ACTOR_ID, {
     actionId,
     parameters,
   });
 }
 
-function firstInsert(
-  supabase: ReturnType<typeof buildMockSupabase>,
-  tableName: string
-): Record<string, unknown> {
-  const row = supabase._insertsByTable[tableName]?.[0] as Record<string, unknown> | undefined;
-  expect(row, `expected insert into ${tableName}`).toBeDefined();
+function firstWrite(tableName: string, kind: 'insert' | 'update'): Record<string, unknown> {
+  const row = supabase.writes.find(w => w.table === tableName && w.kind === kind)?.values;
+  expect(row, `expected ${kind} on ${tableName}`).toBeDefined();
   return row!;
 }
 
@@ -98,6 +71,14 @@ const CASES: Array<{
     table: ENTITY_REGISTRY.product.tableName,
     parameters: { title: 'Widget', price_btc: 0.001, category: 'electronics' },
     expect: { price: 0.001, currency: 'BTC', actor_id: ACTOR_ID, user_id: USER_ID },
+    forbid: ['price_btc'],
+  },
+  {
+    actionId: 'create_product',
+    table: ENTITY_REGISTRY.product.tableName,
+    parameters: { title: 'Widget', price: 20 },
+    // The person's own currency; CHF when their profile names none.
+    expect: { price: 20, currency: 'CHF' },
     forbid: ['price_btc'],
   },
   {
@@ -124,14 +105,21 @@ const CASES: Array<{
   {
     actionId: 'create_cause',
     table: ENTITY_REGISTRY.cause.tableName,
-    parameters: { title: 'Cause', goal_btc: 10, category: 'climate' },
-    expect: { target_amount: 10, cause_category: 'climate' },
-    forbid: ['goal_btc', 'category'],
+    parameters: { title: 'Cause', goal_btc: 10, category: 'environment' },
+    // user_causes has goal_amount. target_amount, pinned here before, is not a
+    // column of it, so every cause the Cat made was refused.
+    expect: { goal_amount: 10, currency: 'BTC', cause_category: 'Environment' },
+    forbid: ['goal_btc', 'category', 'target_amount'],
   },
   {
     actionId: 'create_investment',
     table: ENTITY_REGISTRY.investment.tableName,
-    parameters: { title: 'Fund', target_amount_btc: 1.5, minimum_investment_btc: 0.001 },
+    parameters: {
+      title: 'Fund',
+      description: 'Tools for the workshop.',
+      target_amount_btc: 1.5,
+      minimum_investment_btc: 0.001,
+    },
     expect: { target_amount: 1.5, minimum_investment: 0.001 },
     forbid: ['target_amount_btc', 'minimum_investment_btc'],
   },
@@ -195,8 +183,9 @@ const CASES: Array<{
     actionId: 'create_research',
     table: ENTITY_REGISTRY.research.tableName,
     parameters: { title: 'Paper', funding_goal_btc: 0.5 },
-    expect: { user_id: USER_ID, funding_goal_btc: 0.5 },
-    forbid: ['actor_id', 'goal_btc', 'funding_goal_sats'],
+    // actor_id is NOT NULL on research_entities.
+    expect: { user_id: USER_ID, actor_id: ACTOR_ID, funding_goal_btc: 0.5 },
+    forbid: ['goal_btc', 'funding_goal_sats'],
   },
 ];
 
@@ -204,10 +193,9 @@ describe('Cat action-executor — column contract', () => {
   it.each(CASES)(
     '$actionId writes the live columns and never the retired ones',
     async ({ actionId, table, parameters, expect: want, forbid }) => {
-      const supabase = buildMockSupabase();
-      const result = await run(supabase, actionId, parameters);
+      const result = await run(actionId, parameters);
       expect(result.status).toBe('completed');
-      const insert = firstInsert(supabase, table);
+      const insert = firstWrite(table, 'insert');
       for (const [key, value] of Object.entries(want)) {
         expect(insert[key], key).toEqual(value);
       }
@@ -217,15 +205,10 @@ describe('Cat action-executor — column contract', () => {
     }
   );
 
-  it('archive_entity sets status=archived on the registry table', async () => {
-    const supabase = buildMockSupabase();
-    const result = await run(supabase, 'archive_entity', {
-      entity_type: 'product',
-      entity_id: 'mock-id',
-    });
+  it('archive_entity writes a status the products table allows', async () => {
+    const result = await run('archive_entity', { entity_type: 'product', entity_id: 'mock-id' });
     expect(result.status).toBe('completed');
-    const update = supabase._updatesByTable[ENTITY_REGISTRY.product.tableName]?.[0] as
-      Record<string, unknown> | undefined;
-    expect(update?.status).toBe('archived');
+    // Its CHECK knows no 'archived': that value, pinned here before, was refused.
+    expect(firstWrite(ENTITY_REGISTRY.product.tableName, 'update').status).toBe('draft');
   });
 });

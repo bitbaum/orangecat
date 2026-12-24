@@ -32,6 +32,9 @@ function mockSupabase(error: { message: string } | null = null) {
   const chain: Record<string, unknown> = {};
   chain.insert = vi.fn((row: Record<string, unknown>) => (inserts.push(row), chain));
   chain.select = vi.fn(() => chain);
+  chain.eq = vi.fn(() => chain);
+  // No currency on the profile: the platform's own is used.
+  chain.maybeSingle = vi.fn(async () => ({ data: null, error: null }));
   chain.single = vi.fn(() =>
     Promise.resolve(
       error ? { data: null, error } : { data: { id: 'asset-1', ...inserts.at(-1) }, error: null }
@@ -76,7 +79,7 @@ describe('create_venue', () => {
     });
     expect(inserts[0]).toMatchObject({ owner_id: 'user-1', actor_id: 'placeholder-1' });
     expect((out.data as { displayMessage: string }).displayMessage).toMatch(
-      /set up for Marco .* send Marco the link/
+      /set up for Marco\..* Send Marco the link/
     );
   });
 

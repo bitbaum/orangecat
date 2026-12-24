@@ -82,6 +82,7 @@ export const VERB_FORMS: Record<string, { gerund: string; past: string }> = {
   unfollow: { gerund: 'Unfollowing', past: 'Unfollowed' },
   update: { gerund: 'Updating', past: 'Updated' },
   watch: { gerund: 'Watching', past: 'Watched' },
+  write: { gerund: 'Writing', past: 'Wrote' },
   use: { gerund: 'Using', past: 'Used' },
   walk: { gerund: 'Walking', past: 'Walked' },
 };

@@ -61,10 +61,10 @@ describe('validateActionParameters', () => {
   it('names the expected shape when a declared field has the wrong type', () => {
     const result = validateActionParameters('create_product', {
       title: 'Ebook',
-      price_btc: 'free',
+      price: 'free',
     });
     expect(result.ok).toBe(false);
-    expect(result.error).toContain('price_btc');
+    expect(result.error).toContain('price');
     expect(result.error).toContain('Expected:');
   });
 
@@ -72,37 +72,39 @@ describe('validateActionParameters', () => {
     // Model output is text. "0.001" is the wire format, not a mistake.
     const result = validateActionParameters('create_product', {
       title: 'Ebook',
-      price_btc: '0.001',
+      price: '0.001',
     });
     expect(result.ok).toBe(true);
-    expect(result.data?.price_btc).toBe(0.001);
+    expect(result.data?.price).toBe(0.001);
   });
 
   it('refuses a non-positive BTC amount', () => {
     // BTC is the canonical unit and an amount is never zero or negative;
     // letting one through would put it in a real row.
-    expect(validateActionParameters('create_product', { title: 'x', price_btc: 0 }).ok).toBe(false);
-    expect(validateActionParameters('create_product', { title: 'x', price_btc: -1 }).ok).toBe(
+    expect(validateActionParameters('fund_project', { project_id: 'x', amount_btc: 0 }).ok).toBe(
+      false
+    );
+    expect(validateActionParameters('fund_project', { project_id: 'x', amount_btc: -1 }).ok).toBe(
       false
     );
   });
 
   it('passes an undeclared parameter THROUGH to the handler', () => {
-    // Not stripped. `price`, `goal_amount`, `cause_category` and friends are
+    // Not stripped. `price_btc`, `goal_btc`, `cause_category` and friends are
     // undeclared aliases that handlers rely on; stripping them broke six
     // actions the first time this shipped.
     const result = validateActionParameters('create_product', {
       title: 'Ebook',
-      price: 0.005,
+      price_btc: 0.005,
     });
     expect(result.ok).toBe(true);
-    expect(result.data?.price).toBe(0.005);
+    expect(result.data?.price_btc).toBe(0.005);
   });
 
   it('applies a declared default', () => {
     const result = validateActionParameters('create_product', {
       title: 'Ebook',
-      price_btc: 0.001,
+      price: 0.001,
     });
     // `publish` declares `default: false` in the registry.
     expect(result.data?.publish).toBe(false);
@@ -136,8 +138,8 @@ describe('tool definitions are generated from the registry', () => {
   });
 
   it('maps btc to a JSON number, not a string', () => {
-    const def = toolDefinitionForAction(CAT_ACTIONS.create_product);
-    expect(def.function.parameters.properties.price_btc.type).toBe('number');
+    const def = toolDefinitionForAction(CAT_ACTIONS.fund_project);
+    expect(def.function.parameters.properties.amount_btc.type).toBe('number');
   });
 
   it('offers every enabled action when unfiltered', () => {

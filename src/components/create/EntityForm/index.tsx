@@ -14,7 +14,6 @@ import type { EntityConfig } from '../types';
 
 import { EntityCreationSuccess } from '../EntityCreationSuccess';
 import type { CreatedEntity } from './hooks/entityFormSubmitAction';
-import { fillUrlTemplate } from '@/utils/urlTemplate';
 import { useEntityFormState } from './hooks/useEntityFormState';
 import { formatRelativeTime } from './hooks/useEntityFormDraft';
 import { useFieldVisibility } from './hooks/useFieldVisibility';
@@ -142,16 +141,12 @@ export function EntityForm<T extends Record<string, unknown>>({
   if (createdEntity) {
     return (
       <EntityCreationSuccess
-        entityType={config.type}
+        entityType={config.type === 'organization' ? 'group' : config.type}
         entityId={createdEntity.id}
         entityTitle={createdEntity.title}
         entityTypeName={config.name}
         dashboardUrl={config.backUrl}
         record={createdEntity.record}
-        detailUrl={fillUrlTemplate(config.successUrl, {
-          ...createdEntity.record,
-          id: createdEntity.id,
-        })}
       />
     );
   }

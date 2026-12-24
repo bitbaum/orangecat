@@ -7,12 +7,9 @@ import supabase from '@/lib/supabase/browser';
 import { fromTable } from '@/lib/supabase/untyped';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { logger } from '@/utils/logger';
+import { keepArticleVersion, type ArticleText } from './version-keep';
 
-export interface ArticleText {
-  title: string;
-  body: string;
-  excerpt?: string;
-}
+export { replacesSomething, wordCount, type ArticleText } from './version-keep';
 
 export interface ArticleVersionSummary {
   id: string;
@@ -24,45 +21,13 @@ export interface ArticleVersionSummary {
 /** The most the list shows; older ones stay stored. */
 export const VERSIONS_SHOWN = 30;
 
-export function wordCount(text: string): number {
-  return text.trim() ? text.trim().split(/\s+/).length : 0;
-}
-
-/** A save replaces something worth keeping when there was text and it is about to differ. */
-export function replacesSomething(stored: ArticleText | null, next: ArticleText): boolean {
-  if (!stored || !stored.body.trim()) {
-    return false;
-  }
-  return stored.body !== next.body || stored.title !== next.title;
-}
-
-/**
- * Keep `stored` as a version. Never throws and never blocks the save: losing
- * a version is worse than nothing, but refusing the author's save is worse still.
- */
-export async function keepVersion(
+/** Keep `stored` as a version, as the person signed in to this browser. */
+export function keepVersion(
   articleId: string,
   authorId: string,
   stored: ArticleText
 ): Promise<boolean> {
-  try {
-    const { error } = await fromTable(supabase, DATABASE_TABLES.ARTICLE_VERSIONS).insert({
-      article_id: articleId,
-      author_id: authorId,
-      title: stored.title,
-      body: stored.body,
-      excerpt: stored.excerpt ?? null,
-      words: wordCount(stored.body),
-    });
-    if (error) {
-      logger.error('Failed to keep an article version', { error: error.message }, 'Articles');
-      return false;
-    }
-    return true;
-  } catch (err) {
-    logger.error('Failed to keep an article version', { err }, 'Articles');
-    return false;
-  }
+  return keepArticleVersion(supabase, articleId, authorId, stored);
 }
 
 export async function listVersions(articleId: string): Promise<ArticleVersionSummary[] | null> {

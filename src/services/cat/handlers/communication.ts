@@ -1,57 +1,86 @@
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { isValidEntityType } from '@/config/entity-registry';
+import { ROUTES } from '@/config/routes';
+import { TIMELINE_CONTENT_LIMITS } from '@/config/timeline';
+import { apiErrorMessage } from '@/lib/api/errorMessage';
+import { titleFromPost, writePost } from '@/services/timeline/post-writer';
+import { loadPromotedCard } from '@/services/timeline/promoted-entity.server';
+import { buildTimelineContexts } from '@/services/timeline/utils/timeline-contexts';
 import { openOrCreateConversation } from '@/features/messaging/lib/conversation-helpers';
 import { logger } from '@/utils/logger';
 import type { ActionHandler } from './types';
 
+const SEEN_BY = {
+  public: 'for everyone',
+  followers: 'for your followers',
+  private: 'for you alone',
+} as const;
+const AUDIENCES = Object.keys(SEEN_BY) as (keyof typeof SEEN_BY)[];
+
 export const communicationHandlers: Record<string, ActionHandler> = {
   post_to_timeline: async (supabase, userId, _actorId, params) => {
-    // timeline_events schema: event_type, event_subtype, subject_type (all required),
-    // title (required), description (text), content (jsonb { text: ... }).
-    // An entity is LINKED via subject_type/subject_id — the post is "about" that
-    // entity — so "promote my project" surfaces the project on the feed instead of
-    // an unlinked blurb. Plain posts subject the author's own profile.
-    //
-    // IMPORTANT: despite the name, timeline_events.actor_id holds the USER id, not the
-    // actor id — the INSERT RLS policy is `WITH CHECK (auth.uid() = actor_id)` and the
-    // feed/enriched views join actor_id → profiles.id. Inserting the (distinct) actor id
-    // here fails RLS, which is why posting silently never worked. Use userId.
-    const text = (params.content as string) || '';
-    const title = text.length > 100 ? text.slice(0, 97) + '…' : text;
-
-    const entityId = params.entity_id as string | undefined;
-    const entityType = params.entity_type as string | undefined;
-    const linkEntity = !!entityId && !!entityType && isValidEntityType(entityType);
-
-    const { data, error } = await supabase
-      .from(DATABASE_TABLES.TIMELINE_EVENTS)
-      .insert({
-        actor_id: userId,
-        event_type: 'post',
-        event_subtype: linkEntity ? 'promotion' : 'text',
-        subject_type: linkEntity ? entityType : 'profile',
-        subject_id: linkEntity ? entityId : null,
-        title,
-        description: text,
-        content: {
-          text,
-          ...(linkEntity ? { linked_entity: { type: entityType, id: entityId } } : {}),
-        },
-        visibility: (params.visibility as string) || 'public',
-      })
-      .select()
-      .single();
-
-    if (error) {
-      return { success: false, error: error.message };
+    // The same writer, limits and shape as the composer. `actorId` is the USER
+    // id: despite its name, timeline_events.actor_id refers to the profile.
+    const text = String(params.content ?? '').trim();
+    if (!text) {
+      return { success: false, error: 'The post is empty. Say what it should say.' };
     }
-    const snippet = text.length > 60 ? text.slice(0, 57) + '…' : text;
-    const displayMessage = linkEntity
-      ? `📢 Promoted your ${entityType} to the timeline: "${snippet}"`
-      : `📢 Posted to timeline: "${snippet}"`;
+    if (text.length > TIMELINE_CONTENT_LIMITS.post) {
+      return {
+        success: false,
+        error: `A post holds ${TIMELINE_CONTENT_LIMITS.post} characters and this has ${text.length}. Shorten it, or write it as an article.`,
+      };
+    }
+    const visibility = AUDIENCES.find(a => a === (params.visibility ?? 'public'));
+    if (!visibility) {
+      return { success: false, error: 'visibility is public, followers or private.' };
+    }
+
+    const type = params.entity_type as string | undefined;
+    const id = params.entity_id as string | undefined;
+    const promotes = !!id && !!type && isValidEntityType(type);
+    const page = promotes ? await loadPromotedCard(type, id) : null;
+    if ((id || type) && !page) {
+      return {
+        success: false,
+        error:
+          'Nothing was posted. What it should promote has no public page, so nobody could open it. Publish it first, or post without it.',
+      };
+    }
+
+    const result = await writePost(supabase, {
+      eventType: 'status_update',
+      actorId: userId,
+      subjectType: promotes ? type : 'profile',
+      subjectId: promotes ? id : userId,
+      title: titleFromPost(text),
+      description: text,
+      visibility,
+      metadata: {
+        is_user_post: true,
+        ...(page ? { linked_entity: { type, id, href: page.href } } : {}),
+      },
+      timelineContexts: buildTimelineContexts(
+        'profile',
+        userId,
+        userId,
+        promotes && type === 'project' ? [id] : [],
+        visibility
+      ),
+    });
+    if (!result.success || !result.event) {
+      return { success: false, error: apiErrorMessage(result, 'Nothing was posted. Try again.') };
+    }
+
+    const snippet = text.length > 60 ? `${text.slice(0, 57)}…` : text;
+    const what = page ? `Posted about ${page.title}` : 'Posted to your timeline';
     return {
       success: true,
-      data: { ...data, displayMessage },
+      data: {
+        id: result.event.id,
+        url: ROUTES.POST(result.event.id),
+        displayMessage: `${what}, ${SEEN_BY[visibility]}: "${snippet}"`,
+      },
     };
   },
 

@@ -13,14 +13,10 @@
 import { fromTable } from '@/lib/supabase/untyped';
 import supabase from '@/lib/supabase/browser';
 import { DATABASE_TABLES } from '@/config/database-tables';
-import { getTableName, ENTITY_REGISTRY } from '@/config/entity-registry';
+import { getTableName, isValidEntityType, ENTITY_REGISTRY } from '@/config/entity-registry';
 import { logger } from '@/utils/logger';
 import { getCurrentUserId } from './social-shared';
-import {
-  fetchReactionState,
-  EMPTY_REACTION_STATE,
-  type ReactionState,
-} from './reaction-state';
+import { fetchReactionState, EMPTY_REACTION_STATE, type ReactionState } from './reaction-state';
 import type {
   TimelineDisplayEvent,
   TimelineActorType,
@@ -97,8 +93,20 @@ export async function getSubjectInfo(type: TimelineSubjectType, id: string): Pro
       return profileRowToSubject(id, profile as ProfileRow | null);
     }
     default:
-      return { id, name: `Unknown ${type}`, type };
+      return entitySubject(type, id);
   }
+}
+
+/**
+ * What a post is about when it is neither a person nor a project: named by its
+ * kind, and linked to its page. The post's own card reads the rest.
+ */
+export function entitySubject(type: TimelineSubjectType, id: string): SubjectInfo {
+  if (!isValidEntityType(type)) {
+    return { id, name: `Unknown ${type}`, type };
+  }
+  const { name, publicBasePath } = ENTITY_REGISTRY[type];
+  return { id, name, type, url: `${publicBasePath}/${id}` };
 }
 
 function profileRowToActor(id: string, profile: ProfileRow | null): ActorInfo {
@@ -187,7 +195,7 @@ export async function enrichEventsForDisplay(events: unknown[]): Promise<Timelin
     if (type === 'profile') {
       return profileRowToSubject(id, profilesById.get(id) ?? null);
     }
-    return { id, name: `Unknown ${type}`, type };
+    return entitySubject(type, id);
   };
 
   return timelineEvents.map(rawEvent => {

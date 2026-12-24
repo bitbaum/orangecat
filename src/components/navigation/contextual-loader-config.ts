@@ -187,7 +187,7 @@ const ROUTE_CONFIGS: RouteConfig[] = [
     title: 'Assets',
     subtitle: 'Manage your valuable possessions',
     actions: [
-      { icon: Plus, text: 'Add new assets for collateral' },
+      { icon: Plus, text: 'Add what you own' },
       { icon: DollarSign, text: 'Get valuations and loans' },
       { icon: Shield, text: 'Secure your investments' },
       { icon: BarChart3, text: 'Track asset performance' },

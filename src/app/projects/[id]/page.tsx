@@ -19,7 +19,6 @@ import { PublicEntityOwnerBar } from '@/components/public/PublicEntityOwnerBar';
 import { RoomOwnerAction } from '@/components/room/RoomOwnerAction';
 import { ProjectProductRecord } from './product-record';
 import { canManageProject } from '@/domain/projects/manage-access';
-import { isProjectPubliclyVisible } from '@/config/project-statuses';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { ENTITY_REGISTRY, getTableName } from '@/config/entity-registry';
 import { safeJsonLdString } from '@/lib/seo/structured-data';
@@ -231,7 +230,6 @@ export default async function PublicProjectPage({ params }: PageProps) {
     unclaimed: !!unclaimedOwner,
     supabase,
   });
-  const isOwnerPreview = !isProjectPubliclyVisible(project.status);
 
   // Does this project have a public build record in Loki? Resolved here rather
   // than in the client so a reader who never signs in still gets the link —
@@ -275,9 +273,8 @@ export default async function PublicProjectPage({ params }: PageProps) {
       {setUpByUsername && <SetUpBy stewardUsername={setUpByUsername} />}
       {canManage && (
         <PublicEntityOwnerBar
-          isOwnerPreview={isOwnerPreview}
+          row={{ status: project.status }}
           entityName={ENTITY_REGISTRY.project.name}
-          entityStatus={project.status}
           editHref={ROUTES.PROJECTS.EDIT(id)}
           fundingLink={null}
           entityType="project"

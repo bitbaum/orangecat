@@ -1,5 +1,6 @@
 import { coverColumn } from '@/lib/entities/cover';
 import { createEntity, withResolvedActor } from '@/domain/base/entityService';
+import type { AnySupabaseClient } from '@/lib/supabase/types';
 import type { AssetFormData } from './schema';
 import { PLATFORM_DEFAULT_CURRENCY } from '@/config/currencies';
 import { STATUS } from '@/config/database-constants';
@@ -7,7 +8,12 @@ import { STATUS } from '@/config/database-constants';
 const ASSET_SELECT =
   'id, title, type, status, estimated_value, currency, created_at, verification_status';
 
-export async function createAsset(userId: string, input: AssetFormData) {
+export async function createAsset(
+  userId: string,
+  input: AssetFormData,
+  /** The caller's own client; without it, the request's session. */
+  client?: AnySupabaseClient
+) {
   return createEntity(
     'asset',
     userId,
@@ -42,6 +48,7 @@ export async function createAsset(userId: string, input: AssetFormData) {
     }),
     {
       select: ASSET_SELECT,
+      client,
     }
   );
 }

@@ -1,28 +1,23 @@
-/**
- * Document File Upload Component
- *
- * Drag & drop or click to upload files for context.
- * Supports .txt, .md, .pdf, .doc, .docx files.
- * Extracts text and auto-populates document form.
- *
- * Created: 2026-01-21
- * Last Modified: 2026-01-21
- * Last Modified Summary: Initial implementation
- */
-
 'use client';
+
+/**
+ * Drag and drop or choose a file, and its text comes back for the document form.
+ * A PDF is read here in the browser; .txt and .md go through the extract route.
+ */
 
 import { useState, useCallback, useRef } from 'react';
 import { Upload, File, Loader2, CheckCircle, AlertCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { API_ROUTES } from '@/config/api-routes';
-import { apiErrorMessage } from '@/lib/api/errorMessage';
+import { readPdfFile, readTextFile } from '@/services/documents/read-file';
+import { WORD_NOT_READ } from '@/services/documents/textExtractor';
 
-interface ExtractedContent {
+export interface ExtractedContent {
   title: string;
   content: string;
   fileType: string;
   fileName: string;
+  /** Said when not all of the file is in `content`. */
+  notice: string | null;
 }
 
 interface DocumentFileUploadProps {
@@ -31,15 +26,8 @@ interface DocumentFileUploadProps {
   className?: string;
 }
 
-const _ACCEPTED_TYPES = [
-  'text/plain',
-  'text/markdown',
-  'application/pdf',
-  'application/msword',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-];
-
-const ACCEPTED_EXTENSIONS = ['.txt', '.md', '.pdf', '.doc', '.docx'];
+const ACCEPTED_EXTENSIONS = ['.txt', '.md', '.pdf'];
+const WORD_EXTENSIONS = ['.doc', '.docx'];
 
 type UploadState = 'idle' | 'dragging' | 'uploading' | 'success' | 'error';
 
@@ -58,7 +46,9 @@ export function DocumentFileUpload({
       // Validate file type
       const extension = '.' + file.name.split('.').pop()?.toLowerCase();
       if (!ACCEPTED_EXTENSIONS.includes(extension)) {
-        const error = `Unsupported file type. Please upload ${ACCEPTED_EXTENSIONS.join(', ')} files.`;
+        const error = WORD_EXTENSIONS.includes(extension)
+          ? WORD_NOT_READ
+          : `This kind of file cannot be read here. Use ${ACCEPTED_EXTENSIONS.join(', ')}.`;
         setErrorMessage(error);
         setState('error');
         onError?.(error);
@@ -67,7 +57,7 @@ export function DocumentFileUpload({
 
       // Validate file size (max 10MB)
       if (file.size > 10 * 1024 * 1024) {
-        const error = 'File too large. Maximum size is 10MB.';
+        const error = 'This file is larger than 10 MB, so it was not read. Use a smaller one.';
         setErrorMessage(error);
         setState('error');
         onError?.(error);
@@ -79,32 +69,9 @@ export function DocumentFileUpload({
       setErrorMessage(null);
 
       try {
-        const formData = new FormData();
-        formData.append('file', file);
-
-        const response = await fetch(API_ROUTES.DOCUMENTS.EXTRACT, {
-          method: 'POST',
-          body: formData,
-        });
-
-        if (!response.ok) {
-          const data = await response.json();
-          throw new Error(apiErrorMessage(data, 'Failed to extract content'));
-        }
-
-        const data = await response.json();
-
-        if (data.success && data.data) {
-          setState('success');
-          onContentExtracted({
-            title: data.data.title,
-            content: data.data.content,
-            fileType: data.data.fileType,
-            fileName: file.name,
-          });
-        } else {
-          throw new Error(apiErrorMessage(data, 'Failed to extract content'));
-        }
+        const read = extension === '.pdf' ? await readPdfFile(file) : await readTextFile(file);
+        setState('success');
+        onContentExtracted({ ...read, fileName: file.name });
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Failed to process file';
         setErrorMessage(message);

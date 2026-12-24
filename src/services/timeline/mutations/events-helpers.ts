@@ -5,9 +5,7 @@
 
 import supabase from '@/lib/supabase/browser';
 import { logger } from '@/utils/logger';
-import { TIMELINE_TABLES } from '@/config/database-tables';
-import type { TimelineEvent, TimelineEventDb } from '@/types/timeline';
-import { mapDbEventToTimelineEvent } from '../formatters';
+import type { TimelineEvent } from '@/types/timeline';
 
 export async function resolveActorId(actorId?: string): Promise<string | null> {
   if (actorId) {
@@ -22,28 +20,6 @@ export async function resolveActorId(actorId?: string): Promise<string | null> {
     logger.error('Error getting current user ID', error, 'Timeline');
     return null;
   }
-}
-
-export function buildSafeTitle(title?: string, description?: string): string {
-  return title?.trim() || description?.trim()?.slice(0, 140) || 'Update';
-}
-
-export async function fetchCreatedEvent(
-  eventId: string,
-  logMessage: string
-): Promise<{ event: TimelineEvent | null }> {
-  const { data, error } = await supabase
-    .from(TIMELINE_TABLES.EVENTS)
-    .select('*')
-    .eq('id', eventId)
-    .single();
-  if (error || !data) {
-    logger.error(logMessage, error, 'Timeline');
-    return { event: null };
-  }
-  // `TimelineEventDb` is the app's view of a `timeline_events` row: same
-  // columns, with the jsonb payloads given their parsed shape.
-  return { event: mapDbEventToTimelineEvent(data as unknown as TimelineEventDb) };
 }
 
 /**

@@ -73,10 +73,6 @@ const NOT_COLUMNS = new Set([
   // consumed entirely by the API layer.
   'entity_type',
   'entity_id',
-  // A child RELATION, not a column: collateral rows live in public.loan_collateral
-  // and are written through /api/loan-collateral. loanSchema accepts the array so
-  // the create form can submit loan + collateral together; the API splits them.
-  'collateral',
 ]);
 
 // ---------------------------------------------------------------- SQL parsing
@@ -279,7 +275,9 @@ if (process.argv.includes('--verify')) {
       if (!r.ok) bad.push(col);
     }
     if (bad.length) {
-      console.log(`${table}: parser claims ${bad.length} column(s) the DB lacks -> ${bad.join(', ')}`);
+      console.log(
+        `${table}: parser claims ${bad.length} column(s) the DB lacks -> ${bad.join(', ')}`
+      );
       mismatches += bad.length;
     } else {
       console.log(`${table}: ${parsed.size} parsed columns all exist ✓`);
