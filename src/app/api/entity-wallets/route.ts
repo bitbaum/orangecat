@@ -7,6 +7,7 @@ import {
   apiRateLimited,
 } from '@/lib/api/standardResponse';
 import { DATABASE_TABLES, WALLET_CLIENT_COLUMNS } from '@/config/database-tables';
+import { callRpc } from '@/lib/supabase/untyped';
 import { logger } from '@/utils/logger';
 import { entityWalletLinkSchema } from '@/lib/validation/finance';
 import { rateLimitWriteAsync, retryAfterSeconds } from '@/lib/rate-limit';
@@ -107,6 +108,16 @@ export const POST = withAuth(async (request: AuthenticatedRequest) => {
 
   if (wallet.profile_id !== user.id) {
     return apiError('You can only link your own wallets', 'FORBIDDEN', 403);
+  }
+
+  // The link decides where money for this thing goes, so the thing must be
+  // theirs too. The row rule asks the same; this one answers in words.
+  const { data: runsIt } = await callRpc(supabase, 'i_run_entity', {
+    p_type: entity_type,
+    p_entity_id: entity_id,
+  });
+  if (runsIt !== true) {
+    return apiError('Only who runs this can choose which wallet is paid', 'FORBIDDEN', 403);
   }
 
   const { data, error } = await supabase
