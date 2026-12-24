@@ -87,19 +87,19 @@ export interface ResearchEntity extends BaseEntity {
   title: string;
   description: string;
   field: ResearchField;
-  methodology: ResearchMethodology;
-  expected_outcome: string;
-  timeline: TimelineType;
+  // Whatever was not said is null, and the page leaves it out.
+  methodology?: ResearchMethodology | null;
+  expected_outcome?: string | null;
+  timeline?: TimelineType | null;
 
   // Funding
-  funding_goal: number;
-  funding_goal_currency: string;
+  funding_goal_btc?: number | null;
   funding_raised_btc: number; // Always stored in BTC
   funding_model: FundingModel;
   wallet_address: string; // Unique BTC wallet per research entity
 
   // Team
-  lead_researcher: string;
+  lead_researcher?: string | null;
   team_members: TeamMember[];
   open_collaboration: boolean;
 

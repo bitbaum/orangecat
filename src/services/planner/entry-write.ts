@@ -4,7 +4,8 @@
  * answers with the entry as it is now and the call that takes it back.
  *
  * One that repeats is one entry. Changing or removing it changes or removes
- * all of its days, past ones too, and every screen and sentence says so.
+ * all of its days, past ones too, and every screen and sentence says so. A
+ * single day can be left out (`skip`).
  */
 import { addDays, daysBetween, todayIn, type ISODate, type WallTime } from '@bitbaum/whenkit';
 import { DATABASE_TABLES } from '@/config/database-tables';
@@ -18,6 +19,7 @@ import {
   ENTRY_COLUMNS,
   entryOf,
   instantsOf,
+  startDayOn,
   timesOf,
   type CalendarEntry,
   type EntryRow,
@@ -52,6 +54,10 @@ export interface EntryFields {
   notes?: string | null;
   /** A rule or words ("every Monday"); null or '' = once. */
   repeats?: string | null;
+  /** One more day a repeating one leaves out, as the reader sees it. Changes only. */
+  skip?: ISODate;
+  /** Every day it leaves out, on its own clock: how leaving one out is taken back. */
+  skipped?: ISODate[];
 }
 
 export interface EntryWriteOptions {
@@ -79,6 +85,8 @@ const DAY_MINUTES = 24 * 60;
 const YEAR_AND_A_DAY = 367;
 /** How far a whole-day entry may stretch. */
 const MORE_DAYS_MAX = 366;
+/** Days one entry may leave out; the table refuses more. */
+export const SKIPPED_MAX = 400;
 
 export const NO_SUCH_ENTRY = 'No such entry in your calendar.';
 export const NO_START = 'A calendar entry needs a day, or a day and a time.';
@@ -221,6 +229,7 @@ export async function addEntry(
       ...columns,
       location: cleanText(fields.where, 300),
       notes: cleanText(fields.notes, 2000),
+      ...(fields.skipped?.length && times.rule ? { skipped: fields.skipped } : {}),
       made_by: writerId(opts.madeBy),
       words_from: leastTrusted(writerWords(opts.madeBy), opts.wordsFrom ?? 'me'),
     })
@@ -295,6 +304,39 @@ function saidTimes(row: EntryRow, t: EntryTimes): EntryFields {
   };
 }
 
+/** The days left out after a change, and what they were; null when that stays as it is. */
+function changedSkips(
+  row: EntryRow,
+  fields: EntryFields,
+  was: EntryTimes,
+  next: EntryTimes,
+  reader: string
+): ISODate[] | null | PlannerRefusal {
+  const now = row.skipped ?? [];
+  if (fields.skipped) {
+    return next.rule ? fields.skipped : [];
+  }
+  if (fields.skip !== undefined) {
+    const day = startDayOn(row, fields.skip, reader);
+    return !was.rule
+      ? refuse('invalid', 'It happens only once. Remove the entry instead.')
+      : !day
+        ? refuse('invalid', 'It does not happen on that day.')
+        : now.length >= SKIPPED_MAX
+          ? refuse('invalid', 'Too many of its days are left out already.')
+          : [...now, day].sort();
+  }
+  if (!now.length) {
+    return null;
+  }
+  if (!next.rule) {
+    return [];
+  }
+  // Moved from Monday to Tuesday, the days it leaves out are Tuesdays too.
+  const by = fields.repeats === undefined ? daysBetween(was.day, next.day) : 0;
+  return by ? now.map(day => addDays(day, by)) : null;
+}
+
 /** Change one own entry. A new start alone keeps how long it lasts. */
 export async function changeEntry(
   supabase: AnySupabaseClient,
@@ -339,22 +381,32 @@ export async function changeEntry(
     );
   }
   const { start, end, minutes, all_day, repeats } = fields;
+  const was = timesOf(row, clock.zone);
+  let times = was;
   if (
     [start, end, minutes, all_day, repeats].some(v => v !== undefined && v !== null) ||
     end === null ||
     repeats === null
   ) {
-    const was = timesOf(row, clock.zone);
     const next = changedTimes(was, fields, clock);
     if ('ok' in next) {
       return next;
     }
+    times = next;
     Object.assign(patch, timeColumns(next));
     // With its clock: a whole day is the midnight of the place it was written in.
     Object.assign(before, saidTimes(row, was), { zone: was.zone });
     if (next.rule && !was.rule) {
       before.repeats = null;
     }
+  }
+  const skipped = changedSkips(row, fields, was, times, clock.zone);
+  if (skipped && !Array.isArray(skipped)) {
+    return skipped;
+  }
+  if (skipped) {
+    patch.skipped = skipped.length ? skipped : null;
+    before.skipped = row.skipped ?? [];
   }
   const { data, error } = await fromTable(supabase, DATABASE_TABLES.CALENDAR_ENTRIES)
     .update(patch)
@@ -380,6 +432,7 @@ function putBack(row: EntryRow, reader: string): Record<string, unknown> {
     ...saidTimes(row, t),
     where: row.location,
     notes: row.notes,
+    skipped: row.skipped,
     zone: t.zone,
     made_by: row.made_by,
     text_from: row.words_from ?? 'others',

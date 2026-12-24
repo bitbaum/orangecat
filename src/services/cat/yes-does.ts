@@ -293,7 +293,11 @@ const LINES: Readonly<Record<string, YesLine>> = {
       ? `Moves an entry in your calendar to ${plain(p.start, '')}.`
       : 'Changes an entry in your calendar.'
   ),
-  calendar_remove: own(() => 'Takes an entry out of your calendar.'),
+  calendar_remove: own(p =>
+    said(p.day, NAME_MAX)
+      ? `Leaves out ${plain(p.day, '')} of an entry that repeats.`
+      : 'Takes an entry out of your calendar.'
+  ),
   create_task: own(p => `Puts ${named('the to-do', p.title)} on your list.`),
   update_task: own(() => 'Changes a to-do on your list.'),
   complete_task: own(() => 'Ticks off a to-do on your list.'),

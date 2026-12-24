@@ -5,6 +5,7 @@ import {
   changeEntry,
   NO_SUCH_ENTRY,
   removeEntry,
+  SKIPPED_MAX,
   type EntryFields,
 } from '@/services/planner/entry-write';
 import type { WordsFrom } from '@/services/planner/result';
@@ -34,6 +35,7 @@ const start = z
   .describe(
     'A date alone (2026-12-24) is a whole day. A time with no offset (2026-12-24T09:00) is the clock in `zone`. The person’s own words work too: "Friday at 9". Words that cannot be read are an error, so do not guess.'
   );
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const fields = {
   end: z
     .string()
@@ -46,6 +48,13 @@ const fields = {
   where: z.string().max(300).nullable().optional(),
   notes: z.string().max(2000).nullable().optional(),
   repeats: repeatsInput,
+  skipped: z
+    .array(day)
+    .max(SKIPPED_MAX)
+    .optional()
+    .describe(
+      'Every day a repeating entry leaves out. Undo calls use it; to leave one out, use skip.'
+    ),
   text_from: textFromInput,
   zone: zoneInput,
 };
@@ -90,11 +99,14 @@ export const addEntryTool: McpTool = {
 export const updateEntryTool: McpTool = {
   ...listed('orangecat_update_calendar_entry'),
   description:
-    'Moves or changes one of the person’s own calendar entries; send only what changes. A new start alone keeps how long it lasts. One that repeats changes on all of its days, past ones too, so say that to the person first. Only entries with editable true can be changed here; for any other the error says where it is changed.',
+    'Moves or changes one of the person’s own calendar entries; send only what changes. A new start alone keeps how long it lasts. One that repeats changes on all of its days, past ones too, so say that to the person first; `skip` leaves out a single day of it. Only entries with editable true can be changed here; for any other the error says where it is changed.',
   inputSchema: {
     id,
     title: z.string().min(1).max(200).optional(),
     start: start.optional(),
+    skip: day
+      .optional()
+      .describe('One day a repeating entry does not happen on, as orangecat_agenda shows it.'),
     ...fields,
   },
   outputSchema: { entry: eventShape, undo: undoShape },
@@ -123,7 +135,7 @@ export const updateEntryTool: McpTool = {
 export const removeEntryTool: McpTool = {
   ...listed('orangecat_remove_calendar_entry'),
   description:
-    'Takes one of the person’s own entries out of their calendar. One that repeats goes with all of its days, so say that first. The answer holds the whole entry, and the call in "undo" puts it back as a new entry with a new id.',
+    'Takes one of the person’s own entries out of their calendar. One that repeats goes with all of its days, so say that first; to leave out a single day, call orangecat_update_calendar_entry with skip. The answer holds the whole entry, and the call in "undo" puts it back as a new entry with a new id.',
   inputSchema: { id, zone: zoneInput },
   outputSchema: { removed: eventShape, undo: undoShape },
   readOnly: false,
