@@ -85,8 +85,7 @@ export const assetEntityConfig: EntityConfig<Asset> = {
 
   emptyState: {
     title: 'No assets yet',
-    description:
-      'Create your first asset to use as collateral for loans or to track your portfolio.',
+    description: 'Add your first asset to keep track of what you own.',
   },
 
   gridCols: {
