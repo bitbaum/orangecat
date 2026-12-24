@@ -3,6 +3,7 @@ import type { FormState, AIGeneratedFields, FieldConfidence, EntityConfig } from
 import { useEntityFormDraft } from './useEntityFormDraft';
 import { convertFormAmounts, NO_RATE_FOR_SWITCH } from './convertFormAmounts';
 import { currencyFieldIssue } from './currencyFieldIssue';
+import { plainIssue } from './plainIssue';
 import { sameFormValue } from './formLayout';
 import { slugify } from '@/utils/string';
 import { scrollBehavior } from '@/lib/scroll-behavior';
@@ -222,7 +223,7 @@ export function useEntityFormState<T extends Record<string, unknown>>({
           ? undefined
           : result.error.issues.find(e => e.path[0] === fieldName);
         if (fieldError) {
-          showError(fieldError.message);
+          showError(plainIssue(fieldError, formState.data));
           return;
         }
       }
