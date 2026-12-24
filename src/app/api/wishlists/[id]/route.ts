@@ -6,7 +6,7 @@
  */
 
 import { coverFieldMapping } from '@/lib/entities/cover';
-import { wishlistSchema } from '@/lib/validation';
+import { wishlistUpdateSchema } from '@/lib/validation';
 import { createEntityCrudHandlers } from '@/lib/api/entityCrudHandler';
 import {
   createUpdatePayloadBuilder,
@@ -33,7 +33,7 @@ const buildWishlistUpdatePayload = createUpdatePayloadBuilder([
 
 const { GET, PUT, DELETE } = createEntityCrudHandlers({
   entityType: 'wishlist',
-  schema: wishlistSchema,
+  schema: wishlistUpdateSchema,
   buildUpdatePayload: buildWishlistUpdatePayload,
   requireAuthForGet: true,
   requireActiveStatus: false,

@@ -22,12 +22,12 @@ const buildServiceUpdatePayload = createUpdatePayloadBuilder([
   { from: 'title' },
   { from: 'description', transform: entityTransforms.emptyStringToNull },
   { from: 'category' },
-  { from: 'hourly_rate' },
-  { from: 'fixed_price' },
+  commonFieldMappings.nullableNumber('hourly_rate'),
+  commonFieldMappings.nullableNumber('fixed_price'),
   // Currency: only include if explicitly provided (don't override existing value)
   // Currency is for display/input only - all transactions are in BTC
   { from: 'currency' },
-  { from: 'duration_minutes' },
+  commonFieldMappings.nullableNumber('duration_minutes'),
   { from: 'availability_schedule' },
   { from: 'service_location_type' },
   { from: 'service_area', transform: entityTransforms.emptyStringToNull },

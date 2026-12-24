@@ -16,6 +16,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { getEntityConfig } from '@/config/entity-configs/get-config';
+import { coverFieldMapping } from '@/lib/entities/cover';
 import { ENTITY_REGISTRY, ENTITY_TYPES, type EntityType } from '@/config/entity-registry';
 
 /**
@@ -23,19 +24,31 @@ import { ENTITY_REGISTRY, ENTITY_TYPES, type EntityType } from '@/config/entity-
  * because a dedicated code path persists them. Each entry is a deliberate
  * decision, not an oversight — add here only with a reason.
  */
-const EXCEPTIONS: Partial<Record<EntityType, string[]>> = {
-  loan: ['collateral'], // persisted via LoanCollateralField / collateral tables, not the row builder
+const EXCEPTIONS: Partial<Record<EntityType, string[]>> = {};
+
+/**
+ * Types whose edit does not go through createUpdatePayloadBuilder, and why.
+ * Named here, so a type that stops being checked is a decision: this guard
+ * looked at nothing for months and stayed green.
+ */
+const OWN_UPDATE_PATH: Partial<Record<EntityType, string>> = {
+  wallet: 'no entity form; wallets have their own screens',
+  group: 'edited by slug through the groups service',
+  research: 'PUT writes the parsed update schema as it is',
+  document: 'PUT writes the parsed update schema as it is',
 };
 
+/** Zod 4 wrappers, as in entity-form-schema-drift.test.ts. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function unwrap(s: any): any {
+function unwrap(schema: any): any {
+  let s = schema;
   const seen = new Set();
-  while (s?._def && !seen.has(s)) {
+  while (s?._zod?.def && !seen.has(s)) {
     seen.add(s);
-    const tn = s._def.typeName;
-    if (tn === 'ZodEffects') s = s._def.schema;
-    else if (tn === 'ZodDefault' || tn === 'ZodOptional' || tn === 'ZodNullable')
-      s = s._def.innerType;
+    const def = s._zod.def;
+    if (def.type === 'pipe') s = def.in;
+    else if (['optional', 'nullable', 'default', 'readonly', 'catch'].includes(def.type))
+      s = def.innerType;
     else break;
   }
   return s;
@@ -43,10 +56,8 @@ function unwrap(s: any): any {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function schemaKeys(schema: any): Set<string> {
-  const s = unwrap(schema);
-  if (s?._def?.typeName !== 'ZodObject') return new Set();
-  const shape = typeof s.shape === 'function' ? s.shape() : s.shape;
-  return new Set(Object.keys(shape ?? {}));
+  const def = unwrap(schema)?._zod?.def;
+  return new Set(def?.type === 'object' ? Object.keys(def.shape ?? {}) : []);
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -60,9 +71,26 @@ function formFields(config: any): string[] {
   return out;
 }
 
+/** The files that may hold the builder: the route, or a module it shares. */
+function builderSource(type: EntityType): string {
+  const dir = ENTITY_REGISTRY[type].apiEndpoint.replace('/api/', '');
+  const read = (file: string) => {
+    const full = path.join(process.cwd(), file);
+    return fs.existsSync(full) ? fs.readFileSync(full, 'utf8') : '';
+  };
+  return [
+    read(`src/app/api/${dir}/[id]/route.ts`),
+    read(`src/domain/${dir}/update-payload.ts`),
+  ].join('\n');
+}
+
 /** Extract the field names a `createUpdatePayloadBuilder([...])` covers. */
-function builderFields(source: string): Set<string> {
+function builderFields(type: EntityType, source: string): Set<string> {
   const fields = new Set<string>();
+  // ...coverFieldMapping('x') names its column in the cover registry.
+  if (source.includes(`coverFieldMapping('${type}')`)) {
+    for (const { from } of coverFieldMapping(type)) fields.add(from);
+  }
   // { from: 'x' }
   for (const m of source.matchAll(/from:\s*['"]([a-z0-9_]+)['"]/gi)) fields.add(m[1]);
   // commonFieldMappings.uuidField('x') / dateField / arrayField / urlField(...)
@@ -77,19 +105,24 @@ describe('GUARD: editable field ↔ update-builder coverage', () => {
   it('every editable field is covered by the entity update builder', () => {
     const report: string[] = [];
     for (const type of ENTITY_TYPES as readonly EntityType[]) {
+      const source = builderSource(type);
+      if (OWN_UPDATE_PATH[type]) {
+        // The reason stops being true the day it gets a builder.
+        expect({ type, builder: source.includes('createUpdatePayloadBuilder(') }).toEqual({
+          type,
+          builder: false,
+        });
+        continue;
+      }
       const config = getEntityConfig(type);
-      if (!config) continue;
-      const endpoint = ENTITY_REGISTRY[type]?.apiEndpoint; // e.g. /api/products
-      if (!endpoint) continue;
-      const dir = endpoint.replace('/api/', '');
-      const routeFile = path.join(process.cwd(), 'src/app/api', dir, '[id]/route.ts');
-      if (!fs.existsSync(routeFile)) continue;
-      const source = fs.readFileSync(routeFile, 'utf8');
-      if (!source.includes('createUpdatePayloadBuilder')) continue; // non-standard update path
-
-      const keys = schemaKeys(config.validationSchema);
+      expect({ type, builder: source.includes('createUpdatePayloadBuilder(') }).toEqual({
+        type,
+        builder: true,
+      });
+      const keys = schemaKeys(config?.validationSchema);
       const editable = formFields(config).filter(n => keys.has(n));
-      const covered = builderFields(source);
+      expect({ type, looked: editable.length > 0 }).toEqual({ type, looked: true });
+      const covered = builderFields(type, source);
       const allowed = new Set(EXCEPTIONS[type] ?? []);
       const missing = editable.filter(n => !covered.has(n) && !allowed.has(n));
 

@@ -155,10 +155,21 @@ export const commonFieldMappings = {
     transform: entityTransforms.nullToEmptyArray,
   }),
 
-  /** Date fields that should be normalized to ISO strings */
+  /** Date fields that should be normalized to ISO strings. Null empties the column. */
   dateField: (fieldName: string): FieldMapping => ({
     from: fieldName,
     transform: entityTransforms.normalizeDate,
+    clearable: true,
+  }),
+
+  /**
+   * A number whose column may be empty. The form sends null for a field the
+   * person emptied, and skipping it kept the old value: a service switched from
+   * hourly to a fixed price stayed hourly. Undefined still means "leave it".
+   */
+  nullableNumber: (fieldName: string): FieldMapping => ({
+    from: fieldName,
+    clearable: true,
   }),
 
   /** Optional string fields that should normalize empty strings to null */

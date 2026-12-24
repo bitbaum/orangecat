@@ -7,7 +7,11 @@
 import { coverFieldMapping } from '@/lib/entities/cover';
 import { investmentSchema } from '@/lib/validation';
 import { createEntityCrudHandlers } from '@/lib/api/entityCrudHandler';
-import { createUpdatePayloadBuilder, entityTransforms } from '@/lib/api/buildUpdatePayload';
+import {
+  createUpdatePayloadBuilder,
+  commonFieldMappings,
+  entityTransforms,
+} from '@/lib/api/buildUpdatePayload';
 
 const buildInvestmentUpdatePayload = createUpdatePayloadBuilder([
   { from: 'title' },
@@ -15,11 +19,11 @@ const buildInvestmentUpdatePayload = createUpdatePayloadBuilder([
   { from: 'investment_type' },
   { from: 'target_amount' },
   { from: 'minimum_investment' },
-  { from: 'maximum_investment' },
-  { from: 'expected_return_rate' },
+  commonFieldMappings.nullableNumber('maximum_investment'),
+  commonFieldMappings.nullableNumber('expected_return_rate'),
   { from: 'return_frequency' },
-  { from: 'term_months' },
-  { from: 'end_date', transform: entityTransforms.emptyStringToNull },
+  commonFieldMappings.nullableNumber('term_months'),
+  commonFieldMappings.dateField('end_date'),
   { from: 'risk_level' },
   { from: 'terms', transform: entityTransforms.emptyStringToNull },
   ...coverFieldMapping('investment'),

@@ -117,7 +117,7 @@ async function postProcessProjectDelete(
 const buildProjectUpdatePayload = createUpdatePayloadBuilder([
   { from: 'title' },
   { from: 'description', transform: entityTransforms.emptyStringToNull },
-  { from: 'goal_amount' },
+  commonFieldMappings.nullableNumber('goal_amount'),
   // Currency (display/input only): written only when provided, never defaulted.
   { from: 'currency' },
   { from: 'funding_purpose', transform: entityTransforms.emptyStringToNull },

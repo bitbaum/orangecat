@@ -20,12 +20,16 @@ import {
 } from '@/lib/api/buildUpdatePayload';
 
 // Build update payload from validated asset data
+//
+// No status here. An edit used to work it out from the for-sale and for-rent
+// boxes, so saving any change unpublished an asset its owner had published.
+// Whether it is published belongs to /api/entities/asset/{id}/status alone.
 const buildAssetUpdatePayload = createUpdatePayloadBuilder([
   { from: 'title' },
   { from: 'type' },
   { from: 'description', transform: entityTransforms.emptyStringToNull },
   { from: 'location', transform: entityTransforms.emptyStringToNull },
-  { from: 'estimated_value' },
+  commonFieldMappings.nullableNumber('estimated_value'),
   // Currency: only include if explicitly provided (don't override existing value)
   // Currency is for display/input only - all transactions are in BTC
   { from: 'currency' },
@@ -35,32 +39,22 @@ const buildAssetUpdatePayload = createUpdatePayloadBuilder([
   // `assets` columns, but previously dropped on both create and update (the form
   // silently didn't work). Now persisted. (Caught by the update-builder guard.)
   { from: 'is_for_sale' },
-  { from: 'sale_price_btc' },
+  commonFieldMappings.nullableNumber('sale_price_btc'),
   { from: 'is_for_rent' },
-  { from: 'rental_price_btc' },
+  commonFieldMappings.nullableNumber('rental_price_btc'),
   { from: 'rental_period_type' },
   { from: 'min_rental_period' },
-  { from: 'max_rental_period' },
+  commonFieldMappings.nullableNumber('max_rental_period'),
   { from: 'requires_deposit' },
-  { from: 'deposit_amount_btc' },
+  commonFieldMappings.nullableNumber('deposit_amount_btc'),
   { from: 'show_on_profile' },
 ]);
-
-function buildListedAssetUpdatePayload(data: Record<string, unknown>) {
-  const payload = buildAssetUpdatePayload(data);
-  if (payload.is_for_sale !== undefined || payload.is_for_rent !== undefined) {
-    const listed = Boolean(payload.is_for_sale || payload.is_for_rent);
-    payload.status = listed ? 'active' : 'draft';
-    payload.public_visibility = listed;
-  }
-  return payload;
-}
 
 // Create handlers using generic factory
 const { GET, PUT, DELETE } = createEntityCrudHandlers({
   entityType: 'asset',
   schema: assetSchema,
-  buildUpdatePayload: buildListedAssetUpdatePayload,
+  buildUpdatePayload: buildAssetUpdatePayload,
   ownershipField: 'actor_id',
   useActorOwnership: true,
   requireAuthForGet: true, // Assets require auth to view

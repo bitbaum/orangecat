@@ -83,12 +83,12 @@ const fieldGroups: FieldGroup[] = [
         type: 'select',
         required: true,
         options: [
-          { value: 'public', label: 'Public - Anyone can find and view' },
-          { value: 'unlisted', label: 'Unlisted - Only people with the link' },
-          { value: 'private', label: 'Private - Only you can see' },
+          { value: 'unlisted', label: 'Anyone with the link' },
+          { value: 'public', label: 'Everyone, and it can be found' },
+          { value: 'private', label: 'Only you' },
         ],
         colSpan: 2,
-        hint: 'Public wishlists can be discovered by anyone. Unlisted requires sharing the link.',
+        hint: 'Who can see it once it is published.',
       },
       {
         name: 'is_active',
@@ -125,10 +125,10 @@ export const wishlistConfig = createEntityConfig<WishlistFormData>({
     title: '',
     description: '',
     type: 'general',
-    // Defaults match the schema and the EntityCreationSuccess "saved as
-    // draft. not visible to anyone yet" promise. User can flip on the form
-    // before submit; otherwise Publish Now flips is_active to true.
-    visibility: 'private',
+    // A draft until it is published (is_active). Then the people who get the
+    // link can see it: a wishlist is made to be sent. 'private' as the default
+    // left a published list visible to nobody.
+    visibility: 'unlisted',
     is_active: false,
     event_date: null,
     cover_image_url: '',
@@ -142,6 +142,4 @@ export const wishlistConfig = createEntityConfig<WishlistFormData>({
       'When you receive funds and make purchases, post proof (receipts, photos) to build trust with your supporters. Turning on open accounting for the wallet, and noting what each transaction was for, is what a transparency score measures.',
     variant: 'info',
   },
-  successMessage: 'Wishlist created! Now add some items.',
-  successRedirectDelay: 2000,
 });

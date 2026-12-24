@@ -21,7 +21,7 @@ const buildCauseUpdatePayload = createUpdatePayloadBuilder([
   { from: 'title' },
   { from: 'description', transform: entityTransforms.emptyStringToNull },
   { from: 'cause_category' },
-  { from: 'goal_amount' },
+  commonFieldMappings.nullableNumber('goal_amount'),
   // Currency: only include if explicitly provided (don't override existing value)
   // Currency is for display/input only - all transactions are in BTC
   { from: 'currency' },

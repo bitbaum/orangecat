@@ -23,8 +23,9 @@ const buildLoanUpdatePayload = createUpdatePayloadBuilder([
   { from: 'description', transform: entityTransforms.emptyStringToNull },
   commonFieldMappings.uuidField('loan_category_id'), // UUID field - normalize empty strings
   { from: 'original_amount' },
+  // Not clearable: the column is NOT NULL, and a loan always owes something.
   { from: 'remaining_balance' },
-  { from: 'interest_rate' },
+  commonFieldMappings.nullableNumber('interest_rate'),
   { from: 'bitcoin_address', transform: entityTransforms.emptyStringToNull },
   { from: 'lightning_address', transform: entityTransforms.emptyStringToNull },
   // Currency: only include if explicitly provided (don't override existing value)
@@ -37,15 +38,15 @@ const buildLoanUpdatePayload = createUpdatePayloadBuilder([
   // the update builder omitted them — so editing a refinance loan silently dropped
   // its lender/rate details. (Caught by entity-update-builder-coverage guard.)
   { from: 'current_lender', transform: entityTransforms.emptyStringToNull },
-  { from: 'current_interest_rate' },
-  { from: 'desired_rate' },
+  commonFieldMappings.nullableNumber('current_interest_rate'),
+  commonFieldMappings.nullableNumber('desired_rate'),
   // Loan-specific fields
   { from: 'lender_name', transform: entityTransforms.emptyStringToNull },
   { from: 'loan_number', transform: entityTransforms.emptyStringToNull },
   commonFieldMappings.dateField('origination_date'), // Normalize date if present
   commonFieldMappings.dateField('maturity_date'), // Normalize date if present
-  { from: 'monthly_payment' },
-  { from: 'minimum_offer_amount' },
+  commonFieldMappings.nullableNumber('monthly_payment'),
+  commonFieldMappings.nullableNumber('minimum_offer_amount'),
   { from: 'preferred_terms', transform: entityTransforms.emptyStringToNull },
   // UPDATE never re-applies create defaults — same fix as 4bf52070 on
   // wishlists. Earlier `default: true` here silently flipped private/
