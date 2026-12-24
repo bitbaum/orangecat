@@ -49,6 +49,8 @@ const completeSchema = z.object({
    * should carry the final answer, not the model thinking out loud.
    */
   intermediate: z.boolean().optional(),
+  /** The browser's IANA zone, for a time an action names with no zone. */
+  timeZone: z.string().max(64).optional(),
 });
 
 export const POST = withAuth(async (request: AuthenticatedRequest) => {
@@ -64,7 +66,7 @@ export const POST = withAuth(async (request: AuthenticatedRequest) => {
     if (!parsed.success) {
       return apiBadRequest('Invalid request', parsed.error.flatten());
     }
-    const { conversationId, message, reply, model, intermediate } = parsed.data;
+    const { conversationId, message, reply, model, intermediate, timeZone } = parsed.data;
 
     // The envelope must come OUT of the text before anything is stored or
     // shown. Storing the raw reply is what made a local Cat announce work it
@@ -72,7 +74,7 @@ export const POST = withAuth(async (request: AuthenticatedRequest) => {
     const { message: cleanedMessage, actions, quickReplies } = parseActionsFromResponse(reply);
 
     const actorId = await getUserActorId(supabase, user.id);
-    const execResults = await runExecActions(supabase, user.id, actorId, actions);
+    const execResults = await runExecActions(supabase, user.id, actorId, actions, timeZone);
 
     // A step in the loop is not a transcript entry. Only the final reply is.
     if (!intermediate) {

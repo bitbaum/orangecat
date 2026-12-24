@@ -54,6 +54,24 @@ it('carries a real project room into both the model prompt and grounding evidenc
   expect(result.grounding.evidence[0]).toContain('/projects/venture-one/room');
 });
 
+it('tells a person who saved no zone the day of the clock their entries are written in', async () => {
+  vi.useFakeTimers({ now: new Date('2026-12-24T23:30:00Z') });
+  try {
+    const day = async (timeZone?: string) =>
+      (
+        await prepareCatChat({} as AnySupabaseClient, 'review-guest', {
+          message: 'Hello',
+          timeZone,
+        })
+      ).systemPrompt.match(/The coming days: (\S+ \S+),/)?.[1];
+    // Already the 25th in Zurich; in UTC and New York it is still the 24th.
+    expect(await day()).toBe('Sat 2026-12-26');
+    expect(await day('America/New_York')).toBe('Fri 2026-12-25');
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('skips durable learning when history/privacy preparation fails', async () => {
   vi.mocked(getMessagesForContext).mockRejectedValueOnce(new Error('unavailable'));
   const result = await prepareCatChat({} as AnySupabaseClient, 'review-guest', {

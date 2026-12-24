@@ -17,6 +17,7 @@
  * and anything unexpected is dropped rather than echoed.
  */
 import { isOAuthProvider, type OAuthProvider } from '@/app/auth/oauth-provider-map';
+import { OAUTH_PATHS } from '@/lib/oauth/config';
 
 export interface AuthHandoff {
   /** Where to go once signed in — a same-origin path. */
@@ -35,6 +36,27 @@ const CLIENT_ID = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
 /** A same-origin path, or null. `from` is attacker-suppliable. */
 export function safeReturnPath(value: string | null | undefined): string | null {
   return value && value.startsWith('/') && !value.startsWith('//') ? value : null;
+}
+
+/**
+ * An authorize request as a path to come back to. Every detour from the consent
+ * screen (sign in, "continue as", "not you?", add an email) returns through
+ * this one, because `resource` may repeat (RFC 8707): each way back that kept
+ * only the first value of a parameter quietly signed the person in to less than
+ * the app had asked for. Empty values are left out.
+ */
+export function authorizePath(
+  fields: Record<string, string | readonly string[] | undefined>
+): string {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(fields)) {
+    for (const one of typeof value === 'string' ? [value] : (value ?? [])) {
+      if (one) {
+        params.append(name, one);
+      }
+    }
+  }
+  return `${OAUTH_PATHS.authorize}?${params.toString()}`;
 }
 
 /** Build the /auth URL for someone who reached /oauth/authorize signed out. */

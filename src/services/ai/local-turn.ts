@@ -21,6 +21,7 @@ import { streamLocalChat } from '@/services/ai/local-runtime';
 import { API_ROUTES } from '@/config/api-routes';
 import type { ToolCallEvent } from '@/services/cat/tool-use-types';
 import type { ExecActionResult } from '@/types/cat';
+import { browserTimeZone } from '@/utils/timezone';
 
 /**
  * How many times the local model may be run for one user message.
@@ -54,7 +55,7 @@ async function postComplete(body: Record<string, unknown>, signal?: AbortSignal)
   const res = await fetch(API_ROUTES.CAT.LOCAL_COMPLETE, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ ...body, timeZone: browserTimeZone() }),
     signal,
   });
   if (!res.ok) {

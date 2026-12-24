@@ -216,9 +216,24 @@ describe('the prompt keeps other people’s words in the data section', () => {
         },
       ],
       now: new Date('2026-10-09T12:00:00Z'),
+      zone: 'Europe/Zurich',
     });
     expect(prompt.match(/<tagger_post/g)).toHaveLength(1);
     expect(prompt.match(/<\/thread>/g)).toHaveLength(1);
+  });
+});
+
+describe('the day the prompt gives', () => {
+  it('is the tagger’s, with the dates of the coming weekdays', () => {
+    const prompt = buildInstructionUserPrompt({
+      taggerUsername: 'alice',
+      taggerText: '@cat remind me Monday',
+      thread: [],
+      now: new Date('2026-12-24T23:30:00Z'),
+      zone: 'Europe/Zurich',
+    });
+    expect(prompt).toContain('Friday, December 25, 2026');
+    expect(prompt).toContain('Mon 2026-12-28');
   });
 });
 
@@ -226,6 +241,7 @@ describe('publicReplyFor', () => {
   it('says a reminder is set without repeating what it is about', () => {
     const reply = publicReplyFor({
       status: 'done',
+      zone: 'Europe/Zurich',
       actionId: 'set_reminder',
       parameters: { title: 'Pay my therapist' },
       data: { due_date: '2026-10-16T09:00:00Z', title: 'Pay my therapist' },
@@ -234,9 +250,24 @@ describe('publicReplyFor', () => {
     expect(reply).not.toContain('therapist');
   });
 
+  it('names the day on the tagger’s clock, not the server’s', () => {
+    const on = (zone: string) =>
+      publicReplyFor({
+        status: 'done',
+        zone,
+        actionId: 'set_reminder',
+        parameters: {},
+        // Eight in the evening on Friday the 25th in New York.
+        data: { due_date: '2026-12-26T01:00:00Z' },
+      });
+    expect(on('America/New_York')).toContain('Friday, Dec 25');
+    expect(on('Europe/Zurich')).toContain('Saturday, Dec 26');
+  });
+
   it('never repeats a remembered fact in public', () => {
     const reply = publicReplyFor({
       status: 'done',
+      zone: 'Europe/Zurich',
       actionId: 'remember_fact',
       parameters: { facts: ['my PIN is 1234'] },
     });
@@ -294,6 +325,7 @@ describe('"@cat watch her posts for me" — person watches from a post', () => {
   it('the public reply names only the handle, never the private label', () => {
     const reply = publicReplyFor({
       status: 'done',
+      zone: 'Europe/Zurich',
       actionId: 'create_watch',
       parameters: { kind: 'person_posts', username: '@Alice', label: 'my crush posted' },
     });

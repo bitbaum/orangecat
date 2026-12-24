@@ -11,7 +11,7 @@ import { apiBadRequest, apiNotFound, apiRateLimited, apiSuccess } from '@/lib/ap
 import { getValidationError, validateUUID } from '@/lib/api/validation';
 import { rateLimitWriteAsync, retryAfterSeconds } from '@/lib/rate-limit';
 import { scheduleTask, timesForOwnTask } from '@/services/planner/when-to-do';
-import { plannerZone } from '@/services/planner/zone';
+import { FALLBACK_ZONE, plannerZone } from '@/services/planner/zone';
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -29,7 +29,7 @@ const scheduleSchema = z.object({
 });
 
 async function zoneFor(request: AuthenticatedRequest, offered: string | null | undefined) {
-  return (await plannerZone(request.supabase, request.user.id, offered)) ?? 'Europe/Zurich';
+  return (await plannerZone(request.supabase, request.user.id, offered)) ?? FALLBACK_ZONE;
 }
 
 export const GET = withAuth(async (request: AuthenticatedRequest, context: RouteContext) => {

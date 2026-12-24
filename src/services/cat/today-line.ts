@@ -6,6 +6,7 @@
  * world up to its training, not today; without the date it fills in a year
  * of its own, and a letter with the wrong year is worse than none. Pure.
  */
+import { comingDaysLine } from '@/services/planner/when-text';
 import { APP_LOCALE } from '@/utils/locale';
 import { isValidTimeZone } from '@/utils/timezone';
 
@@ -21,5 +22,5 @@ export function todayLine(now: Date, zone: string | null | undefined): string {
     minute: '2-digit',
     hour12: false,
   }).format(now);
-  return `## Today\nIt is ${when} (${tz}). Use this date and year in anything you write; never assume another year or invent dates.`;
+  return `## Today\nIt is ${when} (${tz}). Use this date and year in anything you write; never assume another year or invent dates.\n${comingDaysLine(now, tz)}`;
 }

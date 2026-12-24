@@ -9,9 +9,8 @@
  * be trusted to add one without a tap where publishing something may not.
  */
 
-import { FALLBACK_ZONE, plannerZone } from './zone';
+import { handZone } from './zone';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
-import { getBotSettings } from '@/services/companions/rules';
 import { addCalendarEntry, agendaText, readAgenda, removeCalendarEntry } from './calendar';
 import { moveCalendarEntry } from './calendar-move';
 import { freeTimeText } from './free-time';
@@ -29,15 +28,14 @@ export type PlannerHand = (
   userId: string,
   params: Record<string, unknown>,
   /** Who is writing: 'cat', or a bot's id. Kept on a calendar entry. */
-  madeBy?: string
+  madeBy?: string,
+  /** The zone the person's browser sent with this turn, for one who saved none. */
+  turnZone?: string | null
 ) => Promise<PlannerOutcome>;
 
-/** The person's own time zone, when they set one (Settings → bot rules). */
-async function zoneOf(supabase: AnySupabaseClient, userId: string): Promise<string | null> {
-  // A person who never set one is not in UTC: a time the model writes with no
-  // offset was stored as UTC and showed an hour late in Zurich (dogfooded 2026-12-03).
-  return (await getBotSettings(supabase, userId).catch(() => null))?.timeZone ?? FALLBACK_ZONE;
-}
+/** A read run in code before the model carries the turn's zone in its parameters (pre-read.ts). */
+const offeredZone = (params: Record<string, unknown>, turnZone?: string | null) =>
+  turnZone ?? (typeof params.zone === 'string' ? params.zone : null);
 
 const said = (text: string): PlannerOutcome => ({
   success: true,
@@ -46,25 +44,29 @@ const said = (text: string): PlannerOutcome => ({
 
 export const PLANNER_HANDS: Readonly<Record<string, PlannerHand>> = {
   /** What is open on the to-do list. Read-only. */
-  tasks_read: async (supabase, userId) => {
-    const tasks = await readOpenTasks(supabase, userId);
+  tasks_read: async (supabase, userId, params, _madeBy, turnZone) => {
+    const [tasks, zone] = await Promise.all([
+      readOpenTasks(supabase, userId),
+      handZone(supabase, userId, offeredZone(params, turnZone)),
+    ]);
     return tasks
-      ? said(openTasksText(tasks))
+      ? said(openTasksText(tasks, zone))
       : { success: false, error: 'Your to-do list could not be read just now.' };
   },
-  create_task: (supabase, userId, params) => createTask(supabase, userId, params),
+  create_task: async (supabase, userId, params, _madeBy, turnZone) =>
+    createTask(supabase, userId, params, { zone: await handZone(supabase, userId, turnZone) }),
   complete_task: (supabase, userId, params) => completeTask(supabase, userId, params),
-  update_task: (supabase, userId, params) => updateTask(supabase, userId, params),
+  update_task: async (supabase, userId, params, _madeBy, turnZone) =>
+    updateTask(supabase, userId, params, { zone: await handZone(supabase, userId, turnZone) }),
 
   /** The coming days: own entries, what falls due, and a connected Google calendar. Read-only. */
-  calendar_read: async (supabase, userId, params) => {
+  calendar_read: async (supabase, userId, params, _madeBy, turnZone) => {
     // Their own zone, else the one their browser sent with the message: a
     // person who never set one read their day in UTC, an hour early in
     // Zurich (dogfooded 2026-11-15).
-    const offered = typeof params.zone === 'string' ? params.zone : null;
     const [agenda, zone] = await Promise.all([
       readAgenda(supabase, userId, params.days),
-      plannerZone(supabase, userId, offered).catch(() => null),
+      handZone(supabase, userId, offeredZone(params, turnZone)),
     ]);
     // With what is taken comes what is open, worked out in code: a model
     // asked "when am I free tomorrow?" otherwise subtracts times in its head.
@@ -72,14 +74,16 @@ export const PLANNER_HANDS: Readonly<Record<string, PlannerHand>> = {
       [agendaText(agenda, zone), freeTimeText(agenda, zone)].filter(Boolean).join('\n\n')
     );
   },
-  calendar_add: async (supabase, userId, params, madeBy) =>
+  calendar_add: async (supabase, userId, params, madeBy, turnZone) =>
     addCalendarEntry(supabase, userId, params, {
       madeBy: madeBy ?? 'cat',
-      zone: await zoneOf(supabase, userId),
+      zone: await handZone(supabase, userId, turnZone),
     }),
   /** Only an own entry moves; one from a linked calendar, Google, a booking or an event says where. */
-  calendar_move: async (supabase, userId, params) =>
-    moveCalendarEntry(supabase, userId, params, { zone: await zoneOf(supabase, userId) }),
+  calendar_move: async (supabase, userId, params, _madeBy, turnZone) =>
+    moveCalendarEntry(supabase, userId, params, {
+      zone: await handZone(supabase, userId, turnZone),
+    }),
   calendar_remove: (supabase, userId, params) => removeCalendarEntry(supabase, userId, params),
 };
 

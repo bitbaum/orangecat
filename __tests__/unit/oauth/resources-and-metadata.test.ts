@@ -31,7 +31,8 @@ import {
   STANDARD_SCOPE_NAMES,
   SUPPORTED_SCOPE_NAMES,
   findOAuthResource,
-  scopesForResource,
+  findOAuthResources,
+  scopesForResources,
 } from '@/lib/oauth/config';
 import { GET as openidConfiguration } from '@/app/.well-known/openid-configuration/route';
 import { GET as asMetadata } from '@/app/.well-known/oauth-authorization-server/route';
@@ -83,24 +84,72 @@ describe('scopes for a resource', () => {
   const loki = OAUTH_RESOURCES.loki;
 
   it('defaults to the resource scopes when none are asked for', () => {
-    expect(scopesForResource([], loki)).toEqual(['loki.chat', 'loki.act']);
+    expect(scopesForResources([], [loki])).toEqual(['loki.chat', 'loki.act']);
   });
 
   it('keeps standard scopes and the resource own, drops the rest', () => {
-    expect(scopesForResource(['openid', 'loki.act', 'project.write'], loki)).toEqual([
+    expect(scopesForResources(['openid', 'loki.act', 'project.write'], [loki])).toEqual([
       'openid',
       'loki.act',
     ]);
   });
 
   it('leaves requests without a resource as they were', () => {
-    expect(scopesForResource(['project.write'], null)).toEqual(['project.write']);
+    expect(scopesForResources(['project.write'], [])).toEqual(['project.write']);
   });
 
-  it('always intersects with what the client may ask for', () => {
-    const narrow = client({ allowed_scopes: [...STANDARD_SCOPE_NAMES, 'loki.chat'] });
-    expect(grantableScopes(narrow, '', loki)).toEqual(['loki.chat']);
-    expect(grantableScopes(narrow, 'openid bogus loki.act', loki)).toEqual(['openid']);
+  it('always intersects with what a client we registered may ask for', () => {
+    const narrow = client({
+      registered_via: 'admin',
+      allowed_scopes: [...STANDARD_SCOPE_NAMES, 'loki.chat'],
+    });
+    expect(grantableScopes(narrow, '', [loki])).toEqual(['loki.chat']);
+    expect(grantableScopes(narrow, 'openid bogus loki.act', [loki])).toEqual(['openid']);
+  });
+
+  it('lets a self-registered client ask for a permission younger than itself', () => {
+    const old = client({ allowed_scopes: ['openid', 'project.read'] });
+    expect(grantableScopes(old, 'openid planner.read bogus', [OAUTH_RESOURCES.orangecat])).toEqual([
+      'openid',
+      'planner.read',
+    ]);
+  });
+
+  it('hands out no permission nobody named: the defaults are what they were before', () => {
+    const before = [
+      'project.read',
+      'project.write',
+      'event.write',
+      'identity.write',
+      'timeline.write',
+    ];
+    expect(grantableScopes(client(), '', [OAUTH_RESOURCES.orangecat])).toEqual(before);
+    for (const r of Object.values(OAUTH_RESOURCES)) {
+      for (const s of r.defaultScopes) {
+        expect(r.scopes as readonly string[]).toContain(s);
+        expect(s).not.toMatch(/^(planner|bots|approvals)\./);
+      }
+    }
+  });
+
+  it('offers the union for several resources, narrowed to what was asked', () => {
+    const both = [OAUTH_RESOURCES.orangecat, loki];
+    expect(scopesForResources(['openid', 'planner.read', 'loki.act', 'wallet.read'], both)).toEqual(
+      ['openid', 'planner.read', 'loki.act']
+    );
+    expect(scopesForResources([], both)).toEqual([
+      ...OAUTH_RESOURCES.orangecat.defaultScopes,
+      ...loki.defaultScopes,
+    ]);
+  });
+
+  it('resolves a repeated resource, and refuses the whole set for one that is not ours', () => {
+    const oc = OAUTH_RESOURCES.orangecat;
+    expect(findOAuthResources([oc.uri, loki.uri, oc.uri])).toEqual([oc, loki]);
+    expect(findOAuthResources(loki.uri)).toEqual([loki]);
+    expect(findOAuthResources(undefined)).toEqual([]);
+    expect(findOAuthResources('')).toEqual([]);
+    expect(findOAuthResources([oc.uri, 'https://evil.example/api/mcp'])).toBeNull();
   });
 });
 
@@ -165,6 +214,7 @@ describe('discovery documents', () => {
       registration_endpoint: `${OAUTH_ISSUER}/oauth/register`,
       authorization_endpoint: `${OAUTH_ISSUER}/oauth/authorize`,
       token_endpoint: `${OAUTH_ISSUER}/oauth/token`,
+      revocation_endpoint: `${OAUTH_ISSUER}/oauth/revoke`,
       code_challenge_methods_supported: ['S256'],
       response_types_supported: ['code'],
       grant_types_supported: ['authorization_code', 'refresh_token'],
@@ -184,6 +234,12 @@ describe('discovery documents', () => {
         'event.write',
         'identity.write',
         'timeline.write',
+        'planner.read',
+        'planner.write',
+        'bots.read',
+        'bots.run',
+        'approvals.read',
+        'approvals.decide',
       ],
       bearer_methods_supported: ['header'],
       resource_name: 'OrangeCat',

@@ -15,6 +15,7 @@
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { fromTable } from '@/lib/supabase/untyped';
+import { comingDaysLine } from '@/services/planner/when-text';
 import { APP_LOCALE } from '@/utils/locale';
 
 export const MAX_BOT_RULES_LENGTH = 2000;
@@ -81,7 +82,9 @@ export function rulesSection(settings: BotSettings, now: Date = new Date()): str
       hour: '2-digit',
       minute: '2-digit',
     }).format(now);
-    parts.push(`For your owner it is now ${local} (${settings.timeZone}).`);
+    parts.push(
+      `For your owner it is now ${local} (${settings.timeZone}).\n${comingDaysLine(now, settings.timeZone)}`
+    );
   }
   return parts.length > 0 ? parts.join('\n\n') : undefined;
 }

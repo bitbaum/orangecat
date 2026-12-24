@@ -19,10 +19,11 @@ import { listCalendarEvents } from '@/services/connectors/google-read';
 import { readCommitments } from './commitments';
 import { readLinkedCalendars } from './feeds';
 import { getGoogleConnection } from '@/services/google/connection';
-import { hasUtcOffset, instantToWallTime, isValidTimeZone, wallTimeToUtc } from '@/utils/timezone';
+import { isValidTimeZone } from '@/utils/timezone';
 import type { PlannerOutcome } from './tasks';
 import { recentTwin } from './calendar-twin';
-import { parseReminderDate } from './when';
+import { parseReminderDate, plainWhen, type WhenOptions } from './when';
+import { knownDue, wallText, whenText } from './when-text';
 
 export const AGENDA_DAYS_DEFAULT = 7;
 export const AGENDA_DAYS_MAX = 62;
@@ -65,18 +66,26 @@ export function agendaDays(value: unknown): number {
 /**
  * A time as a person or a model writes it, as an instant. "2026-11-16T09:00"
  * with no offset is the wall clock in the person's zone, not UTC: nine in
- * Zürich is not nine in London. Pure.
+ * Zürich is not nine in London. A date alone is its midnight. Pure.
  */
-export function parseWhen(value: unknown, zone: string | null): string | null {
-  if (typeof value !== 'string' || !value.trim()) {
-    return null;
-  }
-  const text = value.trim();
-  if (/^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2})?)?$/.test(text) && !hasUtcOffset(text)) {
-    const wall = text.length === 10 ? `${text}T00:00` : text.replace(' ', 'T').slice(0, 16);
-    return zone && isValidTimeZone(zone) ? wallTimeToUtc(wall, zone) : `${wall}:00.000Z`;
-  }
-  return parseReminderDate(text);
+export function parseWhen(
+  value: unknown,
+  zone: string | null,
+  at: Pick<WhenOptions, 'now' | 'after'> = {}
+): string | null {
+  return typeof value === 'string'
+    ? parseReminderDate(value, {
+        ...at,
+        // No known zone is UTC here, and whenText labels it so.
+        zone: isValidTimeZone(zone) ? zone : 'UTC',
+        ...(isWholeDay(value) ? { dayAt: '00:00' } : {}),
+      })
+    : null;
+}
+
+/** "2026-11-16" and nothing more: a whole day. Pure. */
+export function isWholeDay(value: unknown): boolean {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(plainWhen(value));
 }
 
 const clean = (v: unknown, max: number): string | null =>
@@ -87,7 +96,7 @@ export async function addCalendarEntry(
   supabase: AnySupabaseClient,
   userId: string,
   params: Record<string, unknown>,
-  opts: { madeBy?: string; zone?: string | null } = {}
+  opts: { madeBy?: string; zone?: string | null; now?: Date } = {}
 ): Promise<PlannerOutcome> {
   const title = clean(params.title, 200);
   if (!title) {
@@ -96,7 +105,7 @@ export async function addCalendarEntry(
   // A zone named with the entry ("12:00 Zurich time") is the one its clock is in.
   const named = typeof params.zone === 'string' ? params.zone.trim() : '';
   const zone = (isValidTimeZone(named) ? named : null) ?? opts.zone ?? null;
-  const startsAt = parseWhen(params.start, zone);
+  const startsAt = parseWhen(params.start, zone, { now: opts.now });
   if (!startsAt) {
     return {
       success: false,
@@ -107,17 +116,15 @@ export async function addCalendarEntry(
   // "For 30 minutes" is how people say an end; nobody types an end time.
   const minutes = Math.round(Number(params.minutes));
   const endsAt =
-    parseWhen(params.end, zone) ??
+    // "11:00" as an end is the eleven o'clock after it starts.
+    parseWhen(params.end, zone, { now: opts.now, after: new Date(startsAt) }) ??
     (Number.isFinite(minutes) && minutes >= 5 && minutes <= 24 * 60
       ? new Date(Date.parse(startsAt) + minutes * 60_000).toISOString()
       : null);
   if (endsAt && endsAt < startsAt) {
     return { success: false, error: 'It cannot end before it starts.' };
   }
-  const allDay =
-    params.all_day === true ||
-    params.all_day === 'true' ||
-    (typeof params.start === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(params.start.trim()));
+  const allDay = params.all_day === true || params.all_day === 'true' || isWholeDay(params.start);
   const location = clean(params.location, 300);
   // The Cat's code and the model both hold calendar_add: the same entry
   // asked for twice in one turn is one entry, not two.
@@ -249,7 +256,7 @@ async function dueTasks(
       .lte('due_date', until)
       .order('due_date', { ascending: true })
       .limit(ENTRIES_MAX);
-    return (data ?? []) as unknown as TaskRow[];
+    return ((data ?? []) as unknown as TaskRow[]).filter(t => knownDue(t.due_date));
   } catch {
     return [];
   }
@@ -406,20 +413,6 @@ export async function readGoogleEvents(
   };
 }
 
-/** A moment in the person's own clock, or in UTC and labelled so when their zone is unknown. Pure. */
-export function whenText(start: string, allDay: boolean, zone: string | null): string {
-  if (start.length === 10) {
-    return `${start} (all day)`;
-  }
-  const local = zone && isValidTimeZone(zone);
-  const wall = local ? instantToWallTime(start, zone) : start.slice(0, 16);
-  const day = wall.slice(0, 10);
-  if (allDay) {
-    return `${day} (all day)`;
-  }
-  return `${day} ${wall.slice(11, 16)}${local ? '' : ' UTC'}`;
-}
-
 const SOURCE_WORD: Record<AgendaSource, string> = {
   calendar: '',
   task: ' · task due',
@@ -436,10 +429,11 @@ const READ_ONLY_SOURCES = new Set<AgendaSource>(['google', 'linked']);
 /** The agenda as a model and a person both read it. Pure. */
 export function agendaText(agenda: Agenda, zone: string | null): string {
   const span = agenda.days === 1 ? 'the next day' : `the next ${agenda.days} days`;
+  const known = isValidTimeZone(zone);
   const lines = agenda.items.map(i => {
     const end =
       i.end && !i.allDay && i.start.length > 10
-        ? ` to ${whenText(i.end, false, zone).slice(11)}`
+        ? ` to ${wallText(i.end, zone).slice(11)}${known ? '' : ' UTC'}`
         : '';
     const id =
       i.id && i.source === 'calendar' ? ` [entry_id: ${i.id}]` : i.id ? ` [task_id: ${i.id}]` : '';
@@ -449,14 +443,15 @@ export function agendaText(agenda: Agenda, zone: string | null): string {
     // Worked out here, not left to a model to notice: a start in the small
     // hours ("Visit Anja, Monday p.m." at 02:00, live 2026-11-15) and an
     // entry that cannot be changed from OrangeCat.
-    const hour = !i.allDay && i.start.length > 10 ? Number(when.slice(11, 13)) : NaN;
+    const hour =
+      !i.allDay && i.start.length > 10 ? Number(wallText(i.start, zone).slice(11, 13)) : NaN;
     const odd = hour >= 0 && hour < 6 ? ' · starts in the small hours, check the time' : '';
     const readOnly = READ_ONLY_SOURCES.has(i.source) ? ' · read-only here' : '';
     return `- ${when}${end} · ${i.title}${i.location ? ` · ${i.location}` : ''}${from}${odd}${readOnly}${id}${link}`;
   });
   return [
     lines.length > 0
-      ? `${lines.length} in your calendar for ${span}${zone && isValidTimeZone(zone) ? ` (times in ${zone})` : ''}:`
+      ? `${lines.length} in your calendar for ${span}${known ? ` (times in ${zone})` : ''}:`
       : `Nothing in your calendar for ${span}.`,
     ...lines,
     ...(agenda.googleNote ? [agenda.googleNote] : []),

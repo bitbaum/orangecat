@@ -6,7 +6,7 @@
  * server does not serve. The test next door pins that.
  */
 import { buildAuthorizationServerMetadata } from '@/lib/oauth/metadata';
-import { OAUTH_PATHS, STANDARD_SCOPE_NAMES } from '@/lib/oauth/config';
+import { OAUTH_PATHS, OAUTH_RESOURCES, STANDARD_SCOPE_NAMES } from '@/lib/oauth/config';
 import { DCR_LIMITS } from '@/services/auth/oauthRegistration';
 
 export const meta = buildAuthorizationServerMetadata();
@@ -89,7 +89,40 @@ export const refreshSnippet = `curl -s ${meta.token_endpoint} \\
   -d refresh_token=THE_REFRESH_TOKEN \\
   -d client_id=YOUR_CLIENT_ID
 # 200 → a NEW refresh_token (the old one is spent) and a new access_token
-# 400 {"error":"invalid_grant"} → the person disconnected your app. End their session.`;
+# 400 {"error":"invalid_grant"} → the person disconnected your app. End their session.
+# no answer at all → send the same refresh_token again`;
+
+/** Give a refresh token back (RFC 7009). */
+export const revokeSnippet = `curl -s ${meta.revocation_endpoint} \\
+  -d token=THE_REFRESH_TOKEN \\
+  -d client_id=YOUR_CLIENT_ID \\
+  # confidential clients add: -d client_secret=YOUR_SECRET
+# 200 → it no longer works`;
+
+/** A desktop program: the registered address, with the port it listens on today. */
+export const desktopSnippet = `${meta.authorization_endpoint}
+  ?response_type=code
+  &client_id=YOUR_CLIENT_ID
+  &redirect_uri=${encodeURIComponent('http://127.0.0.1:49152/signed-in')}
+  &device_name=${encodeURIComponent("Anna's laptop")}
+  &scope=${encodeURIComponent(SIGN_IN_SCOPE)}
+  &state=RANDOM_STATE
+  &code_challenge=BASE64URL(SHA256(code_verifier))
+  &code_challenge_method=S256`;
+
+/** The part of an authorize request that asks for two servers. */
+export const severalServersSnippet = `${meta.authorization_endpoint}
+  ?…
+  &scope=${encodeURIComponent('openid planner.read loki.chat')}
+  &resource=${encodeURIComponent(OAUTH_RESOURCES.orangecat.uri)}
+  &resource=${encodeURIComponent(OAUTH_RESOURCES.loki.uri)}`;
+
+export const resourceTokenSnippet = `curl -s ${meta.token_endpoint} \\
+  -d grant_type=refresh_token \\
+  -d refresh_token=THE_NEWEST_REFRESH_TOKEN \\
+  -d client_id=YOUR_CLIENT_ID \\
+  -d resource=${OAUTH_RESOURCES.loki.uri}
+# → an access_token for that server, and the next refresh_token`;
 
 export const userinfoSnippet = `curl -s ${meta.userinfo_endpoint} -H "Authorization: Bearer $ACCESS_TOKEN"
 # → { "sub": "<actor id>", "name", "preferred_username", "picture", "email" }`;

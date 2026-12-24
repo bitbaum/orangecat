@@ -23,14 +23,12 @@ import { SITE_URL } from '@/config/brand';
 import { ROUTES } from '@/config/routes';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { type AgendaItem, daySpan, readAgendaBetween } from '@/services/planner/calendar';
-import { plannerZone } from '@/services/planner/zone';
+import { FALLBACK_ZONE, plannerZone } from '@/services/planner/zone';
 import { APP_LOCALE } from '@/utils/locale';
 import { instantToWallTime } from '@/utils/timezone';
 import type { OwnerNotice } from '@/services/loki/notify-owner';
 import { READY_PARAM, readyParam, type PrepEntry } from '@/services/planner/prepare-shape';
 
-/** Whose clock when a person never set one: OrangeCat's people are mostly in Switzerland. */
-export const FALLBACK_ZONE = 'Europe/Zurich';
 /** Lines shown at most; the rest is "+N more" and the button. */
 const LINES_MAX = 8;
 /** How far ahead the morning looks for something to get ready for. */

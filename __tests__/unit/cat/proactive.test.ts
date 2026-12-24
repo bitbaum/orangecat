@@ -93,6 +93,21 @@ describe('composeDailyBrief', () => {
     expect(brief).not.toMatch(/unread/);
   });
 
+  it('asks only for due dates someone could have meant, not the ones stored in 2001', async () => {
+    const { client } = mockAdmin({ actors: [{ data: [] }] });
+    const tasks = client.from('tasks') as unknown as Record<string, unknown>;
+    const from = vi.fn();
+    tasks.gte = (column: string, value: string) => {
+      from(column, value);
+      return tasks;
+    };
+    const asked = {
+      from: (table: string) => (table === 'tasks' ? tasks : client.from(table)),
+    } as unknown as SupabaseClient;
+    await composeDailyBrief(asked, 'u1');
+    expect(from).toHaveBeenCalledWith('due_date', '2015-01-01T00:00:00.000Z');
+  });
+
   it('stays silent when only unread notifications would fill it', async () => {
     const { client } = mockAdmin({
       actors: [{ data: [] }],

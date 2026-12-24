@@ -10,7 +10,8 @@ import type { DailyHours } from '@bitbaum/whenkit';
 import { freeWindows } from '@/domain/scheduling/free';
 import { busyFromAgenda } from '@/services/scheduling/busy';
 import { isValidTimeZone } from '@/utils/timezone';
-import { whenText, type Agenda } from './calendar';
+import type { Agenda } from './calendar';
+import { wallText } from './when-text';
 
 /** The part of a day a person means by "free": not six in the morning. */
 export const WAKING_HOURS: DailyHours = { start: '08:00', end: '20:00' };
@@ -25,7 +26,7 @@ export function freeTimeText(agenda: Agenda, zone: string | null, now: Date = ne
     return '';
   }
   const busy = busyFromAgenda(agenda.items);
-  const today = whenText(now.toISOString(), false, zone).slice(0, 10);
+  const today = wallText(now.toISOString(), zone).slice(0, 10);
   const lines: string[] = [];
   for (let i = 0; i < Math.min(agenda.days, FREE_DAYS_MAX); i++) {
     const day = addDays(today, i);

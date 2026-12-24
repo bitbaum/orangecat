@@ -38,6 +38,8 @@ import { resolveProvider } from '@/services/cat/provider-resolver';
 import { observedToolVerdict, toolPlanForModel } from '@/services/cat/tool-capability';
 import { postToolStep } from '@/services/cat/tool-transport';
 import type { RawToolCall } from '@/services/cat/tool-use-types';
+import { todayLine } from '@/services/cat/today-line';
+import { handZone } from '@/services/planner/zone';
 import { COMPANION_HANDS } from '@/services/companions/hands';
 import { logger } from '@/utils/logger';
 
@@ -119,8 +121,10 @@ export async function catActs(
   }
 
   const tools = actionToolDefinitions(COMPANION_HANDS);
+  // It writes calendar entries and to-dos, and was never told what day it is.
+  const today = todayLine(new Date(), await handZone(admin, requesterId));
   const messages: unknown[] = [
-    { role: 'system', content: `${params.systemPrompt}\n\n${ACTING_RULES}` },
+    { role: 'system', content: `${params.systemPrompt}\n\n${today}\n\n${ACTING_RULES}` },
     { role: 'user', content: params.prompt },
   ];
   const done: string[] = [];
