@@ -1,10 +1,9 @@
 # Enabling / operating CD (auto-deploy to bitbaum)
 
-OrangeCat's `main` is CI-gated but deploys via `.github/workflows/cd.yml`, which
-stays **dormant until `SELFHOST_SSH_KEY` exists**. Once the secrets below are
-set and the deploy key is authorized on the box, **every merge to `main` that
-passes CI auto-deploys** (atomic swap + boot-test + auto-rollback — a bad build
-can't take the site down; worst case it stays on the current version).
+Every merge to `main` deploys: `ci.yml` builds the package on the merge and
+starts `.github/workflows/cd.yml` with it (atomic swap, boot test, automatic
+rollback, so a bad build leaves the current version up). `cd.yml` must be
+enabled; `gh workflow list --all -R bitbaum/orangecat` says so.
 
 ## One-time setup
 
@@ -14,29 +13,20 @@ can't take the site down; worst case it stays on the current version).
 
 | Secret                                 | Value                                            |
 | -------------------------------------- | ------------------------------------------------ |
-| `SELFHOST_SSH_KEY`                     | private half of a dedicated ed25519 deploy key   |
+| `HETZNER_SSH_PRIVATE_KEY`              | the shared deploy key (org secret, `ubuntu`)     |
 | `SELFHOST_KNOWN_HOSTS`                 | `ssh-keyscan -H 167.233.22.31` output (host pin) |
 | `NEXT_PUBLIC_SUPABASE_URL`             | `https://supabase.orangecat.ch` (baked at build) |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY`        | from `.env.local` (public client key)            |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | from `.env.local` (public)                       |
 
-Optional repo **variables** (`vars.*`): `OC_BOX` (default `root@167.233.22.31`),
+Optional repo **variables** (`vars.*`): `OC_BOX` (default: the org variable `HETZNER_IP`),
 `NEXT_PUBLIC_LIGHTNING_ADDRESS`, `NEXT_PUBLIC_BITCOIN_ADDRESS`.
 
-### Generate + install the deploy key
+### The deploy key
 
-```bash
-# 1. generate a dedicated key
-ssh-keygen -t ed25519 -C "orangecat-cd-deploy" -f ~/.ssh/orangecat_cd -N ""
-
-# 2. store the PRIVATE half as the secret (file -> gh, never echoed)
-gh secret set SELFHOST_SSH_KEY -R bitbaum/orangecat < ~/.ssh/orangecat_cd
-ssh-keyscan -H 167.233.22.31 2>/dev/null | gh secret set SELFHOST_KNOWN_HOSTS -R bitbaum/orangecat
-
-# 3. authorize the PUBLIC half on the box (security change — do this deliberately)
-ssh-copy-id -i ~/.ssh/orangecat_cd.pub root@167.233.22.31
-#   or: cat ~/.ssh/orangecat_cd.pub | ssh root@167.233.22.31 'cat >> ~/.ssh/authorized_keys'
-```
+`HETZNER_SSH_PRIVATE_KEY` is an organisation secret given to chosen
+repositories. It logs in as `ubuntu`, who has sudo. The server refuses root, so
+`cd.yml` puts Loki's `scripts/hetzner/ssh-as-sudo.sh` in place of `ssh`.
 
 ### Set the public build values
 
@@ -58,8 +48,8 @@ curl -fsS https://orangecat.ch/api/health && echo "  ✓ live"
 
 - Nothing to do — merge to `main` → CI passes → CD deploys automatically.
 - **Check if it's live:** the CD run's log; `curl https://orangecat.ch/api/health`.
-- **CD dormant again?** `SELFHOST_SSH_KEY` was removed — the run logs `"CD is dormant"`.
-- **Rotate the key:** regenerate, re-`gh secret set SELFHOST_SSH_KEY`, re-authorize on the box, and remove the old line from the box's `~/.ssh/authorized_keys`.
+- **Deploy says the key is not available?** `HETZNER_SSH_PRIVATE_KEY` is not shared with this repository any more.
+- **Rotate the key:** it is one organisation secret for every project; rotate it there, never per project.
 
 See also `docs/operations/oauth-social-login.md` for the analogous config-not-code
 pattern on social login.

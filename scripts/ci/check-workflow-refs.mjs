@@ -51,6 +51,10 @@ const cdWiringProblems = [];
 const liveGuard =
   cdWorkflow.split('name: Skip commit already live')[1]?.split('\n      - name:')[0] ?? '';
 
+// The hand-off below only ever starts if CI runs on a merge to main.
+if (!/^on:\n(?:  .*\n)*?  push:\n    branches: \[main\]/m.test(ciWorkflow)) {
+  cdWiringProblems.push('ci.yml must run on a push to main, or no merge is ever deployed');
+}
 if (/^\s+workflow_run:/m.test(cdWorkflow)) {
   cdWiringProblems.push('cd.yml must not add a workflow_run trigger beside the CI handoff');
 }

@@ -1,7 +1,12 @@
 name: CI
 
+# A merge to main runs this too: that run builds the package and hands it to CD
+# (job post-main), which is how a merge goes live. Without the push trigger
+# nothing deploys, and nothing says so (2026-12-23: two merges stranded).
 on:
   pull_request:
+    branches: [main]
+  push:
     branches: [main]
   workflow_dispatch:
 
