@@ -132,6 +132,8 @@ export const LOKI_ENDPOINTS = {
 export const LOKI_PAGES = {
   /** The day: greeting, what needs you, calendar, habits, commitments. */
   today: '/today',
+  /** Their projects; whoever is not signed in signs in first and lands there. */
+  projects: '/sign-in?callbackUrl=%2Fprojects',
 } as const;
 
 /** An absolute Loki page URL, off the configured Loki origin. */
