@@ -19,6 +19,7 @@ import { useNavigation } from '@/hooks/useNavigation';
 import { sidebarSections, bottomNavItems } from '@/config/navigation';
 import { MessageSyncManagerInitializer } from '@/components/MessageSyncManagerInitializer';
 import { useUnreadMessagesSync } from '@/hooks/useUnreadMessagesSync';
+import { useWaitingSync } from '@/hooks/useWaitingSync';
 import { ViewportHeightSync } from './ViewportHeightSync';
 import { OwnAppShell } from './own-app/OwnAppShell';
 import { OWN_APPS } from '@/config/own-apps';
@@ -85,6 +86,8 @@ function AppShellChrome({ children }: AppShellProps) {
 
   // One fetch for every Messages badge (header, sidebar, phone tab bar).
   useUnreadMessagesSync();
+  // And one for what waits for the person's yes (the Cat's row and tab).
+  useWaitingSync();
 
   const routeChrome = getRouteChrome(pathname ?? '/');
   const launchedOwnApp = useLaunchedOwnApp();
