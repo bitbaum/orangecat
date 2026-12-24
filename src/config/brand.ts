@@ -19,7 +19,6 @@
  */
 
 import { defineBrand } from '@bitbaum/design-tokens/brand';
-import { OTHER_WAYS_IN_WORDS } from './payment-methods';
 
 /**
  * The promise, written once. The home hero, the browser title, every share
@@ -50,7 +49,11 @@ export const brand = defineBrand({
   domain: 'orangecat.ch',
   kicker: 'AI economic agent',
   promise,
-  promiseHow: `Make something, share one link, and get paid directly: in Bitcoin, or by ${OTHER_WAYS_IN_WORDS}. 0% platform fee.`,
+  // Typed out, not read from payment-methods.ts: scripts/generate-brand.mjs loads
+  // this file with plain Node, which cannot follow that import. The money-words
+  // test fails when the ways named here are not the ones in that list.
+  promiseHow:
+    'Make something, share one link, and get paid directly: in Bitcoin, or by Twint, PayPal or a bank account. 0% platform fee.',
   url: process.env.NEXT_PUBLIC_SITE_URL || undefined,
   contactEmail: 'cato@orangecat.ch',
   // The footer has always carried the promise alone, not the description.

@@ -28,7 +28,7 @@ to the map, sub-bullets stay here for the human reader.
 - **To-do, Calendar and Bots are in the menu, each under its own name.** On a phone, open the menu, or the list of chats on the Cat's page, and tap one. A number on the Cat shows how many things wait for your yes.
 - **The plus opens one short list on every device.** Post, article, to-do and calendar entry come first, then things to offer or raise money for, then a bot. A to-do and a calendar entry are saved right there. Or write what you want to make in the line on top, and the Cat takes it from there.
 - **Forms ask first for what they need.** A product needs a name and a price. Everything else is under "More details" and can wait. The currency is asked once, on the amount.
-- **Nothing lies over the page on a phone any more.** The Feedback tab covered buttons and text. "Report a problem" is in the menu under your picture now.
+- **The Feedback tab no longer covers the page on a phone.** It lay over buttons and text. "Report a problem" is in the menu under your picture now.
 - **Money is described as it works.** You can be paid in Bitcoin, and also by Twint, PayPal or a bank account if you list it under Money, Receive. Several pages said Bitcoin was the only way.
 - **"Build it with Loki" says what you get:** a website, which you see before anyone else does. It stands only on what a website can be made for.
 

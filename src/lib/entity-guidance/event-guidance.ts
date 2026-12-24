@@ -215,7 +215,7 @@ export const eventGuidanceContent: Record<NonNullable<EventFieldType>, GuidanceC
       'Research similar events for pricing',
       'Consider covering costs (venue, food, etc.)',
       'Can be free if sponsored or community-funded',
-      'All transactions settle in Bitcoin',
+      'Tickets are paid in Bitcoin',
       'Enter amount in your preferred currency (CHF, EUR, USD, or BTC)',
     ],
     examples: [
@@ -269,7 +269,7 @@ export const eventGuidanceContent: Record<NonNullable<EventFieldType>, GuidanceC
 export const eventDefaultGuidance: DefaultGuidance = {
   title: 'What is an Event?',
   description:
-    'Events are in-person gatherings, meetups, and experiences. Organize parties, conferences, workshops, and more with Bitcoin-powered ticketing and RSVP management.',
+    'An event is a party, a meetup, a workshop or a concert. People see when and where it is, say that they are coming, and can buy a ticket.',
   features: [
     {
       icon: React.createElement(Calendar, { className: 'w-4 h-4 text-fg-primary' }),
