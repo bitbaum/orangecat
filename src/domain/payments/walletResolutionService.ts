@@ -11,6 +11,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { getEntityMetadata, type EntityType } from '@/config/entity-registry';
 import { getAdminClient } from '@/lib/supabase/admin';
+import { callRpc } from '@/lib/supabase/untyped';
 import { decrypt } from './encryptionService';
 import { detectWalletType } from '@/types/wallet';
 import { nwcResolved, type ResolvedWallet } from './types';
@@ -307,6 +308,18 @@ async function resolveLinkedEntityWallet(
   }
 
   for (const link of links as Array<{ wallet_id: string }>) {
+    // Whose wallet it is, asked at the moment of paying: a link outlives an
+    // admin who left, and money must never follow one to a stranger.
+    const { data: mayReceive } = await callRpc(supabase, 'wallet_may_be_paid_for', {
+      p_wallet_id: link.wallet_id,
+      p_type: entityType,
+      p_entity_id: entityId,
+    });
+    if (mayReceive !== true) {
+      logger.warn('Wallet link skipped: its owner does not run this', { entityType, entityId });
+      continue;
+    }
+
     const { data: wallet } = await supabase
       .from(DATABASE_TABLES.WALLETS)
       .select('id, nwc_connection_uri, lightning_address, address_or_xpub')

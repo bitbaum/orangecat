@@ -72,7 +72,9 @@ function makeAdmin(fx: Fixtures) {
     };
     return builder;
   }
-  return { from } as never;
+  // The database's own answer to "does this wallet's owner run this thing?".
+  const rpc = async () => ({ data: true, error: null });
+  return { from, rpc } as never;
 }
 
 const ENTITY = { entity_type: 'product' as const, entity_id: 'prod-1' };
