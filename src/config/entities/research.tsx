@@ -1,6 +1,11 @@
 import { EntityConfig } from '@/types/entity';
 import { ResearchEntity } from '@/types/research';
+import { PLATFORM_DEFAULT_CURRENCY } from '@/config/currencies';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
+import { getStatusBadge } from '@/config/entity-status';
+import { RESEARCH_FIELDS } from '@/config/research';
+import { convert, formatCurrency } from '@/services/currency';
+import type { Currency } from '@/types/settings';
 
 export const researchEntityConfig: EntityConfig<ResearchEntity> = {
   name: ENTITY_REGISTRY['research'].name,
@@ -17,20 +22,26 @@ export const researchEntityConfig: EntityConfig<ResearchEntity> = {
 
   makeHref: entity => `${ENTITY_REGISTRY['research'].basePath}/${entity.id}`,
 
-  makeCardProps: entity => ({
-    badge: entity.status ? String(entity.status) : undefined,
-    metadata: entity.field ? (
-      <span className="text-xs text-fg-secondary capitalize">
-        {String(entity.field).replace(/_/g, ' ')}
-      </span>
-    ) : undefined,
-    showEditButton: true,
-    editHref: `${ENTITY_REGISTRY['research'].createPath}?edit=${entity.id}`,
-  }),
+  makeCardProps: (entity, userCurrency?: string) => {
+    const badge = getStatusBadge('research', entity.status);
+    const currency = (userCurrency || PLATFORM_DEFAULT_CURRENCY) as Currency;
+    const field = RESEARCH_FIELDS.find(f => f.value === entity.field)?.label;
+    return {
+      // The goal is kept in Bitcoin; nobody has to have named one.
+      priceLabel: entity.funding_goal_btc
+        ? `Goal: ${formatCurrency(convert(entity.funding_goal_btc, 'BTC', currency), currency)}`
+        : undefined,
+      badge: badge?.label,
+      badgeVariant: badge?.variant,
+      metadata: field ? <span className="text-xs text-fg-secondary">{field}</span> : undefined,
+      showEditButton: true,
+      editHref: `${ENTITY_REGISTRY['research'].createPath}?edit=${entity.id}`,
+    };
+  },
 
   emptyState: {
-    title: 'No research entities yet',
-    description: 'Start your first research project with decentralized funding.',
+    title: 'No research yet',
+    description: 'Write down a question you want answered, and let people fund the work.',
   },
 
   gridCols: { mobile: 1, tablet: 2, desktop: 3 },
