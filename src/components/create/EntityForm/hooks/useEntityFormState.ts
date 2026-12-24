@@ -4,6 +4,7 @@ import { useEntityFormDraft } from './useEntityFormDraft';
 import { convertFormAmounts, NO_RATE_FOR_SWITCH } from './convertFormAmounts';
 import { currencyFieldIssue } from './currencyFieldIssue';
 import { plainIssue } from './plainIssue';
+import { withoutRefusedNulls } from './withoutRefusedNulls';
 import { sameFormValue } from './formLayout';
 import { slugify } from '@/utils/string';
 import { scrollBehavior } from '@/lib/scroll-behavior';
@@ -258,7 +259,7 @@ export function useEntityFormState<T extends Record<string, unknown>>({
 /** Defaults + supplied values, the user's currency where none is set, then
  *  derived values. The one builder for both the first render and a reset. */
 function buildInitialData<T extends Record<string, unknown>>(
-  config: { defaultValues: T; deriveInitialValues?: (data: T) => Partial<T> },
+  config: Pick<EntityConfig<T>, 'defaultValues' | 'validationSchema' | 'deriveInitialValues'>,
   initialValues: Partial<T> | undefined,
   userCurrency: unknown
 ): T {
@@ -271,5 +272,5 @@ function buildInitialData<T extends Record<string, unknown>>(
   if (config.deriveInitialValues) {
     data = { ...data, ...config.deriveInitialValues(data) };
   }
-  return data;
+  return initialValues ? withoutRefusedNulls(config, data) : data;
 }

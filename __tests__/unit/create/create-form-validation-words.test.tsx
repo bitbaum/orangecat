@@ -12,6 +12,7 @@ import { userProductSchema, userServiceSchema } from '@/lib/validation/commerce'
 import { assetSchema, loanSchema } from '@/lib/validation/finance';
 import { WizardTemplatePicker } from '@/components/create/templates/WizardTemplatePicker';
 import { plainIssue } from '@/components/create/EntityForm/hooks/plainIssue';
+import { withoutRefusedNulls } from '@/components/create/EntityForm/hooks/withoutRefusedNulls';
 import type { EntityConfig } from '@/components/create/types';
 import * as configs from '@/config/entity-configs';
 import { COMPONENT_STYLES } from '@/config/design-system';
@@ -54,6 +55,24 @@ describe('every create form', () => {
     (c): c is EntityConfig<Record<string, unknown>> =>
       typeof c === 'object' && c !== null && 'fieldGroups' in c && 'validationSchema' in c
   );
+
+  it('opens again with the fields that were left empty', () => {
+    for (const form of forms) {
+      const names = form.fieldGroups.flatMap(g => g.fields ?? []).map(f => f.name);
+      for (const name of names) {
+        // May it be left out? Then a saved null must not block the form.
+        const left = { ...form.defaultValues, [name]: undefined };
+        const says = (data: Record<string, unknown>) =>
+          form.validationSchema.safeParse(data).error?.issues.some(i => i.path[0] === name);
+        if (!says(left)) {
+          const saved = { ...form.defaultValues, [name]: null };
+          expect(says(withoutRefusedNulls(form, saved)) ?? false, `${form.name}: ${name}`).toBe(
+            false
+          );
+        }
+      }
+    }
+  });
 
   it('says what to do under each field left empty, never developer text', () => {
     expect(forms.length).toBeGreaterThan(8);
