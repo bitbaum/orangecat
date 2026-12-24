@@ -85,6 +85,8 @@ export function useVisualEditor({
   // The newest blocks, for work that finishes later than the render it began in.
   const latest = useRef(blocks);
   const lastEmitted = useRef(markdown);
+  /** What was sent up and has not come back yet, oldest first. */
+  const onItsWay = useRef<string[]>([]);
   const remembered = useRef<RememberedSelection | null>(null);
   const lastRange = useRef<Range | null>(null);
   const alive = useRef(true);
@@ -100,8 +102,16 @@ export function useVisualEditor({
   // again, and stay at the same paragraph instead of jumping to the first.
   useEffect(() => {
     if (markdown === lastEmitted.current) {
+      onItsWay.current = [];
       return;
     }
+    // Our own words from a moment ago, while the writer typed on.
+    const own = onItsWay.current.indexOf(markdown);
+    if (own >= 0) {
+      onItsWay.current.splice(0, own + 1);
+      return;
+    }
+    onItsWay.current = [];
     lastEmitted.current = markdown;
     const before = latest.current;
     const next = markdownToRichBlocks(markdown);
@@ -138,6 +148,7 @@ export function useVisualEditor({
     setBlocks(safe);
     const text = richBlocksToMarkdown(safe);
     lastEmitted.current = text;
+    onItsWay.current.push(text);
     onChange(text);
   }
 
@@ -247,6 +258,14 @@ export function useVisualEditor({
   function handlersFor(id: string, item?: number): EditableTextHandlers {
     const inList = item !== undefined;
     return {
+      newest: () => {
+        const block = latest.current.find(b => b.id === id);
+        return isListBlock(block)
+          ? block.items[item ?? -1]
+          : isTextBlock(block)
+            ? block.text
+            : undefined;
+      },
       onFocus: () => {
         setActive({ id, item });
         setRequest(null);
