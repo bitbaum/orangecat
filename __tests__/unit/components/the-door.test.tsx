@@ -27,7 +27,9 @@ describe('the Cat door through the shared composer', () => {
     const asked: CatSendDetail[] = [];
     const listen = (event: Event) => asked.push((event as CustomEvent<CatSendDetail>).detail);
     window.addEventListener(CAT_SEND_EVENT, listen);
-    window.history.pushState(null, '', '/dashboard/cat');
+    // vitest.setup.ts puts a plain object in place of the address.
+    const before = window.location.pathname;
+    window.location.pathname = '/dashboard/cat';
     const onSent = vi.fn();
     render(<TheDoor sentenceFor={words => `Make this for me: ${words}`} onSent={onSent} />);
     fireEvent.change(screen.getByRole('textbox', { name: CAT_DOOR.prompt }), {
@@ -38,7 +40,7 @@ describe('the Cat door through the shared composer', () => {
     expect(asked).toEqual([{ text: 'Make this for me: old bike, 200', send: true }]);
     expect(push).not.toHaveBeenCalled();
     window.removeEventListener(CAT_SEND_EVENT, listen);
-    window.history.pushState(null, '', '/');
+    window.location.pathname = before;
   });
 
   it('blocks short or oversized input without truncating the user’s words', () => {
