@@ -18,6 +18,7 @@ import { validateUUID, getValidationError } from '@/lib/api/validation';
 import { auditSuccess, AUDIT_ACTIONS } from '@/lib/api/auditLog';
 import { logger } from '@/utils/logger';
 import { getAdminClient } from '@/lib/supabase/admin';
+import { fromTable } from '@/lib/supabase/untyped';
 import { getTableName } from '@/config/entity-registry';
 import { rateLimitWriteAsync, retryAfterSeconds } from '@/lib/rate-limit';
 
@@ -90,9 +91,8 @@ export const POST = withAuth(async (request: AuthenticatedRequest, context: Rout
     }
 
     // The balance is what the chain says, so the server writes it. Whose
-    // project it is was settled above.
-    const { error: updateError } = await getAdminClient()
-      .from(getTableName('project'))
+    // project it is was settled above. The generated types predate the column.
+    const { error: updateError } = await fromTable(getAdminClient(), getTableName('project'))
       .update({
         bitcoin_balance_btc: balance.balance_btc,
         bitcoin_balance_updated_at: balance.updated_at,
