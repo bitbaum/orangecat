@@ -200,7 +200,10 @@ export const API_ROUTES = {
   PLANNER_TASKS: {
     BASE: '/api/planner/tasks',
     BY_ID: (id: string) => `/api/planner/tasks/${id}`,
+    /** POST ticks it off, DELETE takes the tick back. */
     DONE: (id: string) => `/api/planner/tasks/${id}/done`,
+    /** Say yes or no to somebody who asked you to do it. */
+    ANSWER: (id: string) => `/api/planner/tasks/${id}/answer`,
     /** Hand one of your own tasks to one of your own bots. */
     DELEGATE: (id: string) => `/api/planner/tasks/${id}/delegate`,
     /** One of your own task files, as a short-lived signed URL. */

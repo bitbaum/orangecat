@@ -29,12 +29,17 @@ import { browserTimeZone } from '@/utils/timezone';
 import { logger } from '@/utils/logger';
 import * as Hand from '@/components/planner/HandOver';
 import { TaskNextSteps } from './TaskNextSteps';
-import { COPY, ORDER, sectionOf } from './my-list';
+import { AskedBy } from './AskedBy';
+import { COPY, factsOf, ORDER, sectionOf } from './my-list';
 import { TodayInCalendar } from './TodayInCalendar';
+
+/** How many are asked for at first, and with each "more". */
+const PAGE = 50;
 
 export default function MyListView() {
   const [page, setPage] = useState<TaskListPage | null>(null);
   const [failed, setFailed] = useState(false);
+  const [shown, setShown] = useState(PAGE);
   const [busy, setBusy] = useState(false);
   const [moving, setMoving] = useState<string | null>(null);
   const bots = Hand.useMyBots();
@@ -43,7 +48,7 @@ export default function MyListView() {
   const load = useCallback(async () => {
     try {
       const res = await fetch(
-        `${API_ROUTES.PLANNER_TASKS.BASE}?zone=${encodeURIComponent(browserTimeZone())}`
+        `${API_ROUTES.PLANNER_TASKS.BASE}?limit=${shown}&zone=${encodeURIComponent(browserTimeZone())}`
       );
       const json = (await res.json()) as { data?: TaskListPage };
       if (!res.ok || !json.data) {
@@ -55,7 +60,7 @@ export default function MyListView() {
       logger.error('task list load failed', error, 'MyListView');
       setFailed(true);
     }
-  }, []);
+  }, [shown]);
 
   useEffect(() => {
     void load();
@@ -74,7 +79,7 @@ export default function MyListView() {
 
   async function add(entry: Parsed, files: Attachment[]): Promise<boolean> {
     setBusy(true);
-    const added = await taskAdd(entry.title, entry.day, files);
+    const added = await taskAdd(entry.title, entry.day, files, entry);
     setBusy(false);
     if (!added) {
       toast.error(COPY.notAdded);
@@ -195,14 +200,19 @@ export default function MyListView() {
                     </button>
                     <span className="min-w-0 flex-1 py-3">
                       <span className="block truncate text-base text-fg-primary">{task.title}</span>
-                      {task.isReminder && (
-                        <span className="block text-sm text-fg-secondary">{COPY.reminder}</span>
+                      {factsOf(task) && (
+                        <span className="block text-sm text-fg-secondary">{factsOf(task)}</span>
+                      )}
+                      {task.askedBy && (
+                        <AskedBy taskId={task.id} ask={task.askedBy} onAnswered={load} />
                       )}
                       {task.delegate && <Hand.DelegateLine delegate={task.delegate} bots={bots} />}
                       <TaskAttachments title={task.title} attachments={task.attachments ?? []} />
                     </span>
                     <button
                       type="button"
+                      // Only who made it moves it.
+                      disabled={Boolean(task.askedBy)}
                       aria-label={COPY.move(task.title)}
                       aria-expanded={moving === task.id}
                       onClick={() => setMoving(m => (m === task.id ? null : task.id))}
@@ -245,6 +255,15 @@ export default function MyListView() {
             </ul>
           </section>
         ))}
+        {Boolean(page?.more) && (
+          <button
+            type="button"
+            onClick={() => setShown(n => n + PAGE)}
+            className="min-h-11 self-start rounded-full border border-default px-4 text-sm text-fg-primary hover:bg-surface-raised"
+          >
+            {COPY.more(page?.more ?? 0)}
+          </button>
+        )}
         <Link
           href={`${ROUTES.DASHBOARD.TASKS}?view=all`}
           className="self-start text-sm text-fg-secondary underline underline-offset-2 hover:text-fg-primary"

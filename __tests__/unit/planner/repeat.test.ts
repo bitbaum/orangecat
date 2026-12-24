@@ -65,6 +65,7 @@ describe('how often, in words', () => {
     expect(takeRepeat('Take the pills daily')?.rest.trim()).toBe('Take the pills');
     expect(takeRepeat('Write the weekly report')).toBeNull();
     expect(takeRepeat('Back up every file')).toBeNull();
+    expect(takeRepeat('Read the daily')).toBeNull();
   });
 
   it('are said back plainly', () => {

@@ -10,6 +10,7 @@
  */
 
 import type { AnySupabaseClient } from '@/lib/supabase/types';
+import { fromTable } from '@/lib/supabase/untyped';
 import { fetchStudioMapForCat } from './studio-map-fetcher';
 import { fetchLokiActorStatus, type LokiActorStatus } from '@/services/loki/actor-status';
 import { fetchConnectedGitHubForCat } from '@/services/github/cat-context';
@@ -47,7 +48,10 @@ import { fetchProjectActivityForCat, fetchStakeholdersForCat } from './project-a
 import { fetchGitHubReposForCat } from './github-repos-fetcher';
 import { fetchNotificationsForCat } from './notification-context-fetcher';
 import { countUnreadNotifications } from '@/services/notifications/unread-count';
+import { dueWords } from '@/services/planner/due';
+import { repeatsOf } from '@/services/planner/repeat';
 import { knownDue } from '@/services/planner/when-text';
+import { handZone } from '@/services/planner/zone';
 import { getUserActorId } from '@/domain/actors';
 
 // Re-export types so existing callers stay unchanged
@@ -186,10 +190,9 @@ async function fetchTasksForCat(
   userId: string
 ): Promise<TaskSummary[]> {
   try {
-    const { data: tasks, error } = await supabase
-      .from(DATABASE_TABLES.TASKS)
+    const { data: tasks, error } = await fromTable(supabase, DATABASE_TABLES.TASKS)
       .select(
-        'id, title, category, priority, current_status, task_type, schedule_human, due_date, is_reminder'
+        'id, title, category, priority, current_status, task_type, due_date, due_has_time, repeat_rule, is_reminder'
       )
       .eq('created_by', userId)
       .eq('is_archived', false)
@@ -203,7 +206,17 @@ async function fetchTasksForCat(
       return [];
     }
 
-    return ((tasks || []) as TaskSummary[]).map(t => ({ ...t, due_date: knownDue(t.due_date) }));
+    const zone = await handZone(supabase, userId);
+    type Row = TaskSummary & { due_has_time?: boolean | null; repeat_rule?: string | null };
+    return ((tasks || []) as Row[]).map(({ due_has_time, repeat_rule, ...t }) => {
+      const due = knownDue(t.due_date);
+      return {
+        ...t,
+        due_date: due,
+        due_text: due ? dueWords(due, due_has_time, zone) : null,
+        repeats: repeatsOf(repeat_rule)?.words ?? null,
+      };
+    });
   } catch (error) {
     logger.error('Exception fetching tasks for cat', error, 'DocumentContext');
     return [];

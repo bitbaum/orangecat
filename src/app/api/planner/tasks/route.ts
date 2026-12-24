@@ -1,38 +1,34 @@
 /**
  * The person's own to-do list, as the planner pages use it.
  *
- * GET  /api/planner/tasks?zone=Europe/Zurich — what is open, each with the
- *      day it is due in the person's own clock
- * POST /api/planner/tasks — add one: { title, day?, zone?, attachments? }, where
- *      attachments are chatkit's wire shape (a photo as base64, a text file as
- *      its text), stored privately before the task is written
+ * GET  /api/planner/tasks?zone=Europe/Zurich&state=open&limit=50&offset=0 — a page of the
+ *      list, each with the day it is due in the person's own clock, and how many
+ *      come after (`more`)
+ * POST /api/planner/tasks — add one: { title, notes?, day? | due?, priority?, reminder?,
+ *      repeats?, zone?, attachments? }, where attachments are chatkit's wire shape (a
+ *      photo as base64, a text file as its text), stored privately before the to-do
+ *      is written
  *
- * The bodies are services/planner/tasks.ts, the same ones the Cat's cards
- * and a bot's work loop run.
+ * The rules are services/planner/todo-read.ts and todo-write.ts, the same ones the
+ * Cat's cards and a bot's work loop run.
  */
 
-import type { NextRequest } from 'next/server';
 import { z } from 'zod';
+import { createPlannerRoute, plannerRefused } from '@/lib/api/plannerRoute';
 import { withAuth, type AuthenticatedRequest } from '@/lib/api/withAuth';
-import {
-  apiBadRequest,
-  apiInternalError,
-  apiRateLimited,
-  apiServiceUnavailable,
-  apiSuccess,
-} from '@/lib/api/standardResponse';
-import { rateLimitWriteAsync, retryAfterSeconds } from '@/lib/rate-limit';
-import { createTask, dueInstant, readOpenTasks, taskListPage } from '@/services/planner/tasks';
+import { apiInternalError, apiServiceUnavailable, apiSuccess } from '@/lib/api/standardResponse';
+import { todoFieldsSchema } from '@/lib/schemas/planner';
 import {
   TASK_FILES_MAX,
   TASK_IMAGE_BYTES_MAX,
   TASK_TEXT_CHARS_MAX,
 } from '@/services/planner/task-attachment-shape';
 import { storeTaskFiles } from '@/services/planner/task-attachments';
-import { plannerZone } from '@/services/planner/zone';
+import { openTaskOf, taskListPage } from '@/services/planner/tasks';
+import { readTodos } from '@/services/planner/todo-read';
+import { addTodo } from '@/services/planner/todo-write';
+import { handZone } from '@/services/planner/zone';
 import { logger } from '@/utils/logger';
-
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** A base64 string of at most this many raw bytes. */
 const base64Within = (bytes: number) => z.string().max(Math.ceil(bytes / 3) * 4 + 4);
@@ -51,26 +47,31 @@ const attachmentSchema = z.discriminatedUnion('kind', [
   }),
 ]);
 
-const newTaskSchema = z.object({
+const newTaskSchema = todoFieldsSchema.extend({
   // Room for a pasted link: it leaves the title and becomes a link on the task.
-  title: z.string().trim().min(1).max(2000),
-  day: z.string().regex(DAY).optional().nullable(),
-  zone: z.string().optional().nullable(),
+  title: z.string().trim().min(1, 'A to-do needs a title.').max(2000),
   attachments: z.array(attachmentSchema).max(TASK_FILES_MAX).optional(),
 });
 
+/** A number from the address, or undefined when it holds none. */
+const asked = (value: string | null) =>
+  value && /^\d{1,6}$/.test(value) ? Number(value) : undefined;
+
 export const GET = withAuth(async (request: AuthenticatedRequest) => {
   try {
-    const zone = await plannerZone(
-      request.supabase,
-      request.user.id,
-      new URL((request as NextRequest).url).searchParams.get('zone')
-    );
-    const tasks = await readOpenTasks(request.supabase, request.user.id);
-    if (!tasks) {
+    const { supabase, user } = request;
+    const search = new URL(request.url).searchParams;
+    const zone = await handZone(supabase, user.id, search.get('zone'));
+    const page = await readTodos(supabase, user.id, {
+      zone,
+      state: search.get('state') === 'done' ? 'done' : 'open',
+      limit: asked(search.get('limit')),
+      offset: asked(search.get('offset')),
+    });
+    if (!page) {
       return apiInternalError('Your to-do list could not be loaded');
     }
-    return apiSuccess(taskListPage(tasks, zone), {
+    return apiSuccess(taskListPage(page.todos.map(openTaskOf), zone, new Date(), page), {
       headers: { 'Cache-Control': 'private, no-store' },
     });
   } catch (error) {
@@ -79,34 +80,23 @@ export const GET = withAuth(async (request: AuthenticatedRequest) => {
   }
 });
 
-export const POST = withAuth(async (request: AuthenticatedRequest) => {
-  try {
-    const rl = await rateLimitWriteAsync(request.user.id);
-    if (!rl.success) {
-      return apiRateLimited('Too many requests. Please slow down.', retryAfterSeconds(rl));
-    }
-    const parsed = newTaskSchema.safeParse(await (request as NextRequest).json());
-    if (!parsed.success) {
-      return apiBadRequest(parsed.error.issues[0]?.message || 'Invalid request data');
-    }
-    const { title, day, zone, attachments: files } = parsed.data;
-    const own = await plannerZone(request.supabase, request.user.id, zone);
-    const due = day ? dueInstant(day, own) : null;
-    const attachments = files?.length ? await storeTaskFiles(request.user.id, files) : [];
+export const POST = createPlannerRoute({
+  schema: newTaskSchema,
+  failure: 'That could not be added to your list',
+  handler: async ({ supabase, userId, zone, data }) => {
+    const { day, due, attachments: files, ...fields } = data;
+    const attachments = files?.length ? await storeTaskFiles(userId, files) : [];
     if (!attachments) {
       return apiServiceUnavailable('A photo or file could not be saved just now. Try again.');
     }
-    const made = await createTask(
-      request.supabase,
-      request.user.id,
-      { title, attachments, ...(due ? { due_date: due } : {}) },
-      { zone: own }
+    const made = await addTodo(
+      supabase,
+      userId,
+      { ...fields, attachments, due: due === undefined ? day : due },
+      { zone }
     );
-    return made.success
-      ? apiSuccess(made.data, { status: 201 })
-      : apiBadRequest(made.error ?? 'That could not be added');
-  } catch (error) {
-    logger.error('task add failed', error, 'PlannerTasksAPI');
-    return apiInternalError('That could not be added to your list');
-  }
+    return made.ok
+      ? apiSuccess({ id: made.todo.id, todo: made.todo, undo: made.undo }, { status: 201 })
+      : plannerRefused(made);
+  },
 });

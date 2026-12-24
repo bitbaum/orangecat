@@ -50,6 +50,7 @@ function fakeDb(seed: Record<string, Row[]> = {}) {
       select: () => q,
       order: () => q,
       eq: (k: string, v: unknown) => (filters.push(r => r[k] === v), q),
+      in: (k: string, v: unknown[]) => (filters.push(r => v.includes(r[k])), q),
       gte: (k: string, v: string) => (filters.push(r => String(r[k]) >= v), q),
       lte: (k: string, v: string) => (filters.push(r => String(r[k]) <= v), q),
       insert: (v: Row) => ((insert = v), q),
@@ -109,7 +110,7 @@ describe('a to-do', () => {
       opts
     );
     expect(db.tables.tasks[0].due_date).toBe('2026-12-28T22:59:00.000Z');
-    expect(said(out)).toContain('"Tax form", due Mon 28 Dec 2026, 23:59');
+    expect(said(out)).toMatch(/"Tax form", due Mon 28 Dec 2026$/);
   });
 
   it('with a date that cannot be read is kept without one, and says so', async () => {

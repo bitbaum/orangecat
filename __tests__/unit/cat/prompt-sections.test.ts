@@ -336,7 +336,14 @@ describe('selection is worth doing', () => {
     // done (nothing is sent; the user sends the link). The permission rules
     // (what a co-manager may and may not do) are code (domain/events/managers),
     // not prose here.
-    expect(remaining).toBeLessThanOrEqual(9_290);
+    //
+    // Raised 9,290 -> 9,450 (2026-12-24) for repeats: to-dos, reminders and
+    // calendar entries can come back, and the Cat has to be told it may say
+    // how often. One parameter name on five actions, `end` and `notes` on
+    // calendar_move, `page` on tasks_read, and three example phrases. Reading
+    // the words, the next date and the series are code
+    // (services/planner/repeat.ts), not prose here.
+    expect(remaining).toBeLessThanOrEqual(9_450);
   });
 
   it('selects by default now, and still sends everything when told to', async () => {

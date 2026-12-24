@@ -324,13 +324,16 @@ const ON_UNIT = new RegExp(
 );
 /**
  * "daily" alone is an adjective as often as not ("write the weekly report"),
- * so it counts only as the last word, where it can only mean how often.
+ * so it counts only as the last word, and not after "the" ("read the daily").
  */
 const LAST_WORD: ReadonlyArray<readonly [RegExp, Freq]> = [
-  [/(?<!\p{L})(?:daily|t[aä]glich)\s*[.!]?\s*$/iu, 'DAILY'],
-  [/(?<!\p{L})(?:weekly|w[oö]chentlich)\s*[.!]?\s*$/iu, 'WEEKLY'],
-  [/(?<!\p{L})(?:monthly|monatlich)\s*[.!]?\s*$/iu, 'MONTHLY'],
-  [/(?<!\p{L})(?:yearly|annually|j[aä]hrlich)\s*[.!]?\s*$/iu, 'YEARLY'],
+  [/(?<!\p{L}|(?:the|an?|my|der|die|das|mein)\s)(?:daily|t[aä]glich)\s*[.!]?\s*$/iu, 'DAILY'],
+  [/(?<!\p{L}|(?:the|an?|my|der|die|das|mein)\s)(?:weekly|w[oö]chentlich)\s*[.!]?\s*$/iu, 'WEEKLY'],
+  [/(?<!\p{L}|(?:the|an?|my|der|die|das|mein)\s)(?:monthly|monatlich)\s*[.!]?\s*$/iu, 'MONTHLY'],
+  [
+    /(?<!\p{L}|(?:the|an?|my|der|die|das|mein)\s)(?:yearly|annually|j[aä]hrlich)\s*[.!]?\s*$/iu,
+    'YEARLY',
+  ],
 ];
 
 const is = (words: string, text: string) => new RegExp(`^(?:${words})$`, 'iu').test(text);

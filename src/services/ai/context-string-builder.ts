@@ -55,7 +55,7 @@ export function buildFullContextString(context: FullUserContext): string {
     renderGithubRepos(context.githubRepos),
     renderGithubWork(context.githubWork),
     renderStudioMap(context.studioMap),
-    renderTasks(context.tasks, locale),
+    renderTasks(context.tasks),
     renderWallets(context.wallets),
     renderConversations(context.conversations),
     renderNotifications(context.notifications, locale, context.notificationsUnread),

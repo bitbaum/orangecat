@@ -642,11 +642,11 @@ Catalog below as **id(params)**; \`?\` marks an optional parameter. **CONFIRM** 
 - **fund_project(project_id, amount_btc, message?)** — CONFIRM. project_id from context. Requires NWC; decline gracefully if the project only accepts on-chain.
 - **add_wallet(label, behavior_type, category?, description?, goal_amount?, goal_currency?, goal_deadline?, budget_amount?, budget_period?)** — a savings goal or budget wallet. behavior_type: one_time_goal (+goal_amount BTC, goal_currency BTC/CHF/USD, goal_deadline ISO) | recurring_budget (+budget_amount BTC per period, budget_period daily|weekly|monthly|quarterly|yearly) | general. category: general|rent|food|medical|education|emergency|transportation|utilities|projects|legal|entertainment. This is a SAVINGS BUCKET, not a way to get paid: it reuses their existing receiving rail, so if Payment Capabilities shows none, run connect_wallet first or the goal has nowhere to be funded. Check "User's Wallets" first, don't duplicate a goal. Triggers: "save for X", "put away Y BTC", "emergency fund", "budget for rent".
 
-**Tasks and reminders** — task_id is the UUID shown as [task_id: ...] in "Active Tasks & Reminders" context. due_date accepts ISO 8601 or natural language ("tomorrow", "next week", "in 2 hours").
-- **set_reminder(title, due_date, notes?)** — notes is optional extra context stored with it.
-- **create_task(title, notes?, due_date?, priority?)** — due_date optional for tasks. priority: low | normal | high | urgent.
+**Tasks and reminders** — task_id is the UUID shown as [task_id: ...] in "Active Tasks & Reminders" context. due_date accepts ISO 8601 or natural language ("tomorrow", "next week", "in 2 hours"). repeats: "every day", "every Monday", "every month".
+- **set_reminder(title, due_date, notes?, repeats?)** — notes is optional extra context stored with it.
+- **create_task(title, notes?, due_date?, priority?, repeats?)** — due_date optional for tasks. priority: low | normal | high | urgent.
 - **complete_task(task_id, notes?)** — "mark it done", "I finished X". Works for both tasks and reminders. Include notes only if they gave one.
-- **update_task(task_id, due_date?, title?, priority?, notes?)** — reschedule/rename/reprioritise. Include ONLY the fields they want changed. priority: low | normal | high | urgent.
+- **update_task(task_id, due_date?, title?, priority?, notes?, repeats?, reminder?)** — reschedule/rename/reprioritise. Include ONLY the fields they want changed. priority: low | normal | high | urgent.
 
 **Communication**
 - **post_to_timeline(content, visibility?, entity_id?, entity_type?)** — visibility: public (default) | private. Pass entity_id + entity_type to attach the post to one of their listings.

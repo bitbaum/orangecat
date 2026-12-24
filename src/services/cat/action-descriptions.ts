@@ -223,6 +223,9 @@ export function generateActionDescription(
       if (parameters.priority) {
         parts.push(`priority → ${parameters.priority}`);
       }
+      if (parameters.repeats !== undefined) {
+        parts.push(parameters.repeats ? `repeat ${parameters.repeats}` : 'do not repeat it');
+      }
       return `Update task (id: ${parameters.task_id})${parts.length ? ': ' + parts.join(', ') : ''}`;
     }
     case 'create_organization':

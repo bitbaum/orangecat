@@ -29,6 +29,7 @@ import {
   titleWithLinks,
   type QuickAdd as Parsed,
 } from '@/services/planner/quick-add';
+import { repeatsOf } from '@/services/planner/repeat';
 import { APP_LOCALE } from '@/utils/locale';
 
 const ALL_DAY = 'all-day';
@@ -120,9 +121,7 @@ export function QuickAdd({
     }
     const words: Parsed = { ...entry, title: titleWithLinks(entry) };
     const sent: Parsed =
-      kind === 'calendar'
-        ? { ...words, day: entry.day ?? today }
-        : { ...words, time: null, minutes: null };
+      kind === 'calendar' ? { ...words, day: entry.day ?? today } : { ...words, minutes: null };
     if (await onAdd(sent, attach ? files.toWire() : [])) {
       files.clear();
       setLine('');
@@ -160,6 +159,16 @@ export function QuickAdd({
             </li>
           ))}
         </ul>
+      )}
+      {(entry.repeats || (attach && entry.time)) && (
+        <p className="mb-0 text-sm text-fg-secondary">
+          {[
+            repeatsOf(entry.repeats)?.words,
+            attach && entry.time && formatTime(entry.time, APP_LOCALE),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
       )}
       <DayStrip
         label={copy.when}

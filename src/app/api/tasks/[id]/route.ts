@@ -86,7 +86,7 @@ export const PATCH = withAuth(async (request: AuthenticatedRequest, context: Rou
     }
 
     const updates = buildTaskUpdates(result.data);
-    return await updateTask(supabase, id, updates);
+    return await updateTask(supabase, id, user.id, updates);
   } catch (err) {
     logger.error('Exception in PATCH /api/tasks/[id]', { error: err }, 'TasksAPI');
     return apiInternalError();

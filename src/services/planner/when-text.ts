@@ -6,7 +6,12 @@
  */
 import { addDays, dayLabel, nextDays, todayIn, type ISODate } from '@bitbaum/whenkit';
 import { APP_LOCALE } from '@/utils/locale';
-import { formatInZone, instantToWallTime, isValidTimeZone } from '@/utils/timezone';
+import {
+  formatInZone,
+  instantToWallTime,
+  isValidTimeZone,
+  zoneOffsetMinutes,
+} from '@/utils/timezone';
 
 /** "Fri", from the day itself: no zone can move it. */
 const weekdayShort = (day: ISODate) => dayLabel(day, { locale: APP_LOCALE }).weekdayShort;
@@ -43,6 +48,21 @@ export function momentText(iso: string, zone: string): string {
     part({ year: 'numeric' }),
   ].join(' ');
   return `${day}, ${part({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`;
+}
+
+/** "Fri 25 Dec 2026": a day, where no clock was named. */
+export function dayText(day: ISODate): string {
+  return momentText(`${day}T12:00:00Z`, 'UTC').split(',')[0] ?? day;
+}
+
+/** "2026-12-24T09:00:00+01:00": the instant with the zone's own offset (UTC when it is not known). Pure. */
+export function zonedIso(iso: string, zone: string | null): string {
+  const known = isValidTimeZone(zone) ? zone : 'UTC';
+  const at = new Date(iso);
+  const offset = zoneOffsetMinutes(at, known);
+  const two = (n: number) => String(Math.floor(n)).padStart(2, '0');
+  const ahead = Math.abs(offset);
+  return `${instantToWallTime(at.toISOString(), known)}:${two(at.getUTCSeconds())}${offset < 0 ? '-' : '+'}${two(ahead / 60)}:${two(ahead % 60)}`;
 }
 
 /** Nobody planned anything here before this day. */

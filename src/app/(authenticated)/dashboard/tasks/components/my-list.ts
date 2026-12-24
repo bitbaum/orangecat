@@ -4,7 +4,9 @@
  * Pure; the list itself is MyListView.tsx.
  */
 
+import { formatTime } from '@bitbaum/whenkit';
 import type { ListTask } from '@/services/planner/tasks';
+import { APP_LOCALE } from '@/utils/locale';
 
 export const COPY = {
   title: 'To-do',
@@ -31,6 +33,10 @@ export const COPY = {
   failed: 'Your list could not be loaded. Try again in a moment.',
   notAdded: 'That could not be added. Try again.',
   notChanged: 'That could not be changed. Try again.',
+  more: (n: number) => `And ${n} more`,
+  from: (name: string) => `from ${name}`,
+  accept: 'Accept',
+  notMe: 'Not me',
   handed: (title: string, bot: string) => `${title} is with ${bot}.`,
   calendar: 'Calendar',
   all: 'All tasks, filters and analytics',
@@ -44,6 +50,17 @@ export function sectionOf(task: Pick<ListTask, 'dueDay'>, today: string): Sectio
     return 'someday';
   }
   return task.dueDay < today ? 'late' : task.dueDay === today ? 'today' : 'soon';
+}
+
+/** The small line under a title: its time, how often, and whether it rings. Pure. */
+export function factsOf(task: Pick<ListTask, 'dueTime' | 'repeats' | 'isReminder'>): string {
+  return [
+    task.dueTime && formatTime(task.dueTime, APP_LOCALE),
+    task.repeats,
+    task.isReminder && COPY.reminder,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 export const ORDER: SectionKey[] = ['late', 'today', 'soon', 'someday'];

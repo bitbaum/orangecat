@@ -24,6 +24,10 @@ const ok = (call: Promise<Response>) =>
 export const taskDone = (taskId: string) =>
   ok(fetch(API_ROUTES.PLANNER_TASKS.DONE(taskId), { method: 'POST' }));
 
+/** Answer somebody who asked for it. */
+export const taskAnswer = (taskId: string, answer: 'accept' | 'decline') =>
+  ok(fetch(API_ROUTES.PLANNER_TASKS.ANSWER(taskId), { method: 'POST', ...json({ answer }) }));
+
 export const taskMove = (taskId: string, day: string | null) =>
   ok(
     fetch(API_ROUTES.PLANNER_TASKS.BY_ID(taskId), {
@@ -32,7 +36,6 @@ export const taskMove = (taskId: string, day: string | null) =>
     })
   );
 
-/** Add a task; `attachments` are what chatkit's paperclip staged, in its wire shape. */
 /**
  * Add a task; `attachments` are what chatkit's paperclip staged, in its wire
  * shape. Resolves to the new task's id (so it can be handed to a bot at
@@ -41,13 +44,17 @@ export const taskMove = (taskId: string, day: string | null) =>
 export async function taskAdd(
   title: string,
   day: string | null,
-  attachments: Attachment[] = []
+  attachments: Attachment[] = [],
+  /** What else the line said: a time, and how often. */
+  said: { time?: string | null; repeats?: string } = {}
 ): Promise<string | null> {
   const res = await fetch(API_ROUTES.PLANNER_TASKS.BASE, {
     method: 'POST',
     ...json({
       title,
-      day,
+      // A time without a day is the next such time, which the server knows.
+      ...(said.time ? { due: [day, said.time].filter(Boolean).join('T') } : { day }),
+      ...(said.repeats ? { repeats: said.repeats } : {}),
       zone: browserTimeZone(),
       ...(attachments.length ? { attachments } : {}),
     }),

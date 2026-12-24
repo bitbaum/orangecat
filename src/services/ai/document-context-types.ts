@@ -42,7 +42,10 @@ export interface TaskSummary {
   priority: string;
   current_status: string;
   task_type: string;
-  schedule_human?: string | null;
+  /** How often it comes back, in words ("every Monday"). */
+  repeats?: string | null;
+  /** The due date on the person's own clock; a day alone when no time was named. */
+  due_text?: string | null;
   /** ISO timestamp — present on one-time tasks/reminders with a deadline */
   due_date?: string | null;
   /** True if this task was created by the Cat as a reminder (vs a team task) */
