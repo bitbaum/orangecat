@@ -11,7 +11,7 @@
  * Last Modified Summary: Extracted from feeds.ts
  */
 
-import { callRpc } from '@/lib/supabase/untyped';
+import { callRpc, looseClient } from '@/lib/supabase/untyped';
 import supabase from '@/lib/supabase/browser';
 import { logger } from '@/utils/logger';
 import { DATABASE_TABLES, TIMELINE_TABLES } from '@/config/database-tables';
@@ -22,10 +22,26 @@ import type {
   TimelinePagination,
 } from '@/types/timeline';
 import { pageWindow, feedResponse, emptyFeed } from './feed-shape';
+import { ENRICHED_POST_COLUMNS, STORED_POST_COLUMNS } from './columns';
 import { getCurrentUserId, displayEventsFromView } from './helpers';
 import { getDateRangeFilter } from '@/services/timeline/formatters/filters';
 import { enrichEventsForDisplay } from '@/services/timeline/processors/enrichment';
 import { attachReactionState } from '@/services/timeline/processors/reaction-state';
+
+/**
+ * A person's own feed answers with their private rows, and since articles save
+ * themselves that would show every half-written one as a card among the posts.
+ * Drafts have their own place, the drafts list.
+ */
+export function withoutDrafts(rows: unknown[]): unknown[] {
+  return rows.filter(row => {
+    const { visibility, metadata } = row as {
+      visibility?: unknown;
+      metadata?: { is_article?: unknown } | null;
+    };
+    return !(visibility === 'private' && metadata?.is_article === true);
+  });
+}
 
 /**
  * Get user's personalized timeline feed
@@ -44,7 +60,7 @@ export async function getUserFeed(
       p_user_id: userId,
       p_limit: limit,
       p_offset: offset,
-    });
+    }).select(STORED_POST_COLUMNS);
 
     // Apply additional filters
     if (filters?.eventTypes?.length) {
@@ -89,7 +105,7 @@ export async function getUserFeed(
     }
 
     // Transform to display events
-    const displayEvents = await enrichEventsForDisplay(events || []);
+    const displayEvents = await enrichEventsForDisplay(withoutDrafts(events || []));
 
     const { count } = await countQuery;
 
@@ -139,9 +155,9 @@ export async function getFollowedUsersFeed(
     }
 
     // Build query for events from followed users
-    let query = supabase
+    let query = looseClient(supabase)
       .from(TIMELINE_TABLES.ENRICHED_VIEW)
-      .select('*', { count: 'exact' })
+      .select(ENRICHED_POST_COLUMNS, { count: 'exact' })
       .in('actor_id', followedUserIds)
       .eq('is_deleted', false)
       .order('event_timestamp', { ascending: false })
@@ -174,9 +190,7 @@ export async function getFollowedUsersFeed(
     // Transform enriched VIEW data to display events. The view carries no
     // reaction columns, so without this every post in the followed feed
     // renders as though nobody had ever liked it.
-    const displayEvents = await attachReactionState(
-      await displayEventsFromView(events)
-    );
+    const displayEvents = await attachReactionState(await displayEventsFromView(events));
 
     return feedResponse(displayEvents, { page, limit }, count || 0, filters);
   } catch (error) {
@@ -217,7 +231,7 @@ export async function getEnrichedUserFeed(
         p_user_id: userId,
         p_limit: limit,
         p_offset: offset,
-      });
+      }).select(STORED_POST_COLUMNS);
 
       if (basicError) {
         logger.warn('Basic timeline feed not available, using empty feed', basicError, 'Timeline');
@@ -256,7 +270,7 @@ export async function getEnrichedUserFeed(
     // — columns `timeline_events` has never had — so every enriched counter was
     // replaced by `undefined || 0` on its way to the screen.
     const displayEvents = (await enrichEventsForDisplay(
-      events || []
+      withoutDrafts(events || [])
     )) as TimelineDisplayEvent[];
 
     return feedResponse(displayEvents, { page, limit }, totalEvents, filters);

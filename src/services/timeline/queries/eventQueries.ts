@@ -12,11 +12,12 @@
  * Last Modified Summary: Extracted from feeds.ts
  */
 
-import { callRpc } from '@/lib/supabase/untyped';
+import { callRpc, looseClient } from '@/lib/supabase/untyped';
 import supabase from '@/lib/supabase/browser';
 import { logger } from '@/utils/logger';
 import { TIMELINE_TABLES } from '@/config/database-tables';
 import type { TimelineDisplayEvent, TimelineEventType, TimelineActorType } from '@/types/timeline';
+import { ENRICHED_POST_COLUMNS, STORED_POST_COLUMNS } from './columns';
 import { displayEventsFromView } from './helpers';
 import {
   attachReactionState,
@@ -43,9 +44,9 @@ export async function getEventById(
   eventId: string
 ): Promise<{ success: boolean; event?: TimelineDisplayEvent; error?: string }> {
   try {
-    const { data: rawEvent, error } = await supabase
+    const { data: rawEvent, error } = await looseClient(supabase)
       .from(TIMELINE_TABLES.EVENTS)
-      .select('*')
+      .select(STORED_POST_COLUMNS)
       .eq('id', eventId)
       .eq('is_deleted', false)
       .maybeSingle();
@@ -84,9 +85,9 @@ export async function getReplies(
     let frontier = [eventId];
 
     for (let depth = 0; depth <= MAX_DEPTH && frontier.length > 0; depth++) {
-      const { data: childEvents, error } = await supabase
+      const { data: childEvents, error } = await looseClient(supabase)
         .from(TIMELINE_TABLES.EVENTS)
-        .select('*')
+        .select(STORED_POST_COLUMNS)
         .in('parent_event_id', frontier)
         .eq('is_deleted', false)
         .order('created_at', { ascending: true })
@@ -97,7 +98,7 @@ export async function getReplies(
         break;
       }
 
-      const rows = (childEvents || []) as Array<Record<string, unknown>>;
+      const rows = (childEvents ?? []) as unknown as Array<Record<string, unknown>>;
       if (rows.length === 0) {
         break;
       }
@@ -165,9 +166,9 @@ export async function searchPosts(
       data: events,
       error,
       count,
-    } = await supabase
+    } = await looseClient(supabase)
       .from(TIMELINE_TABLES.ENRICHED_VIEW)
-      .select('*', { count: 'exact' })
+      .select(ENRICHED_POST_COLUMNS, { count: 'exact' })
       .eq('visibility', 'public')
       .eq('is_deleted', false)
       .or(ilikeAny(['title', 'description'], searchQuery))
@@ -208,7 +209,7 @@ export async function getThreadPosts(threadId: string): Promise<{
       p_thread_id: threadId,
       p_limit: 50,
       p_offset: 0,
-    });
+    }).select(STORED_POST_COLUMNS);
 
     if (result.error) {
       logger.error('Failed to get thread posts', result.error, 'Timeline');

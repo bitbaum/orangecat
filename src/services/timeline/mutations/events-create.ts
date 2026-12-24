@@ -19,29 +19,20 @@ import type {
   TimelineDisplayEvent,
 } from '@/types/timeline';
 import { validateEventRequest } from '../processors/validation';
+import { buildSafeTitle, fetchPost, writePost, type PostRequest } from '../post-writer';
 import {
   generateProjectEventTitle,
   generateProjectEventDescription,
   shouldFeatureProjectEvent,
 } from '../formatters/eventTitles';
-import {
-  resolveActorId,
-  buildSafeTitle,
-  fetchCreatedEvent,
-  handlePostCreationHooks,
-} from './events-helpers';
+import { resolveActorId, handlePostCreationHooks } from './events-helpers';
 
 /**
  * Create a new timeline event with visibility contexts (no duplicates)
  * This is the NEW preferred method for creating posts with cross-posting support
  */
 export async function createEventWithVisibility(
-  request: CreateTimelineEventRequest & {
-    timelineContexts?: Array<{
-      timeline_type: 'profile' | 'project' | 'community';
-      timeline_owner_id: string | null;
-    }>;
-  }
+  request: PostRequest
 ): Promise<TimelineEventResponse> {
   try {
     const actorId = await resolveActorId(request.actorId);
@@ -49,108 +40,7 @@ export async function createEventWithVisibility(
       return { success: false, error: 'Authentication required' };
     }
 
-    const validation = validateEventRequest(request);
-    if (!validation.valid) {
-      return { success: false, error: validation.error };
-    }
-
-    const timelineContextsJson = (request.timelineContexts || []).map(ctx => ({
-      timeline_type: ctx.timeline_type,
-      timeline_owner_id: ctx.timeline_owner_id,
-    }));
-
-    const safeTitle = buildSafeTitle(request.title, request.description);
-
-    // Use database function to create post with visibility contexts
-    // The function returns JSONB, so we need to parse it
-
-    const { data, error } = await callRpc(supabase, 'create_post_with_visibility', {
-      p_event_type: request.eventType || 'post_created',
-      p_actor_id: actorId,
-      p_subject_type: request.subjectType || 'profile',
-      p_subject_id: request.subjectId || null,
-      p_title: safeTitle,
-      p_description: request.description || null,
-      p_visibility: request.visibility || 'public',
-      p_metadata: request.metadata || {},
-      p_timeline_contexts: timelineContextsJson as unknown as Record<string, unknown>, // Supabase JSONB type
-    });
-
-    if (error) {
-      logger.error('Failed to create post with visibility', { error, data }, 'Timeline');
-
-      // Provide more specific error messages
-      if (error.message?.includes('function') && error.message?.includes('does not exist')) {
-        return {
-          success: false,
-          error: 'Posting feature is not available. Please contact support if this persists.',
-        };
-      }
-
-      if (error.message?.includes('permission') || error.message?.includes('policy')) {
-        return {
-          success: false,
-          error: 'You do not have permission to post here. Please check your account status.',
-        };
-      }
-
-      return {
-        success: false,
-        error: error.message || 'Failed to create post. Please try again.',
-      };
-    }
-
-    // Handle case where data might be null or undefined
-    if (!data) {
-      logger.error('Function returned no data', { error, request }, 'Timeline');
-      return { success: false, error: 'No response from server. Please try again.' };
-    }
-
-    // Parse the JSONB response
-    let result: {
-      success?: boolean;
-      error?: string;
-      post_id?: string;
-      data?: { post_id?: string };
-      id?: string;
-      visibility_count?: number;
-    };
-    if (typeof data === 'string') {
-      try {
-        result = JSON.parse(data);
-      } catch (parseError) {
-        logger.error('Failed to parse function response', { parseError, data }, 'Timeline');
-        return { success: false, error: 'Invalid response from server. Please try again.' };
-      }
-    } else if (typeof data === 'object') {
-      result = data as typeof result;
-    } else {
-      logger.error('Unexpected data type from function', { data, type: typeof data }, 'Timeline');
-      return { success: false, error: 'Unexpected response format. Please try again.' };
-    }
-
-    // Check if the function returned success
-    if (!result || result.success === false) {
-      logger.error('Function returned unsuccessful result', { result, request }, 'Timeline');
-      return {
-        success: false,
-        error: result?.error || 'Failed to create post. Please try again.',
-      };
-    }
-
-    // Extract post_id - handle both direct property and nested structure
-    const postId = result.post_id || result.data?.post_id || result.id;
-
-    if (!postId) {
-      logger.error('No post_id in function response', { result }, 'Timeline');
-      return { success: false, error: 'Post created but could not retrieve ID. Please refresh.' };
-    }
-
-    const { event } = await fetchCreatedEvent(postId, 'Failed to fetch created post');
-    if (!event) {
-      return { success: false, error: 'Post created but could not retrieve details' };
-    }
-    return { success: true, event, metadata: { visibility_count: result.visibility_count || 0 } };
+    return await writePost(supabase, { ...request, actorId });
   } catch (error) {
     logger.error('Error creating post with visibility', { error, request }, 'Timeline');
 
@@ -239,7 +129,7 @@ export async function createEvent(
       return { success: false, error: 'Timeline service unavailable' };
     }
 
-    const { event } = await fetchCreatedEvent(eventId, 'Failed to fetch created timeline event');
+    const { event } = await fetchPost(supabase, eventId, 'Failed to fetch created timeline event');
     if (!event) {
       return { success: false, error: 'Event created but could not retrieve details' };
     }
@@ -404,7 +294,7 @@ export async function createQuoteReply(
       return { success: true, event: eventResult.event };
     }
 
-    const { event } = await fetchCreatedEvent(result.data, 'Failed to fetch quote reply');
+    const { event } = await fetchPost(supabase, result.data, 'Failed to fetch quote reply');
     if (!event) {
       return { success: false, error: 'Quote reply created but failed to fetch' };
     }

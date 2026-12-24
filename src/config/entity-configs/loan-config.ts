@@ -6,6 +6,10 @@
  * Created: 2025-12-06
  * Last Modified: 2025-12-06
  * Last Modified Summary: Initial loan configuration
+ *
+ * No collateral section: what was picked there was dropped on save. The
+ * loan_collateral table takes assets only, and its route can add a pledge but
+ * not read or remove one, so an edit could not have shown it either.
  */
 
 import { walletFieldGroup } from './wallet-field-group';
@@ -16,7 +20,6 @@ import type { FieldGroup } from '@/components/create/types';
 import { LOAN_TEMPLATES, type LoanTemplate } from '@/components/create/templates';
 import { createEntityConfig } from './base-config-factory';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
-import { LoanCollateralField } from '@/components/create/collateral/LoanCollateralField';
 import { LOAN_CATEGORIES, LOAN_TYPES, LOAN_FULFILLMENT_TYPES } from '@/config/loans';
 
 // ==================== FIELD GROUPS ====================
@@ -148,12 +151,6 @@ const fieldGroups: FieldGroup[] = [
     addressColumns: true,
   }),
   {
-    id: 'collateral',
-    title: 'Collateral',
-    description: 'Add assets or wallets as collateral to potentially improve loan terms',
-    customComponent: LoanCollateralField,
-  },
-  {
     id: 'additional',
     title: 'Additional Information',
     description: 'Optional details to help lenders understand your loan',
@@ -229,8 +226,6 @@ export const loanConfig = createEntityConfig<LoanFormData>({
     // default and every other entity config. The canonical schema omits the
     // default so partial PUT updates can't re-inject it.
     show_on_profile: true,
-    // Collateral
-    collateral: [],
   },
   guidanceContent: loanGuidanceContent,
   defaultGuidance: loanDefaultGuidance,

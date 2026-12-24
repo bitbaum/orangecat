@@ -4,7 +4,7 @@ import type { ScalableProfile } from '@/services/profile/types';
 import { Project } from '@/types/database';
 import ProfileLayout from '@/components/profile/ProfileLayout';
 import type { EntityType } from '@/config/entity-registry';
-import type { Article } from '@/services/articles/types';
+import type { ArticleSummary } from '@/services/articles/types';
 import type { PublicEconomicProfile } from '@/services/cat/economic-profile';
 import type { PublicCivicSplit } from '@/components/profile/ProfileCivicSplit';
 import type { TrackRecord } from '@/domain/reputation/track-record';
@@ -12,7 +12,7 @@ import type { TrackRecord } from '@/domain/reputation/track-record';
 interface ProfilePageClientProps {
   profile: ScalableProfile;
   projects?: Project[];
-  articles?: Article[];
+  articles?: ArticleSummary[];
   isOwnProfile?: boolean;
   economicProfile?: PublicEconomicProfile | null;
   /** Their declared civic split, only when they made it public. */

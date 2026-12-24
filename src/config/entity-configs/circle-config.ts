@@ -104,5 +104,4 @@ export const circleConfig = createEntityConfig<CircleFormData>({
       { icon: '🏷️', text: 'Tag and categorize so others can discover it' },
     ],
   },
-  successMessage: 'Circle created.',
 });

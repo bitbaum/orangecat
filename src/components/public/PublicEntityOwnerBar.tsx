@@ -10,15 +10,20 @@ import Button from '@/components/ui/Button';
 import { WalletVisibilityToggle } from '@/components/wallets/WalletVisibilityToggle';
 import { type WalletVisibility } from '@/config/wallet-visibility';
 import type { EntityType } from '@/config/entity-registry';
+import {
+  currentStatusOf,
+  isUnpublishedDraft,
+  openingPayload,
+  reachOf,
+} from '@/domain/entities/reach';
 import { DeleteEntityButton } from '@/components/entity/DeleteEntityButton';
 import { TakeOfflineButton } from '@/components/entity/TakeOfflineButton';
 import { canDeleteInStatus } from '@/config/entity-status';
 import { PublishNowButton } from './PublishNowButton';
 
 export function PublicEntityOwnerBar({
-  isOwnerPreview,
+  row,
   entityName,
-  entityStatus,
   editHref,
   fundingLink,
   entityType,
@@ -35,35 +40,44 @@ export function PublicEntityOwnerBar({
   canPublish?: boolean;
   /** Owner-only actions a type adds beside Edit, e.g. a project's investor room. */
   ownerActions?: ReactNode;
-  isOwnerPreview: boolean;
+  /** The row as stored: what the bar says and offers is read from it. */
+  row: Record<string, unknown>;
   /** Human label for the entity type, e.g. meta.name ("Product"). */
   entityName: string;
-  entityStatus?: string;
   editHref: string;
   fundingLink: { walletId: string; visibility: WalletVisibility } | null;
   entityType: EntityType;
   entityId: string;
 }) {
+  const kind = entityName.toLowerCase();
+  const reach = reachOf(entityType, row);
+  const entityStatus = currentStatusOf(entityType, row);
+  const isDraft = isUnpublishedDraft(entityType, row);
   return (
     <>
       <div className="border-b border-default bg-surface-raised">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:px-6 lg:px-8">
           <span className="text-sm text-fg-secondary">
-            {isOwnerPreview ? (
+            {reach === 'everyone' && <>This is your live {kind} as others see it.</>}
+            {reach === 'link' && <>Anyone with the link can see this {kind}.</>}
+            {(reach === 'owner' || reach === 'members') && (
               <>
-                Preview — this {entityName.toLowerCase()} is{' '}
-                <span className="font-medium capitalize text-fg-primary">{entityStatus}</span> and
-                only visible to you.
+                This {kind} is{' '}
+                <span className="font-medium text-fg-primary">
+                  {isDraft ? 'a draft' : entityStatus.replace(/_/g, ' ')}
+                </span>
+                . Other people cannot see it.
               </>
-            ) : (
-              <>This is your live {entityName.toLowerCase()} as buyers see it.</>
             )}
           </span>
           <div className="flex flex-wrap items-center gap-2">
-            {canPublish && isOwnerPreview && entityStatus === 'draft' && (
+            {canPublish && isDraft && (
               <PublishNowButton entityType={entityType} entityId={entityId} />
             )}
-            {canPublish && entityStatus && !canDeleteInStatus(entityType, entityStatus) && (
+            {canPublish && openingPayload(entityType, row) && (
+              <PublishNowButton entityType={entityType} entityId={entityId} open />
+            )}
+            {canPublish && !canDeleteInStatus(entityType, entityStatus) && (
               <TakeOfflineButton
                 entityType={entityType}
                 entityId={entityId}

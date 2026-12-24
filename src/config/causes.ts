@@ -27,6 +27,12 @@ export const CAUSE_CATEGORIES = [
 
 export type CauseCategory = (typeof CAUSE_CATEGORIES)[number];
 
+/** The category somebody named, matched case-insensitively, else Other. */
+export function toCauseCategory(value: unknown): CauseCategory {
+  const v = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  return CAUSE_CATEGORIES.find(c => c.toLowerCase() === v) ?? 'Other';
+}
+
 /** Form select options derived from CAUSE_CATEGORIES */
 export const CAUSE_CATEGORY_OPTIONS = CAUSE_CATEGORIES.map(cat => ({ value: cat, label: cat }));
 

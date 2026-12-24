@@ -28,7 +28,10 @@ vi.mock('@/services/timeline/processors/reaction-state', () => ({
   attachReactionState: async <T>(x: T) => x,
   EMPTY_REACTION_STATE: {},
 }));
-vi.mock('@/lib/supabase/untyped', () => ({ callRpc: vi.fn() }));
+vi.mock('@/lib/supabase/untyped', () => ({
+  callRpc: vi.fn(),
+  looseClient: (client: unknown) => client,
+}));
 
 /**
  * A fake table that actually honours the parent filter.

@@ -26,7 +26,10 @@ export interface EntitySummary {
   title: string;
   description?: string;
   status: string;
-  price_btc?: number;
+  /** Price, goal, value or amount, in `currency`: the row's own, never converted. */
+  price?: number;
+  currency?: string;
+  price_per?: 'hour';
   category?: string;
   location?: string;
   /** BTC received/raised for this entity (projects, causes, research) */

@@ -18,8 +18,11 @@ import { venueFromText } from '@/domain/events/venue';
 import { formatEventShort, resolveEventTimes } from '@/domain/events/time';
 import { listPlacesICanListAt, matchVenueByName } from '@/domain/events/venue-page';
 import { resolveEventCover } from '@/domain/events/cover';
-import { getProfileCurrency, isCurrencyCode } from '@/services/currency/profileCurrency';
+import { fixableWriteError } from '@/lib/api/insertError';
 import { isValidTimeZone } from '@/utils/timezone';
+import { logger } from '@/utils/logger';
+import { readCurrency } from '../action-money';
+import { storedNow } from '../entity-outcome';
 import { parseEventWords } from '../event-draft';
 import type { ActionHandler } from './types';
 
@@ -70,9 +73,10 @@ export const createEvent: ActionHandler = async (supabase, userId, actorId, para
   const ticketPrice = Number(params.ticket_price);
   // A price wins over is_free, which the executor defaults to true.
   const isPaid = Number.isFinite(ticketPrice) && ticketPrice > 0;
-  const currency = isCurrencyCode(params.currency)
-    ? params.currency
-    : await getProfileCurrency(supabase, userId);
+  const money = await readCurrency(supabase, userId, params.currency);
+  if ('problem' in money) {
+    return { success: false, error: `The event was not saved. ${money.problem}` };
+  }
   const eventType = EVENT_TYPES.some(t => t.value === params.event_type)
     ? (params.event_type as string)
     : 'meetup';
@@ -97,35 +101,40 @@ export const createEvent: ActionHandler = async (supabase, userId, actorId, para
       vibe: vibe || null,
       is_free: !isPaid,
       ticket_price: isPaid ? ticketPrice : null,
-      currency,
+      currency: money.currency,
       status: params.publish ? STATUS.EVENTS.PUBLISHED : STATUS.EVENTS.DRAFT,
     })
     .select()
     .single();
 
   if (error) {
-    return { success: false, error: error.message };
+    logger.error('The Cat could not create an event', { userId, error });
+    const why = fixableWriteError(error)?.message ?? 'Try again in a moment.';
+    return { success: false, error: `The event was not saved. ${why}` };
   }
 
   const title = params.title as string;
-  const statusLabel = params.publish ? 'live' : 'draft';
-  const lines = [`📅 Event "${title}" created (${statusLabel})`];
+  const lines = [storedNow('event', data)];
   if (place) {
     lines.push(`Listed on ${place.title}'s page.`);
   } else if (venueName) {
     lines.push(
-      `${venueName} has no page you run on OrangeCat yet — say "make a page for ${venueName}, <address>" and its events will show there.`
+      `You have no page for ${venueName} yet. Say "make a page for ${venueName}, <address>" and its events will show there.`
     );
   }
   if (!where.trim()) {
-    lines.push('No place yet — add it when it is known, and the event shows up on the map then.');
+    lines.push(
+      'It has no place yet. Add it when it is known, and the event shows up on the map then.'
+    );
   } else if (venue.latitude === null) {
     lines.push(
-      'Could not place the address on the map — add the city or street to make it findable nearby.'
+      'The address could not be placed on the map. Add the city or the street, so people nearby find it.'
     );
   }
   if (times.timezone === 'UTC') {
-    lines.push("Times are in UTC — I couldn't tell the venue's time zone. Check them on the page.");
+    lines.push(
+      "Times are in UTC, because the venue's time zone is not known. Check them on the page."
+    );
   } else {
     lines.push(
       `Starts ${formatEventShort(times.start_date as string, times.timezone)} (${times.timezone}).`
@@ -141,7 +150,7 @@ export const createEvent: ActionHandler = async (supabase, userId, actorId, para
     place: place?.title ?? (typeof venue.venue_name === 'string' ? venue.venue_name : null),
   }).catch(() => ({
     banner_url: null,
-    note: 'The cover could not be added — add one from the event page.',
+    note: 'The cover could not be added. Add one from the event page.',
   }));
   if (cover.banner_url) {
     const { error: coverError } = await supabase
@@ -149,7 +158,7 @@ export const createEvent: ActionHandler = async (supabase, userId, actorId, para
       .update({ banner_url: cover.banner_url })
       .eq('id', data.id);
     lines.push(
-      coverError ? 'The cover could not be saved — add one from the event page.' : cover.note
+      coverError ? 'The cover could not be saved. Add one from the event page.' : cover.note
     );
   } else {
     lines.push(cover.note);
@@ -164,9 +173,8 @@ export const createEvent: ActionHandler = async (supabase, userId, actorId, para
       roles = await addEventRoles(supabase, data.id, crew);
       lines.push(`Crew wanted: ${describeCrew(roles)}`);
     } catch (crewError) {
-      lines.push(
-        `The crew could not be posted (${String(crewError)}) — add it from the event page.`
-      );
+      logger.warn('The crew of a new event could not be posted', { userId, crewError });
+      lines.push('The crew could not be posted. Add it from the event page.');
     }
   }
 

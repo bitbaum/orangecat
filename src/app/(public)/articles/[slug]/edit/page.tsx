@@ -1,7 +1,9 @@
 import { notFound, redirect } from 'next/navigation';
 import { createServerClient } from '@/lib/supabase/server';
 import { getArticleBySlug } from '@/services/articles/get-article';
+import { readPendingEdit } from '@/services/articles/pending-edit-store';
 import { ROUTES } from '@/config/routes';
+import { UNTITLED_ARTICLE } from '@/config/articles';
 import ArticleComposer from '../../new/ArticleComposer';
 
 export const dynamic = 'force-dynamic';
@@ -28,6 +30,19 @@ export default async function EditArticlePage({ params }: PageProps) {
     notFound();
   }
 
+  const live = {
+    // The name a draft without a title goes by is not one its writer chose.
+    title:
+      article.visibility === 'private' && article.title === UNTITLED_ARTICLE ? '' : article.title,
+    excerpt: article.excerpt,
+    coverImage: article.coverImage ?? '',
+    body: article.body,
+    visibility: article.visibility,
+  };
+  const published = article.visibility !== 'private';
+  const pending = published ? await readPendingEdit(supabase, article.id) : null;
+  const waiting = pending && 'edit' in pending ? pending.edit : null;
+
   return (
     <ArticleComposer
       key={`${user.id}:${article.id}`}
@@ -35,11 +50,9 @@ export default async function EditArticlePage({ params }: PageProps) {
       initial={{
         id: article.id,
         slug: article.slug,
-        title: article.title,
-        excerpt: article.excerpt,
-        coverImage: article.coverImage,
-        body: article.body,
-        visibility: article.visibility,
+        published,
+        live,
+        current: waiting ?? live,
         respondTo: article.respondTo,
       }}
     />

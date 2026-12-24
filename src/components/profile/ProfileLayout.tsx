@@ -22,7 +22,7 @@ import type { PublicEconomicProfile } from '@/services/cat/economic-profile';
 import { Users, User, MessageSquare, Info, Wallet, FileText } from 'lucide-react';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
 import type { EntityType } from '@/config/entity-registry';
-import type { Article } from '@/services/articles/types';
+import type { ArticleSummary } from '@/services/articles/types';
 import { cn } from '@/lib/utils';
 import { useProfileActions } from './useProfileActions';
 import { ProfileBannerSection } from './ProfileBannerSection';
@@ -50,7 +50,7 @@ const ENTITY_TAB_IDS = new Set(
 interface ProfileLayoutProps {
   profile: ScalableProfile;
   projects?: Project[];
-  articles?: Article[];
+  articles?: ArticleSummary[];
   stats?: {
     projectCount: number;
     totalRaised: number;

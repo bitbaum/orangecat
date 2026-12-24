@@ -5,7 +5,7 @@ import '@bitbaum/chatkit/styles.css';
 import '@bitbaum/writingkit/styles.css';
 import { CHAT_VOICE } from '@/hooks/useDictation';
 import { composeArticleFromPile } from '@/services/articles/ai-client';
-import { uploadUserImage } from '@/services/images/upload';
+import { uploadInlinePicture } from '@/services/articles/inline-picture';
 
 /**
  * The front door of an empty article: throw everything in, Cat writes it.
@@ -42,13 +42,7 @@ export default function ArticlePile({
               };
             }
           },
-          uploadImage: async file => {
-            const result = await uploadUserImage(userId, file, 'article-inline');
-            if (!result.success || !result.url) {
-              throw new Error(result.error);
-            }
-            return { src: result.url };
-          },
+          uploadImage: async file => ({ src: await uploadInlinePicture(userId, file) }),
         }}
       />
     </div>

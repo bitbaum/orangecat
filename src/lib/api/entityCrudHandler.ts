@@ -44,7 +44,8 @@ import { type EntityType, getEntityMetadata } from '@/config/entity-registry';
 import { ENTITY_STATUS } from '@/config/database-constants';
 import { canDeleteInStatus } from '@/config/entity-status';
 import { checkOwnership } from '@/services/actors';
-import { getOrCreateUserActor } from '@/services/actors/getOrCreateUserActor';
+import { rowForActor, updateRow } from '@/services/actors/actingRow';
+import { insertErrorResponse } from '@/lib/api/insertError';
 import { validateUUID } from '@/lib/api/validation';
 
 // ==================== TYPES ====================
@@ -133,6 +134,8 @@ async function routeId(params: EntityRouteParams['params']): Promise<string | un
 
 // ==================== HELPERS ====================
 
+const NO_ROW = { code: 'PGRST116' };
+
 async function defaultOwnershipCheck(
   existing: Record<string, unknown>,
   userId: string,
@@ -203,13 +206,16 @@ async function loadForWrite(
   }
 
   // Check if entity exists
-  const { data: existingData, error: fetchError } = await fromTable(supabase, table)
+  const { data: existingData } = await fromTable(supabase, table)
     .select('*')
     .eq('id', entityId)
     .single();
-  const existing = existingData as Record<string, unknown> | null;
+  // What the session cannot see may belong to an organization this person runs.
+  const existing =
+    (existingData as Record<string, unknown> | null) ??
+    (entityId ? (await rowForActor(table, entityId, user.id))?.row : null);
 
-  if (fetchError || !existing) {
+  if (!existing) {
     return { response: apiNotFound(`${meta.name} not found`) };
   }
 
@@ -291,28 +297,44 @@ function createGetHandler(config: EntityHandlerConfig) {
 
       let query = fromTable(supabase, table).select('*').eq('id', entityId);
 
-      // If auth required, filter by ownership
-      if (requireAuthForGet && userId) {
-        if (config.useActorOwnership) {
-          // Resolve user ID to actor ID for actor-based ownership filtering
-          const actor = await getOrCreateUserActor(userId);
-          query = query.eq(ownershipField, actor.id);
-        } else {
-          query = query.eq(ownershipField, userId);
-        }
+      // If auth required, only for who owns it. An actor can be a group, so that
+      // is asked once the row is here (below): filtering by the caller's own
+      // actor hid a group's things from the members who may edit them.
+      const ownedByActor = requireAuthForGet && Boolean(config.useActorOwnership);
+      if (requireAuthForGet && userId && !ownedByActor) {
+        query = query.eq(ownershipField, userId);
       }
 
       if (requireActiveStatus && !userId) {
         query = query.eq('status', ENTITY_STATUS.ACTIVE);
       }
 
-      const { data: entity, error } = await query.single();
+      const { data, error } = await query.single();
+      const entity =
+        data ??
+        (error?.code === NO_ROW.code && userId && entityId
+          ? (await rowForActor(table, entityId, userId))?.row
+          : null);
 
-      if (error) {
+      if (error && !entity) {
         if (error.code === 'PGRST116') {
           return apiNotFound(`${meta.name} not found`);
         }
         return handleSupabaseError(error);
+      }
+
+      if (ownedByActor && userId) {
+        // The same question PUT asks. 404, so a stranger learns nothing.
+        const mayWrite =
+          Boolean(entity.actor_id) &&
+          (await checkOwnership(
+            entity as { actor_id: string },
+            userId,
+            supabase as AnySupabaseClient
+          ));
+        if (!mayWrite) {
+          return apiNotFound(`${meta.name} not found`);
+        }
       }
 
       // Draft/unpublished rows: owners may read; everyone else gets 404.
@@ -431,20 +453,25 @@ function createPutHandler(config: EntityHandlerConfig) {
         updated_at: new Date().toISOString(),
       };
 
-      const { data: entity, error } = await fromTable(supabase, table)
-        .update(updatePayload)
-        .eq('id', entityId)
-        .select('*')
-        .single();
+      const { data: entity, error } = await updateRow(
+        {
+          client: supabase as AnySupabaseClient,
+          table,
+          id: entityId as string,
+          userId: user.id,
+        },
+        updatePayload
+      );
 
-      if (error) {
+      if (error || !entity) {
         logger.error(`${meta.name} update failed`, {
           userId: user.id,
           entityId,
-          error: error.message,
-          code: error.code,
+          error: error?.message,
+          code: error?.code,
         });
-        return handleSupabaseError(error);
+        // Name the field when the person can fix it, as on create.
+        return insertErrorResponse(error) ?? handleSupabaseError(error ?? NO_ROW);
       }
 
       // Post-process (audit logging, etc.)

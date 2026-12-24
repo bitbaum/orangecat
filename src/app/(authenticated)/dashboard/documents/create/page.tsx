@@ -22,6 +22,7 @@ function DocumentPageContent() {
     isLoadingDocument,
     loadError,
     uploadedFileName,
+    uploadNotice,
     handleContentExtracted,
     handleUploadError,
     enterFormMode,
@@ -89,6 +90,14 @@ function DocumentPageContent() {
             Content extracted from <strong>{uploadedFileName}</strong>. Review and save below.
           </span>
         </div>
+      )}
+      {uploadNotice && (
+        <p
+          role="alert"
+          className="mb-4 rounded-lg border border-default bg-surface-raised px-4 py-3 text-sm text-fg-primary"
+        >
+          {uploadNotice}
+        </p>
       )}
       <EntityForm config={documentFormConfig} initialValues={initialValues} mode="create" />
     </div>

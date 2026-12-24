@@ -106,11 +106,10 @@ function jsonTypeForParameter(param: CatAction['parameters'][number]): JsonSchem
  * 2. `required` is NOT enforced — every declared parameter is optional here.
  *
  * The registry is not (yet) a complete contract. Handlers accept aliases it
- * never declares — `price` for the declared `price_btc`, `goal_amount` for
- * `goal_btc`, plus `hourly_rate`, `fixed_price`, `target_amount`,
- * `cause_category`, `label` — and there are tests in
- * `__tests__/unit/cat/action-executor-columns.test.ts` deliberately pinning
- * that behaviour ("falls back to `price` param when no price_btc provided").
+ * never declares — the older `price_btc`, `goal_btc` and `amount_btc` (a card
+ * confirmed later may still carry one; see action-money.ts), `cause_category`,
+ * `label` — and `__tests__/unit/cat/action-executor-columns.test.ts` pins that
+ * those amounts stay bitcoin.
  *
  * So a strict schema built from `parameters[]` would strip the alias and then
  * reject the call for missing the canonical name, breaking six actions that

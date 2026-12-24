@@ -13,6 +13,7 @@ import { logger } from '@/utils/logger';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { createEntity, withResolvedActor } from '@/domain/base/entityService';
 import { getOrCreateUserActor } from '@/services/actors/getOrCreateUserActor';
+import type { AnySupabaseClient } from '@/lib/supabase/types';
 import type { WishlistFormData } from '@/lib/validation';
 
 export async function listWishlistsPage(
@@ -70,7 +71,12 @@ export async function listWishlistsPage(
   return { items, total: count || 0 };
 }
 
-export async function createWishlist(userId: string, data: WishlistFormData) {
+export async function createWishlist(
+  userId: string,
+  data: WishlistFormData,
+  /** The caller's own client; without it, the request's session. */
+  client?: AnySupabaseClient
+) {
   return createEntity(
     'wishlist',
     userId,
@@ -87,6 +93,7 @@ export async function createWishlist(userId: string, data: WishlistFormData) {
       is_active: data.is_active ?? false,
       cover_image_url: data.cover_image_url,
       event_date: data.event_date,
-    })
+    }),
+    { client }
   );
 }

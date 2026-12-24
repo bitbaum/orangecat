@@ -16,7 +16,6 @@ const ALLOWLIST = new Set<string>([
   '_wallet_id',
   'wallet_id',
   'selectedWalletId',
-  'collateral', // array handled via custom component in some configs
   'pricing_model', // service: documented UI-only toggle (hourly vs fixed), never persisted — see commerce.ts UserServiceFormData
 ]);
 

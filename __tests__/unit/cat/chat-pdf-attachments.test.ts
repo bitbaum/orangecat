@@ -20,8 +20,8 @@ import {
   attachPdf,
   readCatFile,
   pdfNotice,
-  PDF_ASSETS_URL,
 } from '@/components/ai-chat/ModernChatPanel/pdfAttachments';
+import { PDF_ASSETS_URL } from '@/config/pdf-assets';
 
 const file = (name: string, size = 1000) => ({ name, size, type: 'application/pdf' }) as File;
 let n = 0;

@@ -11,7 +11,10 @@
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
 import type { TimelineDisplayEvent, TimelineEventDb, TimelineActorType } from '@/types/timeline';
 import type { Database } from '@/types/database';
-import { attachLiveOriginalAuthors } from '@/services/timeline/processors/enrichment';
+import {
+  attachLiveOriginalAuthors,
+  entitySubject,
+} from '@/services/timeline/processors/enrichment';
 import {
   mapDbEventToTimelineEvent,
   getEventIcon,
@@ -97,7 +100,10 @@ export function transformEnrichedEventToDisplay(
               ? `/profiles/${event.subject_data.username || event.subject_data.id}`
               : `${ENTITY_REGISTRY['project'].publicBasePath}/${event.subject_data.id}`,
         }
-      : undefined,
+      : // The view joins people and projects only; anything else is named here.
+        timelineEvent.subjectId && !['profile', 'project'].includes(timelineEvent.subjectType)
+        ? entitySubject(timelineEvent.subjectType, timelineEvent.subjectId)
+        : undefined,
     target: event.target_data
       ? {
           id: event.target_data.id,
@@ -128,7 +134,11 @@ export function transformEnrichedEventToDisplay(
  * posts.
  */
 export async function displayEventsFromView(
-  rows: EnrichedTimelineViewRow[] | null | undefined
+  // `unknown` because the feeds select named columns, one of them computed by
+  // the database, which the schema types cannot describe.
+  rows: readonly unknown[] | null | undefined
 ): Promise<TimelineDisplayEvent[]> {
-  return attachLiveOriginalAuthors((rows || []).map(transformEnrichedEventToDisplay));
+  return attachLiveOriginalAuthors(
+    ((rows ?? []) as EnrichedTimelineViewRow[]).map(transformEnrichedEventToDisplay)
+  );
 }

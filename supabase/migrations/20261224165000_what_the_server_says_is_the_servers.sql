@@ -468,7 +468,8 @@ CREATE POLICY "Presence is your own" ON public.user_presence FOR SELECT TO authe
 -- the code hands them out by links that end after ten minutes. No migration
 -- ever said the bucket is private; in a public one each file has a lasting
 -- address with no question asked.
-UPDATE storage.buckets SET public = false WHERE id = 'documents' AND public IS DISTINCT FROM false;
+-- Files in private messages (message-attachments) are handed out the same way.
+UPDATE storage.buckets SET public = false WHERE id IN ('documents', 'message-attachments') AND public IS DISTINCT FROM false;
 
 -- Rules from scripts that were once run by hand. Pictures are read by their
 -- address, which asks no rule; what these add is a list of everybody's files,

@@ -1,8 +1,7 @@
 'use client';
 
 import Button from '@/components/ui/Button';
-import { SegmentedControl } from '@/components/ui/SegmentedControl';
-import { TIMELINE_VISIBILITY_OPTIONS } from '@/config/timeline';
+import AudienceControl from '@/components/timeline/AudienceControl';
 import { ARTICLE_COPY } from '@/config/articles';
 import type { TimelineVisibility } from '@/types/timeline';
 import BylineField, { type BylinePrompt } from './BylineField';
@@ -11,7 +10,7 @@ import type { ProjectWalls } from './useProjectWalls';
 
 /**
  * Where the article goes and the button that sends it there: who can read it,
- * which of the writer's projects it also goes on (new articles only), publish.
+ * which of the writer's projects it also goes on (until it is published), publish.
  */
 export default function PublishBar({
   visibility,
@@ -27,6 +26,7 @@ export default function PublishBar({
   setVisibility: (v: TimelineVisibility) => void;
   publishing: boolean;
   canPublish: boolean;
+  /** Its readers have it already: this sends them the changes. */
   isEditing: boolean;
   onPublish: () => void;
   /** Absent when editing: an edit keeps the walls it was published on. */
@@ -40,16 +40,7 @@ export default function PublishBar({
         {byline && <BylineField prompt={byline} disabled={publishing} />}
         <fieldset disabled={publishing} className="min-w-0">
           <legend className="mb-2 text-sm font-medium text-fg-primary">Who can read this?</legend>
-          <SegmentedControl
-            label="Article visibility"
-            value={visibility}
-            onChange={setVisibility}
-            items={TIMELINE_VISIBILITY_OPTIONS.map(option => ({
-              value: option.key,
-              label: option.label,
-              icon: option.Icon,
-            }))}
-          />
+          <AudienceControl label="Article visibility" value={visibility} onChange={setVisibility} />
         </fieldset>
         {projectWalls && <ProjectWallsField walls={projectWalls} disabled={publishing} />}
       </div>

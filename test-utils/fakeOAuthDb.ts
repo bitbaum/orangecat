@@ -51,7 +51,7 @@ export class FakeOAuthDb {
         return { data: null, error: { message: 'the database is away' } };
       }
       if (operation === 'insert') {
-        const row = { ...DEFAULTS[table], id: `${table}-${++this.ids}`, ...values };
+        const row: OAuthRow = { ...DEFAULTS[table], id: `${table}-${++this.ids}`, ...values };
         const sameTurn = (r: OAuthRow) => r.sign_in_id === row.sign_in_id && r.turn === row.turn;
         if (table === 'oauth_refresh_tokens' && row.sign_in_id && this.rows(table).some(sameTurn)) {
           return { data: null, error: { message: 'oauth_refresh_tokens_one_per_turn' } };

@@ -10,6 +10,7 @@
  */
 
 import { LucideIcon } from 'lucide-react';
+import type { EntityType } from '@/config/entity-registry';
 
 // ==================== EVENT TYPES ====================
 
@@ -104,7 +105,9 @@ export type TimelineSubjectType =
   | 'comment'
   | 'event'
   | 'achievement'
-  | 'system';
+  | 'system'
+  // Anything people list here can be what a post is about.
+  | EntityType;
 
 /**
  * Visibility levels for timeline events

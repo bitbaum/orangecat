@@ -175,7 +175,7 @@ export function useEntityDashboard<T extends BaseEntity>({
         });
         if (!response.ok) {
           const errorData = await response.json().catch(() => ({}));
-          throw new Error(apiErrorMessage(errorData, `Failed to update ${config.name} status`));
+          throw new Error(apiErrorMessage(errorData, 'Try again in a moment.'));
         }
         await refresh();
         toast.success(`${config.name} status updated`);
@@ -185,7 +185,9 @@ export function useEntityDashboard<T extends BaseEntity>({
           { error: err, id },
           'EntityDashboardPage'
         );
-        toast.error(`Failed to update ${config.name} status. Please try again.`);
+        toast.error(`The status of this ${config.name.toLowerCase()} did not change`, {
+          description: err instanceof Error ? err.message : undefined,
+        });
       } finally {
         setChangingStatusIds(prev => {
           const next = new Set(prev);
@@ -206,7 +208,7 @@ export function useEntityDashboard<T extends BaseEntity>({
           const errorData = await response.json().catch(() => ({}));
           throw new Error(apiErrorMessage(errorData, `Failed to delete ${config.name}`));
         }
-        toast.success(`${config.name} deleted successfully`);
+        toast.success(`${config.name} deleted`);
         await refresh();
       } catch (err) {
         logger.error(`Failed to delete ${config.name}`, { error: err, id }, 'EntityDashboardPage');

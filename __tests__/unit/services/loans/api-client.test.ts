@@ -40,7 +40,6 @@ describe('loan API client payloads', () => {
       fulfillment_type: 'manual',
       original_amount: 5000,
       remaining_balance: 5000,
-      collateral: [],
     });
   });
 

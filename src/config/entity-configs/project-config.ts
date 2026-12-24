@@ -217,7 +217,5 @@ export const projectConfig = createEntityConfig<ProjectData>({
   guidanceContent: projectGuidanceContent,
   defaultGuidance: projectDefaultGuidance,
   templates: PROJECT_TEMPLATES as unknown as ProjectTemplate[],
-  successMessage: 'Project created successfully!',
-  successRedirectDelay: 2000,
   wizardConfig,
 });
