@@ -44,7 +44,7 @@ export class CatActionExecutor {
     actorId: string,
     request: ActionRequest
   ): Promise<ActionResult> {
-    const { actionId, parameters, conversationId, messageId } = request;
+    const { actionId, parameters, conversationId, messageId, zone } = request;
 
     // 1. Validate action exists
     const action = CAT_ACTIONS[actionId];
@@ -190,7 +190,8 @@ export class CatActionExecutor {
       action,
       validatedParameters,
       conversationId,
-      messageId
+      messageId,
+      zone
     );
   }
 
@@ -363,7 +364,8 @@ export class CatActionExecutor {
     action: CatAction,
     parameters: Record<string, unknown>,
     conversationId?: string,
-    messageId?: string
+    messageId?: string,
+    zone?: string | null
   ): Promise<ActionResult> {
     const { data: logEntry, error: logError } = await this.supabase
       .from(DATABASE_TABLES.CAT_ACTION_LOG)
@@ -423,7 +425,7 @@ export class CatActionExecutor {
     }
 
     try {
-      const result = await handler(this.supabase, userId, actorId, parameters);
+      const result = await handler(this.supabase, userId, actorId, parameters, { zone });
 
       if (result.success) {
         if (logEntry) {

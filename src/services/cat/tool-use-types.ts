@@ -145,6 +145,8 @@ export interface ToolUseOptions {
   timeoutMs?: number;
   toolFallbacks?: ToolRoutingStep[];
   actorId?: string | null;
+  /** The zone the person's browser sent, for an action that names a time. */
+  zone?: string | null;
   ephemeral?: boolean;
   /**
    * Where to POST the tool loop, and with what, for the ACTIVE model.
