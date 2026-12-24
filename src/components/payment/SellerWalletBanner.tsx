@@ -37,7 +37,7 @@ export function SellerWalletBanner({ isOwner, hasWallet, otherWays = 0 }: Seller
             <p className="font-medium text-fg-primary">People can pay you here</p>
             <p className="text-sm text-fg-secondary">
               They see the {otherWays === 1 ? 'way' : `${otherWays} ways`} you listed. Add a Bitcoin
-              wallet and OrangeCat also sees the money arrive.
+              wallet and payments are also confirmed for you here.
             </p>
           </div>
           <Button size="sm" variant="outline" href={ROUTES.RECEIVE} className="min-h-11 shrink-0">

@@ -128,8 +128,8 @@ export default function DocsPage() {
             <p className="text-fg-secondary leading-relaxed">
               You can also list other ways to be paid on your page: Twint, PayPal, a bank account
               and about twenty more. A payer opens that app and pays you there, so nobody needs
-              Bitcoin to pay you. OrangeCat only shows those details. It cannot see that money
-              arrive, so it does not count it toward a goal; Bitcoin payments it sees and counts.
+              Bitcoin to pay you. Those details are only shown here: nobody but you sees that money
+              arrive, so it is not counted toward a goal. Bitcoin payments are seen and counted.
             </p>
             <div className="grid sm:grid-cols-3 gap-4">
               {/* Highlight cards — uniform neutral tiles per migration 6/N */}

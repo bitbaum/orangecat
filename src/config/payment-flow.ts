@@ -94,7 +94,7 @@ export const BOOK_FIRST_MESSAGE =
  * (Twint, PayPal, a bank account and the rest: src/config/payment-methods.ts).
  *
  * Two kinds cannot. A ticket has to reach a holder the door can scan, and a
- * payment made in another app tells OrangeCat nothing, so nobody would get
+ * payment made in another app is never seen here, so nobody would get
  * one. A booked service is paid on the accepted booking, not on the page.
  * Everything else can: a listing whose owner has Twint and no Bitcoin wallet
  * is payable, and says so.

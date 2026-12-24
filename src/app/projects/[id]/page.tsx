@@ -24,8 +24,7 @@ import { DATABASE_TABLES } from '@/config/database-tables';
 import { ENTITY_REGISTRY, getTableName } from '@/config/entity-registry';
 import { safeJsonLdString } from '@/lib/seo/structured-data';
 import { APP_NAME, SITE_URL } from '@/config/brand';
-import { resolveSellerReceiveInfo } from '@/domain/payments';
-import { listPublicPaymentMethods } from '@/domain/payments/paymentMethodsService';
+import { resolveListingPay } from '@/domain/payments/listingPay';
 import { getEntityFundingStats } from '@/services/wallets/funding-stats';
 import { readCauseLedgerSummary } from '@/services/wallets/causeLedger';
 import { computeAmountRaised } from '@/lib/projectGoal';
@@ -215,10 +214,7 @@ export default async function PublicProjectPage({ params }: PageProps) {
     supporters_count: fundingStats?.contributorCount ?? 0,
     profiles: profile ?? undefined,
   };
-  const [sellerReceive, otherMethods] = await Promise.all([
-    resolveSellerReceiveInfo('project', id),
-    listPublicPaymentMethods(project.user_id),
-  ]);
+  const pay = await resolveListingPay('project', id, project.user_id);
 
   // A draft project is invisible to everyone but its owner (the projects_public_read
   // RLS policy), and nothing on the page used to say so — projects were the one
@@ -292,8 +288,7 @@ export default async function PublicProjectPage({ params }: PageProps) {
       )}
       <ProjectPageClient
         project={projectWithProfile}
-        sellerReceive={sellerReceive}
-        otherMethods={otherMethods}
+        {...pay}
         canManage={canManage}
         lokiBuild={lokiBuild}
         studio={studio}
