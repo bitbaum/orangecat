@@ -7,6 +7,7 @@
 import { createHash } from 'node:crypto';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
+import { todoHref } from '@/components/planner/task-actions';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { ROUTES } from '@/config/routes';
 import { PRIORITIES } from '@/config/tasks';
@@ -229,7 +230,7 @@ export function eventOf(entry: CalendarEntry): z.infer<typeof eventShape> {
   };
 }
 
-const todoUrl = (id: string) => absoluteUrl(ROUTES.DASHBOARD.TASKS_VIEW(id));
+const todoUrl = (id: string) => absoluteUrl(todoHref(id));
 export const botUrl = (id: string) => absoluteUrl(ROUTES.AI_ASSISTANTS.TALK_WITH(id));
 
 /** The names of the person's own bots among these ids. */

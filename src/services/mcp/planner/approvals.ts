@@ -141,7 +141,9 @@ async function sayYes(
   card: AskedCard
 ): Promise<string | null> {
   const { answerYes } = await import('@/services/cat/answer-waiting');
-  // Handing a bot a list is the planner's own work: it names the person everywhere.
+  // Handing a bot a list is the planner's own work: it names the person
+  // everywhere. Whatever else the question turns out to be, without the
+  // person's own client answerYes does not run it.
   const person = card.action_id === TAKE_LIST ? null : await clientAsPerson(db, userId);
   if (!person && card.action_id !== TAKE_LIST) {
     return onThePage();
@@ -152,7 +154,7 @@ async function sayYes(
       return onThePage();
     }
     const { result, bots } = await answerYes(
-      { supabase: person?.client ?? db, admin: db, userId },
+      { supabase: person?.client ?? null, admin: db, userId },
       actorId,
       id
     );
@@ -211,7 +213,7 @@ export const decideTool: McpTool = {
       refused = await sayYes(db, caller, id, card);
     } else {
       const { answerNo } = await import('@/services/cat/answer-waiting');
-      await answerNo({ supabase: db, admin: db, userId }, id, args.reason as string | undefined);
+      await answerNo({ supabase: null, admin: db, userId }, id, args.reason as string | undefined);
     }
     // Read again, and answer from what is written: two answers at once are then
     // told the same thing, the one that counted.

@@ -4,8 +4,8 @@
       "id": "c2a0b8a4-41e6-4b0d-8f27-6a7f0c1d2e33",
       "name": "Scout",
       "about": "Finds places, prices and people.",
-      "does_alone": ["Read To-do List", "Add to Calendar"],
-      "asks_first": ["Create Event"],
+      "does_alone": ["Read your to-do list", "Put an entry in your calendar"],
+      "asks_first": ["Make an event"],
       "working_on": [
         {
           "id": "5d0f3c0a-7a53-4f0e-9a0e-2b1d2f4c9e02",

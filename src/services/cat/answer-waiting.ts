@@ -38,16 +38,17 @@ export interface WhoAnswers {
    * The person's own client. A yes runs an action, and the actions count on the
    * database refusing what is not this person's, so it is never the service
    * role; a program outside brings a client made for the person
-   * (auth/clientAsPerson.ts). A no and a list for a bot name them in every query.
+   * (auth/clientAsPerson.ts). Null when there is none: then no action runs. A
+   * no and a list for a bot name the person in every query and need none.
    */
-  supabase: AnySupabaseClient;
+  supabase: AnySupabaseClient | null;
   /** For the bot's side of it: the hand-over is moved on by the server. */
   admin: AnySupabaseClient;
   userId: string;
 }
 
 async function openQuestion(who: WhoAnswers, id: string): Promise<Asked | null> {
-  const { data } = await fromTable(who.supabase, DATABASE_TABLES.CAT_PENDING_ACTIONS)
+  const { data } = await fromTable(who.supabase ?? who.admin, DATABASE_TABLES.CAT_PENDING_ACTIONS)
     .select('id, user_id, action_id, description, parameters, expires_at')
     .eq('id', id)
     .eq('user_id', who.userId)
@@ -84,6 +85,19 @@ export async function answerYes(
     }
     return taken;
   }
+  // Decided by the question as it was read just now, not by what the caller
+  // read before: a person can change their own row in between.
+  if (!supabase) {
+    return {
+      result: {
+        success: false,
+        actionId: asked?.action_id ?? '',
+        status: 'failed',
+        claimed: false,
+      },
+      bots: [],
+    };
+  }
   const result = await createActionExecutor(supabase).confirmPendingAction(userId, actorId, id);
   // A card proposed in a bot's thread leaves its outcome there, so what the
   // bot did is readable where it was asked for (never fails the confirm).
@@ -107,12 +121,13 @@ export async function answerYes(
 
 /** No. False when there was nothing to say no to any more. */
 export async function answerNo(who: WhoAnswers, id: string, reason?: string): Promise<boolean> {
-  const { supabase, admin, userId } = who;
+  const { admin, userId } = who;
+  const supabase = who.supabase ?? admin;
   const asked = await openQuestion(who, id);
-  if (!asked) {
+  // A yes from somewhere else can come first. Then it ran, and nothing here may say it did not.
+  if (!asked || !(await createActionExecutor(supabase).rejectPendingAction(userId, id, reason))) {
     return false;
   }
-  await createActionExecutor(supabase).rejectPendingAction(userId, id, reason);
   const line = `You said no, so this was not done: ${asked.description ?? 'what it asked for'}`;
   await keepAnswer(admin, userId, id, {
     answer: 'no',

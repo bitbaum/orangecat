@@ -226,7 +226,7 @@ const LINES: Readonly<Record<string, YesLine>> = {
   ),
   send_task_to_loki: open(
     p =>
-      `Sends this work to Loki for ${list(p.projects, 'a project')}, where it starts at once${words(p.task)}`
+      `Sends this work to Loki for ${list(p.projects, 'a project')}, where an agent starts on it when the project is free${words(p.task)}`
   ),
   file_loki_finding: open(
     p =>

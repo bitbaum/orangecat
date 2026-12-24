@@ -20,6 +20,7 @@ import { logger } from '@/utils/logger';
 import {
   apiSuccess,
   apiBadRequest,
+  apiConflict,
   apiInternalError,
   apiRateLimited,
 } from '@/lib/api/standardResponse';
@@ -107,7 +108,10 @@ export const DELETE = withAuth(async (request: AuthenticatedRequest, context: Ro
     }
 
     const admin = getAdminClient() as unknown as AnySupabaseClient;
-    await answerNo({ supabase, admin, userId: user.id }, pendingActionId, reason);
+    const counted = await answerNo({ supabase, admin, userId: user.id }, pendingActionId, reason);
+    if (!counted) {
+      return apiConflict('This was answered already or is too old, so your no changed nothing.');
+    }
 
     return apiSuccess({ rejected: true });
   } catch (error) {

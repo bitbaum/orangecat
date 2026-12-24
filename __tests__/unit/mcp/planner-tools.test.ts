@@ -12,6 +12,8 @@ const held = vi.hoisted(() => ({
   after: [] as Array<() => unknown>,
   ran: [] as string[],
   person: true,
+  /** The person's yes on the page lands a moment before this no. */
+  yesFirst: false,
 }));
 
 vi.mock('@/lib/supabase/admin', () => ({
@@ -35,8 +37,8 @@ vi.mock('@/services/planner/delegate', () => ({ advanceBot: vi.fn(async () => 1)
 vi.mock('@/services/companions/hands-server', () => ({
   handsFor: async () => ({
     allowed: [
-      { action: { name: 'Read To-do List' }, auto: true },
-      { action: { name: 'Create Event' }, auto: false },
+      { action: { id: 'tasks_read', name: 'Read To-do List' }, auto: true },
+      { action: { id: 'create_event', name: 'Create Event' }, auto: false },
     ],
   }),
 }));
@@ -65,7 +67,14 @@ vi.mock('@/services/cat/action-executor', () => ({
     },
     rejectPendingAction: async (_user: string, id: string) => {
       const card = db.table('cat_pending_actions').find(c => c.id === id);
-      Object.assign(card ?? {}, { status: 'rejected' });
+      if (held.yesFirst) {
+        Object.assign(card ?? {}, { status: 'confirmed' });
+      }
+      if (card?.status !== 'pending') {
+        return false;
+      }
+      card.status = 'rejected';
+      return true;
     },
   }),
 }));
@@ -168,7 +177,7 @@ beforeEach(() => {
       cardRow(OLD_CARD, 'u1', { expires_at: '2026-12-23T08:00:00.000Z' }),
     ],
   });
-  Object.assign(held, { db, after: [], ran: [], person: true });
+  Object.assign(held, { db, after: [], ran: [], person: true, yesFirst: false });
 });
 
 interface Undo {
@@ -259,6 +268,8 @@ describe('the agenda', () => {
     ]);
     // The to-do that is due is in one list, not in both.
     expect(data.todos).toMatchObject([{ id: TODO, due: '2026-12-24T15:00:00+01:00' }]);
+    // The page that opens this very to-do.
+    expect(data.todos[0].url).toMatch(new RegExp(`/dashboard/tasks\\?open=${TODO}$`));
     expect(data.waiting).toMatchObject([
       { id: CARD, asked_by: { kind: 'cat' }, reaches_others: true, text_from: 'cat' },
     ]);
@@ -409,8 +420,8 @@ describe('a bot', () => {
       {
         id: BOT,
         name: 'Scout',
-        does_alone: ['Read To-do List'],
-        asks_first: ['Create Event'],
+        does_alone: ['Read your to-do list'],
+        asks_first: ['Make an event'],
         working_on: [],
       },
     ]);
@@ -493,6 +504,26 @@ describe('a yes', () => {
     expect(error).toContain('Nothing was done. Answer it on the page');
     expect(held.ran).toEqual([]);
     expect(db.table('cat_pending_actions').find(c => c.id === CARD)?.status).toBe('pending');
+  });
+
+  it('never runs an action with the server’s rights, whatever the question turns into', async () => {
+    // Read as a list for a bot, then the person's own row says something else.
+    held.person = false;
+    const { answerYes } = await import('@/services/cat/answer-waiting');
+    const who = { supabase: null, admin: db.client, userId: 'u1' };
+    const { result } = await answerYes(who, 'actor-1', CARD);
+    expect(result).toMatchObject({ success: false, claimed: false });
+    expect(held.ran).toEqual([]);
+    expect(db.table('cat_pending_actions').find(c => c.id === CARD)?.status).toBe('pending');
+  });
+
+  it('that came first is not written over by a no', async () => {
+    held.yesFirst = true;
+    await call('decide', { id: CARD, decision: 'no' });
+    const card = db.table('cat_pending_actions').find(c => c.id === CARD);
+    expect(card?.status).toBe('confirmed');
+    expect(card?.outcome).toBeUndefined();
+    expect(JSON.stringify(db.tables)).not.toContain('You said no');
   });
 
   it('is not what a no is: nothing runs, and a later yes does not either', async () => {

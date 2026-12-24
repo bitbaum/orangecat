@@ -1,6 +1,7 @@
 /** The person's own bots: what they may do, giving them work, and how that stands. */
 import { after } from 'next/server';
 import { z } from 'zod';
+import { COMPANION_COPY } from '@/config/companions';
 import { STATUS } from '@/config/database-constants';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
@@ -25,6 +26,8 @@ import {
   zoneInput,
 } from './shapes';
 
+/** What a bot can do, in the words its owner reads on the page of the bot. */
+const HAND_WORDS: Readonly<Record<string, string>> = COMPANION_COPY.talk.abilities.labels;
 /** As many as the person's own page of bots shows. */
 const BOTS_MAX = 50;
 const ABOUT_MAX = 500;
@@ -99,7 +102,9 @@ export const botsTool: McpTool = {
       Promise.all(rows.map(b => handsFor(db, userId, b.id))),
     ]);
     const named = (i: number, auto: boolean) =>
-      (hands[i]?.allowed ?? []).filter(h => h.auto === auto).map(h => h.action.name);
+      (hands[i]?.allowed ?? [])
+        .filter(h => h.auto === auto)
+        .map(h => HAND_WORDS[h.action.id] ?? h.action.name);
     return answer(rows.length === 1 ? '1 bot.' : `${rows.length} bots.`, {
       bots: rows.map((b, i) => ({
         id: b.id,
