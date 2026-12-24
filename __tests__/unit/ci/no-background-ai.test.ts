@@ -294,7 +294,9 @@ describe('no timer spends a key', () => {
     expect(read('src/services/companions/routines.ts')).toContain('skipReason(hasOwnKey)');
     expect(read('src/services/cat/routine-runner.ts')).toContain('skipReason(own.hasByok)');
     // A hand-over ends after its turns, and none of them goes past the allowance.
-    expect(read('src/services/planner/hand-over.ts')).toContain('>= HAND_OVER_TURNS');
+    for (const f of ['delegate.ts', 'hand-over-answers.ts']) {
+      expect(read(`src/services/planner/${f}`), f).toContain('>= HAND_OVER_TURNS');
+    }
     expect(read('src/services/ai/sendMessage.ts')).toContain('turnAllowance(keyService, userId');
   });
 
