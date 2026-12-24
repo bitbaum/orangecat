@@ -19,6 +19,15 @@ function Harness() {
   );
 }
 
+it('its content may be narrower than its widest row, so a phone does not scroll sideways', () => {
+  render(<Harness />);
+  fireEvent.click(screen.getByRole('button', { name: 'Open Create' }));
+  // The dialog is a grid; jsdom has no layout, so this pins the rule.
+  const link = screen.getByRole('link', { name: /^Post/ });
+  const column = [...screen.getByRole('dialog').children].find(child => child.contains(link));
+  expect(column).toHaveClass('min-w-0');
+});
+
 it('offers writing through a named dialog and restores focus after Escape', async () => {
   render(<Harness />);
   const trigger = screen.getByRole('button', { name: 'Open Create' });

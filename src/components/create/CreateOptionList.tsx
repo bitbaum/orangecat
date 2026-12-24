@@ -98,7 +98,7 @@ export function CreateOptionList({
         {CREATE_PLANNER_ROWS.map(({ kind, href, name, description, icon }) => (
           <li key={kind}>
             {onPlan ? (
-              <button type="button" onClick={() => onPlan(kind)} className={ROW}>
+              <button type="button" data-plan={kind} onClick={() => onPlan(kind)} className={ROW}>
                 <RowBody icon={icon} name={name} line={description} />
               </button>
             ) : (

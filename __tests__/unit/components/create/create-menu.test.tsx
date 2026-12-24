@@ -79,11 +79,16 @@ describe('the create menu', () => {
   it('saves a calendar entry in place', async () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ data: { id: 'e1' } }) });
     const onDone = vi.fn();
+    // The calendar page under the sheet reads itself again on this.
+    const pageReads = vi.fn();
+    window.addEventListener('focus', pageReads);
     render(<CreateMenu onDone={onDone} />);
     fireEvent.click(screen.getByRole('button', { name: /^Calendar entry/ }));
     fireEvent.click(screen.getByRole('button', { name: 'add calendar' }));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(fetchMock.mock.calls[0][0]).toBe('/api/calendar');
+    expect(pageReads).toHaveBeenCalled();
+    window.removeEventListener('focus', pageReads);
   });
 
   it('stays open when it was not saved, and Back returns to the list', async () => {
@@ -96,6 +101,8 @@ describe('the create menu', () => {
     expect(onDone).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(screen.getByRole('link', { name: /^Post/ })).toBeInTheDocument();
+    // Back removed itself: without this a keyboard starts again from the top.
+    expect(screen.getByRole('button', { name: /^To-do/ })).toHaveFocus();
   });
 
   it('sends a visitor to the pages, which ask them to sign in', () => {

@@ -6,7 +6,7 @@
  * Create sheet and the /create page both show this.
  */
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { TheDoor } from '@/components/map/TheDoor';
 import {
   CREATE_PAGE,
@@ -30,6 +30,18 @@ export function CreateMenu({
 }) {
   const signedIn = useAuthStore(state => !!state.user);
   const [planning, setPlanning] = useState<PlannerCreateKind | null>(null);
+  // The small form takes the list's place, so the button that was pressed is
+  // gone. Back on the list, the focus returns to the row it came from.
+  const list = useRef<HTMLDivElement>(null);
+  const cameFrom = useRef<PlannerCreateKind | null>(null);
+  useEffect(() => {
+    if (planning) {
+      cameFrom.current = planning;
+    } else if (cameFrom.current) {
+      list.current?.querySelector<HTMLElement>(`[data-plan="${cameFrom.current}"]`)?.focus();
+      cameFrom.current = null;
+    }
+  }, [planning]);
 
   if (planning) {
     return (
@@ -47,7 +59,7 @@ export function CreateMenu({
   }
 
   return (
-    <div className="space-y-6">
+    <div ref={list} className="space-y-6">
       <TheDoor
         prompt={CREATE_PAGE.say}
         placeholder={CREATE_PAGE.sayPlaceholder}

@@ -5,7 +5,9 @@ import { useRouter } from 'next/navigation';
 import { ChatInput } from '@/components/ai-chat/ModernChatPanel/components/ChatInput';
 import { DoorExamples } from '@/components/dashboard/DoorExamples';
 import { CAT_DOOR, catHrefWithSentence } from '@/config/cat-door';
+import { ROUTES } from '@/config/routes';
 import { CHAT_VOICE } from '@/hooks/useDictation';
+import { askCat } from '@/lib/chat/cat-send-event';
 import { cn } from '@/lib/utils';
 
 interface TheDoorProps {
@@ -64,7 +66,14 @@ export function TheDoor({
         onChange={setValue}
         onSend={() => {
           if (!blockedReason) {
-            router.push(catHrefWithSentence(sentenceFor(text)));
+            const sentence = sentenceFor(text);
+            // The Cat's page reads the address only when it opens. For somebody
+            // already on it (the header's plus is there too) the words were lost.
+            if (window.location.pathname === ROUTES.DASHBOARD.CAT) {
+              askCat(sentence);
+            } else {
+              router.push(catHrefWithSentence(sentence));
+            }
             onSent?.();
           }
           // Keep the words until navigation succeeds and this entry unmounts.

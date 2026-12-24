@@ -65,8 +65,10 @@ const MobileBottomNav = React.memo(function MobileBottomNav() {
   }
 
   // Hide while the soft keyboard is up so it doesn't cover the input
-  // the user is typing into.
-  if (keyboardOpen) {
+  // the user is typing into. Not while the Create sheet is open: it lives
+  // here, over this bar, and has fields of its own. Tapping one of them closed
+  // the sheet under the person's finger.
+  if (keyboardOpen && !showCreateSheet) {
     return null;
   }
 

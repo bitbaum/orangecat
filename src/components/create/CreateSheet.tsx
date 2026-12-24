@@ -49,10 +49,15 @@ export function CreateSheet({ isOpen, onClose, returnFocusRef, suggestedType }: 
         }}
       >
         <DialogTitle className="flex min-h-11 items-center pr-12">{CREATE_PAGE.title}</DialogTitle>
-        <CreateMenu
-          onDone={onClose}
-          suggestedHref={suggestedType ? ENTITY_REGISTRY[suggestedType].createPath : undefined}
-        />
+        {/* The dialog is a grid, and a grid column grows to its widest row: the
+            calendar's fifteen start times in one line pushed the field and the
+            Add button off a phone. */}
+        <div className="min-w-0">
+          <CreateMenu
+            onDone={onClose}
+            suggestedHref={suggestedType ? ENTITY_REGISTRY[suggestedType].createPath : undefined}
+          />
+        </div>
       </DialogContent>
     </Dialog>
   );

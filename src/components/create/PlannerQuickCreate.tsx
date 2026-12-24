@@ -20,6 +20,14 @@ import type { QuickAdd as Parsed } from '@/services/planner/quick-add';
 
 const nothing = () => {};
 
+/**
+ * The calendar may be the page under the sheet. It reads itself again when the
+ * window gets the focus, as after a visit to another tab, so it is told that.
+ */
+const readPageAgain = () => {
+  window.dispatchEvent(new Event('focus'));
+};
+
 export function PlannerQuickCreate({
   kind,
   onBack,
@@ -32,14 +40,14 @@ export function PlannerQuickCreate({
 }) {
   const [busy, setBusy] = useState(false);
   const today = browserToday();
-  // There is no calendar on screen to move or read again: only the write counts.
+  // No calendar of its own to move: only the write counts, and its Undo.
   const noPage = {
     anchor: today,
     today,
     openedTitle: undefined,
     setBusy,
     setAnchor: nothing,
-    reload: async () => {},
+    reload: async () => readPageAgain(),
     onClosed: nothing,
     onTaskChanged: nothing,
   };
@@ -54,6 +62,7 @@ export function PlannerQuickCreate({
       toast.error(CALENDAR_COPY.notAdded);
       return false;
     }
+    readPageAgain();
     toast.success(CALENDAR_COPY.taskAdded(entry.title));
     return true;
   }
