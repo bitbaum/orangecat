@@ -49,6 +49,19 @@ export type StatusChangeResult =
   | { ok: false; reason: 'not_found' | 'forbidden' | 'refused'; message: string }
   | { ok: false; reason: 'database'; error: unknown };
 
+/** Whether the row is this person's, or belongs to an organization they are in. */
+export async function ownsEntityRow(
+  entityType: EntityType,
+  row: Row,
+  userId: string,
+  supabase: AnySupabaseClient
+): Promise<boolean> {
+  const ownerField = getUserIdField(entityType);
+  return ownerField === 'actor_id'
+    ? checkOwnership(row as { actor_id: string | null }, userId, supabase)
+    : row[ownerField] === userId;
+}
+
 /** Null when this person may change it; otherwise the refusal. */
 async function refusalFor(
   { supabase, userId, entityType }: StatusChange,
@@ -67,12 +80,7 @@ async function refusalFor(
     }
     return mayChangeEventStatus(role) ? null : 'not_found';
   }
-  const ownerField = getUserIdField(entityType);
-  const owns =
-    ownerField === 'actor_id'
-      ? await checkOwnership(existing as { actor_id: string | null }, userId, supabase)
-      : existing[ownerField] === userId;
-  return owns ? null : 'not_found';
+  return (await ownsEntityRow(entityType, existing, userId, supabase)) ? null : 'not_found';
 }
 
 /** The columns to write (none when it already stands there), or why not. */

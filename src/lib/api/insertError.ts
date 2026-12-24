@@ -67,38 +67,48 @@ function columnOfConstraint(message: string): string | undefined {
     .sort((x, y) => y.length - x.length)[0];
 }
 
+interface FixableError {
+  /** A sentence for the person, naming the field when it is known. */
+  message: string;
+  details?: { fields: { field: string | undefined; message: string }[] };
+  duplicate: boolean;
+}
+
 /**
- * The answer to a failed insert the person can do something about: a missing
- * value, a refused one, a duplicate. Names the field. Everything else is null,
- * for the caller's own answer: those are ours to fix, not theirs. The
- * database's own text is never passed on.
+ * What a failed write means for the person who can do something about it: a
+ * missing value, a refused one, a duplicate. Names the field. Everything else
+ * is null, for the caller's own answer: those are ours to fix, not theirs. The
+ * database's own text is never passed on. Also read by the Cat, which answers
+ * in a sentence and not in HTTP.
  */
-export function insertErrorResponse(error: unknown): NextResponse | null {
+export function fixableWriteError(error: unknown): FixableError | null {
   const { code, message, details } = (error ?? {}) as DatabaseError;
-  const about = (column: string | undefined, say: (word: string) => string, general: string) => {
+  const about = (
+    column: string | undefined,
+    say: (word: string) => string,
+    general: string
+  ): FixableError => {
     const word = column ? FIELD_WORDS[column] : undefined;
     return {
       message: word ? say(word) : general,
       details: word ? { fields: [{ field: column, message: say(word) }] } : undefined,
+      duplicate: code === '23505',
     };
   };
 
   if (code === '23502') {
-    const column = /column "([^"]+)"/.exec(text(message))?.[1];
-    const answer = about(
-      column,
+    return about(
+      /column "([^"]+)"/.exec(text(message))?.[1],
       word => `The ${word} is missing. Fill it in and save again.`,
       'Something required is missing. Check the form and save again.'
     );
-    return apiBadRequest(answer.message, answer.details);
   }
   if (code === '23514') {
-    const answer = about(
+    return about(
       columnOfConstraint(text(message)),
       word => `This ${word} is not accepted. Change it and save again.`,
       'One of the values is not accepted. Check the form and save again.'
     );
-    return apiBadRequest(answer.message, answer.details);
   }
   if (code === '22P02' || code === '22003' || code === '22001' || code === '22007') {
     // These carry no column.
@@ -108,17 +118,26 @@ export function insertErrorResponse(error: unknown): NextResponse | null {
       '22001': 'One of the texts is too long. Shorten it and save again.',
       '22007': 'One of the dates is not a date. Check them and save again.',
     }[code];
-    return apiBadRequest(general);
+    return { message: general, duplicate: false };
   }
   if (code === '23505') {
     // "Key (user_id, slug)=(…) already exists.": the last known column is the one typed.
     const columns = /Key \(([^)]+)\)/.exec(text(details))?.[1].split(/,\s*/) ?? [];
-    const answer = about(
+    return about(
       columns.filter(c => c in FIELD_WORDS).pop(),
       word => `This ${word} is already taken. Choose another one and save again.`,
       'You already have one like this. Nothing new was saved.'
     );
-    return apiConflict(answer.message, answer.details);
   }
   return null;
+}
+
+/** The same, as an HTTP answer: 409 for a duplicate, 400 for the rest. */
+export function insertErrorResponse(error: unknown): NextResponse | null {
+  const fixable = fixableWriteError(error);
+  if (!fixable) {
+    return null;
+  }
+  const answer = fixable.duplicate ? apiConflict : apiBadRequest;
+  return answer(fixable.message, fixable.details);
 }
