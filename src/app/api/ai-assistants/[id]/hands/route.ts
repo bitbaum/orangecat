@@ -2,7 +2,9 @@
  * A bot's hands, switched by its owner: off, ask first, or on its own.
  *
  * GET /api/ai-assistants/[id]/hands — every hand with its setting for this bot
- * PUT /api/ai-assistants/[id]/hands — set one: { actionId, mode }
+ *     and in one line what it does alone and what it asks about
+ * PUT /api/ai-assistants/[id]/hands — set one: { actionId, mode }, or all of
+ *     the owner's to-do and calendar hands at once: { planner: true | false }
  *
  * Owner only. "On its own" for a high-risk hand needs the permission the
  * owner already holds for their Cat: a switch here never unlocks it.
@@ -29,19 +31,24 @@ import {
   getHandGrants,
   handMode,
   isHand,
+  plannerAlone,
   setHandGrant,
+  setPlannerAlone,
 } from '@/services/companions/hand-grants';
-import { handRows } from '@/services/companions/hand-rows';
+import { handRows, mayDoLine } from '@/services/companions/hand-rows';
 import { logger } from '@/utils/logger';
 
 interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
-const bodySchema = z.object({
-  actionId: z.string().trim().min(1).max(80).refine(isHand, 'Not a hand a bot can have'),
-  mode: z.enum(HAND_MODES),
-});
+const bodySchema = z.union([
+  z.object({ planner: z.boolean() }),
+  z.object({
+    actionId: z.string().trim().min(1).max(80).refine(isHand, 'Not a hand a bot can have'),
+    mode: z.enum(HAND_MODES),
+  }),
+]);
 
 async function ownBot(request: AuthenticatedRequest, id: string): Promise<boolean> {
   const { data } = await request.supabase
@@ -66,7 +73,8 @@ async function rowsFor(request: AuthenticatedRequest, id: string) {
       held.add(row.id);
     }
   }
-  return handRows(grants, held);
+  const hands = handRows(grants, held);
+  return { hands, planner: plannerAlone(grants), summary: mayDoLine(hands) };
 }
 
 export const GET = withAuth(async (request: AuthenticatedRequest, context: RouteContext) => {
@@ -79,7 +87,7 @@ export const GET = withAuth(async (request: AuthenticatedRequest, context: Route
     if (!(await ownBot(request, id))) {
       return apiNotFound('Bot not found');
     }
-    return apiSuccess({ hands: await rowsFor(request, id) });
+    return apiSuccess(await rowsFor(request, id));
   } catch (error) {
     logger.error('hands load failed', error, 'CompanionHandsAPI');
     return apiInternalError('Failed to load what this bot can do');
@@ -104,9 +112,18 @@ export const PUT = withAuth(async (request: AuthenticatedRequest, context: Route
     if (!(await ownBot(request, id))) {
       return apiNotFound('Bot not found');
     }
+    if ('planner' in parsed.data) {
+      const { planner } = parsed.data;
+      await setPlannerAlone(request.supabase, request.user.id, id, planner);
+      const stored = await rowsFor(request, id);
+      // Read back, not assumed: the switch shows what was stored.
+      return stored.planner === planner
+        ? apiSuccess(stored)
+        : apiInternalError('That did not save. Try again.');
+    }
     const { actionId, mode } = parsed.data;
     if (mode === 'auto') {
-      const rows = await rowsFor(request, id);
+      const { hands: rows } = await rowsFor(request, id);
       const row = rows.find(r => r.id === actionId);
       if (!row?.canAuto) {
         return apiBadRequest('This one makes something on OrangeCat, so it always asks you first.');
@@ -118,13 +135,13 @@ export const PUT = withAuth(async (request: AuthenticatedRequest, context: Route
       }
     }
     await setHandGrant(request.supabase, request.user.id, id, actionId, mode);
-    const hands = await rowsFor(request, id);
+    const stored = await rowsFor(request, id);
     // Read back, not assumed: the switch shows what was stored.
     const grants = await getHandGrants(request.supabase, request.user.id, id);
     if (handMode(grants, actionId) !== mode) {
       return apiInternalError('That did not save. Try again.');
     }
-    return apiSuccess({ hands });
+    return apiSuccess(stored);
   } catch (error) {
     logger.error('hands save failed', error, 'CompanionHandsAPI');
     return apiInternalError('That did not save. Try again.');

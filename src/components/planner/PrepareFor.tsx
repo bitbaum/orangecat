@@ -13,6 +13,7 @@ import { Check, Loader2, Plus, Sparkles } from 'lucide-react';
 import { API_ROUTES } from '@/config/api-routes';
 import type { PrepEntry, PrepTodo } from '@/services/planner/prepare-shape';
 import { dayChip } from './days';
+import { HAND_TO_COPY } from './HandOverTo';
 import { HandOver, handOver, useMyBots, type Bot } from './HandOver';
 import { taskAdd } from './task-actions';
 
@@ -29,7 +30,7 @@ export const PREPARE_COPY = {
   notAdded: 'That could not be added. Try again.',
   handLabel: (n: number) => (n === 1 ? 'Hand it to a bot' : `Hand these ${n} to a bot`),
   handed: (n: number, bot: string) =>
-    n === 1 ? `${bot} is working on it.` : `${bot} is working on all ${n}.`,
+    n === 1 ? `${bot} has it.` : `${bot} has ${n} and takes them one by one.`,
 } as const;
 
 export function PrepareFor({
@@ -97,16 +98,26 @@ export function PrepareFor({
   /** Give every to-do this block added to one bot; each reports back on its own task. */
   async function handAll(bot: Bot) {
     setHanding(true);
-    const refusals = await Promise.all(addedIds.map(id => handOver(id, bot.id)));
+    // One after another: the bot takes them in this order.
+    const refusals: string[] = [];
+    for (const id of addedIds) {
+      const refused = await handOver(id, bot.id);
+      if (refused) {
+        refusals.push(refused);
+      }
+    }
     setHanding(false);
-    const refused = refusals.find((r): r is string => r !== null);
-    if (refused) {
-      toast.error(refused);
+    // One that was refused does not undo the others, so the list is read again either way.
+    onAdded?.();
+    const given = addedIds.length - refusals.length;
+    if (given > 0) {
+      toast.success(PREPARE_COPY.handed(given, bot.title));
+    }
+    if (refusals.length) {
+      toast.error(refusals[0]);
       return;
     }
     setHandedTo(bot.title);
-    toast.success(PREPARE_COPY.handed(addedIds.length, bot.title));
-    onAdded?.();
   }
 
   if (!todos) {
@@ -184,6 +195,7 @@ export function PrepareFor({
             busy={handing}
             onPick={bot => void handAll(bot)}
             label={PREPARE_COPY.handLabel(addedIds.length)}
+            button={name => HAND_TO_COPY.handAll(addedIds.length, name)}
           />
         ))}
     </section>

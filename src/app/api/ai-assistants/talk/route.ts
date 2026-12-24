@@ -20,6 +20,7 @@ import {
 import { rateLimitWriteAsync, retryAfterSeconds } from '@/lib/rate-limit';
 import {
   BORN_MAX_TOKENS,
+  ownersGreeting,
   COMPANION_SHELF,
   shelfDefinition,
   shelfEntry,
@@ -29,6 +30,7 @@ import {
 import { SITE_ORIGIN } from '@/config/site-origin';
 import { aiAssistantSchema } from '@/lib/validation';
 import { createAssistant } from '@/services/ai/assistant-service';
+import { setPlannerAlone } from '@/services/companions/hand-grants';
 import { loadTalkHome } from '@/services/companions/talk-home';
 import { pictureChoiceSchema, pictureUrlFor } from '@/lib/companions/picture';
 import { logger } from '@/utils/logger';
@@ -43,6 +45,22 @@ const quickCreateSchema = z.object({
   /** A bot from the shelf: it comes with its job and its first line. */
   starter: z.enum(COMPANION_SHELF.map(e => e.id) as [string, ...string[]]).optional(),
 });
+
+/**
+ * A new bot starts with the owner's to-dos and calendar open to it. True only
+ * when that was stored whole; otherwise it starts by asking for everything.
+ */
+async function letItPlan(request: AuthenticatedRequest, botId: string): Promise<boolean> {
+  const { user, supabase } = request;
+  try {
+    await setPlannerAlone(supabase, user.id, botId, true);
+    return true;
+  } catch (error) {
+    logger.warn('new bot starts by asking for everything', { error, id: botId }, 'TalkHomeAPI');
+    await setPlannerAlone(supabase, user.id, botId, false).catch(() => undefined);
+    return false;
+  }
+}
 
 export const GET = withAuth(async (request: AuthenticatedRequest) => {
   try {
@@ -87,7 +105,11 @@ export const POST = withAuth(async (request: AuthenticatedRequest) => {
       logger.error('quick create failed', result.dbError, 'TalkHomeAPI');
       return apiInternalError('Failed to create the bot');
     }
-    return apiCreated(result.data);
+    const plansAlone = await letItPlan(request, String(result.data.id));
+    return apiCreated({
+      ...result.data,
+      welcome_message: ownersGreeting(input.data.welcome_message ?? null, plansAlone),
+    });
   } catch (error) {
     logger.error('quick create crashed', error, 'TalkHomeAPI');
     return apiInternalError('Failed to create the bot');

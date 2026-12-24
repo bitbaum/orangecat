@@ -15,6 +15,7 @@ import { useRouter } from 'next/navigation';
 import { ROUTES } from '@/config/routes';
 import { askCatOnOpen } from '@/lib/chat/cat-send-event';
 import { handOver, useMyBots, type Bot } from './HandOver';
+import { HandOverTo } from './HandOverTo';
 
 export const SEND_TO_COPY = {
   title: 'Send this to…',
@@ -25,7 +26,6 @@ export const SEND_TO_COPY = {
   noBots: 'You have no bot of your own yet.',
   makeBot: 'Make a bot',
   peopleLabel: 'Find a bot or a person',
-  handing: 'Sending…',
   handed: (bot: string) => `${bot} has the task. Its answer appears in its chat and on this task.`,
   openChat: 'Open the chat',
 } as const;
@@ -83,6 +83,7 @@ export function OwnBotsRow({
     router.push(ROUTES.DASHBOARD.CAT);
   };
   const [busy, setBusy] = useState(false);
+  const [picked, setPicked] = useState<Bot | null>(null);
   const [handed, setHanded] = useState<Bot | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -130,8 +131,11 @@ export function OwnBotsRow({
                 key={bot.id}
                 type="button"
                 disabled={busy}
-                onClick={() => void pick(bot)}
-                className="min-h-11 rounded-full border border-default px-4 text-sm text-fg-primary hover:bg-surface-raised disabled:opacity-60"
+                aria-pressed={picked?.id === bot.id}
+                onClick={() => setPicked(bot)}
+                className={`min-h-11 rounded-full border px-4 text-sm text-fg-primary hover:bg-surface-raised disabled:opacity-60 ${
+                  picked?.id === bot.id ? 'border-fg-primary font-medium' : 'border-default'
+                }`}
               >
                 {bot.title}
               </button>
@@ -140,19 +144,16 @@ export function OwnBotsRow({
           {allBots && allBots.length === 0 ? (
             <p className="mb-0 text-sm text-fg-secondary">
               {SEND_TO_COPY.noBots}{' '}
-              <Link
-                href={ROUTES.DASHBOARD.AI_ASSISTANTS_CREATE}
-                className="underline underline-offset-2"
-              >
+              <Link href={ROUTES.AI_ASSISTANTS.TALK_NEW} className="underline underline-offset-2">
                 {SEND_TO_COPY.makeBot}
               </Link>
             </p>
           ) : bots && bots.length === 0 && !showCat ? (
             <p className="mb-0 text-sm text-fg-secondary">{SEND_TO_COPY.noMatch}</p>
+          ) : picked && bots?.some(b => b.id === picked.id) ? (
+            <HandOverTo bot={picked} busy={busy} onHand={() => void pick(picked)} />
           ) : (
-            <p className="mb-0 text-sm text-fg-secondary">
-              {busy ? SEND_TO_COPY.handing : SEND_TO_COPY.botsHint}
-            </p>
+            <p className="mb-0 text-sm text-fg-secondary">{SEND_TO_COPY.botsHint}</p>
           )}
         </>
       )}

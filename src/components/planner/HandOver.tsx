@@ -7,6 +7,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import { HandOverTo } from './HandOverTo';
 import Link from '@/components/ui/Link';
 import { API_ROUTES } from '@/config/api-routes';
 import { ROUTES } from '@/config/routes';
@@ -15,13 +16,14 @@ import type { TaskDelegate } from '@/services/planner/tasks';
 
 export const HAND_OVER_COPY = {
   label: 'Hand it to a bot',
-  hint: 'It works on the task with what you allowed it to use, and reports back here.',
+  yourBot: 'Your bot',
   none: 'You have no bot yet.',
   make: 'Make a bot',
-  handing: 'Handing over…',
   working: (bot: string) => `${bot} is working on it.`,
+  queued: (bot: string) => `${bot} has it. Its turn comes after what it is doing now.`,
+  needsYou: (bot: string) => `${bot} waits for your answer.`,
   reported: (bot: string) => `${bot} reported:`,
-  failed: (bot: string) => `${bot} could not run:`,
+  failed: (bot: string) => `${bot} stopped:`,
   open: 'Open the chat',
   failedToStart: 'That could not be handed over. Try again.',
 } as const;
@@ -85,14 +87,26 @@ export async function handOver(taskId: string, assistantId: string): Promise<str
   return body?.error?.message ?? HAND_OVER_COPY.failedToStart;
 }
 
+/** How it stands, in one sentence. */
+function standing(delegate: TaskDelegate, bot: string): string {
+  switch (delegate.state) {
+    case 'working':
+      return delegate.queued ? HAND_OVER_COPY.queued(bot) : HAND_OVER_COPY.working(bot);
+    case 'needs_you':
+      return HAND_OVER_COPY.needsYou(bot);
+    case 'reported':
+      return `${HAND_OVER_COPY.reported(bot)} ${delegate.note ?? ''}`;
+    case 'failed':
+      return `${HAND_OVER_COPY.failed(bot)} ${delegate.note ?? ''}`;
+  }
+}
+
 /** Who has the task and what came back, under its title. */
 export function DelegateLine({ delegate, bots }: { delegate: TaskDelegate; bots: Bot[] | null }) {
-  const bot = bots?.find(b => b.id === delegate.assistantId)?.title ?? 'Your bot';
+  const bot = bots?.find(b => b.id === delegate.assistantId)?.title ?? HAND_OVER_COPY.yourBot;
   return (
     <span className="line-clamp-3 text-sm text-fg-secondary">
-      {delegate.state === 'working'
-        ? HAND_OVER_COPY.working(bot)
-        : `${delegate.state === 'reported' ? HAND_OVER_COPY.reported(bot) : HAND_OVER_COPY.failed(bot)} ${delegate.note ?? ''}`}{' '}
+      {standing(delegate, bot)}{' '}
       <Link
         href={ROUTES.AI_ASSISTANTS.TALK_WITH(delegate.assistantId)}
         className="whitespace-nowrap underline underline-offset-2"
@@ -108,44 +122,56 @@ export function HandOver({
   busy,
   onPick,
   label = HAND_OVER_COPY.label,
+  button,
 }: {
   bots: Bot[] | null;
   busy: boolean;
   onPick: (bot: Bot) => void;
   /** "Hand these 3 to a bot" when it is more than one task. */
   label?: string;
+  /** What the last button says then: "Hand all 3 to Max". */
+  button?: (bot: string) => string;
 }) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const bot = bots?.find(b => b.id === picked) ?? bots?.[0] ?? null;
   return (
     <section aria-label={label} className="flex flex-col gap-2">
       <h3 className="mb-0 text-sm font-medium text-fg-primary">{label}</h3>
       {bots && bots.length === 0 ? (
         <p className="mb-0 text-sm text-fg-secondary">
           {HAND_OVER_COPY.none}{' '}
-          <Link
-            href={ROUTES.DASHBOARD.AI_ASSISTANTS_CREATE}
-            className="underline underline-offset-2"
-          >
+          <Link href={ROUTES.AI_ASSISTANTS.TALK_NEW} className="underline underline-offset-2">
             {HAND_OVER_COPY.make}
           </Link>
         </p>
       ) : (
         <>
-          <div className="flex flex-wrap gap-2">
-            {(bots ?? []).map(bot => (
-              <button
-                key={bot.id}
-                type="button"
-                disabled={busy}
-                onClick={() => onPick(bot)}
-                className="min-h-11 rounded-full border border-default px-4 text-sm text-fg-primary hover:bg-surface-raised disabled:opacity-60"
-              >
-                {bot.title}
-              </button>
-            ))}
-          </div>
-          <p className="mb-0 text-sm text-fg-secondary">
-            {busy ? HAND_OVER_COPY.handing : HAND_OVER_COPY.hint}
-          </p>
+          {bots && bots.length > 1 && (
+            <div className="flex flex-wrap gap-2">
+              {bots.map(b => (
+                <button
+                  key={b.id}
+                  type="button"
+                  disabled={busy}
+                  aria-pressed={b.id === bot?.id}
+                  onClick={() => setPicked(b.id)}
+                  className={`min-h-11 rounded-full border px-4 text-sm text-fg-primary hover:bg-surface-raised disabled:opacity-60 ${
+                    b.id === bot?.id ? 'border-fg-primary font-medium' : 'border-default'
+                  }`}
+                >
+                  {b.title}
+                </button>
+              ))}
+            </div>
+          )}
+          {bot && (
+            <HandOverTo
+              bot={bot}
+              busy={busy}
+              onHand={() => onPick(bot)}
+              label={button?.(bot.title)}
+            />
+          )}
         </>
       )}
     </section>

@@ -27,7 +27,10 @@ import type { ListTask, TaskListPage } from '@/services/planner/tasks';
 import { APP_LOCALE } from '@/utils/locale';
 import { browserTimeZone } from '@/utils/timezone';
 import { logger } from '@/utils/logger';
-import * as Hand from '@/components/planner/HandOver';
+import { useMyBots, useReportWatch } from '@/components/planner/HandOver';
+import { GiveMyList } from '@/components/planner/GiveMyList';
+import { TaskBot } from '@/components/planner/TaskBot';
+import { WaitingForYou } from '@/components/planner/WaitingForYou';
 import { TaskNextSteps } from './TaskNextSteps';
 import { AskedBy } from './AskedBy';
 import { COPY, factsOf, ORDER, sectionOf } from './my-list';
@@ -42,8 +45,7 @@ export default function MyListView() {
   const [shown, setShown] = useState(PAGE);
   const [busy, setBusy] = useState(false);
   const [moving, setMoving] = useState<string | null>(null);
-  const bots = Hand.useMyBots();
-  const [handing, setHanding] = useState(false);
+  const bots = useMyBots();
 
   const load = useCallback(async () => {
     try {
@@ -98,32 +100,7 @@ export default function MyListView() {
     }
   }
 
-  /** Give the task to a bot: shown as with it at once; the list is read again for what it reports. */
-  async function give(task: ListTask, bot: Hand.Bot) {
-    setHanding(true);
-    const refused = await Hand.handOver(task.id, bot.id);
-    setHanding(false);
-    if (refused) {
-      toast.error(refused);
-      return;
-    }
-    setMoving(null);
-    setPage(p =>
-      p
-        ? {
-            ...p,
-            tasks: p.tasks.map(t =>
-              t.id === task.id
-                ? { ...t, delegate: { assistantId: bot.id, state: 'working', note: null } }
-                : t
-            ),
-          }
-        : p
-    );
-    toast.success(COPY.handed(task.title, bot.title));
-  }
-
-  Hand.useReportWatch(
+  useReportWatch(
     (page?.tasks ?? []).some(t => t.delegate?.state === 'working'),
     load
   );
@@ -155,6 +132,7 @@ export default function MyListView() {
     >
       <div className="oc-planner mx-auto flex max-w-2xl flex-col gap-8">
         <PlanTabs />
+        <WaitingForYou onAnswered={() => void load()} />
         <QuickAdd kind="task" today={today} copy={COPY.quick} busy={busy} onAdd={add} />
         <TodayInCalendar today={today} taskTitles={titles} onTaskAdded={() => void load()} />
 
@@ -177,6 +155,7 @@ export default function MyListView() {
             <p className="mb-0 max-w-sm text-base text-fg-secondary">{COPY.empty}</p>
           </div>
         )}
+        {Boolean(page?.tasks.length) && <GiveMyList bots={bots} onChanged={load} />}
         {sections.map(section => (
           <section key={section.key} aria-label={COPY.sections[section.key]}>
             <h2
@@ -198,7 +177,7 @@ export default function MyListView() {
                     >
                       <Circle className="h-6 w-6" aria-hidden="true" />
                     </button>
-                    <span className="min-w-0 flex-1 py-3">
+                    <div className="min-w-0 flex-1 py-3">
                       <span className="block truncate text-base text-fg-primary">{task.title}</span>
                       {factsOf(task) && (
                         <span className="block text-sm text-fg-secondary">{factsOf(task)}</span>
@@ -206,9 +185,9 @@ export default function MyListView() {
                       {task.askedBy && (
                         <AskedBy taskId={task.id} ask={task.askedBy} onAnswered={load} />
                       )}
-                      {task.delegate && <Hand.DelegateLine delegate={task.delegate} bots={bots} />}
+                      <TaskBot task={task} bots={bots} onChanged={load} />
                       <TaskAttachments title={task.title} attachments={task.attachments ?? []} />
-                    </span>
+                    </div>
                     <button
                       type="button"
                       // Only who made it moves it.
@@ -241,11 +220,6 @@ export default function MyListView() {
                         allowClear
                         otherDateLabel={COPY.quick.otherDate}
                         onChange={next => void move(task, next.date)}
-                      />
-                      <Hand.HandOver
-                        bots={bots}
-                        busy={handing}
-                        onPick={bot => void give(task, bot)}
                       />
                       <TaskNextSteps title={task.title} day={task.dueDay} />
                     </div>

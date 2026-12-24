@@ -7,7 +7,7 @@
  *          This is every hand's setting until the owner changes it.
  *  - auto: the bot runs it itself, as its owner, and is handed the result
  *          so it can carry on (services/ai/sendMessage.ts, the work loop).
- *          Only for hands that work in the owner's Loki (canRunOnItsOwn).
+ *          Only for some hands (canRunOnItsOwn).
  *
  * Only "off" and "auto" are stored; no row means "ask". A hand is still only
  * ever one from COMPANION_HANDS, an "auto" hand is still checked against the
@@ -86,6 +86,57 @@ export async function getHandGrants(
     logger.warn('hand grants could not be read', { error, assistantId }, 'CompanionHands');
   }
   return grants;
+}
+
+/** The hands on the owner's own to-do list and calendar: one switch for all of them. */
+const plannerHands = () => COMPANION_HANDS.filter(isPlannerHand);
+
+/**
+ * May this bot change the owner's to-dos and calendar without asking? True when
+ * every one of those hands it still has runs on its own. One the owner took
+ * away does not count against it.
+ */
+export function plannerAlone(grants: HandGrants): boolean {
+  const modes = plannerHands()
+    .map(id => handMode(grants, id))
+    .filter(m => m !== 'off');
+  return modes.length > 0 && modes.every(m => m === 'auto');
+}
+
+/**
+ * Let a bot change the owner's to-dos and calendar without asking, or have it
+ * ask again. Both are private to the owner and each change can be undone,
+ * which is why one switch may cover them. A hand switched off stays off.
+ */
+export async function setPlannerAlone(
+  supabase: AnySupabaseClient,
+  userId: string,
+  assistantId: string,
+  alone: boolean
+): Promise<void> {
+  const grants = await getHandGrants(supabase, userId, assistantId);
+  const on = plannerHands().filter(id => handMode(grants, id) !== 'off');
+  await Promise.all(
+    on.map(id => setHandGrant(supabase, userId, assistantId, id, alone ? 'auto' : 'ask'))
+  );
+}
+
+/** This person's bots that may do so. A failed read is none: a bot never claims what it may not. */
+export async function botsThatPlanAlone(
+  supabase: AnySupabaseClient,
+  userId: string
+): Promise<ReadonlySet<string>> {
+  const { data } = await fromTable(supabase, DATABASE_TABLES.COMPANION_HAND_GRANTS)
+    .select('assistant_id, action_id, mode')
+    .eq('user_id', userId)
+    .in('action_id', plannerHands());
+  const perBot = new Map<string, Map<string, HandMode>>();
+  type Stored = { assistant_id: string; action_id: string; mode: HandMode };
+  for (const row of (data ?? []) as Stored[]) {
+    const grants = perBot.get(row.assistant_id) ?? new Map<string, HandMode>();
+    perBot.set(row.assistant_id, grants.set(row.action_id, row.mode));
+  }
+  return new Set([...perBot].filter(([, grants]) => plannerAlone(grants)).map(([id]) => id));
 }
 
 /** Set one hand for one bot. "ask" removes the row. */

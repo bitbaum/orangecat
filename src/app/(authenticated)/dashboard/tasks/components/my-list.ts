@@ -37,7 +37,6 @@ export const COPY = {
   from: (name: string) => `from ${name}`,
   accept: 'Accept',
   notMe: 'Not me',
-  handed: (title: string, bot: string) => `${title} is with ${bot}.`,
   calendar: 'Calendar',
   all: 'All tasks, filters and analytics',
 } as const;
