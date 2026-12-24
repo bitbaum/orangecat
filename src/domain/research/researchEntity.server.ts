@@ -70,13 +70,13 @@ export async function getResearchWithRelations(
     .single();
   if (error) {
     return error.code === 'PGRST116'
-      ? { ok: false, code: 'not_found', message: 'Research entity not found' }
+      ? { ok: false, code: 'not_found', message: 'This research was not found' }
       : { ok: false, dbError: error };
   }
   // A draft is the owner's until it is published, whatever its visibility flag.
   const isOwner = Boolean(viewerId && viewerId === entity.user_id);
   if (!isOwner && (!entity.is_public || entity.status === STATUS.RESEARCH.DRAFT)) {
-    return { ok: false, code: 'forbidden', message: 'This research entity is private' };
+    return { ok: false, code: 'forbidden', message: 'This research is private' };
   }
 
   const [{ data: progressUpdates }, { data: votes }, { data: contributions }] = await Promise.all([
@@ -118,13 +118,13 @@ export async function updateResearch(
     'preregistration, preregistered_at'
   );
   if (ownership === 'not_found') {
-    return { ok: false, code: 'not_found', message: 'Research entity not found' };
+    return { ok: false, code: 'not_found', message: 'This research was not found' };
   }
   if (ownership === 'forbidden') {
     return {
       ok: false,
       code: 'forbidden',
-      message: 'You can only update your own research entities',
+      message: 'You can only change your own research',
     };
   }
   if (ownership === 'error') {
@@ -163,13 +163,13 @@ export async function deleteResearch(
 ): Promise<ResearchResult<{ deleted: true }>> {
   const ownership = await verifyResearchOwner(supabase, id, userId, 'funding_raised_btc');
   if (ownership === 'not_found') {
-    return { ok: false, code: 'not_found', message: 'Research entity not found' };
+    return { ok: false, code: 'not_found', message: 'This research was not found' };
   }
   if (ownership === 'forbidden') {
     return {
       ok: false,
       code: 'forbidden',
-      message: 'You can only delete your own research entities',
+      message: 'You can only delete your own research',
     };
   }
   if (ownership === 'error') {
@@ -179,7 +179,7 @@ export async function deleteResearch(
     return {
       ok: false,
       code: 'forbidden',
-      message: 'Cannot delete research entity with funding. Archive instead.',
+      message: 'People have funded this, so it cannot be deleted.',
     };
   }
 

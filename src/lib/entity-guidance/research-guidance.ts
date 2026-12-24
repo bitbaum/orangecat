@@ -162,7 +162,7 @@ export const researchGuidanceContent: Record<string, GuidanceContent> = {
 export const researchDefaultGuidance: DefaultGuidance = {
   title: 'What is Research?',
   description:
-    'Research entities represent independent research topics with decentralized funding. Define your question, set your methodology, and be funded directly by the people who care about it.',
+    'Ask a question, say how you want to answer it, and be funded directly by the people who care about it.',
   features: [
     {
       icon: React.createElement(Microscope, { className: 'w-4 h-4 text-fg-primary' }),

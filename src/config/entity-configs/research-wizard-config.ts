@@ -253,7 +253,7 @@ const fieldGroups: FieldGroup[] = [
         name: 'is_public',
         label: 'Make Research Public',
         type: 'checkbox',
-        hint: 'Make this research entity visible to everyone',
+        hint: 'Once it is published, everyone can see it',
         colSpan: 2,
       },
     ],
@@ -354,9 +354,9 @@ export const researchWizardConfig = createEntityConfig<ResearchWizardFormData>({
   defaultGuidance: researchDefaultGuidance,
   templates: RESEARCH_TEMPLATES,
   infoBanner: {
-    title: 'Transparency Commitment',
+    title: 'What you promise',
     content:
-      'By creating this research entity, you commit to providing regular progress updates and using all received funds for the stated research purpose.',
+      'You keep the people who fund you up to date, and spend what they give on this research.',
     variant: 'warning',
   },
 });
