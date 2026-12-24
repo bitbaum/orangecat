@@ -38,8 +38,8 @@ describe('hands as native tools', () => {
       properties: Record<string, { type: string }>;
       required: string[];
     };
-    expect(product.properties.price_btc.type).toBe('number');
-    expect(product.required).toEqual(expect.arrayContaining(['title', 'price_btc']));
+    expect(product.properties.price.type).toBe('number');
+    expect(product.required).toEqual(expect.arrayContaining(['title', 'price']));
     for (const t of tools) {
       expect(t.function.name).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
     }

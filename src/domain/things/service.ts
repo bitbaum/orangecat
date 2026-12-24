@@ -9,6 +9,7 @@
  */
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { ENTITY_REGISTRY, ENTITY_TYPES, type EntityType } from '@/config/entity-registry';
+import { ownerPathFor } from '@/domain/entities/reach';
 import { INTENT_LIST, type Intent } from '@/config/intents';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 
@@ -35,12 +36,6 @@ const UNTITLED = '(untitled)';
 
 type Row = Record<string, unknown>;
 
-function hrefFor(type: EntityType, row: Row): string {
-  const meta = ENTITY_REGISTRY[type];
-  const key = row[meta.detailKeyColumn ?? 'id'];
-  return meta.detailPath && typeof key === 'string' ? meta.detailPath(key) : meta.basePath;
-}
-
 function toThing(type: EntityType, row: Row, joined = false): Thing {
   const meta = ENTITY_REGISTRY[type];
   const titleCol = meta.titleColumn ?? 'title';
@@ -50,7 +45,7 @@ function toThing(type: EntityType, row: Row, joined = false): Thing {
     title: String(row[titleCol] ?? UNTITLED),
     status: typeof row.status === 'string' ? row.status : null,
     createdAt: typeof row.created_at === 'string' ? row.created_at : null,
-    href: hrefFor(type, row),
+    href: ownerPathFor(type, row),
     joined,
   };
 }

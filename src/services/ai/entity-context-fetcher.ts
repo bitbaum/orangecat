@@ -7,6 +7,12 @@ import { STATUS } from '@/config/database-constants';
 import type { EntitySummary, FullUserContext } from './document-context-types';
 import { getUserActorId } from '@/domain/actors';
 
+/** An amount in the currency its row is stored in. Without one, no amount is claimed. */
+function priced(amount: unknown, currency: unknown): Pick<EntitySummary, 'price' | 'currency'> {
+  const price = Number(amount);
+  return price > 0 && typeof currency === 'string' && currency ? { price, currency } : {};
+}
+
 async function fetchEntityBatch(
   supabase: AnySupabaseClient,
   opts: {
@@ -101,7 +107,7 @@ export async function fetchEntitiesForCat(
       {
         entityType: 'product',
         tableName: ENTITY_REGISTRY.product.tableName,
-        select: 'id, title, description, status, price',
+        select: 'id, title, description, status, price, currency',
         filterField: 'actor_id',
         filterValue: actorId,
         statuses: PRODUCT_STATUSES,
@@ -112,7 +118,7 @@ export async function fetchEntitiesForCat(
         title: r.title as string,
         description: d(r),
         status: r.status as string,
-        price_btc: r.price as number | undefined,
+        ...priced(r.price, r.currency),
       })
     );
     stats.totalProducts = products.length;
@@ -123,7 +129,7 @@ export async function fetchEntitiesForCat(
       {
         entityType: 'service',
         tableName: ENTITY_REGISTRY.service.tableName,
-        select: 'id, title, description, status, hourly_rate, fixed_price',
+        select: 'id, title, description, status, hourly_rate, fixed_price, currency',
         filterField: 'actor_id',
         filterValue: actorId,
         statuses: SERVICE_STATUSES,
@@ -134,7 +140,8 @@ export async function fetchEntitiesForCat(
         title: r.title as string,
         description: d(r),
         status: r.status as string,
-        price_btc: (r.fixed_price as number) || (r.hourly_rate as number) || undefined,
+        ...priced(r.fixed_price || r.hourly_rate, r.currency),
+        price_per: !r.fixed_price && r.hourly_rate ? 'hour' : undefined,
       })
     );
     stats.totalServices = services.length;
@@ -145,7 +152,7 @@ export async function fetchEntitiesForCat(
       {
         entityType: 'project',
         tableName: ENTITY_REGISTRY.project.tableName,
-        select: 'id, title, description, status, goal_amount',
+        select: 'id, title, description, status, goal_amount, currency',
         filterField: 'actor_id',
         filterValue: actorId,
         statuses: PROJECT_STATUSES,
@@ -156,7 +163,7 @@ export async function fetchEntitiesForCat(
         title: r.title as string,
         description: d(r),
         status: r.status as string,
-        price_btc: r.goal_amount as number | undefined,
+        ...priced(r.goal_amount, r.currency),
       })
     );
     stats.totalProjects = projects.length;
@@ -167,7 +174,7 @@ export async function fetchEntitiesForCat(
       {
         entityType: 'cause',
         tableName: ENTITY_REGISTRY.cause.tableName,
-        select: 'id, title, description, status, cause_category, goal_amount',
+        select: 'id, title, description, status, cause_category, goal_amount, currency',
         filterField: 'actor_id',
         filterValue: actorId,
         statuses: CAUSE_STATUSES,
@@ -179,7 +186,7 @@ export async function fetchEntitiesForCat(
         description: d(r),
         status: r.status as string,
         category: r.cause_category as string | undefined,
-        price_btc: r.goal_amount as number | undefined,
+        ...priced(r.goal_amount, r.currency),
       })
     );
     stats.totalCauses = causes.length;
@@ -219,7 +226,7 @@ export async function fetchEntitiesForCat(
       {
         entityType: 'asset',
         tableName: ENTITY_REGISTRY.asset.tableName,
-        select: 'id, title, description, status, location, estimated_value',
+        select: 'id, title, description, status, location, estimated_value, currency',
         filterField: 'actor_id',
         filterValue: actorId,
         statuses: ASSET_STATUSES,
@@ -230,7 +237,7 @@ export async function fetchEntitiesForCat(
         title: r.title as string,
         description: d(r),
         status: r.status as string,
-        price_btc: r.estimated_value as number | undefined,
+        ...priced(r.estimated_value, r.currency),
         location: r.location as string | undefined,
       })
     );
@@ -243,7 +250,7 @@ export async function fetchEntitiesForCat(
       {
         entityType: 'loan',
         tableName: ENTITY_REGISTRY.loan.tableName,
-        select: 'id, title, description, status, original_amount, interest_rate',
+        select: 'id, title, description, status, original_amount, currency, interest_rate',
         filterField: 'actor_id',
         filterValue: actorId,
         statuses: [STATUS.LOANS.DRAFT, STATUS.LOANS.ACTIVE],
@@ -254,7 +261,7 @@ export async function fetchEntitiesForCat(
         title: r.title as string,
         description: d(r),
         status: r.status as string,
-        price_btc: r.original_amount as number | undefined,
+        ...priced(r.original_amount, r.currency),
         category:
           r.interest_rate !== null && r.interest_rate !== undefined
             ? `${r.interest_rate}% interest`
@@ -270,7 +277,7 @@ export async function fetchEntitiesForCat(
       {
         entityType: 'investment',
         tableName: ENTITY_REGISTRY.investment.tableName,
-        select: 'id, title, description, status, investment_type, target_amount',
+        select: 'id, title, description, status, investment_type, target_amount, currency',
         filterField: 'actor_id',
         filterValue: actorId,
         statuses: [
@@ -286,7 +293,7 @@ export async function fetchEntitiesForCat(
         title: r.title as string,
         description: d(r),
         status: r.status as string,
-        price_btc: r.target_amount as number | undefined,
+        ...priced(r.target_amount, r.currency),
         category: r.investment_type as string | undefined,
       })
     );
@@ -310,7 +317,7 @@ export async function fetchEntitiesForCat(
         title: r.title as string,
         description: d(r),
         status: r.status as string,
-        price_btc: r.funding_goal_btc as number | undefined,
+        ...priced(r.funding_goal_btc, 'BTC'),
         category: r.field as string | undefined,
         raised_btc:
           (r.funding_raised_btc as number) > 0 ? (r.funding_raised_btc as number) : undefined,

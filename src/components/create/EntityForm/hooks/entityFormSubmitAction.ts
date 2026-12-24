@@ -246,11 +246,8 @@ export async function executeEntityFormSubmit<T extends Record<string, unknown>>
     }
 
     const showSuccessToast = () =>
-      toast.success(`${config.name} ${mode === 'create' ? 'created' : 'updated'} successfully!`, {
-        description:
-          mode === 'create'
-            ? `Your ${config.name.toLowerCase()} "${result.data?.title || result.data?.name || ''}" has been created.`
-            : 'Your changes have been saved.',
+      toast.success(mode === 'create' ? `${config.name} saved` : 'Your changes are saved', {
+        description: result.data?.title || result.data?.name || undefined,
         duration: 4000,
       });
 

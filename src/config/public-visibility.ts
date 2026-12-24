@@ -1,5 +1,8 @@
 import type { EntityType } from '@/config/entity-registry';
 import { STATUS } from '@/config/database-constants';
+import { EVENT_PUBLIC_STATUSES } from '@/config/events';
+import { INVESTMENT_PUBLIC_STATUSES } from '@/config/investments';
+import { PROJECT_PUBLICLY_VISIBLE_STATUSES } from '@/config/project-statuses';
 import type { VisibilityFilter } from '@/lib/entities/visibility';
 
 /**
@@ -17,11 +20,50 @@ import type { VisibilityFilter } from '@/lib/entities/visibility';
  * sitemap while search and Discover hid them (orangecat.ch, 2026-11-12).
  */
 export const PUBLIC_VISIBILITY: Partial<Record<EntityType, VisibilityFilter>> = {
-  ai_assistant: { column: 'is_public', value: true },
+  ai_assistant: [
+    { column: 'is_public', value: true },
+    { column: 'status', value: STATUS.AI_ASSISTANTS.ACTIVE },
+  ],
   loan: [
     { column: 'is_public', value: true },
     { column: 'status', value: STATUS.LOANS.ACTIVE },
   ],
+};
+
+const ACTIVE = { column: 'status', value: STATUS.PRODUCTS.ACTIVE } as const;
+
+/**
+ * What a row must look like before somebody who does not own it can open its
+ * page, for EVERY type: the page's own filter and the database's read policy
+ * together. The page filter alone is not enough. An investment that is open
+ * but not `is_public`, or a circle that is active but unlisted, passes its
+ * page's filter and is still refused by the database, so a stranger gets a 404.
+ *
+ * Null: no public page at all (/documents/<id> sends its owner to their
+ * dashboard).
+ */
+export const STRANGER_VISIBILITY: Record<EntityType, VisibilityFilter | null> = {
+  wallet: { column: 'is_active', value: true },
+  project: { column: 'status', value: PROJECT_PUBLICLY_VISIBLE_STATUSES },
+  product: ACTIVE,
+  service: ACTIVE,
+  cause: ACTIVE,
+  ai_assistant: PUBLIC_VISIBILITY.ai_assistant!,
+  group: { column: 'is_public', value: true },
+  circle: [ACTIVE, { column: 'visibility', value: 'public' }],
+  asset: ACTIVE,
+  loan: PUBLIC_VISIBILITY.loan!,
+  investment: [
+    { column: 'is_public', value: true },
+    { column: 'status', value: INVESTMENT_PUBLIC_STATUSES },
+  ],
+  event: { column: 'status', value: EVENT_PUBLIC_STATUSES },
+  research: [ACTIVE, { column: 'is_public', value: true }],
+  wishlist: [
+    { column: 'is_active', value: true },
+    { column: 'visibility', value: ['public', 'unlisted'] },
+  ],
+  document: null,
 };
 
 /**

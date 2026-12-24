@@ -10,9 +10,8 @@ vi.mock('@/components/entity/DeleteEntityButton', () => ({
 afterEach(cleanup);
 
 const props = {
-  isOwnerPreview: true,
+  row: { status: 'draft' },
   entityName: 'Event',
-  entityStatus: 'draft',
   editHref: '/dashboard/events/create?edit=ev1',
   fundingLink: null,
   entityType: 'event' as const,

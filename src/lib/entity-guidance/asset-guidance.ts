@@ -21,9 +21,9 @@ const assetIcon = (size: 'sm' | 'md' = 'md') =>
 export const assetDefaultGuidance: DefaultGuidance = {
   title: 'About Assets',
   description:
-    'List non-Bitcoin assets (property, business, equipment, portfolios, etc.). You can reference an asset as collateral when creating a loan. OrangeCat does not verify user-submitted information — do your own due diligence.',
+    'List non-Bitcoin assets (property, business, equipment, portfolios, etc.). OrangeCat does not verify user-submitted information — do your own due diligence.',
   features: [
-    { icon: assetIcon('sm'), text: 'Use assets as loan collateral' },
+    { icon: assetIcon('sm'), text: 'Keep it as a draft, or publish it for others to see' },
     { icon: assetIcon('sm'), text: 'Attach documents or links for context' },
     { icon: assetIcon('sm'), text: 'Keep descriptions accurate and concise' },
   ],

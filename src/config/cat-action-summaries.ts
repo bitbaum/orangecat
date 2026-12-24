@@ -29,8 +29,8 @@ export const CAT_ACTION_SUMMARIES: Record<string, string> = {
   create_event: 'Create an event from one sentence and put it on the map.',
   create_asset: 'List something you own to rent out or sell.',
   create_venue: 'Create a page for your bar, club or studio.',
-  create_investment: 'Create an investment offer: equity, revenue share or debt.',
-  create_loan: 'Ask people to lend you Bitcoin.',
+  create_investment: 'Create an investment offer: equity, revenue share or profit share.',
+  create_loan: 'Ask people to lend you money.',
   create_research: 'Create a research project people can fund.',
   review_research: 'Post a public review of someone else’s research in your name.',
   create_wishlist: 'Create a wishlist others can fund.',
@@ -45,9 +45,9 @@ export const CAT_ACTION_SUMMARIES: Record<string, string> = {
   add_event_co_manager: 'Let someone help run one of your events.',
   remove_event_co_manager: 'Take someone off the people who help run your event.',
   send_to_loki: 'Hand one of your pages to Loki, so it can be built out.',
-  update_entity: 'Change one of your products, services, projects, causes or events.',
-  publish_entity: 'Make one of your drafts live for everyone to see.',
-  archive_entity: 'Take one of your listings down from public view.',
+  update_entity: 'Change anything you have made here.',
+  publish_entity: 'Publish one of your drafts.',
+  archive_entity: 'Take one of your listings out of public view. You can publish it again.',
   update_profile: 'Change your public profile: handle, name, bio, location or website.',
 
   // Posts and messages

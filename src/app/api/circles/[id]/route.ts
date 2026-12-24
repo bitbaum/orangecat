@@ -3,31 +3,12 @@
  * Generic CRUD handler; entity metadata from entity-registry (SSOT).
  */
 
-import { coverFieldMapping } from '@/lib/entities/cover';
-import { circleSchema } from '@/lib/validation';
 import { createEntityCrudHandlers } from '@/lib/api/entityCrudHandler';
-import {
-  createUpdatePayloadBuilder,
-  commonFieldMappings,
-  entityTransforms,
-} from '@/lib/api/buildUpdatePayload';
-
-const buildCircleUpdatePayload = createUpdatePayloadBuilder([
-  { from: 'title' },
-  { from: 'description', transform: entityTransforms.emptyStringToNull },
-  { from: 'category', transform: entityTransforms.emptyStringToNull },
-  { from: 'visibility' },
-  ...coverFieldMapping('circle'),
-  commonFieldMappings.arrayField('tags', []),
-  // No default — see products/[id] note. Here a `default: 'active'` was the
-  // opposite hazard: a partial PUT could silently re-activate a paused circle.
-  { from: 'status' },
-]);
+import { ENTITY_UPDATES } from '@/domain/entities/update-definitions';
 
 const { GET, PUT, DELETE } = createEntityCrudHandlers({
   entityType: 'circle',
-  schema: circleSchema,
-  buildUpdatePayload: buildCircleUpdatePayload,
+  ...ENTITY_UPDATES.circle,
   ownershipField: 'actor_id',
   useActorOwnership: true,
 });

@@ -129,7 +129,7 @@ export interface FieldGroup {
   description?: string;
   /** Fields in this group */
   fields?: FieldConfig[];
-  /** Custom component to render instead of fields (for complex components like collateral) */
+  /** Custom component to render instead of fields (for complex components like the wallet picker) */
   customComponent?: ComponentType<{
     formData: Record<string, unknown>;
     onFieldChange: (field: string, value: unknown) => void;
@@ -248,10 +248,6 @@ export interface EntityConfig<T extends object = Record<string, unknown>> {
   };
   /** Optional templates for quick-start */
   templates?: EntityTemplate<T>[] | unknown[];
-  /** Optional success message after creation */
-  successMessage?: string;
-  /** Optional delay before redirecting after success (ms) */
-  successRedirectDelay?: number;
   /**
    * On create, go straight to `successUrl` (the new row's own page) instead of
    * the in-form "created" screen.
