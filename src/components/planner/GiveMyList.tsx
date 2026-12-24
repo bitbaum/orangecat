@@ -98,10 +98,12 @@ export function GiveMyList({ bots: mine, onChanged }: { bots: MyBots; onChanged:
           }
         }}
         disabled={asking !== null}
-        className="inline-flex min-h-11 w-fit items-center gap-2 rounded-full border border-default px-4 text-sm text-fg-primary hover:bg-surface-raised disabled:opacity-60"
+        className="inline-flex min-h-11 w-fit min-w-0 items-center gap-2 rounded-full border border-default px-4 text-sm text-fg-primary hover:bg-surface-raised disabled:opacity-60"
       >
-        <ListChecks className="h-4 w-4" aria-hidden="true" />
-        {only ? GIVE_LIST_COPY.give(only.title) : GIVE_LIST_COPY.giveSome}
+        <ListChecks className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span className="truncate">
+          {only ? GIVE_LIST_COPY.give(only.title) : GIVE_LIST_COPY.giveSome}
+        </span>
       </button>
       <Sheet
         open={open}

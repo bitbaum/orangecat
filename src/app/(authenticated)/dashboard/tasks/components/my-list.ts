@@ -37,6 +37,8 @@ export const COPY = {
   notAdded: 'That could not be added. Try again.',
   more: (n: number) => `And ${n} more`,
   several: 'Hand several to a bot',
+  /** The same button beside another: it has to fit on one line of a phone. */
+  severalShort: 'Hand several',
   chooseFirst: 'Tap the to-dos you want to hand over.',
   handThese: (n: number) => (n === 1 ? 'Hand this one to a bot' : `Hand these ${n} to a bot`),
   handedSeveral: (n: number, bot: string) =>

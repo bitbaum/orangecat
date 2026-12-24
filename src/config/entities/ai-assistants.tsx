@@ -11,6 +11,7 @@ import { AIAssistant } from '@/types/database';
 import { formatCurrency } from '@/services/currency';
 import { PLATFORM_DEFAULT_CURRENCY } from '@/config/currencies';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
+import { ROUTES } from '@/config/routes';
 import { getStatusBadge } from '@/config/entity-status';
 import type { Currency } from '@/types/settings';
 
@@ -27,7 +28,8 @@ export const aiAssistantEntityConfig: EntityConfig<AIAssistant> = {
   entityType: ENTITY_REGISTRY['ai_assistant'].type,
   apiEndpoint: ENTITY_REGISTRY['ai_assistant'].apiEndpoint,
 
-  makeHref: assistant => `${ENTITY_REGISTRY['ai_assistant'].basePath}/${assistant.id}`,
+  // A tap on your own bot talks to it; its page is one tap further, in the chat.
+  makeHref: assistant => ROUTES.AI_ASSISTANTS.TALK_WITH(assistant.id),
 
   makeCardProps: (assistant, userCurrency?: string) => {
     // Convert prices to user's preferred currency (or platform default)
