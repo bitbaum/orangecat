@@ -68,7 +68,7 @@ describe('bookings and events in the calendar', () => {
     // What the Cat is told names the kind and the page.
     const text = agendaText(agenda, 'Europe/Zurich');
     expect(text).toContain(
-      '- 2026-11-17 10:00 to 10:30 · Haircut (to confirm) · booking (/dashboard/bookings/b1)'
+      '- Tue 2026-11-17 10:00 to 10:30 · Haircut (to confirm) · booking (/dashboard/bookings/b1)'
     );
     expect(text).toContain('· Bitcoin meetup · Online · event (/events/ev1)');
     // What the page draws carries the link, and no Remove (not an own entry).

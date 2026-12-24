@@ -17,9 +17,9 @@ import { SITE_URL } from '@/config/brand';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { fromTable } from '@/lib/supabase/untyped';
-import { getBotSettings } from '@/services/companions/rules';
 import { readCommitments } from './commitments';
 import { writeCalendarFile, type FeedEvent } from './ics-write';
+import { handZone } from './zone';
 
 const TOKEN = /^[A-Za-z0-9_-]{40,64}$/;
 /** What a subscriber is given: the last month and the coming year. */
@@ -113,7 +113,9 @@ export async function feedForToken(
   if (!userId) {
     return null;
   }
-  const zone = (await getBotSettings(admin, userId).catch(() => null))?.timeZone ?? null;
+  // The zone the entries were written in, fallback included: read in UTC, a
+  // whole day that began at midnight in Zurich was the day before.
+  const zone = await handZone(admin, userId);
   const { data } = await fromTable(admin, DATABASE_TABLES.CALENDAR_ENTRIES)
     .select('id, title, starts_at, ends_at, all_day, location, notes, updated_at')
     .eq('user_id', userId)
@@ -126,7 +128,7 @@ export async function feedForToken(
     title: e.title,
     // An all-day entry is stored at its midnight in the person's zone; its
     // day is that midnight read in the same zone.
-    start: e.all_day ? dayIn(e.starts_at, zone) : e.starts_at,
+    start: e.all_day ? todayIn(zone, new Date(e.starts_at)) : e.starts_at,
     end: e.ends_at,
     allDay: e.all_day,
     location: e.location,
@@ -154,11 +156,4 @@ export async function feedForToken(
     });
   }
   return writeCalendarFile('OrangeCat', events);
-}
-
-function dayIn(iso: string, zone: string | null): string {
-  if (!zone) {
-    return iso.slice(0, 10);
-  }
-  return todayIn(zone, new Date(iso));
 }

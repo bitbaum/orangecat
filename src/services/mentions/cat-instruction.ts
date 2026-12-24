@@ -35,7 +35,8 @@ import { CAT_DISPLAY_NAME, CAT_MENTION } from '@/config/cat-identity';
 import { collectMentionCandidates } from '@/domain/mentions/parse';
 import { validateActionParameters } from '@/services/cat/action-schemas';
 import { parseJsonLoose } from '@/services/cat/platform-llm';
-import { APP_LOCALE } from '@/utils/locale';
+import { todayLine } from '@/services/cat/today-line';
+import { formatInZone } from '@/utils/timezone';
 
 // ==================== WHAT A POST MAY ASK FOR ====================
 
@@ -259,7 +260,7 @@ export function buildInstructionSystemPrompt(): string {
     'Actions that can only be prepared for the person to confirm privately (money, publishing, anything needing their OK):',
     ...proposable,
     '',
-    'Dates: write due_date as ISO 8601 with time (default 09:00 local) resolved against "Today" below.',
+    'Dates: write due_date as YYYY-MM-DDTHH:MM on their own clock, with no offset (09:00 when no time is said), resolved against "Today" below.',
     'Respond with JSON only, one of:',
     '{"kind":"question"}',
     '{"kind":"instruction","action_id":"<one id from the lists>","parameters":{...},"quote":"<the instruction, verbatim from tagger_post>"}',
@@ -271,6 +272,8 @@ export function buildInstructionUserPrompt(input: {
   taggerText: string;
   thread: PromptPost[];
   now: Date;
+  /** The tagger's zone: their "Friday" is on their own clock. */
+  zone: string;
 }): string {
   const lines = input.thread.map(p => {
     const about = p.subjectType && p.subjectId ? ` about ${p.subjectType} ${p.subjectId}` : '';
@@ -279,7 +282,7 @@ export function buildInstructionUserPrompt(input: {
     return `[post ${p.id}] by @${p.author}${about}: ${text}`;
   });
   return [
-    `Today: ${input.now.toISOString()} (${input.now.toLocaleDateString(APP_LOCALE, { weekday: 'long' })})`,
+    todayLine(input.now, input.zone),
     '<thread>',
     ...lines,
     '</thread>',
@@ -297,7 +300,14 @@ export function handlesIn(text: string): string[] {
 // ==================== WHAT THE CAT SAYS IN PUBLIC ====================
 
 export type InstructionOutcome =
-  | { status: 'done'; actionId: string; parameters: Record<string, unknown>; data?: unknown }
+  | {
+      status: 'done';
+      actionId: string;
+      parameters: Record<string, unknown>;
+      data?: unknown;
+      /** The tagger's zone, for the day the reply names. */
+      zone: string;
+    }
   /** A consent card is waiting in their private Cat chat. */
   | { status: 'waiting' }
   /** Their settings do not let the Cat do this. */
@@ -309,44 +319,45 @@ export type InstructionOutcome =
 
 const CHAT_HINT = 'it’s ready for you in your Cat chat';
 
-function whenOf(data: unknown): string | null {
+function whenOf(data: unknown, zone: string): string | null {
   const due = (data as { due_date?: unknown } | undefined)?.due_date;
   if (typeof due !== 'string') {
     return null;
   }
-  const date = new Date(due);
-  return Number.isNaN(date.getTime())
-    ? null
-    : date.toLocaleDateString(APP_LOCALE, { weekday: 'long', month: 'short', day: 'numeric' });
+  // Their day, not the server's: eight in the evening in New York is already
+  // tomorrow there. Empty when it is not a date.
+  return formatInZone(due, zone, { weekday: 'long', month: 'short', day: 'numeric' }) || null;
 }
 
 /** Per action: what "done" means, said so that nothing private is repeated. */
-const DONE: Record<string, (o: { parameters: Record<string, unknown>; data?: unknown }) => string> =
-  {
-    set_reminder: o => {
-      const when = whenOf(o.data);
-      return when ? `Done — I'll remind you on ${when}.` : 'Done — I’ll remind you.';
-    },
-    create_task: () => 'Done — it’s on your list.',
-    create_watch: o => {
-      // Only the handle the tagger typed or replied under — never the keyword
-      // or label, which may be private to them.
-      if (o.parameters.kind === 'person_posts' && o.parameters.username) {
-        return `Done — I’ll tell you when @${handle(o.parameters.username)} posts.`;
-      }
-      if (o.parameters.kind === 'following_topic') {
-        return 'Done — I’ll tell you when people you follow post about this.';
-      }
-      return 'Done — I’m watching this and will tell you when it happens.';
-    },
-    watch_topic: () => 'Done — I’ll tell you when someone new shows up for this.',
-    follow_user: o => `Done — you’re following @${handle(o.parameters.username)}.`,
-    unfollow_user: () => 'Done.',
-    like_post: () => 'Done — liked.',
-    remember_fact: () => 'Done — saved for you.',
-    add_context: () => 'Done — saved for you.',
-    create_wishlist: () => 'Done — your wishlist is started.',
-  };
+const DONE: Record<
+  string,
+  (o: { parameters: Record<string, unknown>; data?: unknown; zone: string }) => string
+> = {
+  set_reminder: o => {
+    const when = whenOf(o.data, o.zone);
+    return when ? `Done — I'll remind you on ${when}.` : 'Done — I’ll remind you.';
+  },
+  create_task: () => 'Done — it’s on your list.',
+  create_watch: o => {
+    // Only the handle the tagger typed or replied under — never the keyword
+    // or label, which may be private to them.
+    if (o.parameters.kind === 'person_posts' && o.parameters.username) {
+      return `Done — I’ll tell you when @${handle(o.parameters.username)} posts.`;
+    }
+    if (o.parameters.kind === 'following_topic') {
+      return 'Done — I’ll tell you when people you follow post about this.';
+    }
+    return 'Done — I’m watching this and will tell you when it happens.';
+  },
+  watch_topic: () => 'Done — I’ll tell you when someone new shows up for this.',
+  follow_user: o => `Done — you’re following @${handle(o.parameters.username)}.`,
+  unfollow_user: () => 'Done.',
+  like_post: () => 'Done — liked.',
+  remember_fact: () => 'Done — saved for you.',
+  add_context: () => 'Done — saved for you.',
+  create_wishlist: () => 'Done — your wishlist is started.',
+};
 
 export function publicReplyFor(outcome: InstructionOutcome): string {
   switch (outcome.status) {

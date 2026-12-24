@@ -107,6 +107,8 @@ describe('the Cat in Messages, with hands', () => {
     };
     expect(first.tools.map(t => t.function.name)).toContain('calendar_move');
     expect(first.messages[0]!.content).toContain('calendar_move');
+    // It writes to the calendar, so it is told what day it is.
+    expect(first.messages[0]!.content).toContain('The coming days: ');
     // On the free allowance, the turn is counted.
     expect(increment).toHaveBeenCalledWith('u1', 1, 0);
   });

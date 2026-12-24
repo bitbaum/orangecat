@@ -10,7 +10,7 @@
  *     awareness — just different inference hardware.
  */
 
-import { plannerZone } from '@/services/planner/zone';
+import { handZone } from '@/services/planner/zone';
 import { todayLine } from './today-line';
 import {
   buildCatSystemPrompt,
@@ -159,7 +159,9 @@ export async function prepareCatChat(
     // One indexed lookup on a row we are already reading for this user. It
     // rides the same Promise.all rather than adding a round-trip to the turn.
     proactivityEnabled(supabase, userId),
-    plannerZone(supabase, userId, timeZone).catch(() => null),
+    // The same clock its hands write in: told the day in UTC, a person in
+    // Zurich who saved no zone was a day behind from midnight on.
+    handZone(supabase, userId, timeZone),
   ]);
   userContext.memories = memories;
   const contextString = buildFullContextString(userContext);
