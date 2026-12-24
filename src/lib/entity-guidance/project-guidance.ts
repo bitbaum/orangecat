@@ -107,7 +107,7 @@ export const projectGuidanceContent: Record<NonNullable<ProjectFieldType>, Guida
       'CHF/EUR/USD for traditional funding',
       "Consider your supporters' preferences",
       'Think about currency volatility',
-      'All payments convert to Bitcoin',
+      'Bitcoin payments count toward the goal; money sent by other ways is not seen here',
     ],
     examples: [
       'BTC for the Bitcoin-native community',
@@ -328,11 +328,11 @@ export const projectGuidanceContent: Record<NonNullable<ProjectFieldType>, Guida
 export const projectDefaultGuidance: DefaultGuidance = {
   title: 'Create a Compelling Project',
   description:
-    'Transform your idea into a funded reality. Projects on OrangeCat combine transparent funding with Bitcoin payments for community-driven development.',
+    'Transform your idea into a funded reality. Say what you are making and what it costs, and people can back it directly.',
   features: [
     {
       icon: React.createElement(Target, { className: 'w-4 h-4 text-fg-primary' }),
-      text: 'Set clear funding goals with Bitcoin payments',
+      text: 'Set a clear funding goal',
     },
     {
       icon: React.createElement(ExternalLink, { className: 'w-4 h-4 text-fg-primary' }),

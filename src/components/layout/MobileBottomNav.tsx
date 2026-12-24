@@ -10,12 +10,11 @@ import { getRouteChrome, getShellSurface } from '@/config/routes';
 import { getContextualCreateType } from '@/lib/navigation/contextual-create';
 import { isNavHrefActive } from '@/lib/navigation/isActive';
 import { mobileTabBar, mobileTabBarAnonymous } from '@/config/navigation';
-import { MobileCreateSheet } from '@/components/create/MobileCreateSheet';
+import { CreateSheet } from '@/components/create/CreateSheet';
 import { NotificationBadge } from '@/components/ui/NotificationBadge';
 import { Z_INDEX } from '@/constants/z-index';
 import { useSoftKeyboard } from '@/hooks/useSoftKeyboard';
-import { useUnreadCount } from '@/stores/messaging';
-import { useWaitingCount } from '@/stores/waiting';
+import { countedName, useNavCounts } from '@/hooks/useNavCounts';
 
 // sitekit gap (checked against 0.13.2's SiteTabBar, whose currentStyle 'ink'
 // and --sk-tab-* variables now cover this bar's current state, heights, lip,
@@ -40,11 +39,10 @@ const MobileBottomNav = React.memo(function MobileBottomNav() {
   const createTriggerRef = useRef<HTMLButtonElement>(null);
   // Shared with the floating Cat button: both step aside while typing.
   const keyboardOpen = useSoftKeyboard();
-  // Same number the header and sidebar badges show. Below md the header's
+  // The same numbers the header and sidebar badges show. Below md the header's
   // Messages button is hidden in favour of this tab, so this is the only place
-  // a phone shows it.
-  const unreadMessages = useUnreadCount();
-  const waiting = useWaitingCount();
+  // a phone shows them.
+  const counts = useNavCounts();
 
   // Don't render until auth is hydrated to prevent layout shift
   if (!hydrated) {
@@ -67,8 +65,10 @@ const MobileBottomNav = React.memo(function MobileBottomNav() {
   }
 
   // Hide while the soft keyboard is up so it doesn't cover the input
-  // the user is typing into.
-  if (keyboardOpen) {
+  // the user is typing into. Not while the Create sheet is open: it lives
+  // here, over this bar, and has fields of its own. Tapping one of them closed
+  // the sheet under the person's finger.
+  if (keyboardOpen && !showCreateSheet) {
     return null;
   }
 
@@ -144,16 +144,10 @@ const MobileBottomNav = React.memo(function MobileBottomNav() {
             // leads is contextual. It read "Post" on Messages, a second name
             // for the same button.
             const label = item.name;
-            const count =
-              item.counter === 'messages'
-                ? unreadMessages
-                : item.counter === 'waiting'
-                  ? waiting
-                  : 0;
-            const counted = item.counter === 'waiting' ? 'waiting for you' : 'unread';
+            const count = item.counter ? counts[item.counter] : 0;
             // Worded like the header's Messages button, so a screen reader
             // hears the count from either.
-            const accessibleName = count > 0 ? `${label} (${count} ${counted})` : label;
+            const accessibleName = countedName(label, item.counter, count);
 
             return (
               <button
@@ -265,8 +259,7 @@ const MobileBottomNav = React.memo(function MobileBottomNav() {
         </nav>
       </div>
 
-      {/* Mobile Create Sheet - shown when "+" triggers menu action */}
-      <MobileCreateSheet
+      <CreateSheet
         isOpen={showCreateSheet}
         onClose={() => setShowCreateSheet(false)}
         returnFocusRef={createTriggerRef}

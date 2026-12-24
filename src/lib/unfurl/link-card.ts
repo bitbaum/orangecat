@@ -45,6 +45,16 @@ export function articleCover(article: unknown): string | null {
   return null;
 }
 
+/** The address part of the article a post is, or null when it is not an article. */
+export function articleSlugFromPost(post: {
+  metadata?: { is_article?: unknown; article?: unknown } | null;
+}): string | null {
+  const article = post.metadata?.is_article ? post.metadata.article : null;
+  const slug =
+    article && typeof article === 'object' ? (article as { slug?: unknown }).slug : undefined;
+  return typeof slug === 'string' && slug ? slug : null;
+}
+
 /**
  * The card a publish post shows for its own article, from the post itself
  * (no read needed: the post IS the article). Null for any other post.
@@ -54,10 +64,8 @@ export function articleCardFromPost(post: {
   description?: string | null;
   metadata?: { is_article?: unknown; article?: unknown } | null;
 }): LinkCardData | null {
-  const article = post.metadata?.is_article ? post.metadata.article : null;
-  const slug =
-    article && typeof article === 'object' ? (article as { slug?: unknown }).slug : undefined;
-  if (typeof slug !== 'string' || !slug) {
+  const slug = articleSlugFromPost(post);
+  if (!slug) {
     return null;
   }
   return {
@@ -68,7 +76,7 @@ export function articleCardFromPost(post: {
     // The post's own header already names its author.
     byline: null,
     href: ROUTES.ARTICLE(slug),
-    image: articleCover(article),
+    image: articleCover(post.metadata?.article),
     round: false,
     action: 'Read article',
   };

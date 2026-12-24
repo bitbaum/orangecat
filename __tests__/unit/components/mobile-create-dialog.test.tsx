@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { useRef, useState } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MobileCreateSheet } from '@/components/create/MobileCreateSheet';
+import { CreateSheet } from '@/components/create/CreateSheet';
 
-vi.mock('@/components/create/VoiceCreate', () => ({ VoiceCreate: () => null }));
+vi.mock('@/components/map/TheDoor', () => ({ TheDoor: () => null }));
 afterEach(cleanup);
 
 function Harness() {
@@ -14,10 +14,19 @@ function Harness() {
       <button ref={trigger} onClick={() => setOpen(true)}>
         Open Create
       </button>
-      <MobileCreateSheet isOpen={open} onClose={() => setOpen(false)} returnFocusRef={trigger} />
+      <CreateSheet isOpen={open} onClose={() => setOpen(false)} returnFocusRef={trigger} />
     </>
   );
 }
+
+it('its content may be narrower than its widest row, so a phone does not scroll sideways', () => {
+  render(<Harness />);
+  fireEvent.click(screen.getByRole('button', { name: 'Open Create' }));
+  // The dialog is a grid; jsdom has no layout, so this pins the rule.
+  const link = screen.getByRole('link', { name: /^Post/ });
+  const column = [...screen.getByRole('dialog').children].find(child => child.contains(link));
+  expect(column).toHaveClass('min-w-0');
+});
 
 it('offers writing through a named dialog and restores focus after Escape', async () => {
   render(<Harness />);

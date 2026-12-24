@@ -81,6 +81,7 @@ const fieldGroups: FieldGroup[] = [
         // Switching modes resets the price inputs so a value entered under the
         // other mode never rides along invisibly into the submit.
         clearOnChange: ['hourly_rate', 'fixed_price'],
+        upFront: true,
         colSpan: 2,
       },
       {
@@ -88,8 +89,10 @@ const fieldGroups: FieldGroup[] = [
         label: 'Hourly Rate',
         type: 'currency',
         placeholder: '50.00',
+        // One of the two prices is (userServiceSchema).
+        required: true,
         min: 1,
-        hint: 'Your rate per hour. Enter in your preferred currency.',
+        hint: 'Your rate per hour.',
         showWhen: { field: 'pricing_model', value: 'hourly' },
       },
       {
@@ -97,8 +100,9 @@ const fieldGroups: FieldGroup[] = [
         label: 'Fixed Price',
         type: 'currency',
         placeholder: '500.00',
+        required: true,
         min: 1,
-        hint: 'Fixed project price. Enter in your preferred currency.',
+        hint: 'What the whole service costs.',
         showWhen: { field: 'pricing_model', value: 'fixed' },
       },
       {

@@ -9,6 +9,29 @@ reads, and [orangecat.ch/changelog](https://orangecat.ch/changelog) renders
 it from there. One `## YYYY-MM-DD` heading per day; bullets under it travel
 to the map, sub-bullets stay here for the human reader.
 
+## 2026-12-24
+
+- **What you write is saved by itself, on your account.** An article is a draft on your account from its first words, with or without a title, so you can start on the phone and go on at the laptop. The editor always shows whether your words are saved. Without a connection it says so, keeps a copy on your device, and sends it when the connection is back.
+- **Changes to a published article wait for Update.** You can work on a published article over several days. Readers see the new text when you press Update, and you can go back to the published text at any time before that.
+- **The visual article editor works the way you expect.** Enter starts a new paragraph, Backspace joins two, the arrow keys move between paragraphs, lists continue by themselves, and the toolbar changes the paragraph you are in. Bold, italic, links and saving have their usual keys. A picture, and what Cat writes, lands where your cursor was.
+- **Editing the right thing.** "Edit" on an article opens the article editor, and editing a short post shows who can read it: everyone, your followers, or only you.
+- **Ask the Cat for an article.** "Write an article about why I repair bikes" gives you a draft only you can read. "Change the ending" changes it, and "publish it" asks you first. On a published article, readers keep the earlier text until you publish the change. When the Cat posts something of yours, the post links to it.
+- **Publish and edit from the top of your article.** Who can read it, Publish, Edit and Delete are above the title. Your own lists mark which articles are drafts and which are for followers.
+- **Speak an article.** The title has a microphone, and the one over the text puts what you say where your cursor was.
+- **PDFs can be uploaded as documents.** Their text goes into the form. When a file is longer than one document can hold, the page says how much of it is there. Word files are still not read; save them as PDF.
+- **A draft is dated the day you publish it,** so it appears at the top of the feeds and not on the day you began it.
+- **Fixed:** a change that could not be saved is no longer reported as saved.
+- **Every thing you make says who can see it.** The page after saving, and the page itself, say whether it is only yours or open to others, with the button that changes it beside it.
+- **Publishing really opens it.** When you publish something, other people can open its link. If it could not be published, it says why.
+- **An organization's founders and admins can edit and publish its things,** not only the person who made them.
+- **The Cat makes things in your own currency.** Say "sell my bike for 200" and it is 200 francs if francs are your currency.
+- **To-do, Calendar and Bots are in the menu, each under its own name.** On a phone, open the menu, or the list of chats on the Cat's page, and tap one. A number on the Cat shows how many things wait for your yes.
+- **The plus opens one short list on every device.** Post, article, to-do and calendar entry come first, then things to offer or raise money for, then a bot. A to-do and a calendar entry are saved right there. Or write what you want to make in the line on top, and the Cat takes it from there.
+- **Forms ask first for what they need.** A product needs a name and a price. Everything else is under "More details" and can wait. The currency is asked once, on the amount.
+- **The Feedback tab no longer covers the page on a phone.** It lay over buttons and text. "Report a problem" is in the menu under your picture now.
+- **Money is described as it works.** You can be paid in Bitcoin, and also by Twint, PayPal or a bank account if you list it under Money, Receive. Several pages said Bitcoin was the only way.
+- **"Build it with Loki" says what you get:** a website, which you see before anyone else does. It stands only on what a website can be made for.
+
 ## 2026-12-23
 
 - **A person can now really read what you send.** Everything sent from the feedback page was answered by the Cat and stored, but the people who run OrangeCat had no screen to read it on. They have one now, with the oldest unread message first in line. It opens only for the people who run OrangeCat.

@@ -14,7 +14,16 @@ interface CastVoteInput {
   vote: ProposalVoteValue;
 }
 
-export async function castVote(input: CastVoteInput, client?: AnySupabaseClient) {
+/**
+ * @param client - The voter's client: the vote is theirs, under their own rules
+ * @param server - The server's client: whether the proposal passed is counted by
+ *   the server. A member may write their vote and not the result.
+ */
+export async function castVote(
+  input: CastVoteInput,
+  client?: AnySupabaseClient,
+  server?: AnySupabaseClient
+) {
   try {
     const sb = client || supabase;
     const userId = await getCurrentUserId(sb);
@@ -64,7 +73,9 @@ export async function castVote(input: CastVoteInput, client?: AnySupabaseClient)
       return { success: false, error: error.message };
     }
 
-    await checkAndResolveProposal(input.proposal_id, sb);
+    if (server) {
+      await checkAndResolveProposal(input.proposal_id, sb, server);
+    }
 
     return { success: true, vote: data };
   } catch (error) {
@@ -75,11 +86,11 @@ export async function castVote(input: CastVoteInput, client?: AnySupabaseClient)
 
 async function checkAndResolveProposal(
   proposalId: string,
-  client?: AnySupabaseClient
+  voter: AnySupabaseClient,
+  server: AnySupabaseClient
 ): Promise<void> {
   try {
-    const sb = client || supabase;
-    const proposalResult = await getProposal(proposalId, sb);
+    const proposalResult = await getProposal(proposalId, server);
     if (!proposalResult.success || !proposalResult.proposal) {
       return;
     }
@@ -89,7 +100,7 @@ async function checkAndResolveProposal(
       return;
     }
 
-    const votesResult = await getProposalVotes(proposalId, sb);
+    const votesResult = await getProposalVotes(proposalId, server);
     if (!votesResult.success || !votesResult.votes) {
       return;
     }
@@ -112,14 +123,20 @@ async function checkAndResolveProposal(
     if (votingEnded || yesPercentage >= threshold) {
       const newStatus: 'passed' | 'failed' = yesPercentage >= threshold ? 'passed' : 'failed';
 
-      // Single update; accept idempotency (if already updated, harmless)
-
-      await fromTable(sb, DATABASE_TABLES.GROUP_PROPOSALS)
+      // Of two votes that decide it at once, one closes the vote and runs the
+      // action. The other finds it closed.
+      const { data: closed, error } = await fromTable(server, DATABASE_TABLES.GROUP_PROPOSALS)
         .update({ status: newStatus, updated_at: new Date().toISOString() })
-        .eq('id', proposalId);
+        .eq('id', proposalId)
+        .eq('status', STATUS.PROPOSALS.ACTIVE)
+        .select('id');
+      if (error) {
+        logger.error('Failed to close the vote', error, 'Groups');
+        return;
+      }
 
-      if (newStatus === 'passed' && proposal.action_type) {
-        await executeProposalAction(proposalId, proposal, sb);
+      if (closed?.length && newStatus === 'passed' && proposal.action_type) {
+        await executeProposalAction(proposalId, proposal, voter, server);
       }
     }
   } catch (error) {

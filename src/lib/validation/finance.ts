@@ -36,32 +36,6 @@ const storedBtcAmount = z
     message: 'This amount is too small to keep in Bitcoin. The smallest is 0.00000001 BTC.',
   });
 
-/**
- * Collateral item for loans.
- * Matches CollateralItem interface in components/create/collateral/CollateralSelector.tsx
- * and the shape used in domain/loans/service.ts.
- * Stored as JSONB array in the database.
- *
- * Uses .passthrough() to allow additional fields without breaking existing data.
- */
-const collateralItemSchema = z
-  .object({
-    id: z.string().optional(),
-    type: z.string().max(50).optional(),
-    name: z.string().max(200).optional(),
-    value: z.number().min(0).optional(),
-    currency: z.string().max(10).optional(),
-    description: z.string().max(500).optional(),
-    metadata: z
-      .object({
-        verification_status: z.string().optional(),
-        balance_btc: z.number().optional(),
-      })
-      .passthrough()
-      .optional(),
-  })
-  .passthrough();
-
 // Asset validation
 export const assetSchema = z.object({
   title: z
@@ -167,9 +141,6 @@ export const loanSchema = z.object({
   current_lender: optionalText(100),
   current_interest_rate: percentage().optional().nullable(),
   desired_rate: z.number().min(0).max(100).optional().nullable(),
-
-  // Collateral (array of collateral items)
-  collateral: z.array(collateralItemSchema).optional().default([]),
 });
 
 // Investment validation

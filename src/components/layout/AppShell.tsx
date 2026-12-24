@@ -10,6 +10,8 @@ import {
 } from '@/hooks/useShellPathname';
 import { getRouteChrome, getShellSurface } from '@/config/routes';
 import GlobalCatLauncher from '@/components/ai-chat/GlobalCatLauncher';
+import { FeedbackInMenu } from '@/components/feedback/FeedbackInMenu';
+import { FeedbackLink } from '@/components/feedback/FeedbackLink';
 import { STORAGE_KEYS } from '@/config/storage-keys';
 import { Header } from './Header';
 import { Sidebar } from '@/components/sidebar/Sidebar';
@@ -86,6 +88,7 @@ function AppShellChrome({ children }: AppShellProps) {
 
   // One fetch for every Messages badge (header, sidebar, phone tab bar).
   useUnreadMessagesSync();
+  // And one for what waits for the person's yes (the Cat's row and tab).
   useWaitingSync();
 
   const routeChrome = getRouteChrome(pathname ?? '/');
@@ -170,6 +173,8 @@ function AppShellChrome({ children }: AppShellProps) {
         <main id="main-content" data-fc-place="tab" className="min-w-0">
           {children}
         </main>
+        {/* This bar's link home leads to the menu that has the way in. */}
+        {user && <FeedbackInMenu onDesktopToo={!routeChrome.feedbackTab} />}
       </OwnAppShell>
     );
   }
@@ -183,10 +188,14 @@ function AppShellChrome({ children }: AppShellProps) {
       <div className="min-h-screen bg-surface-page safe-area-padding-top app-page-foot">
         <MessageSyncManagerInitializer />
         {/* The feedback launcher is the edge tab here too: the round button
-            sat on the "Sign in" button at 390px (seen live 2026-11-12). */}
+            sat on the "Sign in" button at 390px (seen live 2026-11-12). On a
+            phone there is no menu to put it in, so a link below the form. */}
         <main id="main-content" data-fc-place="tab" className="min-h-screen">
           {children}
         </main>
+        <div className="flex justify-center pb-4 text-sm md:hidden">
+          <FeedbackLink />
+        </div>
       </div>
     );
   }
@@ -250,7 +259,7 @@ function AppShellChrome({ children }: AppShellProps) {
             blowing layout out wider than the viewport on mobile). */}
         <main
           id="main-content"
-          data-fc-place={routeChrome.feedbackTab ? 'tab' : undefined}
+          data-fc-place="tab"
           className={`flex-1 min-w-0 ${isAppSurface ? 'app-ambient' : ''} ${
             allowMarginTransition ? 'transition-[margin-left] duration-300 ease-in-out' : ''
           } ${shouldShowSidebar ? (isSidebarCollapsed ? 'lg:ml-16' : 'lg:ml-64') : 'ml-0'} ${
@@ -262,6 +271,9 @@ function AppShellChrome({ children }: AppShellProps) {
           {children}
         </main>
       </div>
+
+      {/* A visitor has no account menu; the footer's link is their way in. */}
+      {isAuthReady && user && <FeedbackInMenu onDesktopToo={!routeChrome.feedbackTab} />}
 
       {/* Footer - public routes, and app surfaces for visitors (Footer decides) */}
       <Footer clearsMobileNav={showsMobileBottomNav && visitorFooterOnApp} />

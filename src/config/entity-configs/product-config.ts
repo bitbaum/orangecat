@@ -71,12 +71,12 @@ const fieldGroups: FieldGroup[] = [
         placeholder: '50.00',
         required: true,
         min: 1,
-        hint: 'Buyers pay in Bitcoin; they see the price in their own currency.',
+        hint: 'Buyers see it in their own currency too.',
         colSpan: 2,
       },
       {
-        // The same value as the switch on Price, and like it, it converts the
-        // price. A field of its own so "Fill with AI" can set a price in BTC.
+        // Not on screen: the chooser on Price is this value (FormFieldGroups).
+        // Here so "Fill with AI" can set a price in BTC.
         name: 'currency',
         label: 'Currency',
         type: 'select',
@@ -86,7 +86,6 @@ const fieldGroups: FieldGroup[] = [
           { value: 'EUR', label: 'Euro (EUR)' },
           { value: 'BTC', label: 'Bitcoin (BTC)' },
         ],
-        hint: "The currency the price is set in. Changing it converts the price at today's rate. Payments settle in Bitcoin.",
       },
     ],
   },

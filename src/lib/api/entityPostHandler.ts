@@ -30,6 +30,7 @@ import {
   apiRateLimited,
 } from '@/lib/api/standardResponse';
 import { compose } from '@/lib/api/compose';
+import { insertErrorResponse } from '@/lib/api/insertError';
 import { withZodBody } from '@/lib/api/withZod';
 import { withRequestId } from '@/lib/api/withRequestId';
 import {
@@ -317,6 +318,8 @@ interface CreateContext {
   userId: string;
   supabase: WriteClient;
   actor: { id: string };
+  /** The person asked to create for another owner, and may (resolveCreationActor). */
+  forAnotherOwner: boolean;
   /** The validated body, without actor_id. */
   body: Record<string, unknown>;
   /** The validated body as received, for logging its keys. */
@@ -342,6 +345,17 @@ function recordCreationAudit(ctx: CreateContext, entityType: EntityType, entityI
   });
 }
 
+/**
+ * Several tables' policies know only the person's own actor, so a circle, a
+ * wishlist, a cause or an investment made for an organization was refused by
+ * the database after this handler had said yes. That yes is the authority: the
+ * row is then written by the server. The row only: a wallet is still linked
+ * with the person's own rights.
+ */
+function refusedForAnotherOwner(ctx: CreateContext, error: unknown): boolean {
+  return ctx.forAnotherOwner && (error as { code?: string } | null)?.code === '42501';
+}
+
 /** A creation phase's outcome: the created entity, or a response that ends the request. */
 type CreateOutcome = { created: unknown } | { response: NextResponse };
 
@@ -361,7 +375,14 @@ async function createThroughService(
     _resolved_actor_id: ctx.actor.id,
     _resolved_is_test: ctx.auth.isTest,
   };
-  const entity = await createEntity(ctx.userId, bodyForCreate, ctx.supabase as SupabaseClient);
+  const create = (client: WriteClient) =>
+    createEntity(ctx.userId, bodyForCreate, client as SupabaseClient);
+  const entity = await create(ctx.supabase).catch(error => {
+    if (refusedForAnotherOwner(ctx, error)) {
+      return create(createAdminClient());
+    }
+    throw error;
+  });
   logger.info(`${meta.name} created successfully`, { [`${entityType}Id`]: entity.id });
   recordCreationAudit(ctx, entityType, entity.id as string);
   // Fire-and-forget: never block the user response on webhook
@@ -491,10 +512,12 @@ async function insertEntity(
 
   // `table` is a runtime string so the row type can't be inferred from
   // Supabase's generated unions; `entityData` is the validated payload.
-  const { data: entity, error } = await fromTable(ctx.supabase, table)
-    .insert(entityData)
-    .select()
-    .single();
+  const insert = (client: WriteClient) =>
+    fromTable(client, table).insert(entityData).select().single();
+  let { data: entity, error } = await insert(ctx.supabase);
+  if (refusedForAnotherOwner(ctx, error)) {
+    ({ data: entity, error } = await insert(createAdminClient()));
+  }
 
   if (error) {
     const errorDetails = {
@@ -510,8 +533,13 @@ async function insertEntity(
       rawError: JSON.stringify(error, Object.getOwnPropertyNames(error || {}), 2),
     };
     logger.error(`Error creating ${entityType}`, errorDetails);
-    // Return generic error to client — details are already logged above
-    return { response: apiInternalError(`Failed to create ${meta.name.toLowerCase()}`) };
+    // Name the field when the person can fix it; otherwise a general answer.
+    // Details are already logged above.
+    return {
+      response:
+        insertErrorResponse(error) ??
+        apiInternalError(`Failed to create ${meta.name.toLowerCase()}`),
+    };
   }
 
   const createdEntity = entity as { id: string } & Record<string, unknown>;
@@ -645,6 +673,7 @@ export function createEntityPostHandler(config: EntityPostHandlerConfig) {
         userId,
         supabase,
         actor: acting.actor,
+        forAnotherOwner: auth.source === 'session' && Boolean(requestedActorId),
         body,
         rawBody: ctx.body,
       };
@@ -676,7 +705,12 @@ export function createEntityPostHandler(config: EntityPostHandlerConfig) {
       if (owned && userId && key && path) {
         await releaseIdempotencyClaim({ userId, key, path });
       }
-      return handleApiError(error);
+      // A domain service throws the database's error as it is.
+      const fixable = insertErrorResponse(error);
+      if (fixable) {
+        logger.error(`Error creating ${entityType}`, { error });
+      }
+      return fixable ?? handleApiError(error);
     }
   });
 }

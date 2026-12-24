@@ -9,6 +9,7 @@
 
 import { getEntityMetadata, isValidEntityType, type EntityType } from '@/config/entity-registry';
 import { ECOSYSTEM } from '@/config/ecosystem';
+import { isLokiBuildable } from '@/config/loki-buildable';
 import { ROUTES } from '@/config/routes';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { getAdminClient } from '@/lib/supabase/admin';
@@ -18,9 +19,6 @@ import { getOrCreateUserActor } from '@/services/actors/getOrCreateUserActor';
 import { getUnclaimedOwner } from '@/domain/profileClaims/unclaimed';
 import { resolveManagementRole, type ManagementRole } from '@/domain/profileClaims/stewardship';
 import { signLokiBuildIntent, suggestedHandoffFor, type LokiBuildIntent } from './build-intent';
-
-/** Entity types that have nothing for a builder to build. */
-export const NON_BUILDABLE_ENTITY_TYPES: ReadonlySet<string> = new Set(['wallet', 'document']);
 
 export const HANDOFF_TTL_SECONDS = 600;
 
@@ -60,7 +58,7 @@ export async function createLokiHandoff(input: {
   const { supabase, userId, entityId, sourcePath } = input;
   if (
     !isValidEntityType(input.entityType) ||
-    NON_BUILDABLE_ENTITY_TYPES.has(input.entityType) ||
+    !isLokiBuildable(input.entityType) ||
     !UUID_RE.test(entityId) ||
     !isSafeSourcePath(sourcePath)
   ) {

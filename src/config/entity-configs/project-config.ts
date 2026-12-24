@@ -60,7 +60,7 @@ const fieldGroups: FieldGroup[] = [
   {
     id: 'funding',
     title: 'Funding Goals',
-    description: 'Set your funding target and Bitcoin payment details',
+    description: 'How much you want to raise, and for what',
     fields: [
       {
         name: 'goal_amount',
@@ -160,7 +160,7 @@ const wizardConfig: WizardConfig = {
     {
       id: 'funding',
       title: 'Funding',
-      description: 'Set your funding goals and Bitcoin payment details',
+      description: 'How much you want to raise, and where the money goes',
       optional: false,
       fields: ['goal_amount', 'funding_purpose', 'bitcoin_address', 'lightning_address'],
     },
@@ -217,7 +217,5 @@ export const projectConfig = createEntityConfig<ProjectData>({
   guidanceContent: projectGuidanceContent,
   defaultGuidance: projectDefaultGuidance,
   templates: PROJECT_TEMPLATES as unknown as ProjectTemplate[],
-  successMessage: 'Project created successfully!',
-  successRedirectDelay: 2000,
   wizardConfig,
 });

@@ -2,14 +2,14 @@ import Link from '@/components/ui/Link';
 import { FormattedDate } from '@/components/ui/FormattedDate';
 import { ROUTES } from '@/config/routes';
 import { ARTICLE_COPY } from '@/config/articles';
-import type { Article } from '@/services/articles/types';
+import type { ArticleSummary } from '@/services/articles/types';
 
 /**
  * The writer's own drafts: every article saved "Only me", from their account,
- * so the same shelf is there on the phone and the laptop. Each opens on the
- * reading page, where it is changed by saying what to change.
+ * so the same shelf is there on the phone and the laptop. Each opens in the
+ * editor, where the writer left it.
  */
-export default function ArticleDrafts({ drafts }: { drafts: Article[] }) {
+export default function ArticleDrafts({ drafts }: { drafts: ArticleSummary[] }) {
   const copy = ARTICLE_COPY.drafts;
   if (drafts.length === 0) {
     return null;
@@ -26,7 +26,7 @@ export default function ArticleDrafts({ drafts }: { drafts: Article[] }) {
         {drafts.map(draft => (
           <li key={draft.id}>
             <Link
-              href={ROUTES.ARTICLE(draft.slug)}
+              href={ROUTES.ARTICLE_EDIT(draft.slug)}
               className="flex min-h-14 flex-col justify-center gap-0.5 px-4 py-3 transition-colors hover:bg-surface-raised"
             >
               <span className="font-medium text-fg-primary">{draft.title}</span>

@@ -24,14 +24,14 @@ import type { EntityType } from '@/config/entity-registry';
 // through "Continue with OrangeCat" and land in the open dialog.
 const LOKI_BUILD_URL = `${ORANGECAT_LOKI_INTEGRATION.loki.site}/projects?new=1`;
 
-// What this button promises has to match what Loki does on the other side.
-// It used to say "one click … puts an AI agent on it", which was true and was
-// the problem: the agent was briefed on this page's title and one public
-// sentence, because that is all the handoff carries. Loki now interviews the
-// owner first and builds from the answers, so the promise says so.
+// What this button promises has to match what Loki does on the other side, in
+// words for somebody who has never heard of it: what comes out, and that
+// nobody else sees it first. Interviews, profiles and agents are how, not what.
 const COPY = {
   title: `Build it with ${ORANGECAT_LOKI_INTEGRATION.loki.title}`,
-  body: 'Loki asks you a few questions about it, builds a project profile from your answers, and puts an AI agent on it. One login: your OrangeCat account.',
+  // The strip on the projects list is not about one project, so no "it" there.
+  banner: `${ORANGECAT_LOKI_INTEGRATION.loki.title} makes a website for your project. You see it before anyone else does.`,
+  card: `${ORANGECAT_LOKI_INTEGRATION.loki.title} makes a website for it. You see it before anyone else does.`,
   action: `Open ${ORANGECAT_LOKI_INTEGRATION.loki.title}`,
 } as const;
 
@@ -121,7 +121,7 @@ export default function LokiBuildCta({
             </div>
             <div>
               <h3 className="font-medium text-fg-primary">{COPY.title}</h3>
-              <p className="mt-1 text-sm text-fg-secondary">{COPY.body}</p>
+              <p className="mt-1 text-sm text-fg-secondary">{COPY.banner}</p>
             </div>
           </div>
           <Button
@@ -148,7 +148,7 @@ export default function LokiBuildCta({
         </div>
         <div className="min-w-0">
           <h3 className="text-sm font-medium text-fg-primary">{COPY.title}</h3>
-          <p className="mt-1 text-sm text-fg-secondary">{COPY.body}</p>
+          <p className="mt-1 text-sm text-fg-secondary">{COPY.card}</p>
         </div>
       </div>
       <Button

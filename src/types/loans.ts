@@ -45,8 +45,10 @@ export type LoanCategory = Database['public']['Tables']['loan_categories']['Row'
  * asserted in exactly one place — `narrowLoan()` in
  * `services/loans/queries/narrow.ts`, at the query boundary.
  */
-export interface Loan
-  extends Omit<LoanRow, 'status' | 'contact_method' | 'currency' | 'loan_type' | 'fulfillment_type'> {
+export interface Loan extends Omit<
+  LoanRow,
+  'status' | 'contact_method' | 'currency' | 'loan_type' | 'fulfillment_type'
+> {
   status: LoanStatus;
   contact_method: ContactMethod | null;
   currency: CurrencyCode | null;
@@ -97,8 +99,8 @@ interface LoanPayment {
 /**
  * Payload for creating a loan — derived from `loanSchema` (the Zod SSOT in
  * lib/validation/finance, which also validates POST/PUT /api/loans).
- * `z.input` keeps schema-defaulted fields (loan_type, fulfillment_type,
- * collateral) optional for callers, exactly as the API accepts them.
+ * `z.input` keeps schema-defaulted fields (loan_type, fulfillment_type)
+ * optional for callers, exactly as the API accepts them.
  */
 export type CreateLoanRequest = z.input<typeof loanSchema>;
 

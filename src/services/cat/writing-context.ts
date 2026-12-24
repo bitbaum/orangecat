@@ -8,7 +8,6 @@
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { fetchFullContextForCat } from '@/services/ai/document-context';
 import { buildFullContextString } from '@/services/ai/context-string-builder';
-import { getUserActorId } from '@/domain/actors';
 import { TIMELINE_TABLES } from '@/config/database-tables';
 import { listMemories } from './memory';
 
@@ -22,13 +21,15 @@ export const GROUNDING_RULES = `GROUNDING RULES (hard constraints):
 /** The last posts/articles the user authored — their voice, for tone-matching. */
 export async function fetchRecentAuthored(
   supabase: AnySupabaseClient,
-  actorId: string
+  // The profile id. The column is called actor_id and is not an actors id;
+  // asking with one found nothing, so every draft was written in nobody's voice.
+  userId: string
 ): Promise<string> {
   try {
     const { data } = await supabase
       .from(TIMELINE_TABLES.EVENTS)
       .select('title, description, metadata')
-      .eq('actor_id', actorId)
+      .eq('actor_id', userId)
       .eq('metadata->>is_user_post', 'true')
       .eq('is_deleted', false)
       .order('event_timestamp', { ascending: false })
@@ -69,10 +70,10 @@ export async function buildWriterContext(
   supabase: AnySupabaseClient,
   userId: string
 ): Promise<WriterContext> {
-  const [context, memories, actorId] = await Promise.all([
+  const [context, memories, recentBlob] = await Promise.all([
     fetchFullContextForCat(supabase, userId),
     listMemories(supabase, userId),
-    getUserActorId(supabase, userId),
+    fetchRecentAuthored(supabase, userId),
   ]);
   const contextBlob = buildFullContextString(context);
   const memoryBlob = memories.length
@@ -81,7 +82,6 @@ export async function buildWriterContext(
         .map(m => `- ${m.content}`)
         .join('\n')
     : '(none)';
-  const recentBlob = actorId ? await fetchRecentAuthored(supabase, actorId) : '(none yet)';
   return { contextBlob, memoryBlob, recentBlob };
 }
 
@@ -95,9 +95,7 @@ export async function buildVoiceContext(
   supabase: AnySupabaseClient,
   userId: string
 ): Promise<{ recentBlob: string }> {
-  const actorId = await getUserActorId(supabase, userId);
-  const recentBlob = actorId ? await fetchRecentAuthored(supabase, actorId) : '(none yet)';
-  return { recentBlob };
+  return { recentBlob: await fetchRecentAuthored(supabase, userId) };
 }
 
 export function contextPrompt(ctx: WriterContext, focus?: string): string {

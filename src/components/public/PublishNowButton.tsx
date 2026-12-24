@@ -12,41 +12,33 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Rocket } from 'lucide-react';
 import Button from '@/components/ui/Button';
-import { API_ROUTES } from '@/config/api-routes';
-import { ENTITY_STATUS } from '@/config/database-constants';
-import { apiErrorMessage } from '@/lib/api/errorMessage';
-import { entityEvents } from '@/lib/analytics';
+import { publishEntity } from '@/lib/entities/send-status';
 import type { EntityType } from '@/config/entity-registry';
 
 export function PublishNowButton({
   entityType,
   entityId,
+  open = false,
 }: {
   entityType: EntityType;
   entityId: string;
+  /** For something finished but private: let other people see it. */
+  open?: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const openLabel =
+    entityType === 'wishlist' ? 'Let anyone with the link see it' : 'Let other people see it';
 
   const publish = async () => {
     setBusy(true);
     setError(null);
     try {
-      const response = await fetch(API_ROUTES.ENTITIES.STATUS(entityType, entityId), {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ status: ENTITY_STATUS.ACTIVE }),
-      });
-      if (!response.ok) {
-        const body = await response.json().catch(() => ({}));
-        throw new Error(apiErrorMessage(body, 'Could not publish. Try again, or use Edit.'));
-      }
-      entityEvents.published(entityType, entityId);
+      await publishEntity(entityType, entityId, { open });
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not publish. Try again, or use Edit.');
+      setError(e instanceof Error ? e.message : 'It was not published. Try again.');
     } finally {
       setBusy(false);
     }
@@ -56,7 +48,7 @@ export function PublishNowButton({
     <>
       <Button size="sm" className="gap-1.5" onClick={publish} disabled={busy}>
         <Rocket className="h-3.5 w-3.5" />
-        {busy ? 'Publishing…' : 'Publish'}
+        {busy ? 'One moment…' : open ? openLabel : 'Publish'}
       </Button>
       {error && (
         <span role="alert" className="w-full text-sm text-status-negative">

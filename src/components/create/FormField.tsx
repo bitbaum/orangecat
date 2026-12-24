@@ -38,6 +38,7 @@ export function FormField({
   disabled = false,
   onCurrencyChange,
   currency,
+  choosesCurrency = true,
   subject,
 }: FormFieldProps) {
   const userCurrency = useUserCurrency();
@@ -100,6 +101,7 @@ export function FormField({
             currencyLabel={`${label} currency`}
             onChange={onChange}
             onCurrencyChange={onCurrencyChange}
+            allowCurrencySwitch={choosesCurrency}
             onFocus={onFocus}
             onBlur={onBlur}
             invalid={Boolean(error)}

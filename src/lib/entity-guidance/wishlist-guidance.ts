@@ -25,13 +25,7 @@ import {
 import type { GuidanceContent, DefaultGuidance } from '@/components/create/types';
 
 export type WishlistFieldType =
-  | 'title'
-  | 'description'
-  | 'type'
-  | 'visibility'
-  | 'event_date'
-  | 'cover_image_url'
-  | null;
+  'title' | 'description' | 'type' | 'visibility' | 'event_date' | 'cover_image_url' | null;
 
 export type WishlistItemFieldType =
   | 'title'
@@ -103,15 +97,14 @@ export const wishlistGuidanceContent: Record<NonNullable<WishlistFieldType>, Gui
     title: 'Visibility',
     description: 'Control who can see your wishlist.',
     tips: [
-      'Public - anyone can find and view',
-      'Unlisted - only people with the link',
-      'Private - only you can see it',
-      'Choose unlisted for sensitive wishlists',
+      'Anyone with the link: the people you send it to can open it',
+      'Everyone: it can also be found on the platform',
+      'Only you: nobody else can open it',
     ],
     examples: [
-      'Public - for wedding registries you want to share widely',
-      'Unlisted - for personal wishlists shared with friends',
-      'Private - for tracking goals privately',
+      'Anyone with the link: a birthday list for friends',
+      'Everyone: a wedding list you want to share widely',
+      'Only you: goals you keep to yourself',
     ],
   },
   event_date: {
@@ -268,7 +261,7 @@ export const wishlistItemGuidanceContent: Record<
 export const wishlistDefaultGuidance: DefaultGuidance = {
   title: 'Create Your Wishlist',
   description:
-    'Build a wishlist for any occasion. Add items from OrangeCat or anywhere on the web, and let friends and family contribute directly in Bitcoin.',
+    'Build a wishlist for any occasion. Add items from OrangeCat or anywhere on the web, and let friends and family give to it directly.',
   features: [
     {
       icon: React.createElement(Link, { className: 'w-4 h-4 text-rose-600' }),

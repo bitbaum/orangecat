@@ -20,7 +20,7 @@ import { shareIntentUrl } from '@/config/share';
 import { getTipReceiveInfo } from '@/domain/tips/tip-service';
 import { createServerClient } from '@/lib/supabase/server';
 import TipButton from '@/components/tips/TipButton';
-import ArticleOwnerActions from './ArticleOwnerActions';
+import ArticleOwnerRow from './ArticleOwnerRow';
 import ArticleOwnerTools from './ArticleOwnerTools';
 import { AuthorAvatar, profileHref } from './ArticleAuthorAvatar';
 import { getReadableArticle } from '@/services/articles/invite-server';
@@ -149,6 +149,8 @@ export default async function ArticlePage({ params, searchParams }: PageProps) {
             {ARTICLE_COPY.reader.back}
           </Link>
 
+          {isOwner && <ArticleOwnerRow article={article} />}
+
           {article.coverImage && (
             // eslint-disable-next-line @next/next/no-img-element -- cover may be an Openverse or user-pasted URL on any host; next/image would throw for hosts outside images.remotePatterns
             <img
@@ -196,13 +198,13 @@ export default async function ArticlePage({ params, searchParams }: PageProps) {
                 <Clock className="h-4 w-4" />
                 {article.readingTime} min read
               </span>
-              {article.visibility === 'private' && (
+              {!isOwner && article.visibility === 'private' && (
                 <span className="inline-flex items-center gap-1.5 rounded-md bg-surface-raised px-2 py-0.5 text-xs text-fg-secondary">
                   <Lock className="h-3.5 w-3.5" />
-                  {isOwner ? ARTICLE_COPY.reader.privateNotice : ARTICLE_COPY.invite.invitedNotice}
+                  {ARTICLE_COPY.invite.invitedNotice}
                 </span>
               )}
-              {article.visibility === 'followers' && (
+              {!isOwner && article.visibility === 'followers' && (
                 <span className="inline-flex items-center gap-1.5 rounded-md bg-surface-raised px-2 py-0.5 text-xs text-fg-secondary">
                   <Users className="h-3.5 w-3.5" />
                   {ARTICLE_COPY.reader.followersNotice}
@@ -243,7 +245,6 @@ export default async function ArticlePage({ params, searchParams }: PageProps) {
                     recipientName={article.author.name}
                   />
                 )}
-                {isOwner && <ArticleOwnerActions articleId={article.id} slug={article.slug} />}
               </div>
             </div>
 

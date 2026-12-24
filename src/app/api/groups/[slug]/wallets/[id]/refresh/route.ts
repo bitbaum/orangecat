@@ -17,6 +17,7 @@ import {
 } from '@/lib/api/standardResponse';
 import { rateLimitWriteAsync, retryAfterSeconds } from '@/lib/rate-limit';
 import { withAuth, type AuthenticatedRequest } from '@/lib/api/withAuth';
+import { getAdminClient } from '@/lib/supabase/admin';
 import { logger } from '@/utils/logger';
 import { refreshWalletBalance } from '@/services/groups/mutations/treasury';
 import { validateUUID, getValidationError } from '@/lib/api/validation';
@@ -55,7 +56,12 @@ export const POST = withAuth(async (request: AuthenticatedRequest, context: Rout
     }
 
     // Refresh balance
-    const result = await refreshWalletBalance(walletId, supabase);
+    const result = await refreshWalletBalance(
+      walletId,
+      groupResult.group.id,
+      supabase,
+      getAdminClient()
+    );
 
     if (!result.success) {
       return apiBadRequest(result.error);

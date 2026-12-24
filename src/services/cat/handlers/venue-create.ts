@@ -16,6 +16,7 @@ import { ROUTES } from '@/config/routes';
 import { SITE_URL } from '@/config/brand';
 import { createProfileClaim, declineProfileClaim } from '@/domain/profileClaims/service';
 import { geocodeAddress } from '@/lib/nominatim';
+import { getProfileCurrency } from '@/services/currency/profileCurrency';
 import type { ActionHandler } from './types';
 
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
@@ -64,7 +65,7 @@ export const createVenue: ActionHandler = async (supabase, userId, actorId, para
       description: text(params.description) || null,
       type: 'business',
       location: await placeLine(address),
-      currency: 'BTC',
+      currency: await getProfileCurrency(supabase, userId),
       verification_status: 'unverified',
       public_visibility: true,
       // A venue page exists so that people find it — visible from the start.
@@ -89,7 +90,7 @@ export const createVenue: ActionHandler = async (supabase, userId, actorId, para
         ...data,
         pageUrl,
         url: shareUrl,
-        displayMessage: `📍 ${name} is set up for ${ownerName} at ${data.location} — send ${ownerName} the link to take it over. Until then you can list events there.`,
+        displayMessage: `The page for ${name}, ${data.location}, is live and set up for ${ownerName}. Anyone can see it. Send ${ownerName} the link to take it over. Until then you can list events there.`,
       },
     };
   }
@@ -99,7 +100,7 @@ export const createVenue: ActionHandler = async (supabase, userId, actorId, para
       ...data,
       pageUrl,
       url: pageUrl,
-      displayMessage: `📍 ${name} has a page, at ${data.location}`,
+      displayMessage: `The page for ${name}, ${data.location}, is live. Anyone can see it.`,
     },
   };
 };

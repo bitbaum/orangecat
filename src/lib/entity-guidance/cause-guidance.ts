@@ -66,7 +66,6 @@ export const causeGuidanceContent: Record<NonNullable<CauseFieldType>, GuidanceC
       'Be transparent about fund usage',
       'Include timeline and milestones',
       'Add personal story or connection',
-      'Explain why Bitcoin funding helps',
     ],
     examples: [
       'Our village of 500 families has no access to clean water. With your help, we can install a well system...',
@@ -95,7 +94,7 @@ export const causeGuidanceContent: Record<NonNullable<CauseFieldType>, GuidanceC
     icon: React.createElement(Target, { className: 'w-5 h-5 text-rose-600' }),
     title: 'Fundraising Goal',
     description:
-      'Set a realistic fundraising goal in your preferred currency. Leave empty for open-ended fundraising. System monitors your Bitcoin address and notifies you when goal is reached.',
+      'Set a realistic fundraising goal in your preferred currency. Leave it empty if there is no target.',
     tips: [
       'Calculate actual costs needed',
       'Include all expenses and buffer',
@@ -112,12 +111,11 @@ export const causeGuidanceContent: Record<NonNullable<CauseFieldType>, GuidanceC
   currency: {
     icon: React.createElement(DollarSign, { className: 'w-5 h-5 text-rose-600' }),
     title: 'Display Currency',
-    description: 'Choose how to display your goal. All funding is received in Bitcoin.',
+    description: 'The currency the goal is set in.',
     tips: [
-      'BTC is the native Bitcoin unit',
-      'Fiat display helps supporters understand value',
+      'Use the currency your costs are in',
       'Goal can be shown in any currency',
-      'Actual funding always in Bitcoin',
+      'Bitcoin payments count toward the goal; money sent by other ways is not seen here',
     ],
     examples: ['CHF 10,000', '0.1 BTC', 'Your goal in any currency'],
   },
@@ -185,7 +183,7 @@ export const causeDefaultGuidance: DefaultGuidance = {
     },
     {
       icon: React.createElement(CheckCircle2, { className: 'w-4 h-4 text-rose-600' }),
-      text: 'Receive funding globally in Bitcoin',
+      text: 'The money goes straight to you, with no fee taken',
     },
   ],
   hint: '💡 Click on any field to get specific guidance',

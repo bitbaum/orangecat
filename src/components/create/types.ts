@@ -62,6 +62,8 @@ export interface FieldConfig {
   placeholder?: string;
   /** Whether field is required */
   required?: boolean;
+  /** Not required itself, but shown with the required fields: they read it. */
+  upFront?: boolean;
   /** Options for select/radio fields */
   options?: SelectOption[] | readonly SelectOption[];
   /** Hint text shown below field */
@@ -129,7 +131,7 @@ export interface FieldGroup {
   description?: string;
   /** Fields in this group */
   fields?: FieldConfig[];
-  /** Custom component to render instead of fields (for complex components like collateral) */
+  /** Custom component to render instead of fields (for complex components like the wallet picker) */
   customComponent?: ComponentType<{
     formData: Record<string, unknown>;
     onFieldChange: (field: string, value: unknown) => void;
@@ -248,10 +250,6 @@ export interface EntityConfig<T extends object = Record<string, unknown>> {
   };
   /** Optional templates for quick-start */
   templates?: EntityTemplate<T>[] | unknown[];
-  /** Optional success message after creation */
-  successMessage?: string;
-  /** Optional delay before redirecting after success (ms) */
-  successRedirectDelay?: number;
   /**
    * On create, go straight to `successUrl` (the new row's own page) instead of
    * the in-form "created" screen.
@@ -306,6 +304,8 @@ export interface FormFieldProps {
   onCurrencyChange?: (currency: string) => void;
   /** Current currency value (for currency input fields) */
   currency?: string;
+  /** False on an amount that follows the form's one chooser, drawn on another amount. */
+  choosesCurrency?: boolean;
   disabled?: boolean;
   /** What the entity is so far — lets a picture field search for the right thing. */
   subject?: { title?: string; description?: string } | undefined;

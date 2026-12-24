@@ -53,19 +53,18 @@ describe('the sidebar after the fold', () => {
   const main = sidebarSections.find(s => s.id === 'main');
   const hrefs = main?.items.map(i => i.href) ?? [];
 
-  it('lists My things and Plan (Calendar + To-do) in the primary section', () => {
+  it('lists My things, To-do, Calendar and Bots in the primary section', () => {
     expect(hrefs).toContain(ROUTES.DASHBOARD.THINGS);
     expect(hrefs).toContain(ROUTES.DASHBOARD.CALENDAR);
-    const plan = main?.items.find(i => i.href === ROUTES.DASHBOARD.CALENDAR);
-    expect(plan?.activeFor).toContain(ROUTES.DASHBOARD.TASKS);
+    expect(hrefs).toContain(ROUTES.DASHBOARD.TASKS);
+    expect(hrefs).toContain(ROUTES.AI_ASSISTANTS.TALK);
   });
 
-  // Back down to seven calm daily hubs (Cat, Home, Discover, Plan, My things,
-  // Money, Messages): Calendar + To-do unified under Plan via PlanTabs;
-  // Bots + Studio sit under More (and independent spokes in AppSwitcher);
-  // Settings lives once in the account menu.
+  // Nine daily places: To-do, Calendar and Bots left "Plan" and More for rows
+  // of their own (2026-12-24), because nobody could find them. Studio stays
+  // under More, Settings once in the account menu.
   it('keeps the primary section short enough to read at a glance', () => {
-    expect(hrefs.length).toBeLessThanOrEqual(7);
+    expect(hrefs.length).toBeLessThanOrEqual(9);
   });
 
   it('no longer lists entity types one by one', () => {

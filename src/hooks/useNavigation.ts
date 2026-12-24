@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback, useMemo, useRef } from 'react';
+import type { NavCounterSource } from '@/config/navigation';
 import { useAuth } from './useAuth';
 import { useActiveNavItem } from './useActiveNavItem';
 import {
@@ -8,13 +9,6 @@ import {
   buildInitialCollapsedSections,
   clearNavigationStorage,
 } from './useNavigationStorage';
-
-/**
- * Counter source identifier for nav items that show a live numeric
- * badge (e.g., unread messages). Reads from a dedicated hook in the
- * renderer so the nav config stays config (no hook calls here).
- */
-export type NavCounterSource = 'messages' | 'waiting';
 
 export interface NavItem {
   name: string;

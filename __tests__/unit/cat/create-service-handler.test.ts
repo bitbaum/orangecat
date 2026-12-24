@@ -9,6 +9,10 @@ vi.mock('@/services/currency/profileCurrency', () => ({
   isCurrencyCode: (v: unknown) => ['USD', 'EUR', 'CHF', 'GBP', 'BTC'].includes(v as string),
 }));
 
+// The form's create service writes with the service key: the same rows here.
+let admin: unknown;
+vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => admin }));
+
 import { entityCreateHandlers } from '@/services/cat/handlers/entities-create';
 
 function fakeSupabase() {
@@ -23,6 +27,7 @@ function fakeSupabase() {
       },
     }),
   };
+  admin = client;
   return { client, inserted };
 }
 

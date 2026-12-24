@@ -1,25 +1,56 @@
 import { classifyWalletInput } from '@/types/wallet';
 import type { CatAction } from '@/config/cat-actions';
+import { ENTITY_REGISTRY, isValidEntityType } from '@/config/entity-registry';
+import { askedAmount } from './action-money';
 
-export function generateActionDescription(
-  action: CatAction,
-  parameters: Record<string, unknown>
-): string {
+type Params = Record<string, unknown>;
+
+const thenPublish = (parameters: Params) => (parameters.publish === true ? ' and publish it' : '');
+
+const kindOf = ({ entity_type: type }: Params) =>
+  typeof type === 'string' && isValidEntityType(type)
+    ? ENTITY_REGISTRY[type].name.toLowerCase()
+    : 'listing';
+
+/** "price to 25, currency to CHF": the person approves the values, not the field names. */
+function updatesInWords(updates: unknown): string {
+  let fields = updates;
+  if (typeof updates === 'string') {
+    try {
+      fields = JSON.parse(updates);
+    } catch {
+      fields = null;
+    }
+  }
+  if (!fields || typeof fields !== 'object') {
+    return 'something';
+  }
+  const words = Object.entries(fields).map(([field, value]) => {
+    const text = typeof value === 'object' && value !== null ? JSON.stringify(value) : value;
+    const shown = value === null || value === '' ? 'empty' : String(text).slice(0, 80);
+    return `${field.replace(/_/g, ' ')} to ${shown}`;
+  });
+  return words.join(', ') || 'something';
+}
+
+export function generateActionDescription(action: CatAction, parameters: Params): string {
   switch (action.id) {
     case 'create_product': {
-      const price = parameters.price_btc ?? parameters.price ?? 'unpriced';
-      return `Create product "${parameters.title}" priced at ${price} BTC`;
+      const price = askedAmount('product', parameters);
+      return `Create product "${parameters.title}"${price ? ` for ${price}` : ''}${thenPublish(parameters)}`;
     }
     case 'create_service': {
-      const rate = parameters.hourly_rate ?? parameters.fixed_price;
-      return `Create service "${parameters.title}"${rate ? ` at ${rate} BTC` : ''}`;
+      const rate = askedAmount('service', parameters);
+      return `Create service "${parameters.title}"${rate ? ` at ${rate}` : ''}${thenPublish(parameters)}`;
     }
     case 'create_project': {
-      const goal = parameters.goal_btc ?? parameters.goal_amount ?? 'open-ended';
-      return `Create project "${parameters.title}" with goal of ${goal} BTC`;
+      const goal = askedAmount('project', parameters);
+      return `Create project "${parameters.title}"${goal ? ` with a goal of ${goal}` : ''}${thenPublish(parameters)}`;
     }
-    case 'create_cause':
-      return `Create cause "${parameters.title}"`;
+    case 'create_cause': {
+      const goal = askedAmount('cause', parameters);
+      return `Create cause "${parameters.title}"${goal ? ` with a goal of ${goal}` : ''}${thenPublish(parameters)}`;
+    }
     case 'create_project_for_person': {
       const who = String(parameters.person_name ?? 'them');
       return `Set up "${parameters.title}" for ${who} as a public page, owned by ${who} — you get a link to send; ${who} takes it over by signing up, and nothing can receive money until then`;
@@ -115,25 +146,28 @@ export function generateActionDescription(
     case 'send_to_loki':
       return `Create a Loki handoff link for "${parameters.title ?? parameters.entity_id}" (valid 10 minutes) so AI agents can build it`;
     case 'create_investment': {
-      const target = parameters.target_amount_btc ?? parameters.target_amount ?? 'open-ended';
-      const type = parameters.investment_type || 'revenue_share';
-      return `Create ${type} investment "${parameters.title}" targeting ${target} BTC`;
+      const target = askedAmount('investment', parameters);
+      const type = String(parameters.investment_type || 'revenue_share').replace(/_/g, ' ');
+      return `Create ${type} investment "${parameters.title}"${target ? ` for ${target}` : ''}${thenPublish(parameters)}`;
     }
     case 'create_loan': {
-      const amount = parameters.amount_btc ?? 'unspecified';
+      const amount = askedAmount('loan', parameters);
       const rate = parameters.interest_rate ? ` at ${parameters.interest_rate}% interest` : '';
-      return `Create loan request "${parameters.title}" for ${amount} BTC${rate}`;
+      return `Create loan request "${parameters.title}"${amount ? ` for ${amount}` : ''}${rate}${thenPublish(parameters)}`;
     }
     case 'create_research': {
-      const goal = parameters.funding_goal_btc ?? 0.001;
-      const field = parameters.field ? ` [${parameters.field}]` : '';
-      return `Create research entity "${parameters.title}"${field} with ${goal} BTC funding goal`;
+      const goal = askedAmount('research', parameters);
+      return `Create research "${parameters.title}"${goal ? ` with a goal of ${goal}` : ''}${thenPublish(parameters)}`;
     }
     case 'review_research':
       return `Post a permanent public review (${parameters.verdict}) — it cannot be edited`;
+    case 'create_circle':
+      return `Create circle "${parameters.title}"${thenPublish(parameters)}`;
+    case 'create_ai_assistant':
+      return `Create bot "${parameters.title}"${thenPublish(parameters)}`;
     case 'create_wishlist': {
       const type = parameters.type ? ` (${parameters.type})` : '';
-      return `Create wishlist "${parameters.title}"${type}`;
+      return `Create wishlist "${parameters.title}"${type}${thenPublish(parameters)}`;
     }
     case 'create_event': {
       const kind = parameters.event_type ? `${parameters.event_type} ` : 'event ';
@@ -153,13 +187,19 @@ export function generateActionDescription(
         ? `Set up a page for ${parameters.name} (${parameters.address}) for ${parameters.owner_name} to take over`
         : `Create a page for ${parameters.name} at ${parameters.address}`;
     case 'create_asset':
-      return `Register asset "${parameters.title}"${parameters.location ? ` at ${parameters.location}` : ''}`;
+      return `Register asset "${parameters.title}"${parameters.location ? ` at ${parameters.location}` : ''}${thenPublish(parameters)}`;
     case 'update_entity':
-      return `Update ${parameters.entity_type} with ${Object.keys(typeof parameters.updates === 'object' ? (parameters.updates as object) : {}).join(', ') || 'changes'}`;
+      return `Change ${updatesInWords(parameters.updates)} on your ${kindOf(parameters)}`;
     case 'publish_entity':
-      return `Publish ${parameters.entity_type} (make it live)`;
+      return `Publish your ${kindOf(parameters)}, so other people can see it`;
     case 'archive_entity':
-      return `Archive ${parameters.entity_type} (remove from public view)`;
+      return `Take your ${kindOf(parameters)} out of public view. It is kept, and you can publish it again`;
+    case 'publish_article': {
+      const name = String(parameters.article ?? '');
+      // An id or a link says nothing to a person; a title does.
+      const which = /^[0-9a-f-]{36}$|\//i.test(name) ? 'your article' : `your article "${name}"`;
+      return `Publish ${which} for ${parameters.visibility === 'followers' ? 'your followers' : 'everyone'}`;
+    }
     case 'post_to_timeline':
       return `Post to timeline: "${String(parameters.content).slice(0, 50)}..."`;
     case 'send_message':

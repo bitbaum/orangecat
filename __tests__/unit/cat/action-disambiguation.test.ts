@@ -69,6 +69,13 @@ const CONFUSABLE: ConfusablePair[] = [
     shadowedBy: 'create_project',
     consequence: 'a daily instruction becomes a public funding project nobody asked for',
   },
+  {
+    // "publish my article" and "publish my project" differ by one word, and an
+    // article is not an entity: publish_entity would look for a listing.
+    action: 'publish_article',
+    shadowedBy: 'publish_entity',
+    consequence: 'the person is told there is no such listing, and the draft stays a draft',
+  },
 ];
 
 describe('confusable Cat verbs stay disambiguated', () => {

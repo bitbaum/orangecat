@@ -69,7 +69,7 @@ export interface ProblemScale {
 export const PROBLEMS_SECTION = {
   title: 'What it solves',
   subtitle:
-    'Real problems, small and large. In each one your Cat does the setup, people pay each other directly in Bitcoin, and nobody in the middle takes a cut or can freeze the money.',
+    'Real problems, small and large. In each one your Cat does the setup, people pay each other directly, and nobody in the middle takes a cut or can freeze the money.',
 } as const;
 
 export const PROBLEM_SCALES: readonly ProblemScale[] = [

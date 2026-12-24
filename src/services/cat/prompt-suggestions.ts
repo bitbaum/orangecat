@@ -177,7 +177,7 @@ function detect(context: FullUserContext): { openers: CatOpener[]; timelyCount: 
     });
   }
 
-  const unpriced = live.find(e => isPriced(e) && !e.price_btc);
+  const unpriced = live.find(e => isPriced(e) && !e.price);
   if (unpriced) {
     const name = title(unpriced);
     openers.push({

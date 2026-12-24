@@ -97,7 +97,7 @@ function CurrencyBreakdown({ amount, currency }: { amount: number; currency: str
       <div className="mt-3 pt-3 border-t border-subtle">
         <p className="text-xs text-fg-secondary flex items-start gap-1">
           <TrendingUp className="w-3 h-3 mt-0.5 flex-shrink-0" />
-          <span>Live rates. All funding settles in Bitcoin.</span>
+          <span>Worked out at today&apos;s rates.</span>
         </p>
       </div>
     </div>

@@ -55,7 +55,7 @@ type RefreshResult =
   | { ok: false; code: 'UPDATE_FAILED' };
 
 export async function refreshWalletBalance(
-  supabase: AnySupabaseClient,
+  server: AnySupabaseClient,
   walletId: string,
   userId: string,
   wallet: Record<string, unknown>
@@ -101,8 +101,9 @@ export async function refreshWalletBalance(
     return { ok: false, code: 'INVALID_BALANCE' };
   }
 
-  // Persist
-  const { data: updatedWallet, error: updateError } = await supabase
+  // The server writes it, because an owner may not set a balance by hand. The
+  // owner's id stays in the filter: this client passes every row rule.
+  const { data: updatedWallet, error: updateError } = await server
     .from(DATABASE_TABLES.WALLETS)
     .update({ balance_btc: totalBalanceBtc, balance_updated_at: new Date().toISOString() })
     .eq('id', walletId)

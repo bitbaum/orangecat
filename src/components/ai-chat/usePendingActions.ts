@@ -7,6 +7,7 @@
 import { useCallback } from 'react';
 import { API_ROUTES } from '@/config/api-routes';
 import { apiErrorMessage } from '@/lib/api/errorMessage';
+import { waitingActions } from '@/stores/waiting';
 
 export interface PendingAction {
   id: string;
@@ -40,6 +41,7 @@ export function usePendingActions() {
       if (!res.ok) {
         throw new Error(apiErrorMessage(json, `Failed to confirm action (${res.status})`));
       }
+      void waitingActions.refresh();
       // The route returns the executor's ActionResult; a handler's message and
       // link live one level down, on `result.data`. Reading the top level only
       // showed "Action confirmed and executed" for a handler that had returned
@@ -69,6 +71,7 @@ export function usePendingActions() {
       if (!res.ok) {
         throw new Error(apiErrorMessage(json, `Failed to reject action (${res.status})`));
       }
+      void waitingActions.refresh();
       return json;
     },
     []
@@ -80,7 +83,10 @@ export function usePendingActions() {
       return [];
     }
     const json = await res.json();
-    return json.success ? json.data.pendingActions : [];
+    if (!json.success) {
+      return [];
+    }
+    return json.data.pendingActions;
   }, []);
 
   return {

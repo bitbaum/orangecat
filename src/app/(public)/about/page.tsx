@@ -3,8 +3,9 @@ import React from 'react';
 import { Metadata } from 'next';
 import Link from '@/components/ui/Link';
 import { Zap, Lock } from 'lucide-react';
-import { APP_DESCRIPTION, CONTACT_EMAIL, SOURCE_REPO_URL } from '@/config/brand';
+import { APP_DESCRIPTION, APP_NAME, CONTACT_EMAIL, SOURCE_REPO_URL } from '@/config/brand';
 import { ECOSYSTEM } from '@/config/ecosystem';
+import { OTHER_WAYS_IN_WORDS } from '@/config/payment-methods';
 import { ROUTES } from '@/config/routes';
 import { PUBLIC_PAGE_WIDTH, PublicPageHeader } from '@/components/layout/PublicPageHeader';
 import { PublicLinkList } from '@/components/layout/PublicLinkList';
@@ -59,8 +60,8 @@ export default function AboutPage() {
             <p className="text-lg text-fg-secondary max-w-3xl mx-auto">
               Enable anyone — any person, pseudonym, or organization — to participate in the full
               spectrum of economic and governance activity: exchanging, funding, lending, investing,
-              and governing, without gatekeepers. We are starting with Bitcoin so settlement can be
-              independently verified.
+              and governing, without gatekeepers. We started with Bitcoin: it goes from one person
+              to the other with nobody in between.
             </p>
           </div>
 
@@ -85,8 +86,8 @@ export default function AboutPage() {
               </div>
               <h3 className="text-lg font-semibold text-fg-primary mb-2">Bitcoin First</h3>
               <p className="text-fg-secondary">
-                Lightning and on-chain Bitcoin are live. Fiat and privacy coins remain roadmap
-                research until their accountability tradeoffs are resolved.
+                Bitcoin and Lightning are built in, and those payments are confirmed here. You can
+                also list {OTHER_WAYS_IN_WORDS}; those reach you outside {APP_NAME}.
               </p>
             </div>
 

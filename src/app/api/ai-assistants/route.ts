@@ -15,6 +15,7 @@ import {
   handleApiError,
   apiRateLimited,
 } from '@/lib/api/standardResponse';
+import { insertErrorResponse } from '@/lib/api/insertError';
 import { withAuth, withOptionalAuth, type AuthenticatedRequest } from '@/lib/api/withAuth';
 import { getPagination, getString } from '@/lib/api/query';
 import { applyRateLimitHeaders, rateLimitWriteAsync, retryAfterSeconds } from '@/lib/rate-limit';
@@ -66,7 +67,7 @@ export const POST = withAuth(async (request: AuthenticatedRequest) => {
 
     const result = await createAssistant(supabase, user.id, parsed.data);
     if (!result.ok) {
-      return handleApiError(result.dbError);
+      return insertErrorResponse(result.dbError) ?? handleApiError(result.dbError);
     }
 
     return applyRateLimitHeaders(apiSuccess(result.data, { status: 201 }), rl);

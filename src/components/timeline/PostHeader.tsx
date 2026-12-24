@@ -21,6 +21,8 @@ interface PostHeaderProps {
   onEdit?: () => void;
   onDelete?: () => void;
   canEdit?: boolean;
+  /** The post is an article, so the menu says so: its Edit opens the article. */
+  isArticle?: boolean;
   isSimpleRepost?: boolean;
 }
 
@@ -31,6 +33,7 @@ export function PostHeader({
   onEdit,
   onDelete,
   canEdit,
+  isArticle = false,
   isSimpleRepost,
 }: PostHeaderProps) {
   const menuRef = useRef<HTMLDivElement>(null);
@@ -72,7 +75,10 @@ export function PostHeader({
   // Use eventTimestamp as primary, fallback to createdAt for backward compatibility
   const timestamp = event.eventTimestamp || event.createdAt;
   const updatedTimestamp = event.updatedAt;
-  const isEdited = updatedTimestamp && updatedTimestamp !== timestamp;
+  // Publishing a draft sets both moments, a blink apart. That is not an edit.
+  const isEdited =
+    !!updatedTimestamp &&
+    new Date(updatedTimestamp).getTime() - new Date(timestamp).getTime() > 60_000;
 
   return (
     <div className="flex items-center gap-2">
@@ -164,7 +170,7 @@ export function PostHeader({
                   role="menuitem"
                 >
                   <Pencil className="w-4 h-4" />
-                  Edit post
+                  {isArticle ? 'Edit article' : 'Edit post'}
                 </button>
                 <button
                   onClick={e => {
@@ -175,7 +181,7 @@ export function PostHeader({
                   role="menuitem"
                 >
                   <Trash2 className="w-4 h-4" />
-                  Delete post
+                  {isArticle ? 'Delete article' : 'Delete post'}
                 </button>
               </div>
             </div>

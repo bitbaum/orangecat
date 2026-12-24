@@ -32,3 +32,15 @@ export function applyVisibility<Q extends FilterableQuery>(query: Q, filter?: Vi
   const rules = filter ? ([] as VisibilityRule[]).concat(filter) : [ACTIVE_STATUS_RULE];
   return rules.reduce<Q>((q, rule) => applyRule(q, rule), query);
 }
+
+/** The same rule, asked of a row already in hand. A column the row lacks does not match. */
+export function matchesVisibility(
+  row: Record<string, unknown>,
+  filter: VisibilityFilter = ACTIVE_STATUS_RULE
+): boolean {
+  return ([] as VisibilityRule[])
+    .concat(filter)
+    .every(({ column, value }) =>
+      Array.isArray(value) ? value.includes(row[column] as string) : row[column] === value
+    );
+}

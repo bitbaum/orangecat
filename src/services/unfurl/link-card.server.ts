@@ -38,7 +38,8 @@ interface PostRow {
   metadata: { is_article?: boolean; article?: { slug?: unknown } & Record<string, unknown> } | null;
 }
 
-const POST_COLUMNS = 'id, title, description, visibility, actor_id, metadata';
+// A card never needs an article's text; the database leaves it out.
+const POST_COLUMNS = 'id, title, description, visibility, actor_id, metadata:card_metadata';
 
 async function readProfile(
   supabase: AnySupabaseClient,
@@ -106,7 +107,7 @@ async function articleBySlug(
   const { data } = await looseClient(supabase)
     .from(DATABASE_TABLES.TIMELINE_EVENTS)
     .select(POST_COLUMNS)
-    .eq('metadata->article->>slug', slug)
+    .eq('article_slug', slug)
     .eq('is_deleted', false)
     .limit(1)
     .maybeSingle();

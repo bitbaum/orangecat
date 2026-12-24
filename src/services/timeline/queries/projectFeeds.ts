@@ -11,6 +11,7 @@
  */
 
 import supabase from '@/lib/supabase/browser';
+import { looseClient } from '@/lib/supabase/untyped';
 import { logger } from '@/utils/logger';
 import { TIMELINE_TABLES } from '@/config/database-tables';
 import type {
@@ -20,6 +21,7 @@ import type {
   TimelinePagination,
 } from '@/types/timeline';
 import { pageWindow, feedResponse, emptyFeed } from './feed-shape';
+import { ENRICHED_POST_COLUMNS } from './columns';
 import { getCurrentUserId, displayEventsFromView } from './helpers';
 import { PROJECT_WALL_CONTEXT_LIMIT, projectWallFilter } from './project-wall-filter';
 
@@ -61,9 +63,9 @@ export async function getProjectFeed(
       data: events,
       error,
       count,
-    } = await supabase
+    } = await looseClient(supabase)
       .from(TIMELINE_TABLES.ENRICHED_VIEW)
-      .select('*', { count: 'exact' })
+      .select(ENRICHED_POST_COLUMNS, { count: 'exact' })
       .or(projectWallFilter(projectId, wallEventIds, currentUserId))
       .order('event_timestamp', { ascending: false })
       .range(offset, offset + limit - 1);

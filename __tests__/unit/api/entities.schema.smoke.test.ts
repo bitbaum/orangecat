@@ -92,7 +92,6 @@ describe('Entity schema smoke validation', () => {
       remaining_balance: 100000,
       interest_rate: 5,
       lightning_address: '',
-      collateral: [],
     });
 
     expect(result.success).toBe(true);

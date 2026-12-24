@@ -2,7 +2,7 @@
 
 import { useState, type RefObject } from 'react';
 import { Code2, ImagePlus, Sparkles } from 'lucide-react';
-import Input from '@/components/ui/Input';
+import { SpeakButton } from '@/components/ui/SpeakButton';
 import Textarea from '@/components/ui/Textarea';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { COMPONENT_STYLES } from '@/config/design-system';
@@ -11,6 +11,8 @@ import { ARTICLE_COPY, ARTICLE_LIMITS } from '@/config/articles';
 import MarkdownToolbar from '@/components/articles/MarkdownToolbar';
 import VisualArticleEditor from '@/components/articles/VisualArticleEditor';
 import type { useMarkdownTextarea } from '@/components/articles/useMarkdownTextarea';
+import type { VisualEditorHandle } from '@/components/articles/useVisualEditor';
+import { uploadInlinePicture } from '@/services/articles/inline-picture';
 import ArticlePile from '@/components/articles/ArticlePile';
 import ArticleWritingTools from '@/components/articles/ArticleWritingTools';
 import CoverImageUpload from '@/components/articles/CoverImageUpload';
@@ -38,6 +40,7 @@ export default function ComposerEditor({
   userId,
   md,
   bodyRef,
+  visualRef,
   imagePicker,
   setImagePicker,
   onPickImage,
@@ -68,6 +71,7 @@ export default function ComposerEditor({
   userId: string;
   md: ReturnType<typeof useMarkdownTextarea>;
   bodyRef: RefObject<HTMLTextAreaElement | null>;
+  visualRef: RefObject<VisualEditorHandle | null>;
   imagePicker: null | 'cover' | 'inline';
   setImagePicker: (v: null | 'cover' | 'inline') => void;
   onPickImage: (img: StockImage) => void;
@@ -75,6 +79,15 @@ export default function ComposerEditor({
 }) {
   const empty = !title.trim() && !body.trim();
   const [editorMode, setEditorMode] = useState<'visual' | 'markdown'>('visual');
+  /** Where the cursor was, not at the end: the writer may be in the middle of the text. */
+  const addSpoken = (words: string) => {
+    if (visualRef.current) {
+      visualRef.current.insertMarkdown(words);
+      return;
+    }
+    const { end } = md.getSelection();
+    md.insertAtCursor(end > 0 && !/\s/.test(body[end - 1] ?? ' ') ? ` ${words}` : words);
+  };
   return (
     <div className="space-y-4">
       {empty && !publishing && (
@@ -90,14 +103,15 @@ export default function ComposerEditor({
           }}
         />
       )}
-      <Input
+      <Textarea
+        multiline={false}
         value={title}
-        onChange={e => setTitle(e.target.value)}
+        onValueChange={setTitle}
         label="Title"
         placeholder={ARTICLE_COPY.new.titlePlaceholder}
         maxLength={ARTICLE_LIMITS.title}
-        aria-label="Article title"
-        className="min-h-12 !text-xl !font-semibold"
+        disabled={publishing}
+        className="[&_input]:!text-xl [&_input]:!font-semibold"
       />
       <div className="space-y-2">
         {coverImage ? (
@@ -163,21 +177,27 @@ export default function ComposerEditor({
         )}
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <span className={COMPONENT_STYLES.field.label}>Article body</span>
-          <SegmentedControl<'visual' | 'markdown'>
-            label="Editor mode"
-            value={editorMode}
-            onChange={setEditorMode}
-            items={[
-              { value: 'visual', label: 'Visual', icon: Sparkles },
-              { value: 'markdown', label: 'Markdown', icon: Code2 },
-            ]}
-          />
+          <div className="flex items-center gap-2">
+            <SpeakButton copy={ARTICLE_COPY.new.voice} disabled={publishing} onSpoken={addSpoken} />
+            <SegmentedControl<'visual' | 'markdown'>
+              label="Editor mode"
+              value={editorMode}
+              onChange={setEditorMode}
+              items={[
+                { value: 'visual', label: 'Visual', icon: Sparkles },
+                { value: 'markdown', label: 'Markdown', icon: Code2 },
+              ]}
+            />
+          </div>
         </div>
         {editorMode === 'visual' ? (
           <VisualArticleEditor
+            key={draftKey}
             markdown={body}
             onChange={setBody}
             disabled={publishing}
+            handleRef={visualRef}
+            uploadPicture={file => uploadInlinePicture(userId, file)}
             onRequestImage={() => setImagePicker(imagePicker === 'inline' ? null : 'inline')}
           />
         ) : (
@@ -197,6 +217,7 @@ export default function ComposerEditor({
               placeholder={ARTICLE_COPY.new.bodyPlaceholder}
               rows={6}
               maxLength={ARTICLE_LIMITS.body}
+              disabled={publishing}
               aria-label="Article body"
               className={cn(
                 COMPONENT_STYLES.field.control,
@@ -216,6 +237,7 @@ export default function ComposerEditor({
             onChange={e => setExcerpt(e.target.value)}
             placeholder={ARTICLE_COPY.new.excerptPlaceholder}
             maxLength={ARTICLE_LIMITS.excerpt}
+            disabled={publishing}
             rows={2}
             label="Summary"
             aria-label="Excerpt"

@@ -3,7 +3,7 @@ import { PenLine } from 'lucide-react';
 import ArticleList from '@/components/articles/ArticleList';
 import { ROUTES } from '@/config/routes';
 import { ARTICLE_COPY } from '@/config/articles';
-import type { Article } from '@/services/articles/types';
+import type { ArticleSummary } from '@/services/articles/types';
 
 /**
  * ProfileArticlesTab — the author's long-form articles on their profile. Data is
@@ -15,7 +15,7 @@ export default function ProfileArticlesTab({
   articles,
   isOwnProfile,
 }: {
-  articles: Article[];
+  articles: ArticleSummary[];
   isOwnProfile?: boolean;
 }) {
   if (articles.length === 0) {

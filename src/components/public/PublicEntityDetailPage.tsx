@@ -47,8 +47,10 @@ import {
   type EntityData,
   type EntityDetailConfig,
 } from './public-entity-detail-config';
+import { rowForActor } from '@/services/actors/actingRow';
 import { MobileStickyCTA } from './PublicEntityStickyCTA';
 import LokiBuildCta from '@/components/integrations/LokiBuildCta';
+import { isLokiBuildable } from '@/config/loki-buildable';
 import SolonGovernCta from '@/components/integrations/SolonGovernCta';
 import { chosenName } from '@/utils/byline';
 
@@ -85,14 +87,15 @@ export default async function PublicEntityDetailPage({
   ).single();
 
   let entity = publicData as EntityData | null;
-  let isOwnerPreview = false;
 
   // Not publicly visible (e.g. a draft). Let the OWNER preview it — the dashboard
   // "View public page" link would otherwise hit a bare 404 for unpublished
   // entities. Verify ownership before showing; never leak a draft to anyone else.
   if (!entity && user) {
     const { data: ownData } = await supabase.from(table).select('*').eq('id', id).single();
-    const candidate = ownData as EntityData | null;
+    const candidate = (ownData ??
+      (await rowForActor(table, id, user.id))?.row ??
+      null) as EntityData | null;
     const candidateOwner = candidate ? await fetchEntityOwner(supabase, candidate) : null;
     if (
       candidate &&
@@ -100,7 +103,6 @@ export default async function PublicEntityDetailPage({
         (await managesEntity(user.id, config.entityType, id, candidate)))
     ) {
       entity = candidate;
-      isOwnerPreview = true;
     }
   }
 
@@ -216,9 +218,8 @@ export default async function PublicEntityDetailPage({
           <PublicEntityOwnerBar
             canDelete={isOwner}
             canPublish={canPublish}
-            isOwnerPreview={isOwnerPreview}
+            row={entity}
             entityName={meta.name}
-            entityStatus={entity.status}
             editHref={editHref}
             fundingLink={fundingLink}
             entityType={config.entityType}
@@ -317,7 +318,7 @@ export default async function PublicEntityDetailPage({
                 description={entity.description}
               />
 
-              {isOwner && config.entityType !== 'wallet' && config.entityType !== 'document' && (
+              {isOwner && isLokiBuildable(config.entityType) && (
                 <LokiBuildCta
                   variant="card"
                   entityType={config.entityType}

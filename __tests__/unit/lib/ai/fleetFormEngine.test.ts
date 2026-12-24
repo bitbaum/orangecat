@@ -10,6 +10,7 @@
  */
 import { MIN_INSTRUCTION_LENGTH, describeFields, mergeValues } from '@bitbaum/ai-kit/forms';
 import { AI_ASSIST_MIN_INPUT_LENGTH, USER_OVERRIDABLE_FIELDS } from '@/config/ai-form-assist';
+import { serviceConfig } from '@/config/entity-configs/service-config';
 import { toFieldSpec, toFieldSpecs } from '@/lib/ai/field-spec';
 import { mergePrefillResult } from '@/lib/ai/form-prefill-service';
 import { parseAIResponse } from '@/lib/ai/prompts/form-prefill';
@@ -28,6 +29,14 @@ describe('FieldConfig → FieldSpec', () => {
       start_date: '2026-10-07T19:00',
     });
     expect(describeFields(toFieldSpecs([field]))).toContain('YYYY-MM-DDTHH:mm');
+  });
+
+  it('a field only one answer asks for is not required of the model: a service has one price', () => {
+    const prices = serviceConfig.fieldGroups
+      .flatMap(group => group.fields ?? [])
+      .filter(field => field.name === 'hourly_rate' || field.name === 'fixed_price');
+    expect(prices).toHaveLength(2);
+    expect(toFieldSpecs(prices).map(spec => Boolean(spec.required))).toEqual([false, false]);
   });
 
   it("a picture is never the model's to write", () => {

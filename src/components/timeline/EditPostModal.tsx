@@ -1,13 +1,14 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { X, Globe, Lock, Loader2 } from 'lucide-react';
+import { X, Loader2 } from 'lucide-react';
 import { TimelineDisplayEvent, TimelineVisibility } from '@/types/timeline';
 import { Button } from '@/components/ui/Button';
 import { Textarea } from '@/components/ui/Textarea';
 import { cn } from '@/lib/utils';
 import { TIMELINE_CONTENT_LIMITS, TIMELINE_COPY, TIMELINE_SURFACE } from '@/config/timeline';
 import { formatNumber } from '@/utils/locale';
+import AudienceControl from './AudienceControl';
 
 interface EditPostModalProps {
   isOpen: boolean;
@@ -156,34 +157,21 @@ export function EditPostModal({
           />
 
           {/* Footer */}
-          <div className="flex items-center justify-between mt-4 pt-3 border-t border-subtle">
-            {/* Visibility selector */}
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setVisibility(visibility === 'public' ? 'private' : 'public')}
-                className={cn(
-                  TIMELINE_SURFACE.chip,
-                  visibility === 'public' ? TIMELINE_SURFACE.chipActive : ''
-                )}
-                disabled={isSaving}
-              >
-                {visibility === 'public' ? (
-                  <>
-                    <Globe className="w-4 h-4" />
-                    Public
-                  </>
-                ) : (
-                  <>
-                    <Lock className="w-4 h-4" />
-                    Private
-                  </>
-                )}
-              </button>
-            </div>
+          <div className="mt-4 space-y-3 border-t border-subtle pt-3">
+            <fieldset disabled={isSaving} className="min-w-0">
+              <legend className="mb-2 text-sm font-medium text-fg-primary">
+                Who can read this?
+              </legend>
+              <AudienceControl
+                label="Who can read this post"
+                value={visibility}
+                onChange={setVisibility}
+              />
+            </fieldset>
 
             {/* Character count and the commit action, in reading order: what
                 you have written, then whether you may save it, then Save. */}
-            <div className="flex items-center gap-3">
+            <div className="flex items-center justify-end gap-3">
               <div
                 className={cn(
                   'text-sm tabular-nums',

@@ -30,7 +30,7 @@ vi.mock('@/hooks/useHeaderScroll', () => ({
 }));
 vi.mock('@/hooks/useSoftKeyboard', () => ({ useSoftKeyboard: () => false }));
 vi.mock('@/contexts/ComposerContext', () => ({ useComposer: () => ({ openComposer: vi.fn() }) }));
-vi.mock('@/components/create/VoiceCreate', () => ({ VoiceCreate: () => null }));
+vi.mock('@/components/map/TheDoor', () => ({ TheDoor: () => null }));
 vi.mock('@/stores/messaging', () => ({ useUnreadCount: () => mockUnread }));
 
 beforeEach(() => {

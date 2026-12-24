@@ -64,7 +64,9 @@ export function toFieldSpec(field: FieldConfig): FieldSpec {
     name: field.name,
     label: field.label,
     type: mapped.type,
-    required: field.required,
+    // Required only while another answer asks for it (a service's hourly or its
+    // fixed price): told that both are, the model would fill in both.
+    required: field.showWhen ? false : field.required,
     hint: joinHints(
       field.hint,
       // A column that always holds one currency is written in that currency,

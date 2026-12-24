@@ -12,6 +12,7 @@ import { NextRequest } from 'next/server';
 import { apiSuccess, apiError, apiRateLimited } from '@/lib/api/standardResponse';
 import { rateLimitGuestTicket, rateLimitWriteAsync, retryAfterSeconds } from '@/lib/rate-limit';
 import { getAuthenticatedUserId } from '@/lib/api/authHelpers';
+import { getAdminClient } from '@/lib/supabase/admin';
 import { createServerClient } from '@/lib/supabase/server';
 import {
   GUEST_NAME_MAX,
@@ -93,7 +94,13 @@ export async function POST(request: NextRequest, { params }: Ctx) {
     );
   }
   return respond(async () => {
-    const ticket = await claimGuestTicket(await client(), id, name);
+    // Only the server may call this: straight from a browser nothing would
+    // count how many seats one visitor takes, as limited() just did.
+    const ticket = await claimGuestTicket(
+      getAdminClient() as unknown as AnySupabaseClient,
+      id,
+      name
+    );
     void notifyHostTicketTaken({ eventId: id, guestName: name });
     return { ticket, ticketPath: guestTicketPath(id, ticket.ticket_code) };
   });

@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { API_ROUTES } from '@/config/api-routes';
 import { CURRENCY_CODES, type CurrencyCode } from '@/config/currencies';
-import { ENTITY_STATUS } from '@/config/database-constants';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
 import {
   RAISE_DRAFT_STORAGE_KEY,
@@ -13,11 +12,12 @@ import {
   type RaiseRail,
 } from '@/config/raise';
 import { ROUTES } from '@/config/routes';
+import { ownerPathFor, reachOf, sharePathFor, type EntityReach } from '@/domain/entities/reach';
 import { planToEntityRequest, planTotal, type CostLine, type RaisePlan } from '@/domain/raise/plan';
 import { useAuth } from '@/hooks/useAuth';
 import { useDisplayCurrency } from '@/hooks/useDisplayCurrency';
 import { apiErrorMessage } from '@/lib/api/errorMessage';
-import { entityEvents } from '@/lib/analytics';
+import { publishEntity } from '@/lib/entities/send-status';
 import { formatCurrency } from '@/services/currency';
 import { APP_LOCALE } from '@/utils/locale';
 
@@ -25,10 +25,13 @@ export type RaiseStep = 'need' | 'planning' | 'plan' | 'publishing' | 'done';
 
 export interface Published {
   title: string;
-  url: string;
+  /** The link to send. Null when only the owner can open it, because publishing failed. */
+  sharePath: string | null;
+  /** Where the owner opens it, to publish it from there. */
+  ownerPath: string;
   rail: RaiseRail;
-  /** False when the draft was saved but going live failed — said, not hidden. */
-  live: boolean;
+  /** Who can open it, read from the stored row. */
+  reach: EntityReach;
 }
 
 /**
@@ -167,25 +170,21 @@ export function useRaiseFlow() {
         body: JSON.stringify(payload),
       });
       const body = await res.json().catch(() => null);
-      const id = body?.data?.id as string | undefined;
-      if (!res.ok || !id) {
+      const created = body?.data as Record<string, unknown> | undefined;
+      const id = created?.id as string | undefined;
+      if (!res.ok || !created || !id) {
         throw new Error(apiErrorMessage(body, 'That did not save. Nothing was published.'));
       }
-      const live = await fetch(API_ROUTES.ENTITIES.STATUS(entityType, id), {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ status: ENTITY_STATUS.ACTIVE }),
-      }).then(r => r.ok);
-      if (live) {
-        entityEvents.published(entityType, id, user?.id);
-      }
+      // The page exists from here on. If publishing fails it is a draft, and
+      // the next screen says so.
+      const row = await publishEntity(entityType, id, { userId: user?.id }).catch(() => created);
       sessionStorage.removeItem(RAISE_DRAFT_STORAGE_KEY);
       setPublished({
         title: final.title,
-        url: `${meta.publicBasePath}/${id}`,
+        sharePath: sharePathFor(entityType, row),
+        ownerPath: ownerPathFor(entityType, row),
         rail: final.rail,
-        live,
+        reach: reachOf(entityType, row),
       });
       setStep('done');
     } catch (e) {

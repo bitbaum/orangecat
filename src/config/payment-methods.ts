@@ -611,3 +611,9 @@ export const PAYMENT_METHODS_COPY = {
   invalidHandle: (label: string) => `That does not look like a ${label.toLowerCase()}.`,
   tooMany: `You can list up to ${PAYMENT_METHODS_MAX_PER_ACCOUNT} ways to be paid.`,
 } as const;
+
+/**
+ * The ways besides Bitcoin, named in a sentence: "Twint, PayPal or a bank
+ * account". Read from the list above, so no page names one that is not live.
+ */
+export const OTHER_WAYS_IN_WORDS = `${PAYMENT_METHODS.twint.name}, ${PAYMENT_METHODS.paypal.name} or a bank account`;

@@ -2,14 +2,14 @@ import Link from '@/components/ui/Link';
 import { Clock } from 'lucide-react';
 import { ROUTES } from '@/config/routes';
 import { FormattedDate } from '@/components/ui/FormattedDate';
-import type { Article } from '@/services/articles/types';
+import type { ArticleSummary } from '@/services/articles/types';
 
 /** Articles published in response to the current piece. */
 export default function ArticleResponses({
   responses,
   parentSlug,
 }: {
-  responses: Article[];
+  responses: ArticleSummary[];
   parentSlug: string;
 }) {
   if (responses.length === 0) {

@@ -32,9 +32,9 @@ export default function SupportPage() {
           lede={
             <>
               OrangeCat is building toward a world where anyone — any person, pseudonym, or AI — can
-              earn, fund, lend, and govern without gatekeepers. Today, support settles in Bitcoin;
-              other rails remain roadmap work. We&apos;re early, and we&apos;d rather be honest
-              about it than polished about it.
+              earn, fund, lend, and govern without gatekeepers. Today, support for it is paid in
+              Bitcoin. We&apos;re early, and we&apos;d rather be honest about it than polished about
+              it.
             </>
           }
         />

@@ -9,10 +9,12 @@
  */
 
 import supabase from '@/lib/supabase/browser';
+import { looseClient } from '@/lib/supabase/untyped';
 import { logger } from '@/utils/logger';
 import { TIMELINE_TABLES } from '@/config/database-tables';
 import type { TimelineFeedResponse, TimelineFilters, TimelinePagination } from '@/types/timeline';
 import { pageWindow, feedResponse, emptyFeed } from './feed-shape';
+import { ENRICHED_POST_COLUMNS } from './columns';
 import { displayEventsFromView } from './helpers';
 
 /**
@@ -30,9 +32,9 @@ export async function getProfileFeed(
       data: events,
       error,
       count,
-    } = await supabase
+    } = await looseClient(supabase)
       .from(TIMELINE_TABLES.ENRICHED_VIEW)
-      .select('*', { count: 'exact' })
+      .select(ENRICHED_POST_COLUMNS, { count: 'exact' })
       .or(`actor_id.eq.${profileId},and(subject_type.eq.profile,subject_id.eq.${profileId})`)
       .order('event_timestamp', { ascending: false })
       .range(offset, offset + limit - 1);
