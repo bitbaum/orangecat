@@ -12,6 +12,7 @@ to the map, sub-bullets stay here for the human reader.
 ## 2026-12-24
 
 - **Keep an AI key without using it.** In Cat's settings every key you saved has a switch, "Keep it, but don't use it". Cat, your bots, pictures and a group's shared AI leave that key alone, and nothing falls back to it, until you switch it off again.
+- **A tap on your bot opens its chat.** In My Bots it used to open the bot's public page. That page is one tap further, in the chat.
 - **Your list comes first.** On the to-do page your to-dos stand right under the line that adds one, with the calendar after them. The days to choose from appear once you have written something.
 - **What you write is saved by itself, on your account.** An article is a draft on your account from its first words, with or without a title, so you can start on the phone and go on at the laptop. The editor always shows whether your words are saved. Without a connection it says so, keeps a copy on your device, and sends it when the connection is back.
 - **Changes to a published article wait for Update.** You can work on a published article over several days. Readers see the new text when you press Update, and you can go back to the published text at any time before that.

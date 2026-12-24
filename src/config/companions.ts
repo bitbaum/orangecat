@@ -328,7 +328,6 @@ export const COMPANION_COPY = {
     talk: 'Talk',
     clone: 'Clone',
     cloning: 'Cloning…',
-    edit: 'Edit',
     cloneHint:
       'Makes your own private copy. Its definition comes with it; its memories of anyone do not.',
     privateBadge: 'Private',
