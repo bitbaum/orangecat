@@ -87,6 +87,14 @@ export function useVisualEditor({
   const lastEmitted = useRef(markdown);
   const remembered = useRef<RememberedSelection | null>(null);
   const lastRange = useRef<Range | null>(null);
+  const alive = useRef(true);
+
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
 
   // Text that changed outside (Cat's suggestion, a restored draft): draw it
   // again, and stay at the same paragraph instead of jumping to the first.
@@ -217,6 +225,11 @@ export function useVisualEditor({
     for (const file of files) {
       try {
         const src = await uploadPicture(file);
+        if (!alive.current) {
+          // Another draft or the Markdown text is on the screen by now. What this
+          // editor remembers is older, and would be written over it.
+          return;
+        }
         const picture: RichBlock = { id: makeBlockId(), type: 'image', src, alt: '' };
         commit(insertBlocks(latest.current, id, [picture]).blocks);
         id = picture.id;

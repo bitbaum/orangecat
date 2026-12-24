@@ -253,3 +253,64 @@ it('reads an address the way people write it and refuses what is not one', () =>
   expect(linkAddress('javascript:alert(1)')).toBeNull();
   expect(linkAddress('two words')).toBeNull();
 });
+
+describe('on a phone, and with old text', () => {
+  const beforeInput = (index: number, inputType: string) =>
+    act(() => {
+      lines()[index].dispatchEvent(
+        new InputEvent('beforeinput', { inputType, bubbles: true, cancelable: true })
+      );
+    });
+
+  it('splits and joins when the keyboard does not name the key', () => {
+    render(<Page start={'One two\n\n- a'} />);
+    caretAt(0, 4);
+    fireEvent.keyDown(lines()[0], { key: 'Enter', keyCode: 229 });
+    expect(markdown).toBe('One two\n\n- a');
+    beforeInput(0, 'insertParagraph');
+    expect(markdown).toBe('One\n\ntwo\n\n- a');
+    caretAt(1, 'start');
+    beforeInput(1, 'deleteContentBackward');
+    expect(markdown).toBe('One two\n\n- a');
+  });
+
+  it('keeps the words apart when the browser made a line by itself', () => {
+    render(<Page start={'- One'} />);
+    lines()[0].innerHTML = 'One<div>two</div>';
+    fireEvent.input(lines()[0]);
+    expect(markdown).toBe('- One\ntwo');
+  });
+
+  it.each([
+    '2 * 3 * 4',
+    'a ** b ** c',
+    '`a * b * c` and **bold**',
+    '[mail](mailto:a@example.org) and [part](#part)',
+  ])('typing next to %s leaves it as it was', text => {
+    render(<Page start={text} />);
+    lines()[0].append(' more');
+    fireEvent.input(lines()[0]);
+    expect(markdown).toBe(`${text} more`);
+  });
+
+  it('keeps the name under a pull quote when it becomes something else', () => {
+    render(<Page start={'One\n\n>> Words\n>> — Ann'} />);
+    caretAt(1, 'end');
+    fireEvent.click(button('Paragraph'));
+    expect(markdown).toBe('One\n\nWords\n— Ann');
+  });
+
+  it('does not write over newer text when a picture arrives after the editor is gone', async () => {
+    let arrive: (src: string) => void = () => {};
+    const upload = () => new Promise<string>(resolve => (arrive = resolve));
+    const onChange = vi.fn();
+    const { unmount } = render(
+      <VisualArticleEditor markdown="One" onChange={onChange} uploadPicture={upload} />
+    );
+    const files = [new File(['x'], 'p.png', { type: 'image/png' })];
+    fireEvent.paste(lines()[0], { clipboardData: { getData: () => '', files } });
+    unmount();
+    await act(async () => arrive('https://x.test/p.png'));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});

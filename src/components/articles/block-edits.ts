@@ -58,6 +58,10 @@ function swap(blocks: RichBlock[], index: number, next: RichBlock[]): RichBlock[
   return [...blocks.slice(0, index), ...next, ...blocks.slice(index + 1)];
 }
 
+/** The words of a block, with the name under a pull quote, which no other kind has a place for. */
+const wordsOf = (block: TextBlock, text = block.text) =>
+  block.type === 'pullquote' && block.cite?.trim() ? `${text}\n— ${block.cite.trim()}` : text;
+
 function textBlock(type: TextBlock['type'], text: string, id = makeBlockId()): TextBlock {
   return { id, type, text };
 }
@@ -118,7 +122,7 @@ export function joinWithPrevious(blocks: RichBlock[], id: string, text: string):
     return block.type === 'paragraph'
       ? { blocks }
       : {
-          blocks: swap(blocks, index, [textBlock('paragraph', text, id)]),
+          blocks: swap(blocks, index, [textBlock('paragraph', wordsOf(block, text), id)]),
           caret: { id, at: 'start' },
         };
   }
@@ -128,7 +132,9 @@ export function joinWithPrevious(blocks: RichBlock[], id: string, text: string):
   }
   if (isTextBlock(previous)) {
     return {
-      blocks: swap(without, index - 1, [{ ...previous, text: previous.text + text }]),
+      blocks: swap(without, index - 1, [
+        { ...previous, text: previous.text + wordsOf(block, text) },
+      ]),
       caret: { id: previous.id, at: visibleLength(previous.text) },
     };
   }
@@ -137,7 +143,7 @@ export function joinWithPrevious(blocks: RichBlock[], id: string, text: string):
     const kept = previous.items[last] ?? '';
     return {
       blocks: swap(without, index - 1, [
-        { ...previous, items: [...previous.items.slice(0, last), kept + text] },
+        { ...previous, items: [...previous.items.slice(0, last), kept + wordsOf(block, text)] },
       ]),
       caret: { id: previous.id, item: last, at: visibleLength(kept) },
     };
@@ -228,13 +234,13 @@ export function convertBlock(
   if (isTextBlock(block)) {
     if (isListKind(kind)) {
       return {
-        blocks: swap(blocks, index, [listBlock(kind, block.text.split('\n'), id)]),
+        blocks: swap(blocks, index, [listBlock(kind, wordsOf(block).split('\n'), id)]),
         caret: { id, item: 0, at },
       };
     }
     const next = block.type === kind ? 'paragraph' : kind;
     return {
-      blocks: swap(blocks, index, [textBlock(next, block.text, id)]),
+      blocks: swap(blocks, index, [textBlock(next, wordsOf(block), id)]),
       caret: { id, at },
     };
   }

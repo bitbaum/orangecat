@@ -99,10 +99,40 @@ export default function EditableText({
     document.execCommand(command);
   }
 
+  function enter(el: HTMLElement) {
+    const { before, after } = splitAtCaret(el);
+    handlers.onEnter(before, after);
+  }
+
+  // Keyboards on a phone often do not name the key, only what it is about to
+  // do. Left to the browser, Enter would put a second line inside this one.
+  useEffect(() => {
+    const el = ref.current;
+    const beforeInput = (event: InputEvent) => {
+      if (!el || !event.cancelable) {
+        return;
+      }
+      const { inputType } = event;
+      if (
+        inputType === 'insertParagraph' ||
+        (inputType === 'insertLineBreak' && item !== undefined)
+      ) {
+        event.preventDefault();
+        enter(el);
+      } else if (inputType === 'deleteContentBackward' && caretAtEdge(el, 'start')) {
+        event.preventDefault();
+        handlers.onJoin(blockMarkdown(el));
+      }
+    };
+    el?.addEventListener('beforeinput', beforeInput);
+    return () => el?.removeEventListener('beforeinput', beforeInput);
+  });
+
   function handleKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     const el = ref.current;
     // While a word is being composed (Japanese, Chinese) Enter accepts the word.
-    if (!el || e.nativeEvent.isComposing) {
+    // Safari says so only with the key code 229, after the composing has ended.
+    if (!el || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) {
       return;
     }
     if (e.metaKey || e.ctrlKey) {
@@ -118,8 +148,7 @@ export default function EditableText({
     }
     if (e.key === 'Enter' && (!e.shiftKey || item !== undefined)) {
       e.preventDefault();
-      const { before, after } = splitAtCaret(el);
-      handlers.onEnter(before, after);
+      enter(el);
       return;
     }
     if (e.key === 'Backspace' && caretAtEdge(el, 'start')) {
@@ -161,7 +190,7 @@ export default function EditableText({
       const { before, after } = splitAtCaret(el);
       handlers.onPasteLines(plain, before, after);
     } else {
-      document.execCommand('insertText', false, plain);
+      document.execCommand('insertText', false, plain.replace(/^\n+|\n+$/g, ''));
     }
   }
 
