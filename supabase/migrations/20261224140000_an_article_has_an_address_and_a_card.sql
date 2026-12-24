@@ -23,8 +23,8 @@
 --    can answer after the person has gone, and then there is no signed-in
 --    session, so the function refused and the Cat wrote its posts around it:
 --    no limit, no check for a repeat, no walls. A signed-in caller can still
---    only publish as themselves; everything else in the function is as it was
---    in 20261022163000.
+--    only publish as themselves. A draft of an article is no longer refused as
+--    a repeat. Everything else in the function is as it was in 20261022163000.
 --
 -- Safe to run twice.
 
@@ -146,7 +146,11 @@ BEGIN
   -- is almost always an accidental repost (network retry, double-click).
   -- Skip the check for empty/null bodies so non-text events aren't affected.
   v_normalized_desc := NULLIF(TRIM(p_description), '');
-  IF v_normalized_desc IS NOT NULL THEN
+  -- A draft is not a post: when one was changed on two devices, the second text
+  -- becomes a draft of its own, often with the same summary, and has to be kept.
+  IF v_normalized_desc IS NOT NULL
+     AND NOT (COALESCE(p_visibility, '') = 'private'
+              AND COALESCE(p_metadata ->> 'is_article', '') = 'true') THEN
     IF EXISTS (
       SELECT 1
       FROM timeline_events
