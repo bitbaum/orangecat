@@ -50,15 +50,19 @@ export function ListingOtherWays({
     return null;
   }
   const { priceAmount, priceCurrency } = ways;
-  const inBtc = !priceCurrency || priceCurrency === 'BTC';
+  // A price stated in a currency of its own, as opposed to one in BTC.
+  const stated =
+    priceAmount && priceCurrency && priceCurrency !== 'BTC'
+      ? { value: priceAmount, currency: priceCurrency }
+      : undefined;
   return (
     <OtherWaysToPay
       recipientName={ways.recipientName || 'the owner'}
       recipientId={ways.sellerUserId}
       methods={ways.methods}
-      amountBtc={priceAmount && inBtc ? priceAmount : 0}
+      amountBtc={priceAmount && !stated ? priceAmount : 0}
       // A stated price in a currency goes into a pay link as it stands.
-      price={priceAmount && !inBtc ? { value: priceAmount, currency: priceCurrency } : undefined}
+      price={stated}
       afterBitcoin={afterBitcoin}
     />
   );
