@@ -1882,7 +1882,7 @@ describe('non-streaming', () => {
     `);
   });
 
-  it('every link failing throws the last error and marks the last platform link down', async () => {
+  it('every link failing says out of allowance when one was, and marks each platform link down', async () => {
     const a = service('A', { chunks: [] }, rateLimitErr());
     const b = service('B', { chunks: [] }, serverErr());
     (resolveProvider as Mock).mockResolvedValue(
@@ -1890,7 +1890,7 @@ describe('non-streaming', () => {
         { provider: 'groq', modelToUse: 'g-b', aiService: b },
       ])
     );
-    await expect(run({ stream: false })).rejects.toThrow('upstream 503');
+    await expect(run({ stream: false })).rejects.toThrow('429 rate limit');
     expect(sideEffects()).toMatchInlineSnapshot(`
       {
         "economic": [],

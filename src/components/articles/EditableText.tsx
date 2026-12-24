@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, type ClipboardEvent, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ClipboardEvent, type KeyboardEvent } from 'react';
 import { cn } from '@/lib/utils';
 import { inlineMarkdownToHtml } from './rich-blocks';
 import {
@@ -22,6 +22,8 @@ export interface CaretRequest {
 
 /** What a key press in one editable line asks of the editor around it. */
 export interface EditableTextHandlers {
+  /** What this line says now, which can be newer than the text it was drawn with. */
+  newest: () => string | undefined;
   onFocus: () => void;
   /** `caret` counts the characters before the caret, for the `## ` shortcuts. */
   onText: (markdown: string, caret: number) => void;
@@ -68,17 +70,21 @@ export default function EditableText({
   const shown = useRef<string | null>(null);
 
   // After every render: a typed "/" opens the menu and leaves the text as it
-  // was, so the text did not change while what the line shows did.
-  useEffect(() => {
+  // was, so the text did not change while what the line shows did. A render can
+  // come late, with letters typed since; writing its text would take those
+  // letters back and throw the caret to the front. So the newest text decides.
+  // Before the next key press, not after: it has to meet the finished line.
+  useLayoutEffect(() => {
     const el = ref.current;
-    if (el && shown.current !== text) {
-      el.innerHTML = inlineMarkdownToHtml(text);
-      shown.current = text;
+    const now = handlers.newest() ?? text;
+    if (el && shown.current !== now) {
+      el.innerHTML = inlineMarkdownToHtml(now);
+      shown.current = now;
     }
   });
 
   // After the text above: the caret is placed in what the line says now.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (caret && ref.current) {
       placeCaret(ref.current, caret.at, caret.column);
     }

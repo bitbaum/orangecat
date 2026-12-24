@@ -370,6 +370,27 @@ export function getModelMetadata(modelId: string): AIModelMetadata | undefined {
 }
 
 /**
+ * What a call to this model needs to know. The registry's entry, or a plain one
+ * for a free model it has never heard of: the free pool finds those itself when
+ * ours retire (services/ai/free-model-pool), and refusing them as unknown left
+ * the pool with nothing to fall back on (live, 2026-12-24). Only ids that
+ * OpenRouter itself marks free; any other unknown id stays unknown, so nothing
+ * unlisted can cost money.
+ */
+export function callableModel(
+  modelId: string
+): Pick<AIModelMetadata, 'maxOutputTokens' | 'supportsTemperature' | 'isFree'> | undefined {
+  const known = getModelMetadata(modelId);
+  if (known) {
+    return known;
+  }
+  return isFreeByName(modelId) ? { maxOutputTokens: 8192, isFree: true } : undefined;
+}
+
+const isFreeByName = (modelId: string): boolean =>
+  modelId.endsWith(':free') || modelId === 'openrouter/free';
+
+/**
  * Human-friendly display name for any model id — registered or not.
  *
  * Providers report *resolved* ids that can carry snapshot suffixes the
@@ -503,6 +524,5 @@ export function getFreeModels(): AIModelMetadata[] {
  * Check if a model is free
  */
 export function isModelFree(modelId: string): boolean {
-  const model = getModelMetadata(modelId);
-  return model?.isFree === true;
+  return callableModel(modelId)?.isFree === true;
 }

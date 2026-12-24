@@ -16,6 +16,7 @@ import {
 import { withAuth, type AuthenticatedRequest } from '@/lib/api/withAuth';
 import { validateUUID, getValidationError } from '@/lib/api/validation';
 import { DATABASE_TABLES, WALLET_CLIENT_COLUMNS } from '@/config/database-tables';
+import { getAdminClient } from '@/lib/supabase/admin';
 import { refreshWalletBalance } from '@/domain/wallets/refreshBalance';
 
 interface RouteContext {
@@ -48,7 +49,7 @@ export const POST = withAuth(async (request: AuthenticatedRequest, context: Rout
       return apiForbidden('You do not have permission to refresh this wallet');
     }
 
-    const result = await refreshWalletBalance(supabase, id, user.id, wallet);
+    const result = await refreshWalletBalance(getAdminClient(), id, user.id, wallet);
 
     if (!result.ok) {
       switch (result.code) {
