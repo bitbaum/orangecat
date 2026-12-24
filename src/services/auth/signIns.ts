@@ -76,16 +76,21 @@ export interface SignInToken {
  *
  *  - The sign-in ended (or is gone): no, whichever token it is.
  *  - The current token: yes.
- *  - An older token, and nothing issued after it was ever used: yes. The answer
- *    to its last use got lost on the way (the lid was closed, the network
- *    dropped), so the program still holds the old one and never saw the new.
- *    There is no time limit, because a laptop can sleep for days; the token's
- *    own expiry still holds.
+ *  - An older token that was used once, and nothing issued after it ever was:
+ *    yes. The answer to its last use got lost on the way (the lid was closed,
+ *    the network dropped), so the program still holds the old one and never saw
+ *    the new. There is no time limit, because a laptop can sleep for days; the
+ *    token's own expiry still holds.
  *  - An older token, and something issued after it WAS used: no, and the
  *    sign-in ends. Whoever used the later one had received it, so they are not
  *    the one still holding this one: two parties have this sign-in and nothing
  *    here can tell which is the person. Ending it stops the thief, and costs
  *    the person one sign-in.
+ *  - An older token that was never used itself: no, and the sign-in ends. It was
+ *    replaced because someone renewed again from the token before it, so that
+ *    one never received it, and now someone who did is here: two parties again.
+ *    Answering it as a lost answer would let a thief and the person take turns
+ *    for ever, each call looking like the other's lost one.
  *
  * Any answer the database fails to give is a no.
  */
@@ -112,10 +117,17 @@ export async function renewalTurn(token: SignInToken): Promise<number | null> {
     .gt('turn', token.turn)
     .not('last_used_at', 'is', null)
     .limit(1);
-  if (laterError || !usedLater) {
+  // Read now, not taken from the caller's row: that one was read before the
+  // turn was, and the same program asking twice may have used the token between.
+  const { data: own, error: ownError } = await db
+    .from(DATABASE_TABLES.OAUTH_REFRESH_TOKENS)
+    .select('last_used_at')
+    .eq('id', token.id)
+    .maybeSingle();
+  if (laterError || !usedLater || ownError || !own) {
     return null;
   }
-  if (usedLater.length > 0) {
+  if (usedLater.length > 0 || !own.last_used_at) {
     logger.warn('A copied renewal token ended a sign-in', { signInId: token.sign_in_id }, 'OAuth');
     await endSignIns({ id: token.sign_in_id });
     return null;

@@ -171,8 +171,9 @@ export default function SignInWithOrangeCatPage() {
             <strong className="text-fg-primary">If the answer to a refresh never arrived</strong>{' '}
             (the network dropped, the computer went to sleep), send the same refresh token again. A
             public app gets a fresh one, however long ago it was, until the token itself runs out.
-            If a newer token was already used, the old one is a copy in someone else&apos;s hands:
-            the answer is <code>invalid_grant</code> and that whole sign-in ends.
+            Always keep the newest token you received. An old one sent after a newer one was used,
+            or one that was replaced before its first use, looks like a copy in someone else&apos;s
+            hands: the answer is <code>invalid_grant</code> and that whole sign-in ends.
           </p>
           <p>
             <strong className="text-fg-primary">When the person signs out of your app</strong>, give

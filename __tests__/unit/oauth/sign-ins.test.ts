@@ -35,7 +35,13 @@ import {
   revokeAllConnectedApps,
   revokeConnectedApp,
 } from '@/services/auth/connectedApps';
-import { cleanDeviceName, endSignIns, renameSignIn } from '@/services/auth/signIns';
+import {
+  cleanDeviceName,
+  endSignIns,
+  renameSignIn,
+  renewalTurn,
+  type SignInToken,
+} from '@/services/auth/signIns';
 
 const OC = OAUTH_RESOURCES.orangecat.uri;
 const LOKI = OAUTH_RESOURCES.loki.uri;
@@ -252,14 +258,24 @@ describe('renewal', () => {
       ended: false,
     },
     {
-      name: 'the first answer arrives after all, and nothing later was used',
+      name: 'a token replaced before anybody used it: two programs hold this sign-in',
       steps: [
         ['T0', 'new'],
-        ['T0', 'new'],
-        ['T1', 'new'],
-        ['T3', 'new'],
+        ['T0', 'new'], // whoever sent this never received T1
+        ['T1', 'no'], // and this one did
+        ['T2', 'no'],
       ],
-      ended: false,
+      ended: true,
+    },
+    {
+      name: 'a thief and the person renewing in turn: seen at the third call',
+      steps: [
+        ['T0', 'new'], // the thief, with a copy of T0
+        ['T0', 'new'], // the person, whose program reads it as a lost answer
+        ['T1', 'no'], // the thief again
+        ['T2', 'no'],
+      ],
+      ended: true,
     },
     {
       name: 'a copy: the old token comes back after a newer one was used',
@@ -272,11 +288,11 @@ describe('renewal', () => {
       ended: true,
     },
     {
-      name: 'a copy: a skipped token was used, then the oldest comes back',
+      name: 'a copy: the oldest comes back after a lost answer was made good',
       steps: [
         ['T0', 'new'],
         ['T0', 'new'],
-        ['T1', 'new'],
+        ['T2', 'new'],
         ['T0', 'no'],
         ['T3', 'no'],
       ],
@@ -331,6 +347,14 @@ describe('renewal', () => {
     // Refused is not ended: it was the same program asking twice.
     expect(signIns()[0].ended_at).toBeNull();
     expect((await renew(winner.refresh_token)).status).toBe(200);
+  });
+
+  it('a second call that read the token just before the first one used it ends nothing', async () => {
+    const { refresh_token: first } = await signIn();
+    const asReadBefore = { ...tokenRow(first) }; // not used yet
+    await renew(first);
+    expect(await renewalTurn(asReadBefore as unknown as SignInToken)).toBe(1);
+    expect(signIns()[0].ended_at).toBeNull();
   });
 
   it('two calls at once after a lost answer: one token at most', async () => {
