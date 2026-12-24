@@ -29,6 +29,8 @@ interface AIKeyManagerProps {
   onAdd?: (data: { provider: string; apiKey: string; keyName: string }) => Promise<void>;
   onDelete?: (keyId: string) => Promise<void>;
   onSetPrimary?: (keyId: string) => Promise<void>;
+  /** Keep a key without using it, or use it again. */
+  onRest?: (keyId: string, resting: boolean) => Promise<void>;
   /** Persist a new fallback order — ids (first = tried earliest), incl. 'platform'. */
   onReorder?: (orderedIds: string[]) => Promise<void>;
   /** The platform default's position in the chain (0 = tried first). */
@@ -42,6 +44,7 @@ export function AIKeyManager({
   onAdd,
   onDelete,
   onSetPrimary,
+  onRest,
   onReorder,
   platformPosition = 0,
   isLoading = false,
@@ -168,6 +171,7 @@ export function AIKeyManager({
                       apiKey={it.key}
                       isLoading={isLoading}
                       onSetPrimary={kid => onSetPrimary?.(kid)}
+                      onRest={onRest}
                       onDelete={setKeyToDelete}
                     />
                   )}

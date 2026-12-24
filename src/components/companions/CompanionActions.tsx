@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * The three things you can do from a companion's profile: Talk, Clone, and
- * (for the owner) Edit. Talk is the only accent on the page.
+ * What you can do from a companion's profile: Talk and Clone. Talk is the only
+ * accent on the page. The owner's Edit is in the bar above it, as on every page.
  */
 
 import { useState } from 'react';
@@ -17,7 +17,6 @@ import { logger } from '@/utils/logger';
 
 interface CompanionActionsProps {
   id: string;
-  isOwner: boolean;
   isSignedIn: boolean;
   isPublic: boolean;
   conversations: number;
@@ -26,7 +25,6 @@ interface CompanionActionsProps {
 
 export function CompanionActions({
   id,
-  isOwner,
   isSignedIn,
   isPublic,
   conversations,
@@ -38,7 +36,6 @@ export function CompanionActions({
   const copy = COMPANION_COPY.actions;
   const talkHref = `${ROUTES.AI_ASSISTANTS.VIEW(id)}/talk`;
   const signInHref = `${ROUTES.AUTH}?mode=login&from=${encodeURIComponent(talkHref)}`;
-  const editHref = `${ENTITY_REGISTRY['ai_assistant'].createPath}?edit=${id}`;
 
   const clone = async () => {
     setCloning(true);
@@ -75,11 +72,6 @@ export function CompanionActions({
         ) : (
           <Button href={signInHref} variant="outline" title={copy.cloneHint}>
             {copy.clone}
-          </Button>
-        )}
-        {isOwner && (
-          <Button href={editHref} variant="ghost">
-            {copy.edit}
           </Button>
         )}
       </div>

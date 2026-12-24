@@ -81,7 +81,7 @@ export interface ModelAccess {
 const AGGREGATOR_PROVIDER = 'openrouter';
 
 /**
- * Which verified providers does the user hold? Reads is_valid keys only — a
+ * Which verified providers does the user hold? Reads valid keys in use only — a
  * revoked key that hasn't been re-checked still counts here (that liveness gap
  * is closed separately by the validation-lifecycle work), but a blindly-stored
  * key never does: keys are validated against the provider before is_valid=true.
@@ -94,7 +94,8 @@ async function getVerifiedProviderIds(
     .from(DATABASE_TABLES.USER_API_KEYS)
     .select('provider')
     .eq('user_id', userId)
-    .eq('is_valid', true);
+    .eq('is_valid', true)
+    .eq('resting', false);
   const rows = (data ?? []) as Array<{ provider: string }>;
   return [...new Set(rows.map(r => r.provider.toLowerCase()))];
 }

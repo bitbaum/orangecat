@@ -1,9 +1,12 @@
 'use client';
 
+import { useState } from 'react';
+import { toast } from 'sonner';
 import { Key, Star, CheckCircle, AlertCircle, Trash2 } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import Button from '@/components/ui/Button';
 import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import { getAIProvider } from '@/data/aiProviders';
 import { BADGE_COLORS } from '@/config/badge-colors';
@@ -13,10 +16,37 @@ interface AIKeyCardProps {
   apiKey: UserApiKey;
   isLoading: boolean;
   onSetPrimary: (id: string) => void;
+  onRest?: (id: string, resting: boolean) => Promise<void>;
   onDelete: (key: UserApiKey) => void;
 }
 
-export function AIKeyCard({ apiKey: key, isLoading, onSetPrimary, onDelete }: AIKeyCardProps) {
+const REST_COPY = {
+  keep: 'Keep it, but don’t use it',
+  kept: 'This key is saved and nothing is spent on it.',
+  inUse: 'Cat, bots and pictures may use this key.',
+  badge: 'Kept, not used',
+  notSaved: 'That did not save. Try again.',
+};
+
+export function AIKeyCard({
+  apiKey: key,
+  isLoading,
+  onSetPrimary,
+  onRest,
+  onDelete,
+}: AIKeyCardProps) {
+  const [saving, setSaving] = useState(false);
+  const rest = async (next: boolean) => {
+    setSaving(true);
+    try {
+      await onRest?.(key.id, next);
+    } catch {
+      toast.error(REST_COPY.notSaved);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const keyProvider = getAIProvider(key.provider);
 
   return (
@@ -45,7 +75,11 @@ export function AIKeyCard({ apiKey: key, isLoading, onSetPrimary, onDelete }: AI
                   Primary
                 </Badge>
               )}
-              {key.is_valid ? (
+              {key.resting ? (
+                <Badge className="bg-surface-raised text-fg-secondary border-subtle">
+                  {REST_COPY.badge}
+                </Badge>
+              ) : key.is_valid ? (
                 <Badge className={BADGE_COLORS.success}>
                   <CheckCircle className="w-3 h-3 mr-1" />
                   Valid
@@ -87,6 +121,21 @@ export function AIKeyCard({ apiKey: key, isLoading, onSetPrimary, onDelete }: AI
           </Button>
         </div>
       </div>
+      {onRest && (
+        <label className="mt-3 flex min-h-11 items-center gap-3 text-sm text-fg-primary">
+          <Switch
+            checked={key.resting}
+            disabled={isLoading || saving}
+            onCheckedChange={next => void rest(next)}
+          />
+          <span>
+            {REST_COPY.keep}
+            <span className="block text-fg-secondary">
+              {key.resting ? REST_COPY.kept : REST_COPY.inUse}
+            </span>
+          </span>
+        </label>
+      )}
     </Card>
   );
 }

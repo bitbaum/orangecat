@@ -20,6 +20,8 @@ interface UseAISettingsMutationsReturn {
   addKey: (params: { provider: string; apiKey: string; keyName: string }) => Promise<void>;
   deleteKey: (keyId: string) => Promise<void>;
   setPrimaryKey: (keyId: string) => Promise<void>;
+  /** Keep a key without using it, or use it again. */
+  setKeyResting: (keyId: string, resting: boolean) => Promise<void>;
   completeOnboarding: () => Promise<UserAIPreferences>;
   updateOnboardingStep: (step: number) => Promise<UserAIPreferences>;
 }
@@ -94,18 +96,28 @@ export function useAISettingsMutations({
     [fetchData]
   );
 
-  const setPrimaryKey = useCallback(
-    async (keyId: string) => {
+  const changeKey = useCallback(
+    async (keyId: string, change: { isPrimary: true } | { resting: boolean }) => {
       const response = await fetch(`${API_ROUTES.USER.API_KEYS}/${keyId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isPrimary: true }),
+        body: JSON.stringify(change),
       });
 
-      await unwrapApiResponse(response, 'Failed to set primary key');
+      await unwrapApiResponse(response, 'That did not save. Try again.');
       await fetchData();
     },
     [fetchData]
+  );
+
+  const setPrimaryKey = useCallback(
+    (keyId: string) => changeKey(keyId, { isPrimary: true }),
+    [changeKey]
+  );
+
+  const setKeyResting = useCallback(
+    (keyId: string, resting: boolean) => changeKey(keyId, { resting }),
+    [changeKey]
   );
 
   const completeOnboarding = useCallback(
@@ -127,6 +139,7 @@ export function useAISettingsMutations({
     addKey,
     deleteKey,
     setPrimaryKey,
+    setKeyResting,
     completeOnboarding,
     updateOnboardingStep,
   };

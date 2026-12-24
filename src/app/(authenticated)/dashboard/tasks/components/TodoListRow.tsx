@@ -64,14 +64,14 @@ export function TodoListRow({
         >
           <Mark className="h-6 w-6" aria-hidden="true" />
         </button>
-        <div className="min-w-0 flex-1 py-1">
+        <div className="min-w-0 flex-1 py-2">
           <button
             type="button"
             onClick={onOpen}
             aria-label={COPY.open(task.title)}
-            className="block min-h-11 w-full rounded-lg text-left"
+            className="flex min-h-11 w-full flex-col justify-center rounded-lg text-left"
           >
-            <span className="block truncate text-base text-fg-primary">{task.title}</span>
+            <span className="block w-full truncate text-base text-fg-primary">{task.title}</span>
             {factsOf(task) && (
               <span className="block text-sm text-fg-secondary">{factsOf(task)}</span>
             )}

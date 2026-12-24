@@ -156,6 +156,7 @@ export function useAISettings() {
     addKey,
     deleteKey,
     setPrimaryKey,
+    setKeyResting,
     completeOnboarding,
     updateOnboardingStep,
   } = useAISettingsMutations({
@@ -202,6 +203,7 @@ export function useAISettings() {
     addKey,
     deleteKey,
     setPrimaryKey,
+    setKeyResting,
     reorderKeys,
     completeOnboarding,
     updateOnboardingStep,

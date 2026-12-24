@@ -5635,6 +5635,7 @@ export type Database = {
           last_used_at: string | null;
           last_validated_at: string | null;
           provider: string;
+          resting: boolean;
           sort_order: number;
           total_requests: number;
           total_tokens_used: number;
@@ -5652,6 +5653,7 @@ export type Database = {
           last_used_at?: string | null;
           last_validated_at?: string | null;
           provider: string;
+          resting?: boolean;
           sort_order?: number;
           total_requests?: number;
           total_tokens_used?: number;
@@ -5669,6 +5671,7 @@ export type Database = {
           last_used_at?: string | null;
           last_validated_at?: string | null;
           provider?: string;
+          resting?: boolean;
           sort_order?: number;
           total_requests?: number;
           total_tokens_used?: number;

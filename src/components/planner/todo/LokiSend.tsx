@@ -5,11 +5,11 @@
  * there. The state is what Loki reported, kept on the to-do; nothing here
  * guesses it.
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { API_ROUTES } from '@/config/api-routes';
 import { APP_NAME } from '@/config/brand';
-import { ECOSYSTEM } from '@/config/ecosystem';
+import { ECOSYSTEM, LOKI_PAGES, lokiPageUrl } from '@/config/ecosystem';
 import type { Todo, TodoLoki, TodoLokiState } from '@/services/planner/todo-shape';
 import { plannerCall, type PlannerAnswer } from '../planner-call';
 import { TryAgain } from '../TryAgain';
@@ -23,8 +23,8 @@ export const LOKI_COPY = {
   loading: 'Reading your projects…',
   sending: 'Sending…',
   failed: 'Your projects in Loki could not be read.',
-  notLinked: `Your account is not linked to Loki yet. Open Loki and sign in with your ${APP_NAME} account. Then come back and look again.`,
-  noProjects: 'You have no project in Loki yet. Make one there, then come back and look again.',
+  notLinked: `Your account is not linked to Loki yet. Open Loki and sign in with your ${APP_NAME} account, then come back here. If you use Loki already, add ${APP_NAME} in its settings, under Account.`,
+  noProjects: 'You have no project in Loki yet. Make one there, then come back here.',
   look: 'Look again',
   open: 'Open Loki',
   see: 'See it in Loki',
@@ -91,6 +91,24 @@ export function LokiSend({
     setChoices(read.ok ? read.data : 'failed');
   }, [url]);
 
+  // Back from Loki, where they signed in or made a project: read it again unasked.
+  const stuck =
+    choices !== null &&
+    typeof choices === 'object' &&
+    (!choices.linked || choices.projects.length === 0);
+  useEffect(() => {
+    if (!stuck) {
+      return;
+    }
+    const back = () => {
+      if (document.visibilityState === 'visible') {
+        void look();
+      }
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, [stuck, look]);
+
   async function send(project: string) {
     setSending(true);
     setError(null);
@@ -121,14 +139,14 @@ export function LokiSend({
       {choices === 'failed' && <TryAgain message={LOKI_COPY.failed} onRetry={() => void look()} />}
       {choices !== null && typeof choices === 'object' && (
         <>
-          {!choices.linked || choices.projects.length === 0 ? (
+          {stuck ? (
             <>
               <p className="mb-0 text-sm text-fg-secondary">
                 {choices.linked ? LOKI_COPY.noProjects : LOKI_COPY.notLinked}
               </p>
               <div className="flex flex-wrap gap-2">
                 <a
-                  href={ECOSYSTEM.loki.siteUrl}
+                  href={lokiPageUrl(LOKI_PAGES.projects)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className={`${PILL} inline-flex items-center`}

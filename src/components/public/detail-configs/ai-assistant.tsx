@@ -101,7 +101,6 @@ export const aiAssistantDetailConfig: EntityDetailConfig = {
       <>
         <CompanionActions
           id={entity.id as string}
-          isOwner={isOwner}
           isSignedIn={isSignedIn}
           isPublic={entity.is_public === true}
           conversations={Number(entity.total_conversations ?? 0)}

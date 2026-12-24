@@ -60,6 +60,7 @@ export async function getGroupAiPoolStatus(
       .select('id')
       .eq('user_id', viewerUserId)
       .eq('is_valid', true)
+      .eq('resting', false)
       .limit(1),
     fromTable(admin, DATABASE_TABLES.GROUP_AI_POOL_USAGE)
       .select('requests_used')
@@ -101,6 +102,7 @@ export async function getGroupAiPoolStatus(
       .select('id')
       .eq('user_id', pool.sponsor_user_id)
       .eq('is_valid', true)
+      .eq('resting', false)
       .limit(1),
   ]);
 
@@ -145,6 +147,7 @@ export async function upsertGroupAiPool(
       .select('id')
       .eq('user_id', actorUserId)
       .eq('is_valid', true)
+      .eq('resting', false)
       .limit(1);
 
     if (!sponsorKeys || sponsorKeys.length === 0) {
