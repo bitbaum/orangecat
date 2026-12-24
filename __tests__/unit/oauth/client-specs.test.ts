@@ -8,13 +8,17 @@ import {
   CLIENT_SPECS,
   clientDocumentUpdates,
   clientRedirectAdditions,
+  clientRedirectUris,
   clientRowInserts,
   clientScopes,
   clientScopeUpdates,
 } from '../../../scripts/oauth/client-specs';
 import { STANDARD_SCOPE_NAMES, SUPPORTED_SCOPE_NAMES } from '@/lib/oauth/config';
+import { isAllowedRedirectUri } from '@/services/auth/oauthRegistration';
 
 const ids = Object.keys(CLIENT_SPECS);
+/** Clients on a site keep a secret; a program on a computer cannot. */
+const sites = ids.filter(id => CLIENT_SPECS[id].is_confidential);
 
 describe('registered clients', () => {
   it('ask only for scopes the registry knows', () => {
@@ -26,7 +30,7 @@ describe('registered clients', () => {
   });
 
   it('identity-only clients ask for exactly the standard scopes', () => {
-    for (const id of ids.filter(i => i !== 'loki')) {
+    for (const id of sites.filter(i => i !== 'loki')) {
       expect(clientScopes(id)).toEqual([...STANDARD_SCOPE_NAMES]);
     }
   });
@@ -36,6 +40,41 @@ describe('registered clients', () => {
     for (const id of ids.filter(i => i !== 'loki')) {
       expect(clientScopes(id)).not.toContain('service.write');
     }
+  });
+
+  it('a client without a secret is never trusted: any program can claim to be it', () => {
+    expect(ids.filter(id => !CLIENT_SPECS[id].is_confidential)).toEqual(['virgil']);
+    for (const id of ids.filter(i => !CLIENT_SPECS[i].is_confidential)) {
+      expect(CLIENT_SPECS[id].is_trusted).toBe(false);
+    }
+  });
+
+  it('Virgil may help with the day and with Loki, and may publish nothing', () => {
+    expect(CLIENT_SPECS.virgil.name).toBe('Virgil on Tlonix');
+    expect(clientScopes('virgil')).toEqual([
+      'openid',
+      'profile',
+      'planner.read',
+      'planner.write',
+      'bots.read',
+      'bots.run',
+      'approvals.read',
+      'approvals.decide',
+      'loki.chat',
+      'loki.act',
+    ]);
+  });
+
+  it('every return address is one a client may have', () => {
+    for (const id of ids) {
+      const uris = clientRedirectUris(CLIENT_SPECS[id]);
+      expect(uris.length).toBeGreaterThan(0);
+      expect(uris.every(isAllowedRedirectUri)).toBe(true);
+    }
+    expect(clientRedirectUris(CLIENT_SPECS.virgil)).toEqual([
+      'http://127.0.0.1/signed-in',
+      'http://[::1]/signed-in',
+    ]);
   });
 });
 
@@ -62,7 +101,7 @@ describe('the deploy-time scope refresh', () => {
 });
 
 describe('the deploy-time row creation', () => {
-  it('creates a missing client switched off and without a secret, never touching an existing row', () => {
+  it('creates a missing client without a secret, never touching an existing row', () => {
     const sql = clientRowInserts();
     expect(sql).toHaveLength(ids.length);
     for (const statement of sql) {
@@ -71,10 +110,25 @@ describe('the deploy-time row creation', () => {
       );
       expect(statement).toMatch(/SELECT '[a-z0-9-]+', NULL, /);
       expect(statement).toMatch(
-        /, now\(\) WHERE NOT EXISTS \(SELECT 1 FROM public\.oauth_clients WHERE client_id = '[a-z0-9-]+'\);$/
+        /, (now\(\)|NULL) WHERE NOT EXISTS \(SELECT 1 FROM public\.oauth_clients WHERE client_id = '[a-z0-9-]+'\);$/
       );
       expect(statement).not.toMatch(/update|on conflict/i);
     }
+  });
+
+  it('creates a client that needs a secret switched off, and one that has none switched on', () => {
+    for (const id of ids) {
+      const statement = clientRowInserts().find(s => s.includes(`SELECT '${id}',`));
+      expect(statement).toContain(
+        CLIENT_SPECS[id].is_confidential ? ', now() WHERE NOT EXISTS' : ', NULL WHERE NOT EXISTS'
+      );
+    }
+    const virgil = clientRowInserts().find(s => s.includes("SELECT 'virgil',"));
+    expect(virgil).toContain(
+      "ARRAY['http://127.0.0.1/signed-in', 'http://[::1]/signed-in']::text[]"
+    );
+    expect(virgil).toContain(', false, false, ');
+    expect(virgil).not.toContain(CALLBACK_PATH);
   });
 
   it('accepts exactly each origin plus the shared callback path', () => {
@@ -141,9 +195,14 @@ describe('the deploy-time redirect additions', () => {
         /^UPDATE public\.oauth_clients AS c SET redirect_uris = c\.redirect_uris \|\| w\.missing FROM \(/
       );
       expect(statement).toMatch(/AND w\.missing IS NOT NULL;$/);
-      expect(statement).toContain(`'${CALLBACK_PATH}'`);
       expect(statement).not.toMatch(/insert|delete|array_remove|client_secret|allowed_scopes/i);
     }
+    for (const id of sites) {
+      expect(sql.find(s => s.includes(`c.client_id = '${id}'`))).toContain(`'${CALLBACK_PATH}'`);
+    }
+    const virgil = sql.find(s => s.includes("c.client_id = 'virgil'"));
+    expect(virgil).toContain("'http://127.0.0.1/signed-in', 'http://[::1]/signed-in'");
+    expect(virgil).not.toContain(CALLBACK_PATH);
   });
 
   it('accepts Heidi on fragheidi.ch beside its orangecat.ch address', () => {
