@@ -167,11 +167,11 @@ export const entityCreateHandlers: Record<string, ActionHandler> = {
     const description = params.description || params.title;
     return {
       description,
-      // The form asks for all of these; what was not said gets the usual answer.
       field: params.field || 'other',
-      methodology: params.methodology || 'experimental',
-      expected_outcome: params.expected_outcome || String(description ?? '').slice(0, 1000),
-      timeline: params.timeline || 'medium_term',
+      // Left empty when nobody said: the page would show a guess as the researcher's word.
+      methodology: params.methodology,
+      expected_outcome: params.expected_outcome,
+      timeline: params.timeline,
       funding_model: params.funding_model || 'donation',
       progress_frequency: params.progress_frequency || 'monthly',
       transparency_level: params.transparency_level || 'progress',

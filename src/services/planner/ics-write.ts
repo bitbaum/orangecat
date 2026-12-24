@@ -18,8 +18,8 @@ export interface FeedEvent {
   location: string | null;
   notes: string | null;
   updatedAt: string;
-  /** How often it comes back (an RRULE), and the clock it keeps to. */
-  repeats?: { rule: string; zone: string };
+  /** How often it comes back (an RRULE), the clock it keeps to, and the starts it leaves out. */
+  repeats?: { rule: string; zone: string; without?: string[] };
   /** True for what takes no time, so a phone does not show the person as busy. */
   free?: boolean;
 }
@@ -106,11 +106,13 @@ export function writeCalendarFile(
   }
   for (const e of events) {
     lines.push('BEGIN:VEVENT', `UID:${e.uid}@orangecat.ch`, `DTSTAMP:${stamp(e.updatedAt)}`);
+    const without = e.repeats?.without ?? [];
     if (e.allDay) {
       const day = e.start.slice(0, 10);
       lines.push(
         `DTSTART;VALUE=DATE:${dayStamp(day)}`,
-        `DTEND;VALUE=DATE:${dayStamp(nextDay(e.end && e.end > day ? e.end : day))}`
+        `DTEND;VALUE=DATE:${dayStamp(nextDay(e.end && e.end > day ? e.end : day))}`,
+        ...without.map(gone => `EXDATE;VALUE=DATE:${dayStamp(gone)}`)
       );
     } else {
       const zone = keptZone(e);
@@ -119,7 +121,11 @@ export function writeCalendarFile(
         zone
           ? `;TZID=${zone}:${wallStamp(instantToWallTime(new Date(iso).toISOString(), zone))}`
           : `:${stamp(iso)}`;
-      lines.push(`DTSTART${at(e.start)}`, `DTEND${at(end)}`);
+      lines.push(
+        `DTSTART${at(e.start)}`,
+        `DTEND${at(end)}`,
+        ...without.map(gone => `EXDATE${at(gone)}`)
+      );
     }
     if (e.repeats) {
       lines.push(`RRULE:${e.repeats.rule}`);

@@ -42,7 +42,7 @@ export const researchDetailConfig: EntityDetailConfig = {
     );
   },
   renderDetails: (entity, _hasReceive, isOwner, signedIn) => {
-    const fundingGoal = Number(entity.funding_goal_btc ?? entity.funding_goal ?? 0);
+    const fundingGoal = Number(entity.funding_goal_btc ?? 0);
     const fundingRaised = Number(entity.funding_raised_btc ?? 0);
 
     return (

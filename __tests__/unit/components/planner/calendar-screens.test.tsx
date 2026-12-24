@@ -113,6 +113,14 @@ describe('an entry of your own', () => {
     );
   });
 
+  it('one that repeats can lose the day it was opened on', async () => {
+    entry = { ...first, repeats: { rule: 'FREQ=WEEKLY;BYDAY=MO', words: 'every Monday' } };
+    const { sent } = server();
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: /^Remove only / }));
+    await waitFor(() => expect(sent('PATCH', E1)).toEqual([{ skip: DAY }]));
+  });
+
   it('one that repeats says that a change is for all of its days', async () => {
     entry = { ...first, repeats: { rule: 'FREQ=WEEKLY;BYDAY=MO', words: 'every Monday' } };
     const { sent } = server();

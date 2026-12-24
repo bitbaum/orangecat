@@ -11,6 +11,7 @@ import {
 import type { FieldGroup } from '@/components/create/types';
 import { circleConfig } from '@/config/entity-configs/circle-config';
 import { productConfig } from '@/config/entity-configs/product-config';
+import { researchWizardConfig } from '@/config/entity-configs/research-wizard-config';
 import { serviceConfig } from '@/config/entity-configs/service-config';
 
 const names = (groups: FieldGroup[]) => groups.flatMap(g => (g.fields ?? []).map(f => f.name));
@@ -59,6 +60,14 @@ describe('what a create form asks first', () => {
       'hourly_rate',
       'fixed_price',
     ]);
+  });
+
+  it('a study: the question, the field, and a goal that may stay empty', () => {
+    const { first } = splitFieldGroups(researchWizardConfig.fieldGroups);
+    expect(names(first)).toEqual(['title', 'description', 'field', 'funding_goal_btc']);
+    const typed = { title: 'Why do bees dance?', description: 'I want to know.', field: 'biology' };
+    const untouched = { ...researchWizardConfig.defaultValues, ...typed };
+    expect(researchWizardConfig.validationSchema.safeParse(untouched).success).toBe(true);
   });
 
   it('loses no field and asks for none twice', () => {

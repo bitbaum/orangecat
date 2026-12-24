@@ -10,6 +10,7 @@
 import { optionalUrl } from '@/lib/validation/base';
 import { Microscope } from 'lucide-react';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
+import { mayBeEmpty } from './research-config';
 import { z } from 'zod';
 import {
   RESEARCH_FIELDS,
@@ -35,12 +36,12 @@ export type ResearchWizardFormData = {
   title: string;
   description: string;
   field: string;
-  methodology: string;
-  expected_outcome: string;
-  timeline: string;
-  funding_goal_btc: number;
+  methodology?: string | null;
+  expected_outcome?: string | null;
+  timeline?: string | null;
+  funding_goal_btc?: number | null;
   funding_model: string;
-  lead_researcher: string;
+  lead_researcher?: string | null;
   open_collaboration: boolean;
   progress_frequency: string;
   transparency_level: string;
@@ -59,12 +60,12 @@ const researchWizardSchema = z.object({
   title: z.string().min(1, 'Title is required').max(200),
   description: z.string().min(1, 'Description is required').max(2000),
   field: z.string().min(1, 'Research field is required'),
-  methodology: z.string().min(1, 'Methodology is required'),
-  expected_outcome: z.string().min(1, 'Expected outcome is required').max(1000),
-  timeline: z.string().min(1, 'Timeline is required'),
-  funding_goal_btc: z.number().positive('Funding goal must be greater than 0'),
+  methodology: mayBeEmpty(z.string()),
+  expected_outcome: mayBeEmpty(z.string().max(1000)),
+  timeline: mayBeEmpty(z.string()),
+  funding_goal_btc: z.number().positive('Funding goal must be greater than 0').nullish(),
   funding_model: z.string().min(1, 'Funding model is required'),
-  lead_researcher: z.string().min(1, 'Lead researcher is required'),
+  lead_researcher: mayBeEmpty(z.string().max(200)),
   open_collaboration: z.boolean().optional().default(true),
   progress_frequency: z.string().min(1, 'Progress frequency is required'),
   transparency_level: z.string().min(1, 'Transparency level is required'),
@@ -112,7 +113,6 @@ const fieldGroups: FieldGroup[] = [
         name: 'methodology',
         label: 'Research Methodology',
         type: 'select',
-        required: true,
         options: [...METHODOLOGIES],
         colSpan: 1,
       },
@@ -122,14 +122,12 @@ const fieldGroups: FieldGroup[] = [
         type: 'textarea',
         placeholder: 'What understanding or breakthrough do you hope to achieve?',
         rows: 3,
-        required: true,
         colSpan: 2,
       },
       {
         name: 'timeline',
         label: 'Research Timeline',
         type: 'select',
-        required: true,
         options: [...TIMELINES],
         colSpan: 2,
       },
@@ -142,19 +140,19 @@ const fieldGroups: FieldGroup[] = [
     fields: [
       {
         name: 'funding_goal_btc',
-        label: 'Funding Goal (BTC)',
-        type: 'number',
-        placeholder: '0.5',
-        required: true,
-        min: 0,
-        hint: 'Enter the total funding needed in BTC (e.g. 0.5 BTC).',
-        colSpan: 1,
+        label: 'Funding Goal',
+        type: 'currency',
+        storedIn: 'BTC',
+        isGoal: true,
+        upFront: true,
+        min: 0.00001,
+        hint: "Leave empty if you have no figure yet. Kept in Bitcoin, converted at today's rate.",
+        colSpan: 2,
       },
       {
         name: 'funding_model',
         label: 'Funding Model',
         type: 'select',
-        required: true,
         options: [...FUNDING_MODELS],
         colSpan: 1,
       },
@@ -173,7 +171,6 @@ const fieldGroups: FieldGroup[] = [
         label: 'Lead Researcher',
         type: 'text',
         placeholder: 'A name or a pseudonym — real identity is never required',
-        required: true,
         colSpan: 2,
       },
       {
@@ -227,7 +224,6 @@ const fieldGroups: FieldGroup[] = [
         name: 'progress_frequency',
         label: 'Progress Update Frequency',
         type: 'select',
-        required: true,
         options: [...PROGRESS_FREQUENCIES],
         colSpan: 1,
       },
@@ -235,7 +231,6 @@ const fieldGroups: FieldGroup[] = [
         name: 'transparency_level',
         label: 'Transparency Level',
         type: 'select',
-        required: true,
         options: [...TRANSPARENCY_LEVELS],
         colSpan: 1,
       },
@@ -274,7 +269,7 @@ const defaultValues: ResearchWizardFormData = {
   methodology: '',
   expected_outcome: '',
   timeline: '',
-  funding_goal_btc: 0,
+  funding_goal_btc: null,
   funding_model: 'donation',
   lead_researcher: '',
   open_collaboration: true,

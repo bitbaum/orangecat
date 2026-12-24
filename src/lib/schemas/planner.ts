@@ -61,6 +61,8 @@ const entryFields = {
   notes: words(2000).nullable().optional(),
   all_day: z.boolean().optional(),
   repeats: words(200).nullable().optional(),
+  /** The days a repeating one leaves out: an undo sends them back. */
+  skipped: z.array(day).max(400).optional(),
   zone,
 };
 
@@ -77,6 +79,8 @@ export const entryAddSchema = z.object({
 export const entryPatchSchema = z.object({
   title: words(200).optional(),
   start: words(80).optional(),
+  /** One more day a repeating one leaves out. */
+  skip: day.optional(),
   ...entryFields,
 });
 

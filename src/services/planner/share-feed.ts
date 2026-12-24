@@ -35,7 +35,15 @@ export function entryEvent(row: EntryRow, reader: string): FeedEvent {
     location: row.location ?? null,
     notes: row.notes ?? null,
     updatedAt: row.updated_at ?? row.starts_at,
-    ...(t.rule ? { repeats: { rule: ruleText(t.rule), zone: t.zone } } : {}),
+    ...(t.rule
+      ? {
+          repeats: {
+            rule: ruleText(t.rule),
+            zone: t.zone,
+            without: (row.skipped ?? []).map(day => (allDay ? day : instantsOf(t, day).start)),
+          },
+        }
+      : {}),
   };
 }
 

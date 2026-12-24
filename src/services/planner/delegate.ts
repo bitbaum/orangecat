@@ -34,7 +34,8 @@ import {
 } from './hand-over';
 import { passOnEarlyAnswer } from './hand-over-answers';
 import { endForeignQueue } from './hand-over-sweep';
-import { FINISHED_MARK, HAND_OVER_TURNS, STUCK_MARK, readTurnEnd } from './hand-over-shape';
+import { HAND_OVER_TURNS, readTurnEnd } from './hand-over-shape';
+import { GO_ON, HOW_TO_END, HOW_TO_WORK, LAST_TURN } from './hand-over-words';
 import { NEWS_BY_OTHERS_NOTE, TASK_BY_OTHERS_NOTE } from './others-words';
 import { readWordsFrom } from './result';
 import { withdrawQuestion } from './withdraw-question';
@@ -47,15 +48,6 @@ const TURNS_AT_ONCE = 25;
 export const DELEGATE_ALLOWANCE_USED =
   'Today’s free AI allowance is used up, so it could not work on it. Send it again tomorrow, or add your own AI key under Settings → AI.';
 const COULD_NOT_RUN = 'It could not be run just now. Hand it over again in a moment.';
-
-/** How the bot is asked to end a turn, so the task never says "reported" for work half done. */
-const HOW_TO_END = `End your answer with ${FINISHED_MARK} when nothing is left for you to do, or with ${STUCK_MARK} when you cannot go on without me. Write neither while you still have a step to take.`;
-
-const LAST_TURN =
-  'This is your last turn on this task. Do not start anything new: say what you did, and exactly what is left for me to do.';
-
-/** What the bot is told when it neither finished nor said that it cannot go on. */
-export const GO_ON = `Go on with the task. If nothing is left for you to do, tell me briefly what came of it. ${HOW_TO_END}`;
 
 type Worded = Pick<HandOverTask, 'words_from'>;
 /** The person's own words, or what their Cat wrote down for them. Unknown is not. Pure. */
@@ -70,7 +62,7 @@ export function delegatePrompt(
     task.description ? `Details: ${task.description}` : null,
     ownWords(task) ? null : TASK_BY_OTHERS_NOTE,
     task.due_date ? `It is due ${task.due_date.slice(0, 10)}.` : null,
-    'Do as much of it as you can now with what you are allowed to use. Then tell me, briefly: what you did, what the result is, and exactly what is left for me to do. If you cannot do any of it, say what you would need.',
+    HOW_TO_WORK,
     HOW_TO_END,
     `[task_id: ${task.id}]`,
   ]
