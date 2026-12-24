@@ -1,12 +1,11 @@
 import { CalendarCheck } from 'lucide-react';
 import { OAUTH_RESOURCES, OAUTH_SCOPES } from '@/lib/oauth/config';
-import { PLANNER_TOOLS } from '@/services/mcp/planner';
-import { ASK_AGAIN_AFTER } from '@/services/mcp/planner/shapes';
+import { ASK_AGAIN_AFTER, PLANNER_TOOL_LIST } from '@/services/mcp/planner/catalog';
 import { Section } from './parts';
 
 /** The tools a program works with beside the person, under the permission each one needs. */
 const BY_PERMISSION = OAUTH_SCOPES.flatMap(scope => {
-  const tools = PLANNER_TOOLS.filter(t => t.scope === scope.name);
+  const tools = PLANNER_TOOL_LIST.filter(t => t.scope === scope.name);
   return tools.length ? [{ scope, tools }] : [];
 });
 

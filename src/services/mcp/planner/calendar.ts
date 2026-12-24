@@ -9,6 +9,7 @@ import {
 } from '@/services/planner/entry-write';
 import type { WordsFrom } from '@/services/planner/result';
 import { adminDb, toolError, type McpTool } from '../tool';
+import { listed } from './catalog';
 import {
   answer,
   changedElsewhere,
@@ -54,11 +55,9 @@ const notOwn = (entryId: string): string | null =>
   UUID.test(entryId) ? null : (changedElsewhere(entryId) ?? NO_SUCH_ENTRY);
 
 export const addEntryTool: McpTool = {
-  name: 'orangecat_add_calendar_entry',
-  title: 'Add a calendar entry',
+  ...listed('orangecat_add_calendar_entry'),
   description:
     'Puts something that happens at a time, or on a whole day, in the person’s own calendar. Nobody is invited and nothing is published. Look at orangecat_agenda first when it matters whether they are free. The entry is marked as added by your program. The same title at about the same time, sent again within minutes, is not added twice: already_there is true then. The answer has "undo", the call that takes it out again.',
-  scope: 'planner.write',
   inputSchema: { title: z.string().min(1).max(200), start, ...fields },
   outputSchema: {
     entry: eventShape,
@@ -89,11 +88,9 @@ export const addEntryTool: McpTool = {
 };
 
 export const updateEntryTool: McpTool = {
-  name: 'orangecat_update_calendar_entry',
-  title: 'Change a calendar entry',
+  ...listed('orangecat_update_calendar_entry'),
   description:
     'Moves or changes one of the person’s own calendar entries; send only what changes. A new start alone keeps how long it lasts. One that repeats changes on all of its days, past ones too, so say that to the person first. Only entries with editable true can be changed here; for any other the error says where it is changed.',
-  scope: 'planner.write',
   inputSchema: {
     id,
     title: z.string().min(1).max(200).optional(),
@@ -124,11 +121,9 @@ export const updateEntryTool: McpTool = {
 };
 
 export const removeEntryTool: McpTool = {
-  name: 'orangecat_remove_calendar_entry',
-  title: 'Take out a calendar entry',
+  ...listed('orangecat_remove_calendar_entry'),
   description:
     'Takes one of the person’s own entries out of their calendar. One that repeats goes with all of its days, so say that first. The answer holds the whole entry, and the call in "undo" puts it back as a new entry with a new id.',
-  scope: 'planner.write',
   inputSchema: { id, zone: zoneInput },
   outputSchema: { removed: eventShape, undo: undoShape },
   readOnly: false,

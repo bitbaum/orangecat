@@ -144,16 +144,19 @@ export function TaskBot({
           {stopped && same ? TASK_BOT_COPY.again : TASK_BOT_COPY.hand}
         </button>
       )}
-      <Sheet
-        open={open}
-        onClose={() => setOpen(false)}
-        title={task.title}
-        closeLabel={TASK_BOT_COPY.close}
-      >
-        <div className="p-4">
-          <HandOver bots={bots} busy={busy} onPick={bot => void give(bot)} />
-        </div>
-      </Sheet>
+      {/* Only once asked for: a list of fifty does not carry fifty closed sheets. */}
+      {open && (
+        <Sheet
+          open
+          onClose={() => setOpen(false)}
+          title={task.title}
+          closeLabel={TASK_BOT_COPY.close}
+        >
+          <div className="p-4">
+            <HandOver bots={bots} busy={busy} onPick={bot => void give(bot)} />
+          </div>
+        </Sheet>
+      )}
     </div>
   );
 }

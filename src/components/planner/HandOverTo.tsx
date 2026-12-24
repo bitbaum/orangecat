@@ -7,6 +7,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import { Switch } from '@/components/ui/switch';
 import { API_ROUTES } from '@/config/api-routes';
 
 export const HAND_TO_COPY = {
@@ -95,13 +96,10 @@ export function HandOverTo({
       </p>
       {may && (
         <label className="flex min-h-11 items-center gap-3 text-sm text-fg-primary">
-          <input
-            type="checkbox"
-            role="switch"
+          <Switch
             checked={may.planner}
             disabled={saving}
-            onChange={e => void alone(e.target.checked)}
-            className="h-5 w-5 shrink-0"
+            onCheckedChange={next => void alone(next)}
           />
           <span>
             {HAND_TO_COPY.alone}

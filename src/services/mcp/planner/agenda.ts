@@ -12,10 +12,10 @@ import { readWaiting, type WaitingItem } from '@/services/planner/waiting';
 import { wallText, zonedIso } from '@/services/planner/when-text';
 import { logger } from '@/utils/logger';
 import { adminDb, mayUse, toolError, type McpTool } from '../tool';
+import { ASK_AGAIN_AFTER, listed } from './catalog';
 import { plannerMarker } from './marker';
 import {
   answer,
-  ASK_AGAIN_AFTER,
   botNames,
   clockOf,
   eventOf,
@@ -91,12 +91,10 @@ export function todosFor(
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export const agendaTool: McpTool = {
-  name: 'orangecat_agenda',
-  title: 'See the agenda',
+  ...listed('orangecat_agenda'),
   description:
     'Reads the person’s calendar and open to-dos between two times (today when none are said), and what waits for their yes. Use it for "what do I have today" or "am I free on Friday", and before adding anything, to see what is there. Send the marker of the last answer as if_marker: when nothing changed the answer is only {changed: false}. Do not ask more often than ask_again_after says. ' +
     WHOSE_WORDS,
-  scope: 'planner.read',
   inputSchema: {
     from: z
       .string()

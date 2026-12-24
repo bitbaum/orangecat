@@ -13,6 +13,7 @@ import {
   type TodoFields,
 } from '@/services/planner/todo-write';
 import { adminDb, toolError, type McpTool } from '../tool';
+import { listed } from './catalog';
 import { plannerMarker } from './marker';
 import {
   answer,
@@ -49,12 +50,10 @@ const reminder = z
 const changed = { todo: todoShape, undo: undoShape };
 
 export const todosTool: McpTool = {
-  name: 'orangecat_todos',
-  title: 'See the to-do list',
+  ...listed('orangecat_todos'),
   description:
     'Lists the person’s to-dos: the open ones, what is due soonest first, or the ones that are done, the latest first. Use it to find the id of a to-do before changing it. with_bot is set when one of their bots has it. ' +
     WHOSE_WORDS,
-  scope: 'planner.read',
   inputSchema: {
     state: z.enum(['open', 'done']).default('open'),
     limit: z.number().int().min(1).max(50).default(25),
@@ -94,11 +93,9 @@ export const todosTool: McpTool = {
 };
 
 export const addTodoTool: McpTool = {
-  name: 'orangecat_add_todo',
-  title: 'Add a to-do',
+  ...listed('orangecat_add_todo'),
   description:
     'Puts a to-do on the person’s list, with a day or a time when one was said. For something that happens at a time (a dentist, a call) use orangecat_add_calendar_entry instead. The to-do is marked as added by your program. The answer has "undo", the call that takes it off again.',
-  scope: 'planner.write',
   inputSchema: {
     title: title.describe('What is to be done, in the person’s own words.'),
     notes,
@@ -129,11 +126,9 @@ export const addTodoTool: McpTool = {
 };
 
 export const updateTodoTool: McpTool = {
-  name: 'orangecat_update_todo',
-  title: 'Change a to-do',
+  ...listed('orangecat_update_todo'),
   description:
     'Changes a to-do; send only what changes. done true ticks it off, done false opens it again, due null clears the date, removed false puts back one that was taken off the list. bot_id null, sent alone, takes it back from the bot that has it: the bot stops, and what it already did stays. One that repeats moves to its next day when it is ticked off. A to-do somebody else asked for can only be ticked off.',
-  scope: 'planner.write',
   // Stopping a bot is the way back of handing it work, so it needs that permission.
   scopeFor: args => ('bot_id' in args ? 'bots.run' : 'planner.write'),
   inputSchema: {
@@ -200,11 +195,9 @@ export const updateTodoTool: McpTool = {
 };
 
 export const removeTodoTool: McpTool = {
-  name: 'orangecat_remove_todo',
-  title: 'Take a to-do off the list',
+  ...listed('orangecat_remove_todo'),
   description:
     'Takes a to-do off the person’s list. Use it when they say to delete it; for one that is done, tick it off with orangecat_update_todo instead. The call in "undo" puts it back.',
-  scope: 'planner.write',
   inputSchema: { id },
   outputSchema: { removed: z.object({ id: z.string(), title: z.string() }), undo: undoShape },
   readOnly: false,

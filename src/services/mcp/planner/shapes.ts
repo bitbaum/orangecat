@@ -24,9 +24,6 @@ import { isValidTimeZone } from '@/utils/timezone';
 import type { McpCaller } from '../auth';
 import { absoluteUrl } from '../tool';
 
-/** How long a program waits before it asks again, in seconds. */
-export const ASK_AGAIN_AFTER = 300;
-
 // ── What goes in ─────────────────────────────────────────────────────────────
 
 export const WHOSE_WORDS =
