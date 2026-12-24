@@ -57,7 +57,7 @@ export const addEntryTool: McpTool = {
   name: 'orangecat_add_calendar_entry',
   title: 'Add a calendar entry',
   description:
-    'Puts something that happens at a time, or on a whole day, in the person’s own calendar. Nobody is invited and nothing is published. Look at orangecat_agenda first when it matters whether they are free. The entry is marked as added by your program. The same title at the same minute is not added twice: already_there is true then. The answer has "undo", the call that takes it out again.',
+    'Puts something that happens at a time, or on a whole day, in the person’s own calendar. Nobody is invited and nothing is published. Look at orangecat_agenda first when it matters whether they are free. The entry is marked as added by your program. The same title at about the same time, sent again within minutes, is not added twice: already_there is true then. The answer has "undo", the call that takes it out again.',
   scope: 'planner.write',
   inputSchema: { title: z.string().min(1).max(200), start, ...fields },
   outputSchema: {

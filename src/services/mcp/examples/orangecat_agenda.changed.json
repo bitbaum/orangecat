@@ -1,0 +1,142 @@
+{
+  "changed": true,
+  "marker": "m1.5f2c9a7be1",
+  "as_of": "2026-12-24T08:30:02+01:00",
+  "ask_again_after": 300,
+  "zone": "Europe/Zurich",
+  "from": "2026-12-24T00:00:00+01:00",
+  "to": "2026-12-26T00:00:00+01:00",
+  "events": [
+    {
+      "id": "0b6f1c1e-5a0a-4c0b-9a55-7c7a3b0b1f10",
+      "source": "calendar",
+      "title": "Dentist",
+      "text_from": "me",
+      "start": "2026-12-24T09:00:00+01:00",
+      "end": "2026-12-24T09:45:00+01:00",
+      "all_day": false,
+      "where": "Bahnhofstrasse 12",
+      "notes": null,
+      "repeats": null,
+      "calendar": null,
+      "editable": true,
+      "url": "https://orangecat.ch/dashboard/calendar?day=2026-12-24"
+    },
+    {
+      "id": "g_4k2jv7r0q8",
+      "source": "google",
+      "title": "Team call",
+      "text_from": "others",
+      "start": "2026-12-24T14:00:00+01:00",
+      "end": "2026-12-24T14:30:00+01:00",
+      "all_day": false,
+      "where": null,
+      "notes": null,
+      "repeats": null,
+      "calendar": null,
+      "editable": false,
+      "url": null
+    },
+    {
+      "id": "0b6f1c1e-5a0a-4c0b-9a55-7c7a3b0b1f12",
+      "source": "calendar",
+      "title": "Christmas at Ana's",
+      "text_from": "cat",
+      "start": "2026-12-25",
+      "end": "2026-12-25",
+      "all_day": true,
+      "where": "Chur",
+      "notes": null,
+      "repeats": {
+        "rule": "FREQ=YEARLY",
+        "words": "every year"
+      },
+      "calendar": null,
+      "editable": true,
+      "url": "https://orangecat.ch/dashboard/calendar?day=2026-12-25"
+    }
+  ],
+  "todos": [
+    {
+      "id": "5d0f3c0a-7a53-4f0e-9a0e-2b1d2f4c9e01",
+      "title": "Send the invoice to Marta",
+      "text_from": "me",
+      "notes": null,
+      "due": "2026-12-24T23:59:00+01:00",
+      "due_has_time": false,
+      "overdue": false,
+      "priority": "normal",
+      "reminder": false,
+      "repeats": null,
+      "done": false,
+      "with_bot": null,
+      "url": "https://orangecat.ch/dashboard/tasks/5d0f3c0a-7a53-4f0e-9a0e-2b1d2f4c9e01"
+    },
+    {
+      "id": "5d0f3c0a-7a53-4f0e-9a0e-2b1d2f4c9e03",
+      "title": "Buy milk",
+      "text_from": "cat",
+      "notes": null,
+      "due": "2026-12-23T09:00:00+01:00",
+      "due_has_time": true,
+      "overdue": true,
+      "priority": "normal",
+      "reminder": true,
+      "repeats": null,
+      "done": false,
+      "with_bot": null,
+      "url": "https://orangecat.ch/dashboard/tasks/5d0f3c0a-7a53-4f0e-9a0e-2b1d2f4c9e03"
+    },
+    {
+      "id": "5d0f3c0a-7a53-4f0e-9a0e-2b1d2f4c9e02",
+      "title": "Find three venues for the winter concert",
+      "text_from": "me",
+      "notes": "Zurich, 80 people, January",
+      "due": null,
+      "due_has_time": false,
+      "overdue": false,
+      "priority": "normal",
+      "reminder": false,
+      "repeats": null,
+      "done": false,
+      "with_bot": {
+        "id": "5d0f3c0a-7a53-4f0e-9a0e-2b1d2f4c9e02",
+        "title": "Find three venues for the winter concert",
+        "bot": {
+          "id": "c2a0b8a4-41e6-4b0d-8f27-6a7f0c1d2e33",
+          "name": "Scout"
+        },
+        "state": "working",
+        "started_at": "2026-12-24T08:00:00+01:00",
+        "finished_at": null,
+        "waiting_ids": [],
+        "result": null,
+        "url": "https://orangecat.ch/dashboard/tasks/5d0f3c0a-7a53-4f0e-9a0e-2b1d2f4c9e02"
+      },
+      "url": "https://orangecat.ch/dashboard/tasks/5d0f3c0a-7a53-4f0e-9a0e-2b1d2f4c9e02"
+    }
+  ],
+  "waiting": [
+    {
+      "id": "9a1e4a55-2a5d-4c79-8a3b-0d3c2f6b7a02",
+      "sentence": "Create event \"Winter concert\" on 2027-01-16T20:00 and post it",
+      "yes_does": "Makes the event \"Winter concert\" and puts it on your page. Anyone can see it.",
+      "text_from": "bot",
+      "asked_by": {
+        "kind": "bot",
+        "id": "c2a0b8a4-41e6-4b0d-8f27-6a7f0c1d2e33",
+        "name": "Scout"
+      },
+      "asked_at": "2026-12-24T08:12:00+01:00",
+      "expires_at": "2026-12-25T08:12:00+01:00",
+      "reaches_others": true,
+      "for_todo": "5d0f3c0a-7a53-4f0e-9a0e-2b1d2f4c9e02",
+      "url": "https://orangecat.ch/companions/talk?with=c2a0b8a4-41e6-4b0d-8f27-6a7f0c1d2e33"
+    }
+  ],
+  "more": {
+    "todos": 0,
+    "waiting": 0
+  },
+  "notes": ["Your linked calendar \"Work\" could not be read just now."]
+}

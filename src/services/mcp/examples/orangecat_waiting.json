@@ -1,0 +1,22 @@
+{
+  "waiting": [
+    {
+      "id": "9a1e4a55-2a5d-4c79-8a3b-0d3c2f6b7a02",
+      "sentence": "Create event \"Winter concert\" on 2027-01-16T20:00 and post it",
+      "yes_does": "Makes the event \"Winter concert\" and puts it on your page. Anyone can see it.",
+      "text_from": "bot",
+      "asked_by": {
+        "kind": "bot",
+        "id": "c2a0b8a4-41e6-4b0d-8f27-6a7f0c1d2e33",
+        "name": "Scout"
+      },
+      "asked_at": "2026-12-24T08:12:00+01:00",
+      "expires_at": "2026-12-25T08:12:00+01:00",
+      "reaches_others": true,
+      "for_todo": "5d0f3c0a-7a53-4f0e-9a0e-2b1d2f4c9e02",
+      "url": "https://orangecat.ch/companions/talk?with=c2a0b8a4-41e6-4b0d-8f27-6a7f0c1d2e33"
+    }
+  ],
+  "more": 0,
+  "marker": "m1.5f2c9a7be1"
+}

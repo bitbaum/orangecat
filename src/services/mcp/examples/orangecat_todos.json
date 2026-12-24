@@ -1,0 +1,65 @@
+{
+  "zone": "Europe/Zurich",
+  "todos": [
+    {
+      "id": "5d0f3c0a-7a53-4f0e-9a0e-2b1d2f4c9e03",
+      "title": "Buy milk",
+      "text_from": "cat",
+      "notes": null,
+      "due": "2026-12-23T09:00:00+01:00",
+      "due_has_time": true,
+      "overdue": true,
+      "priority": "normal",
+      "reminder": true,
+      "repeats": null,
+      "done": false,
+      "with_bot": null,
+      "url": "https://orangecat.ch/dashboard/tasks/5d0f3c0a-7a53-4f0e-9a0e-2b1d2f4c9e03"
+    },
+    {
+      "id": "5d0f3c0a-7a53-4f0e-9a0e-2b1d2f4c9e01",
+      "title": "Send the invoice to Marta",
+      "text_from": "me",
+      "notes": null,
+      "due": "2026-12-24T23:59:00+01:00",
+      "due_has_time": false,
+      "overdue": false,
+      "priority": "normal",
+      "reminder": false,
+      "repeats": null,
+      "done": false,
+      "with_bot": null,
+      "url": "https://orangecat.ch/dashboard/tasks/5d0f3c0a-7a53-4f0e-9a0e-2b1d2f4c9e01"
+    },
+    {
+      "id": "5d0f3c0a-7a53-4f0e-9a0e-2b1d2f4c9e02",
+      "title": "Find three venues for the winter concert",
+      "text_from": "me",
+      "notes": "Zurich, 80 people, January",
+      "due": null,
+      "due_has_time": false,
+      "overdue": false,
+      "priority": "normal",
+      "reminder": false,
+      "repeats": null,
+      "done": false,
+      "with_bot": {
+        "id": "5d0f3c0a-7a53-4f0e-9a0e-2b1d2f4c9e02",
+        "title": "Find three venues for the winter concert",
+        "bot": {
+          "id": "c2a0b8a4-41e6-4b0d-8f27-6a7f0c1d2e33",
+          "name": "Scout"
+        },
+        "state": "working",
+        "started_at": "2026-12-24T08:00:00+01:00",
+        "finished_at": null,
+        "waiting_ids": [],
+        "result": null,
+        "url": "https://orangecat.ch/dashboard/tasks/5d0f3c0a-7a53-4f0e-9a0e-2b1d2f4c9e02"
+      },
+      "url": "https://orangecat.ch/dashboard/tasks/5d0f3c0a-7a53-4f0e-9a0e-2b1d2f4c9e02"
+    }
+  ],
+  "more": 0,
+  "marker": "m1.5f2c9a7be1"
+}

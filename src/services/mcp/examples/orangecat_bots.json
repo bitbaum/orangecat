@@ -1,0 +1,19 @@
+{
+  "bots": [
+    {
+      "id": "c2a0b8a4-41e6-4b0d-8f27-6a7f0c1d2e33",
+      "name": "Scout",
+      "about": "Finds places, prices and people.",
+      "does_alone": ["Read To-do List", "Add to Calendar"],
+      "asks_first": ["Create Event"],
+      "working_on": [
+        {
+          "id": "5d0f3c0a-7a53-4f0e-9a0e-2b1d2f4c9e02",
+          "title": "Find three venues for the winter concert",
+          "state": "working"
+        }
+      ],
+      "url": "https://orangecat.ch/companions/talk?with=c2a0b8a4-41e6-4b0d-8f27-6a7f0c1d2e33"
+    }
+  ]
+}
