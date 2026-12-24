@@ -531,10 +531,12 @@ export const sidebarSections: NavSection[] = simplifiedSections;
  * the primary money surface was absent from the bar entirely). One list, one
  * decision about what deserves a thumb.
  *
- * Chosen by frequency × value on an economic platform. Receive holds the
- * primary slot because moving money is the defining act here and it previously
- * had no presence on mobile at all; Create keeps a slot but not the emphasis,
- * since creating an entity is deliberate and occasional. Timeline and Profile
+ * Chosen by frequency × value on an economic platform. Create holds the raised
+ * centre slot (owner, 2026-12-24: "creating something should be there. It
+ * should be easier to do"): everything a person gets out of this place starts
+ * with making something and sending its link, and a newcomer who cannot find
+ * the plus has nothing to share. Money sits beside it, one tap as before, so
+ * moving money loses the emphasis and none of the reach. Timeline and Profile
  * come out — Timeline lives in the drawer, Profile in the header avatar, and
  * both were spending prime space on destinations reachable elsewhere.
  */
@@ -555,8 +557,8 @@ export const mobileTabBar: MobileTabItem[] = [
   { name: 'Cat', href: ROUTES.DASHBOARD.CAT, icon: BrandMarkIcon },
   { name: 'Home', href: ROUTES.DASHBOARD.HOME, icon: Home },
   // Same name as the sidebar's entry: one destination, one word.
-  { name: 'Money', href: ROUTES.RECEIVE, icon: QrCode, primary: true, activeFor: MONEY_PATHS },
-  { name: 'Create', href: ROUTES.CREATE, icon: Plus, opensCreate: true },
+  { name: 'Create', href: ROUTES.CREATE, icon: Plus, opensCreate: true, primary: true },
+  { name: 'Money', href: ROUTES.RECEIVE, icon: QrCode, activeFor: MONEY_PATHS },
   { name: 'Messages', href: ROUTES.MESSAGES, icon: MessageSquare, counter: 'messages' },
 ];
 
