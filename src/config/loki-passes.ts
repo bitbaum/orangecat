@@ -103,8 +103,8 @@ const PASS_SPECS: PassSpec[] = [
     plan: 'personal',
     title: 'Loki Pass — Personal',
     description:
-      'One month of Loki Personal: more projects, more answers and more builds ' +
-      'every month. Paid in Bitcoin. It does not renew by itself; pay again to go on.',
+      'One month of Loki Personal: more projects and more answers every month. ' +
+      'Paid in Bitcoin. It does not renew by itself; pay again to go on.',
     price: 15,
   },
   {
