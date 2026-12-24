@@ -97,6 +97,9 @@ export function EventSheet({
               onAdded={onTaskAdded}
             />
           )}
+          {row.entryId && row.repeats && (
+            <p className="m-0 text-sm text-fg-secondary">{CALENDAR_COPY.repeats(row.repeats)}</p>
+          )}
           {row.entryId ? (
             <Button
               type="button"

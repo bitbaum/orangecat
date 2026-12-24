@@ -22,6 +22,8 @@ export const CALENDAR_COPY = {
   allDay: 'All day',
   more: (n: number) => `+${n} more`,
   remove: 'Remove from calendar',
+  /** One that repeats is one entry: there is no removing a single day of it. */
+  repeats: (often: string) => `It repeats ${often}. Removing it removes all of its days.`,
   removed: (what: string) => `Removed: ${what}`,
   close: 'Close',
   openTasks: 'Open your to-do list',

@@ -17,8 +17,7 @@ import { freeTimeText } from './free-time';
 import {
   completeTask,
   createTask,
-  openTasksText,
-  readOpenTasks,
+  readOpenTasksText,
   updateTask,
   type PlannerOutcome,
 } from './tasks';
@@ -43,31 +42,34 @@ const said = (text: string): PlannerOutcome => ({
 });
 
 export const PLANNER_HANDS: Readonly<Record<string, PlannerHand>> = {
-  /** What is open on the to-do list. Read-only. */
+  /** What is open on the to-do list, a page at a time. Read-only. */
   tasks_read: async (supabase, userId, params, _madeBy, turnZone) => {
-    const [tasks, zone] = await Promise.all([
-      readOpenTasks(supabase, userId),
-      handZone(supabase, userId, offeredZone(params, turnZone)),
-    ]);
-    return tasks
-      ? said(openTasksText(tasks, zone))
+    const zone = await handZone(supabase, userId, offeredZone(params, turnZone));
+    const text = await readOpenTasksText(supabase, userId, zone, params.page);
+    return text
+      ? said(text)
       : { success: false, error: 'Your to-do list could not be read just now.' };
   },
-  create_task: async (supabase, userId, params, _madeBy, turnZone) =>
-    createTask(supabase, userId, params, { zone: await handZone(supabase, userId, turnZone) }),
-  complete_task: (supabase, userId, params) => completeTask(supabase, userId, params),
-  update_task: async (supabase, userId, params, _madeBy, turnZone) =>
-    updateTask(supabase, userId, params, { zone: await handZone(supabase, userId, turnZone) }),
+  create_task: async (supabase, userId, params, madeBy, turnZone) =>
+    createTask(supabase, userId, params, {
+      madeBy: madeBy ?? 'cat',
+      zone: await handZone(supabase, userId, turnZone),
+    }),
+  complete_task: async (supabase, userId, params, _madeBy, turnZone) =>
+    completeTask(supabase, userId, params, { zone: await handZone(supabase, userId, turnZone) }),
+  update_task: async (supabase, userId, params, madeBy, turnZone) =>
+    updateTask(supabase, userId, params, {
+      madeBy: madeBy ?? 'cat',
+      zone: await handZone(supabase, userId, turnZone),
+    }),
 
   /** The coming days: own entries, what falls due, and a connected Google calendar. Read-only. */
   calendar_read: async (supabase, userId, params, _madeBy, turnZone) => {
     // Their own zone, else the one their browser sent with the message: a
     // person who never set one read their day in UTC, an hour early in
     // Zurich (dogfooded 2026-11-15).
-    const [agenda, zone] = await Promise.all([
-      readAgenda(supabase, userId, params.days),
-      handZone(supabase, userId, offeredZone(params, turnZone)),
-    ]);
+    const zone = await handZone(supabase, userId, offeredZone(params, turnZone));
+    const agenda = await readAgenda(supabase, userId, params.days, new Date(), { zone });
     // With what is taken comes what is open, worked out in code: a model
     // asked "when am I free tomorrow?" otherwise subtracts times in its head.
     return said(
@@ -80,11 +82,15 @@ export const PLANNER_HANDS: Readonly<Record<string, PlannerHand>> = {
       zone: await handZone(supabase, userId, turnZone),
     }),
   /** Only an own entry moves; one from a linked calendar, Google, a booking or an event says where. */
-  calendar_move: async (supabase, userId, params, _madeBy, turnZone) =>
+  calendar_move: async (supabase, userId, params, madeBy, turnZone) =>
     moveCalendarEntry(supabase, userId, params, {
+      madeBy: madeBy ?? 'cat',
       zone: await handZone(supabase, userId, turnZone),
     }),
-  calendar_remove: (supabase, userId, params) => removeCalendarEntry(supabase, userId, params),
+  calendar_remove: async (supabase, userId, params, _madeBy, turnZone) =>
+    removeCalendarEntry(supabase, userId, params, {
+      zone: await handZone(supabase, userId, turnZone),
+    }),
 };
 
 export function isPlannerHand(actionId: string): boolean {

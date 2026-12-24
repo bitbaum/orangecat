@@ -53,7 +53,8 @@ export function useCalendarWrites({
           title: entry.title,
           start: entry.time ? `${day}T${entry.time}` : day,
           minutes: entry.time ? (entry.minutes ?? 60) : null,
-          location: entry.place,
+          where: entry.place,
+          repeats: entry.repeats ?? null,
           zone: browserTimeZone(),
         }),
       });
@@ -101,7 +102,7 @@ export function useCalendarWrites({
   /** A to-do for that day, from the calendar's own add sheet. */
   async function addTask(entry: Parsed, files: Attachment[] = []): Promise<boolean> {
     setBusy(true);
-    const added = await taskAdd(entry.title, entry.day ?? anchor, files);
+    const added = await taskAdd(entry.title, entry.day ?? anchor, files, entry);
     setBusy(false);
     if (!added) {
       toast.error(CALENDAR_COPY.notAdded);
