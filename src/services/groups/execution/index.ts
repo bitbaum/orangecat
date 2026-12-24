@@ -1,5 +1,4 @@
 import { logger } from '@/utils/logger';
-import supabase from '@/lib/supabase/browser';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { fromTable, type AnySupabaseClient } from '../db-helpers';
 import { apiErrorMessage } from '@/lib/api/errorMessage';
@@ -14,14 +13,20 @@ interface ProposalRecord {
   execution_result?: Record<string, unknown>;
 }
 
+/**
+ * `voter` is who cast the deciding vote, `server` writes the proposal's record.
+ * What an action does to somebody's things stays with the voter's own rights:
+ * a proposal can name any entity, and the server's client would hand it over.
+ */
 type ActionHandler = (
   proposalId: string,
   proposal: ProposalRecord,
-  sb: AnySupabaseClient
+  voter: AnySupabaseClient,
+  server: AnySupabaseClient
 ) => Promise<void>;
 
 const handlers: Record<string, ActionHandler> = {
-  async associate_entity(_proposalId, proposal, sb) {
+  async associate_entity(_proposalId, proposal, voter) {
     // Extract entity details
     const { entity_type, entity_id } = proposal.action_data || {};
     if (!entity_type || !entity_id) {
@@ -41,14 +46,14 @@ const handlers: Record<string, ActionHandler> = {
         return;
       }
 
-      await fromTable(sb, tableName)
+      await fromTable(voter, tableName)
         .update({ actor_id: groupActor.id, group_id: groupId })
         .eq('id', entity_id);
     } catch (error) {
       logger.error('Error executing associate_entity', error, 'Groups');
     }
   },
-  async create_contract(_proposalId, proposal, _sb) {
+  async create_contract(_proposalId, proposal) {
     try {
       const { createContract } = await import('@/services/contracts/mutations/contracts');
       const { party_a_actor_id, party_b_actor_id, contract_type, terms } =
@@ -99,7 +104,7 @@ const handlers: Record<string, ActionHandler> = {
       throw error;
     }
   },
-  async create_project(_proposalId, proposal, sb) {
+  async create_project(_proposalId, proposal, _voter, server) {
     try {
       const { createProject } = await import('@/domain/projects/service');
       const { getActorByGroup } = await import('@/services/actors');
@@ -123,7 +128,7 @@ const handlers: Record<string, ActionHandler> = {
       } as unknown as import('@/lib/validation').ProjectData);
 
       // Update proposal with created project ID
-      await fromTable(sb, DATABASE_TABLES.GROUP_PROPOSALS)
+      await fromTable(server, DATABASE_TABLES.GROUP_PROPOSALS)
         .update({
           action_data: {
             ...proposal.action_data,
@@ -142,7 +147,7 @@ const handlers: Record<string, ActionHandler> = {
       throw error;
     }
   },
-  async spend_funds(_proposalId, proposal, sb) {
+  async spend_funds(_proposalId, proposal, _voter, server) {
     try {
       const {
         amount_btc,
@@ -167,7 +172,7 @@ const handlers: Record<string, ActionHandler> = {
       // 3. Notify authorized signers
       // 4. Wait for multisig execution
 
-      await fromTable(sb, DATABASE_TABLES.GROUP_PROPOSALS)
+      await fromTable(server, DATABASE_TABLES.GROUP_PROPOSALS)
         .update({
           action_data: {
             ...proposal.action_data,
@@ -196,9 +201,9 @@ const handlers: Record<string, ActionHandler> = {
 export async function executeProposalAction(
   proposalId: string,
   proposal: ProposalRecord,
-  client?: AnySupabaseClient
+  voter: AnySupabaseClient,
+  server: AnySupabaseClient
 ): Promise<void> {
-  const sb = client || supabase;
   try {
     const action = proposal.action_type;
     if (!action) {
@@ -212,7 +217,7 @@ export async function executeProposalAction(
     }
 
     // Mark as executed before/after to avoid duplicate runs
-    const { data: reloaded } = await fromTable(sb, DATABASE_TABLES.GROUP_PROPOSALS)
+    const { data: reloaded } = await fromTable(server, DATABASE_TABLES.GROUP_PROPOSALS)
       .select('executed_at, execution_result')
       .eq('id', proposalId)
       .single();
@@ -221,9 +226,9 @@ export async function executeProposalAction(
       return; // already executed
     }
 
-    await handler(proposalId, proposal, sb);
+    await handler(proposalId, proposal, voter, server);
 
-    await fromTable(sb, DATABASE_TABLES.GROUP_PROPOSALS)
+    await fromTable(server, DATABASE_TABLES.GROUP_PROPOSALS)
       .update({
         executed_at: new Date().toISOString(),
         execution_result: { ok: true, action: proposal.action_type },
@@ -231,7 +236,7 @@ export async function executeProposalAction(
       .eq('id', proposalId);
   } catch (error) {
     logger.error('Exception executing proposal action', error, 'Groups');
-    await fromTable(sb, DATABASE_TABLES.GROUP_PROPOSALS)
+    await fromTable(server, DATABASE_TABLES.GROUP_PROPOSALS)
       .update({
         executed_at: new Date().toISOString(),
         execution_result: { ok: false, error: String(error) },

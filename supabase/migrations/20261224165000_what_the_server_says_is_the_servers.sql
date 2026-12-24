@@ -301,3 +301,84 @@ GRANT UPDATE (status, updated_at) ON public.payment_requests TO authenticated;
 -- can_check_in_at.
 DROP POLICY IF EXISTS event_attendees_organizer_write ON public.event_attendees;
 REVOKE INSERT, UPDATE, DELETE ON public.event_attendees FROM PUBLIC, anon, authenticated;
+
+-- ── 7. Both ends of a link ──────────────────────────────────────────────────
+-- A contract is proposed by one of its two sides, for itself, and to somebody
+-- else. The rule asked only who typed it, so anyone could write one between
+-- two strangers, already in front of both.
+DROP POLICY IF EXISTS "Users can create contracts" ON public.contracts;
+CREATE POLICY "Users can create contracts" ON public.contracts FOR INSERT TO authenticated WITH CHECK (
+  created_by = (SELECT auth.uid()) AND status IN ('draft', 'proposed')
+  AND activated_at IS NULL AND completed_at IS NULL AND terminated_at IS NULL
+  AND party_b_actor_id IS DISTINCT FROM party_a_actor_id
+  AND party_a_actor_id IN (SELECT a.id FROM public.actors a WHERE a.user_id = (SELECT auth.uid())
+    OR (a.actor_type = 'group' AND public.get_user_group_role(a.group_id, (SELECT auth.uid())) IN ('founder', 'admin')))
+  AND (proposal_id IS NULL OR EXISTS (SELECT 1 FROM public.group_proposals p
+    WHERE p.id = contracts.proposal_id AND public.is_group_member(p.group_id, (SELECT auth.uid())))));
+DROP POLICY IF EXISTS "Users can update their contracts" ON public.contracts;
+CREATE POLICY "Users can update their contracts" ON public.contracts FOR UPDATE TO authenticated
+  USING (created_by = (SELECT auth.uid()) AND status = 'draft')
+  WITH CHECK (created_by = (SELECT auth.uid()) AND status = 'draft'
+    AND activated_at IS NULL AND completed_at IS NULL AND terminated_at IS NULL
+    AND party_b_actor_id IS DISTINCT FROM party_a_actor_id
+    AND party_a_actor_id IN (SELECT a.id FROM public.actors a WHERE a.user_id = (SELECT auth.uid())
+      OR (a.actor_type = 'group' AND public.get_user_group_role(a.group_id, (SELECT auth.uid())) IN ('founder', 'admin')))
+    AND (proposal_id IS NULL OR EXISTS (SELECT 1 FROM public.group_proposals p
+      WHERE p.id = contracts.proposal_id AND public.is_group_member(p.group_id, (SELECT auth.uid())))));
+
+-- A proposal carries the name of the member who made it, and starts as a draft.
+DROP POLICY IF EXISTS "Members can create proposals" ON public.group_proposals;
+CREATE POLICY "Members can create proposals" ON public.group_proposals FOR INSERT TO authenticated WITH CHECK (
+  proposer_id = (SELECT auth.uid()) AND public.is_group_member(group_id, (SELECT auth.uid()))
+  AND status = 'draft' AND executed_at IS NULL AND execution_result IS NULL);
+
+-- The proposer opens the vote and may call it off. What it says stays what
+-- people voted on, and whether it passed is the server's count
+-- (src/services/groups/mutations/votes.ts).
+CREATE OR REPLACE FUNCTION public.a_vote_keeps_its_question() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+DECLARE
+  n jsonb := to_jsonb(NEW);
+  o jsonb := to_jsonb(OLD);
+  k text;
+BEGIN
+  IF current_user NOT IN ('anon', 'authenticated') THEN RETURN NEW; END IF;
+  FOREACH k IN ARRAY ARRAY['id', 'group_id', 'proposer_id', 'executed_at', 'execution_result'] LOOP
+    IF n->k IS DISTINCT FROM o->k THEN RAISE EXCEPTION 'a proposal keeps its %', k USING ERRCODE = '42501'; END IF;
+  END LOOP;
+  IF OLD.status <> 'draft' AND n - ARRAY['status', 'updated_at'] IS DISTINCT FROM o - ARRAY['status', 'updated_at'] THEN
+    RAISE EXCEPTION 'a proposal cannot change once the vote is open' USING ERRCODE = '42501';
+  END IF;
+  IF NEW.status <> OLD.status AND NOT (
+    (OLD.status = 'draft' AND NEW.status IN ('active', 'cancelled')) OR (OLD.status = 'active' AND NEW.status = 'cancelled')) THEN
+    RAISE EXCEPTION 'the votes decide this' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.a_vote_keeps_its_question() FROM PUBLIC, anon, authenticated;
+DROP TRIGGER IF EXISTS a_vote_keeps_its_question ON public.group_proposals;
+CREATE TRIGGER a_vote_keeps_its_question BEFORE UPDATE ON public.group_proposals
+  FOR EACH ROW EXECUTE FUNCTION public.a_vote_keeps_its_question();
+
+-- News and pictures of a project are as visible as the project: its own read
+-- rule decides. Both were readable for drafts.
+DROP POLICY IF EXISTS "project updates public read" ON public.project_updates;
+CREATE POLICY "project updates public read" ON public.project_updates FOR SELECT USING (
+  EXISTS (SELECT 1 FROM public.projects p WHERE p.id = project_updates.project_id));
+DROP POLICY IF EXISTS media_select_public ON public.project_media;
+CREATE POLICY media_select_public ON public.project_media FOR SELECT USING (
+  EXISTS (SELECT 1 FROM public.projects p WHERE p.id = project_media.project_id));
+
+-- event_roles needs no change: its rules ask on both sides of a write whether
+-- the event is the caller's to run.
+
+-- A key acts as the person or group it names. The rule asked only whose key it
+-- is, so a person could write themselves a key that acts as somebody else.
+-- Keys are made, listed and ended by the server
+-- (src/services/auth/integrationKeys.ts), which asks who may act as whom.
+DROP POLICY IF EXISTS "Users create own integration keys" ON public.integration_keys;
+DROP POLICY IF EXISTS "Users revoke own integration keys" ON public.integration_keys;
+REVOKE INSERT, UPDATE, DELETE ON public.integration_keys FROM PUBLIC, anon, authenticated;

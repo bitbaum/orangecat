@@ -123,3 +123,12 @@ describe('what the server counts', () => {
     expect(readFileSync(join(process.cwd(), file), 'utf8')).toMatch(writes);
   });
 });
+
+// ── 7
+describe('both ends of a link', () => {
+  it('belong to who writes it', () => {
+    expect(sql).toMatch(/"Users can create contracts"[\s\S]*?party_a_actor_id IN \(SELECT a\.id/);
+    expect(sql).toMatch(/"Members can create proposals"[\s\S]*?proposer_id = \(SELECT auth\.uid/);
+    expect(sql).toMatch(/REVOKE INSERT, UPDATE, DELETE ON public\.integration_keys/);
+  });
+});
