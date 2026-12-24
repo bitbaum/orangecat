@@ -13,7 +13,7 @@ import { DUE_DAY_TIME, dueInstant, duePartsOf, dueWords } from './due';
 import type { PlannerRefusal } from './result';
 import type { TaskAttachment } from './task-attachment-shape';
 import { readTodos, type TodoPage } from './todo-read';
-import { delegateOf, type TaskDelegate, type Todo } from './todo-shape';
+import { delegateOf, type TaskDelegate, type Todo, type TodoLoki } from './todo-shape';
 import { addTodo, changeTodo, type TodoFields, type TodoWriteOptions } from './todo-write';
 import { dayText, whenText } from './when-text';
 
@@ -218,6 +218,8 @@ export interface OpenTask {
   askedBy?: Todo['asked_by'];
   /** Who it was handed to, and how that stands. */
   delegate: TaskDelegate | null;
+  /** How it stands in Loki, when it was sent there. */
+  loki?: TodoLoki | null;
   /** Photos, files and links it carries. */
   attachments: TaskAttachment[];
 }
@@ -234,6 +236,7 @@ export function openTaskOf(todo: Todo): OpenTask {
     repeats: todo.repeats?.words ?? null,
     askedBy: todo.asked_by,
     delegate: todo.bot,
+    loki: todo.loki,
     attachments: todo.attachments,
   };
 }
@@ -317,6 +320,7 @@ export interface ListTask {
   priority: string;
   askedBy?: Todo['asked_by'];
   delegate: TaskDelegate | null;
+  loki?: TodoLoki | null;
   attachments: TaskAttachment[];
 }
 
@@ -350,6 +354,7 @@ export function taskListPage(
         priority: t.priority,
         askedBy: t.askedBy ?? null,
         delegate: t.delegate,
+        loki: t.loki ?? null,
         attachments: t.attachments,
       };
     }),

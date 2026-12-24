@@ -39,6 +39,11 @@ export interface LokiTaskInput {
    */
   separateSession?: boolean;
   originUrl?: string;
+  /**
+   * What this is for on our side ("todo:<id>"). Loki does not read it; it
+   * comes back with every update about the run.
+   */
+  ref?: string;
 }
 
 export type LokiTaskProjectResult = {
@@ -54,7 +59,16 @@ export type LokiTaskProjectResult = {
 
 export type LokiTaskOutcome =
   | { ok: true; results: LokiTaskProjectResult[]; summary: string }
-  | { ok: false; reason: string; available?: string[] };
+  | {
+      ok: false;
+      /** For the model: it may hold what to tell or ask the person. */
+      reason: string;
+      available?: string[];
+      /** Loki's own sentence for the person, when it gave one. */
+      detail?: string;
+      /** True when Loki may have it all the same: it did not answer, or not readably. */
+      unsure?: boolean;
+    };
 
 /** Accepts an array or a comma/"and"-separated string — models produce both. */
 export function parseProjectList(raw: unknown): string[] {
@@ -117,6 +131,7 @@ export async function sendTaskToLoki(input: LokiTaskInput): Promise<LokiTaskOutc
     ...(input.queueIfBusy ? { queueIfBusy: true } : {}),
     ...(input.separateSession ? { separateSession: true } : {}),
     ...(input.originUrl ? { originUrl: input.originUrl } : {}),
+    ...(input.ref ? { ref: input.ref } : {}),
   });
 
   if (!result.ok) {
@@ -130,10 +145,19 @@ export async function sendTaskToLoki(input: LokiTaskInput): Promise<LokiTaskOutc
       status: result.status,
       projects: input.projects,
     });
+    // No answer is not a no: the task can have arrived before the line broke.
+    if (!detail && (result.status === null || result.status >= 500)) {
+      return {
+        ok: false,
+        unsure: true,
+        reason: `It is unknown whether Loki got the task: ${result.error} Tell the user to look in Loki before it is sent again.`,
+      };
+    }
     return {
       ok: false,
       reason: `Nothing was sent: ${detail ?? result.error}`,
       ...(available ? { available } : {}),
+      ...(detail ? { detail } : {}),
     };
   }
 
@@ -143,6 +167,7 @@ export async function sendTaskToLoki(input: LokiTaskInput): Promise<LokiTaskOutc
     // A 2xx we cannot read is not a dispatch we may report.
     return {
       ok: false,
+      unsure: true,
       reason:
         'Loki accepted the request but its answer could not be read, so it is unknown whether the agents got it. Tell the user to check Control in Loki rather than saying it was sent.',
     };

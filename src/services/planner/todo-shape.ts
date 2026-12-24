@@ -4,6 +4,7 @@
  * own rows are built from this. Pure.
  */
 import { todayIn, type ISODate, type WallTime } from '@bitbaum/whenkit';
+import { lokiAddress } from '@/config/ecosystem';
 import { isValidTimeZone } from '@/utils/timezone';
 import { duePartsOf } from './due';
 import { repeatsOf, type Repeats } from './repeat';
@@ -16,6 +17,27 @@ export interface TaskDelegate {
   assistantId: string;
   state: 'working' | 'reported' | 'failed';
   /** The first lines of what the bot reported, or why it could not run. */
+  note: string | null;
+}
+
+/** How a to-do that was sent to Loki stands there (migration 20261224172000). */
+export const TODO_LOKI_STATES = [
+  'waiting',
+  'working',
+  'needs_you',
+  'done',
+  'failed',
+  'stopped',
+] as const;
+export type TodoLokiState = (typeof TODO_LOKI_STATES)[number];
+
+export interface TodoLoki {
+  state: TodoLokiState;
+  /** The project's name in Loki. */
+  project: string | null;
+  /** Where in Loki to look. */
+  url: string | null;
+  /** Loki's last sentence about it. */
   note: string | null;
 }
 
@@ -58,6 +80,8 @@ export interface Todo {
   /** Set when somebody else asked this person to do it. */
   asked_by: TodoAsk | null;
   bot: TaskDelegate | null;
+  /** Set when it was sent to Loki. */
+  loki: TodoLoki | null;
   attachments: TaskAttachment[];
   /** Changes with every change, for a program that asks "anything new?". */
   updated_at: string | null;
@@ -68,7 +92,8 @@ export type TodoRow = Record<string, unknown>;
 export const TODO_COLUMNS =
   'id, created_by, title, description, due_date, due_has_time, priority, is_reminder, reminded_at, ' +
   'repeat_rule, is_completed, completed_at, is_archived, made_by, words_from, attachments, ' +
-  'delegate_assistant_id, delegate_state, delegate_note, updated_at';
+  'delegate_assistant_id, delegate_state, delegate_note, loki_state, loki_project, loki_url, ' +
+  'loki_note, updated_at';
 
 /** Pure. */
 export function delegateOf(t: TodoRow): TaskDelegate | null {
@@ -79,6 +104,19 @@ export function delegateOf(t: TodoRow): TaskDelegate | null {
         assistantId: t.delegate_assistant_id,
         state,
         note: typeof t.delegate_note === 'string' ? t.delegate_note : null,
+      }
+    : null;
+}
+
+/** Pure. */
+export function lokiOf(t: TodoRow): TodoLoki | null {
+  const state = TODO_LOKI_STATES.find(s => s === t.loki_state);
+  return state
+    ? {
+        state,
+        project: text(t.loki_project),
+        url: lokiAddress(t.loki_url),
+        note: text(t.loki_note),
       }
     : null;
 }
@@ -142,6 +180,7 @@ export function todoOf(
     editable: mine,
     asked_by: mine ? null : (opts.askedBy ?? null),
     bot: delegateOf(row),
+    loki: mine ? lokiOf(row) : null,
     attachments: taskAttachmentsOf(row.attachments),
     updated_at: text(row.updated_at),
   };
