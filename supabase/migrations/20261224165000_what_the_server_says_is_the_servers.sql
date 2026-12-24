@@ -82,3 +82,10 @@ BEGIN
     EXECUTE format('CREATE TRIGGER an_answer_needs_a_post BEFORE INSERT OR UPDATE OF %s ON public.%I FOR EACH ROW EXECUTE FUNCTION public.an_answer_needs_a_post_you_can_read(%L)', r.cols, r.tab, r.post);
   END LOOP;
 END $$;
+
+-- ── 2. A guest's ticket ─────────────────────────────────────────────────────
+-- The page counts how many tickets one address takes. Called straight from a
+-- browser this function met no such count, and one script could take every
+-- seat. The page now asks with the server's client.
+REVOKE ALL ON FUNCTION public.claim_guest_ticket(uuid, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.claim_guest_ticket(uuid, text) TO service_role;

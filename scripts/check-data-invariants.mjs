@@ -529,7 +529,6 @@ const MAY_RUN_WITH_FULL_RIGHTS = new Set([
   'check_in_ticket',
   'check_platform_limit',
   'claim_free_ticket',
-  'claim_guest_ticket',
   'create_post_with_visibility',
   'create_quote_reply',
   'create_timeline_event',

@@ -42,3 +42,13 @@ describe('answering a post', () => {
     expect(changed.filter(f => !/FUNCTION public\.can_read_post/.test(read(f)))).toEqual([]);
   });
 });
+
+// ── 2
+describe('a guest ticket', () => {
+  it('is claimed by the server, after the page counted the visitor', () => {
+    expect(sql).toContain(
+      'REVOKE ALL ON FUNCTION public.claim_guest_ticket(uuid, text) FROM PUBLIC, anon, authenticated;'
+    );
+    expect(laterWith(/GRANT[^;]*claim_guest_ticket[^;]*(anon|authenticated|PUBLIC)/)).toEqual([]);
+  });
+});
