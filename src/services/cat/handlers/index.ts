@@ -1,3 +1,4 @@
+import { articleHandlers } from './articles';
 import { entityHandlers } from './entities';
 import { communicationHandlers } from './communication';
 import { organizationHandlers } from './organization';
@@ -23,6 +24,7 @@ import { investorRoomHandlers } from './investor-room';
 
 export const ACTION_HANDLERS: Partial<Record<string, ActionHandler>> = {
   ...investorRoomHandlers,
+  ...articleHandlers,
   ...socialHandlers,
   ...interestHandlers,
   ...entityHandlers,

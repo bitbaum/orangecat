@@ -4,12 +4,9 @@
  * Update: the article's own row is what readers are shown.
  */
 import supabase from '@/lib/supabase/browser';
-import { fromTable } from '@/lib/supabase/untyped';
-import { DATABASE_TABLES } from '@/config/database-tables';
 import { UNTITLED_ARTICLE } from '@/config/articles';
-import { logger } from '@/utils/logger';
 import type { DraftRef, DraftSave } from './drafts';
-import { readPendingEdit } from './pending-edit-read';
+import { clearPendingEdit, readPendingEdit, writePendingEdit } from './pending-edit-store';
 import { problemBeforeSaving, problemFrom } from './save-problem';
 import { writingMark, type WritingFields } from './stored';
 import { keepVersion } from './versions';
@@ -43,22 +40,9 @@ export async function savePendingEdit(
         return { success: false, problem: 'failed' };
       }
     }
-    const { error } = await fromTable(supabase, DATABASE_TABLES.ARTICLE_PENDING_EDITS).upsert(
-      {
-        article_id: article.id,
-        author_id: userId,
-        title: fields.title,
-        body: fields.body,
-        excerpt: fields.excerpt,
-        cover_image: fields.coverImage,
-        visibility: fields.visibility,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'article_id' }
-    );
+    const { error } = await writePendingEdit(supabase, userId, article.id, fields);
     if (error) {
-      logger.error('Failed to keep pending changes', { error: error.message }, 'Articles');
-      return { success: false, problem: problemFrom(error.message) };
+      return { success: false, problem: problemFrom(error) };
     }
     return { success: true, ref: article, mark: writingMark(fields) };
   } catch (cause) {
@@ -70,12 +54,6 @@ export async function savePendingEdit(
 }
 
 /** Forget the pending changes: they were published, undone or thrown away. */
-export async function dropPendingEdit(articleId: string): Promise<boolean> {
-  const { error } = await fromTable(supabase, DATABASE_TABLES.ARTICLE_PENDING_EDITS)
-    .delete()
-    .eq('article_id', articleId);
-  if (error) {
-    logger.error('Failed to drop pending changes', { error: error.message }, 'Articles');
-  }
-  return !error;
+export function dropPendingEdit(articleId: string): Promise<boolean> {
+  return clearPendingEdit(supabase, articleId);
 }

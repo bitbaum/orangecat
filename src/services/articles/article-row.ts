@@ -8,6 +8,7 @@ import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { TIMELINE_TABLES } from '@/config/database-tables';
 import { UNTITLED_ARTICLE } from '@/config/articles';
 import type { TimelineVisibility } from '@/types/timeline';
+import type { ArticleResponseRef } from './types';
 
 /** Everything a writer types into the composer. */
 export interface WritingFields {
@@ -22,7 +23,16 @@ export interface StoredArticle extends WritingFields {
   actorId: string;
   slug: string;
   inviteKey: unknown;
+  /** The article this one answers, when it is a response. */
+  respondTo?: ArticleResponseRef;
 }
+
+const responseRef = (value: unknown): ArticleResponseRef | undefined => {
+  const ref = value as Partial<ArticleResponseRef> | null | undefined;
+  return ref?.slug && ref.title && ref.author
+    ? { slug: ref.slug, title: ref.title, author: ref.author }
+    : undefined;
+};
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
@@ -61,6 +71,7 @@ export async function readArticleRow(
       coverImage: text(payload?.cover_image),
       slug: text(payload?.slug),
       inviteKey: payload?.invite_key,
+      respondTo: responseRef(payload?.respond_to),
     },
   };
 }

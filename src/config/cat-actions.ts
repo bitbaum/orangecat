@@ -47,6 +47,7 @@ import { EVENT_COVER_SOURCES, EVENT_TYPES } from '@/config/events';
 import { CURRENCY_CODES } from '@/config/currencies';
 import { GROUP_LABEL_IDS } from '@/config/group-labels';
 import { PROPOSAL_TYPES } from '@/config/proposal-constants';
+import { ARTICLE_ACTIONS } from './cat-actions-articles';
 import { INVESTOR_ROOM_ACTIONS } from './cat-actions-room';
 
 // ==================== ACTION TYPES ====================
@@ -97,6 +98,7 @@ export interface CatAction {
 
 export const CAT_ACTIONS: Record<string, CatAction> = {
   ...INVESTOR_ROOM_ACTIONS,
+  ...ARTICLE_ACTIONS,
   // ---------- ENTITY ACTIONS ----------
 
   create_product: {
@@ -1494,7 +1496,8 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
   publish_entity: {
     id: 'publish_entity',
     name: 'Publish Entity',
-    description: 'Make a draft entity live and visible',
+    description: 'Make a draft entity live and visible. Articles: publish_article.',
+    summary: 'Make one of your drafts live for everyone to see.',
     category: 'entities',
     icon: Megaphone,
     riskLevel: 'medium',

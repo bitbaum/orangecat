@@ -160,6 +160,12 @@ export function generateActionDescription(
       return `Publish ${parameters.entity_type} (make it live)`;
     case 'archive_entity':
       return `Archive ${parameters.entity_type} (remove from public view)`;
+    case 'publish_article': {
+      const name = String(parameters.article ?? '');
+      // An id or a link says nothing to a person; a title does.
+      const which = /^[0-9a-f-]{36}$|\//i.test(name) ? 'your article' : `your article "${name}"`;
+      return `Publish ${which} for ${parameters.visibility === 'followers' ? 'your followers' : 'everyone'}`;
+    }
     case 'post_to_timeline':
       return `Post to timeline: "${String(parameters.content).slice(0, 50)}..."`;
     case 'send_message':

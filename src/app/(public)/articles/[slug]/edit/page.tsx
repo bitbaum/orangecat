@@ -1,7 +1,7 @@
 import { notFound, redirect } from 'next/navigation';
 import { createServerClient } from '@/lib/supabase/server';
 import { getArticleBySlug } from '@/services/articles/get-article';
-import { readPendingEdit } from '@/services/articles/pending-edit-read';
+import { readPendingEdit } from '@/services/articles/pending-edit-store';
 import { ROUTES } from '@/config/routes';
 import { UNTITLED_ARTICLE } from '@/config/articles';
 import ArticleComposer from '../../new/ArticleComposer';

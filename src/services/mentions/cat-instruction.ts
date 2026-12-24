@@ -60,6 +60,9 @@ export const NOT_FROM_A_POST: Readonly<Record<string, string>> = {
   update_profile: 'changes the public profile',
   connect_wallet: 'wallet strings never come from a public post',
   add_wallet: 'wallet setup belongs in private',
+  create_article: 'a draft is private, and the answer would name it in public',
+  update_article: 'a draft is private, and the answer would name it in public',
+  publish_article: 'names a private draft',
 };
 
 /** Runs straight away from a post. Derived — never a hand-written list. */
