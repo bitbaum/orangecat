@@ -26,6 +26,7 @@ import {
   writePendingEdit,
 } from '@/services/articles/pending-edit-store';
 import { serverArticles } from '@/services/articles/server-store';
+import type { CreateArticleInput } from '@/services/articles/types';
 import { validateArticleInput } from '@/services/articles/write-shared';
 import { draftArticle } from '../writing-engine';
 import { instructEdit } from '../writing-revise';
@@ -235,7 +236,7 @@ export const articleHandlers: Record<string, ActionHandler> = {
     if (!isDraft && !waiting && visibility === stored.visibility) {
       return failed('This article is already published, and no change is waiting.');
     }
-    const input = {
+    const input: CreateArticleInput = {
       title: text.title,
       body: text.body,
       excerpt: text.excerpt,
