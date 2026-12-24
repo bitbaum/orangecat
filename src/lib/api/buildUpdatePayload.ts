@@ -58,11 +58,19 @@ export function buildUpdatePayload(
     includeUndefined?: boolean;
     /** Additional fields to include (merged after mappings) */
     additionalFields?: Record<string, unknown>;
+    /**
+     * Write only the fields present in `data`, without the defaults. For a
+     * caller that names single fields: a default would overwrite what is stored.
+     */
+    onlyGiven?: boolean;
   }
 ): Record<string, unknown> {
   const payload: Record<string, unknown> = {};
 
   for (const mapping of mappings) {
+    if (options?.onlyGiven && !(mapping.from in data)) {
+      continue;
+    }
     const sourceValue = data[mapping.from];
     const targetKey = mapping.to ?? mapping.from;
 
@@ -127,9 +135,12 @@ export function buildUpdatePayload(
  * ```
  */
 export function createUpdatePayloadBuilder(mappings: FieldMapping[]) {
-  return (data: Record<string, unknown>, options?: Parameters<typeof buildUpdatePayload>[2]) => {
-    return buildUpdatePayload(data, mappings, options);
-  };
+  const build = (
+    data: Record<string, unknown>,
+    options?: Parameters<typeof buildUpdatePayload>[2]
+  ) => buildUpdatePayload(data, mappings, options);
+  // The names it can write, so a caller can say which fields it would drop.
+  return Object.assign(build, { fields: mappings.map(mapping => mapping.from) });
 }
 
 /**

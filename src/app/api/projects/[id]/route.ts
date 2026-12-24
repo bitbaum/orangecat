@@ -1,13 +1,7 @@
-import { coverFieldMapping } from '@/lib/entities/cover';
-import { projectSchema } from '@/lib/validation';
 import { auditSuccess, AUDIT_ACTIONS } from '@/lib/api/auditLog';
 import { logger } from '@/utils/logger';
 import { createEntityCrudHandlers } from '@/lib/api/entityCrudHandler';
-import {
-  createUpdatePayloadBuilder,
-  commonFieldMappings,
-  entityTransforms,
-} from '@/lib/api/buildUpdatePayload';
+import { ENTITY_UPDATES } from '@/domain/entities/update-definitions';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { enrichProjectsWithSettledFunding } from '@/services/wallets/project-funding';
@@ -113,31 +107,9 @@ async function postProcessProjectDelete(
   });
 }
 
-// Build update payload from validated project data
-const buildProjectUpdatePayload = createUpdatePayloadBuilder([
-  { from: 'title' },
-  { from: 'description', transform: entityTransforms.emptyStringToNull },
-  commonFieldMappings.nullableNumber('goal_amount'),
-  // Currency (display/input only): written only when provided, never defaulted.
-  { from: 'currency' },
-  { from: 'funding_purpose', transform: entityTransforms.emptyStringToNull },
-  { from: 'work_status', transform: entityTransforms.emptyStringToNull },
-  { from: 'bitcoin_address', transform: entityTransforms.emptyStringToNull },
-  { from: 'lightning_address', transform: entityTransforms.emptyStringToNull },
-  commonFieldMappings.urlField('website_url'),
-  commonFieldMappings.urlField('logo_url'),
-  ...coverFieldMapping('project'),
-  { from: 'category', transform: entityTransforms.emptyStringToNull },
-  commonFieldMappings.arrayField('tags', []),
-  commonFieldMappings.dateField('start_date'), // Normalize date fields
-  commonFieldMappings.dateField('target_completion'),
-  { from: 'show_on_profile' },
-]);
-
 const { GET, PUT, DELETE } = createEntityCrudHandlers({
   entityType: 'project',
-  schema: projectSchema,
-  buildUpdatePayload: buildProjectUpdatePayload,
+  ...ENTITY_UPDATES.project,
   ownershipField: 'actor_id',
   useActorOwnership: true,
   requireActiveStatus: false, // Projects don't have status field

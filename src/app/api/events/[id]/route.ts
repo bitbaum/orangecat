@@ -9,7 +9,6 @@
  * Last Modified Summary: Removed currency default to prevent overwriting existing values
  */
 
-import { eventSchema } from '@/lib/validation';
 import { createEntityCrudHandlers } from '@/lib/api/entityCrudHandler';
 import { apiForbidden } from '@/lib/api/standardResponse';
 import {
@@ -18,13 +17,13 @@ import {
   mayChangeEventStatus,
 } from '@/domain/events/managers';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
-import { buildEventUpdatePayload, refineEventUpdate } from '@/domain/events/update-payload';
+import { ENTITY_UPDATES } from '@/domain/entities/update-definitions';
+import { refineEventUpdate } from '@/domain/events/update-payload';
 
 // Create handlers using generic factory
 const { GET, PUT, DELETE } = createEntityCrudHandlers({
   entityType: 'event',
-  schema: eventSchema,
-  buildUpdatePayload: buildEventUpdatePayload,
+  ...ENTITY_UPDATES.event,
   // A co-manager's edit never carries a status change: publishing is the
   // organizer's (/api/entities/event/[id]/status answers 403 for them).
   refineUpdatePayload: async (payload, existing, userId) => {
