@@ -249,7 +249,7 @@ function AppShellChrome({ children }: AppShellProps) {
         <main
           id="main-content"
           data-fc-place={routeChrome.feedbackTab ? 'tab' : undefined}
-          className={`flex-1 min-w-0 ${
+          className={`flex-1 min-w-0 ${isAppSurface ? 'app-ambient' : ''} ${
             allowMarginTransition ? 'transition-[margin-left] duration-300 ease-in-out' : ''
           } ${shouldShowSidebar ? (isSidebarCollapsed ? 'lg:ml-16' : 'lg:ml-64') : 'ml-0'} ${
             showsMobileBottomNav && !routeChrome.ownsMobileNavClearance && !visitorFooterOnApp
