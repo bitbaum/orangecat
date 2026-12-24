@@ -5,6 +5,8 @@ import { CONTACT_EMAIL, SOURCE_REPO_URL } from '@/config/brand';
 import { cn } from '@/lib/utils';
 import { OAUTH_SCOPES, OAUTH_TTL } from '@/lib/oauth/config';
 import { DCR_LIMITS } from '@/services/auth/oauthRegistration';
+import { DesktopSection, SeveralServersSection } from './DesktopSections';
+import { Section, Snippet } from './parts';
 import {
   authJsSnippet,
   authorizeSnippet,
@@ -12,6 +14,7 @@ import {
   meta,
   refreshSnippet,
   registerSnippet,
+  revokeSnippet,
   SIGN_IN_SCOPE,
   tokenSnippet,
   userinfoSnippet,
@@ -23,6 +26,9 @@ export const metadata: Metadata = {
     'Add "Sign in with OrangeCat" to any site in an afternoon: standard OpenID Connect, self-service registration, one identity across every app.',
 };
 
+const accessTokenHours = OAUTH_TTL.accessToken / 3600;
+const refreshTokenDays = OAUTH_TTL.refreshToken / 86400;
+
 /**
  * /docs/sign-in-with-orangecat — the developer page for the identity provider.
  *
@@ -32,50 +38,6 @@ export const metadata: Metadata = {
  * quoted here is derived from the provider's own config (see snippets.ts), so
  * the page cannot drift from what the server does.
  */
-function Snippet({ children, label }: { children: string; label: string }) {
-  return (
-    <figure className="mt-3">
-      <figcaption className="mb-1 text-xs font-medium uppercase tracking-caps text-fg-tertiary">
-        {label}
-      </figcaption>
-      {/* Focusable, so a keyboard can scroll a line that runs past the box. */}
-      <pre
-        tabIndex={0}
-        className="overflow-x-auto rounded-lg border border-subtle bg-surface-raised p-4 text-xs leading-relaxed text-fg-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg-primary"
-      >
-        <code>{children}</code>
-      </pre>
-    </figure>
-  );
-}
-
-function Section({
-  icon: Icon,
-  title,
-  children,
-}: {
-  icon: typeof KeyRound;
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="mb-10">
-      <div className="mb-5 flex items-center gap-3">
-        <div className="rounded-lg border border-subtle bg-surface-raised p-2">
-          <Icon className="h-5 w-5 text-fg-secondary" />
-        </div>
-        <h2 className="text-2xl font-semibold text-fg-primary">{title}</h2>
-      </div>
-      <div className="space-y-4 rounded-lg border border-default bg-surface-base p-6 text-fg-secondary leading-relaxed">
-        {children}
-      </div>
-    </section>
-  );
-}
-
-const accessTokenHours = OAUTH_TTL.accessToken / 3600;
-const refreshTokenDays = OAUTH_TTL.refreshToken / 86400;
-
 export default function SignInWithOrangeCatPage() {
   return (
     <div className="min-h-screen bg-surface-page">
@@ -136,8 +98,10 @@ export default function SignInWithOrangeCatPage() {
           <Snippet label="Register">{registerSnippet}</Snippet>
           <ul className="list-disc space-y-1 pl-5 text-sm">
             <li>
-              Redirect URIs must be <code>https</code>, or <code>http</code> on localhost for a
-              native app. At most {DCR_LIMITS.maxRedirectUris}. Exact match, no wildcards.
+              Redirect URIs must be <code>https</code>, or <code>http</code> on the person&apos;s
+              own computer for a program that runs there. At most {DCR_LIMITS.maxRedirectUris}.
+              Exact match, no wildcards; only the port of a <code>127.0.0.1</code> or{' '}
+              <code>[::1]</code> address may differ.
             </li>
             <li>
               No client secret is issued; PKCE (S256) binds each code to the app that asked for it.
@@ -188,11 +152,10 @@ export default function SignInWithOrangeCatPage() {
         <Section icon={RefreshCw} title="Sessions, and taking access back">
           <p>
             Access tokens live {accessTokenHours} hour{accessTokenHours === 1 ? '' : 's'}; refresh
-            tokens {refreshTokenDays} days from their last use. A self-registered (public) app gets
-            a new refresh token on every use; a verified app with a secret keeps the same one, so a
-            refresh whose response you could not save does no harm. Either way, store the{' '}
-            <code>refresh_token</code> the response carries and the expiry with your session, and
-            refresh when the access token runs out:
+            tokens {refreshTokenDays} days from their last use. A verified app with a secret keeps
+            the same refresh token. An app without one (public) gets a new one on every use: store
+            it before you use the access token, and make one refresh call at a time. Refresh when
+            the access token runs out:
           </p>
           <Snippet label="Refresh">{refreshSnippet}</Snippet>
           <p>
@@ -204,7 +167,25 @@ export default function SignInWithOrangeCatPage() {
             again shortly. A session that never refreshes outlives the person&apos;s decision; that
             is the one mistake to avoid.
           </p>
+          <p>
+            <strong className="text-fg-primary">If the answer to a refresh never arrived</strong>{' '}
+            (the network dropped, the computer went to sleep), send the same refresh token again. A
+            public app gets a fresh one, however long ago it was, until the token itself runs out.
+            If a newer token was already used, the old one is a copy in someone else&apos;s hands:
+            the answer is <code>invalid_grant</code> and that whole sign-in ends.
+          </p>
+          <p>
+            <strong className="text-fg-primary">When the person signs out of your app</strong>, give
+            the refresh token back. For a public app that ends the sign-in on that computer and
+            leaves the person&apos;s others alone. A token we do not know also answers 200. An
+            access token cannot be taken back and answers <code>unsupported_token_type</code>; it
+            runs out by itself.
+          </p>
+          <Snippet label="Sign out">{revokeSnippet}</Snippet>
         </Section>
+
+        <DesktopSection />
+        <SeveralServersSection />
 
         <Section icon={KeyRound} title="Scopes">
           <p className="text-sm">
