@@ -401,7 +401,7 @@ export async function changeEntry(
     }
   }
   const skipped = changedSkips(row, fields, was, times, clock.zone);
-  if (skipped && 'ok' in skipped) {
+  if (skipped && !Array.isArray(skipped)) {
     return skipped;
   }
   if (skipped) {

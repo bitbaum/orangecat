@@ -36,12 +36,12 @@ export type ResearchWizardFormData = {
   title: string;
   description: string;
   field: string;
-  methodology: string;
-  expected_outcome: string;
-  timeline: string;
-  funding_goal_btc: number | null;
+  methodology?: string | null;
+  expected_outcome?: string | null;
+  timeline?: string | null;
+  funding_goal_btc?: number | null;
   funding_model: string;
-  lead_researcher: string;
+  lead_researcher?: string | null;
   open_collaboration: boolean;
   progress_frequency: string;
   transparency_level: string;
