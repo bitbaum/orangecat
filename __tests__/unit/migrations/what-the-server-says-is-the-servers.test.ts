@@ -131,6 +131,41 @@ describe('both ends of a link', () => {
     expect(sql).toMatch(/"Members can create proposals"[\s\S]*?proposer_id = \(SELECT auth\.uid/);
     expect(sql).toMatch(/REVOKE INSERT, UPDATE, DELETE ON public\.integration_keys/);
   });
+
+  // Every table whose own rules ask who typed the row and not whose it is.
+  it.each([
+    'projects',
+    'user_products',
+    'user_services',
+    'events',
+    'loans',
+    'ai_assistants',
+    'research_entities',
+    'assets',
+  ])('a row in %s carries a name you may use', table => {
+    const list = sql.match(
+      /FOREACH t IN ARRAY ARRAY\[([^\]]*)\] LOOP\s+EXECUTE format\('DROP TRIGGER IF EXISTS a_name_is_yours_to_use/
+    );
+    expect(list?.[1]).toContain(`'${table}'`);
+    expect(laterWith(/DROP TRIGGER [^;]*a_name_is_yours_to_use/)).toEqual([]);
+  });
+
+  it('who liked a post is as visible as the post, and presence is your own', () => {
+    for (const table of ['timeline_likes', 'timeline_dislikes', 'timeline_interactions']) {
+      expect(sql).toMatch(
+        new RegExp(`ON public\\.${table} FOR SELECT USING \\([^;]*e\\.id = ${table}\\.event_id`)
+      );
+    }
+    expect(sql).toMatch(/ON public\.user_presence FOR SELECT TO authenticated/);
+    expect(
+      laterWith(/ON public\.(timeline_likes|timeline_dislikes|user_presence) [^;]*USING \(true\)/)
+    ).toEqual([]);
+  });
+
+  it('nobody in a conversation rewrites who started it', () => {
+    expect(sql).toMatch(/REVOKE UPDATE ON public\.conversations FROM PUBLIC, anon, authenticated/);
+    expect(laterWith(/GRANT[^;]*UPDATE[^;]*ON public\.conversations /)).toEqual([]);
+  });
 });
 
 // ── 8

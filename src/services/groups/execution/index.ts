@@ -1,6 +1,7 @@
 import { logger } from '@/utils/logger';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { fromTable, type AnySupabaseClient } from '../db-helpers';
+import { getCurrentUserId } from '../utils/helpers';
 import { apiErrorMessage } from '@/lib/api/errorMessage';
 
 interface ProposalRecord {
@@ -15,8 +16,8 @@ interface ProposalRecord {
 
 /**
  * `voter` is who cast the deciding vote, `server` writes the proposal's record.
- * What an action does to somebody's things stays with the voter's own rights:
- * a proposal can name any entity, and the server's client would hand it over.
+ * What an action does to somebody's things reaches no further than the voter's
+ * own: a proposal can name any entity, and the server's client passes every rule.
  */
 type ActionHandler = (
   proposalId: string,
@@ -26,7 +27,7 @@ type ActionHandler = (
 ) => Promise<void>;
 
 const handlers: Record<string, ActionHandler> = {
-  async associate_entity(_proposalId, proposal, voter) {
+  async associate_entity(_proposalId, proposal, voter, server) {
     // Extract entity details
     const { entity_type, entity_id } = proposal.action_data || {};
     if (!entity_type || !entity_id) {
@@ -46,9 +47,20 @@ const handlers: Record<string, ActionHandler> = {
         return;
       }
 
-      await fromTable(voter, tableName)
+      // A plain member's client cannot put the group's name on a thing. The vote
+      // just allowed it, so the server writes it, and only on what the voter
+      // owns: a proposal can name anybody's things.
+      const voterId = await getCurrentUserId(voter);
+      if (!voterId) {
+        return;
+      }
+      const { error } = await fromTable(server, tableName)
         .update({ actor_id: groupActor.id, group_id: groupId })
-        .eq('id', entity_id);
+        .eq('id', entity_id)
+        .eq('user_id', voterId);
+      if (error) {
+        logger.error('Failed to move an entity to the group', error, 'Groups');
+      }
     } catch (error) {
       logger.error('Error executing associate_entity', error, 'Groups');
     }

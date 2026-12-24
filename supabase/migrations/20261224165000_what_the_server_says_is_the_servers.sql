@@ -383,6 +383,86 @@ DROP POLICY IF EXISTS "Users create own integration keys" ON public.integration_
 DROP POLICY IF EXISTS "Users revoke own integration keys" ON public.integration_keys;
 REVOKE INSERT, UPDATE, DELETE ON public.integration_keys FROM PUBLIC, anon, authenticated;
 
+-- Whose a thing is. These rows name two people: the account that typed them
+-- (user_id, owner_id) and whose they are (actor_id), and the rules asked only
+-- about the first. So anyone could publish a project that carries somebody
+-- else's name, and whoever set a page up for another person could take it back
+-- after it was claimed. The people who may act for a name are the ones in
+-- src/services/actors/resolveCreationActor.ts: yourself, a group you run, and
+-- a page you set up that is still waiting for its owner.
+--
+-- It runs with its owner's rights, because a private group's name and the
+-- claims cannot be read by everyone.
+CREATE OR REPLACE FUNCTION public.a_name_is_yours_to_use() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+DECLARE
+  n jsonb := to_jsonb(NEW);
+  o jsonb := CASE WHEN TG_OP = 'UPDATE' THEN to_jsonb(OLD) END;
+  me uuid := auth.uid();
+  v_actor uuid;
+  v_group uuid := (n->>'group_id')::uuid;
+BEGIN
+  IF public.the_server_asks() THEN RETURN NEW; END IF;
+  -- Both names when it changes hands. An empty one says nothing about anybody,
+  -- and is what remains when a group is deleted.
+  IF n->>'actor_id' IS NOT NULL AND n->'actor_id' IS DISTINCT FROM o->'actor_id' THEN
+    FOREACH v_actor IN ARRAY ARRAY[(n->>'actor_id')::uuid, (o->>'actor_id')::uuid] LOOP
+      IF v_actor IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM public.actors a WHERE a.id = v_actor AND (
+          (a.actor_type = 'user' AND a.user_id = me)
+          OR (a.actor_type = 'group' AND public.get_user_group_role(a.group_id, me) IN ('founder', 'admin'))
+          OR (a.actor_type = 'unclaimed' AND EXISTS (SELECT 1 FROM public.profile_claims c
+            WHERE c.actor_id = a.id AND c.created_by = me AND c.status = 'pending')))) THEN
+        RAISE EXCEPTION 'this name is not yours to use' USING ERRCODE = '42501';
+      END IF;
+    END LOOP;
+  END IF;
+  IF v_group IS NOT NULL AND n->'group_id' IS DISTINCT FROM o->'group_id'
+     AND public.get_user_group_role(v_group, me) IS DISTINCT FROM 'founder'
+     AND public.get_user_group_role(v_group, me) IS DISTINCT FROM 'admin' THEN
+    RAISE EXCEPTION 'this group is not yours to use' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.a_name_is_yours_to_use() FROM PUBLIC, anon, authenticated;
+
+-- The tables whose rules ask about user_id or owner_id. The others already ask
+-- about actor_id itself.
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['projects', 'user_products', 'user_services', 'events', 'loans',
+    'ai_assistants', 'research_entities', 'assets'] LOOP
+    EXECUTE format('DROP TRIGGER IF EXISTS a_name_is_yours_to_use ON public.%I', t);
+    EXECUTE format('CREATE TRIGGER a_name_is_yours_to_use BEFORE INSERT OR UPDATE ON public.%I FOR EACH ROW EXECUTE FUNCTION public.a_name_is_yours_to_use()', t);
+  END LOOP;
+END $$;
+
+-- Who started a conversation, and what it is called, is written by the server
+-- (src/features/messaging/server). Any member could rewrite both.
+DROP POLICY IF EXISTS "Conversation participants can update conversations" ON public.conversations;
+REVOKE UPDATE ON public.conversations FROM PUBLIC, anon, authenticated;
+
+-- Who liked a post is as visible as the post: its own read rule decides.
+DROP POLICY IF EXISTS "Anyone can view likes" ON public.timeline_likes;
+CREATE POLICY "Anyone can view likes" ON public.timeline_likes FOR SELECT USING (
+  user_id = (SELECT auth.uid()) OR EXISTS (SELECT 1 FROM public.timeline_events e WHERE e.id = timeline_likes.event_id));
+DROP POLICY IF EXISTS "Anyone can view dislikes" ON public.timeline_dislikes;
+CREATE POLICY "Anyone can view dislikes" ON public.timeline_dislikes FOR SELECT USING (
+  user_id = (SELECT auth.uid()) OR EXISTS (SELECT 1 FROM public.timeline_events e WHERE e.id = timeline_dislikes.event_id));
+DROP POLICY IF EXISTS "Timeline interactions are viewable by everyone" ON public.timeline_interactions;
+CREATE POLICY "Timeline interactions are viewable by everyone" ON public.timeline_interactions FOR SELECT USING (
+  user_id = (SELECT auth.uid()) OR EXISTS (SELECT 1 FROM public.timeline_events e WHERE e.id = timeline_interactions.event_id));
+
+-- When somebody was last here was open to every visitor. No page shows it.
+DROP POLICY IF EXISTS "Presence is public" ON public.user_presence;
+DROP POLICY IF EXISTS "Presence is your own" ON public.user_presence;
+CREATE POLICY "Presence is your own" ON public.user_presence FOR SELECT TO authenticated
+  USING (user_id = (SELECT auth.uid()));
+
 -- ── 8. Files ────────────────────────────────────────────────────────────────
 -- Photos sent to the assistant and files on a to-do live in `documents`, and
 -- the code hands them out by links that end after ten minutes. No migration
