@@ -112,7 +112,10 @@ describe('what the server counts', () => {
 
   // Each of these once wrote with the person's own client.
   it.each([
-    ['src/app/api/projects/[id]/refresh-balance/route.ts', /await getAdminClient\(\)\s+\.from/],
+    [
+      'src/app/api/projects/[id]/refresh-balance/route.ts',
+      /await fromTable\(getAdminClient\(\), getTableName\('project'\)\)/,
+    ],
     ['src/app/api/wallets/[id]/transactions/route.ts', /await getAdminClient\(\)\s+\.from/],
     ['src/app/api/wallets/[id]/refresh/route.ts', /refreshWalletBalance\(\s*getAdminClient\(\)/],
     [
