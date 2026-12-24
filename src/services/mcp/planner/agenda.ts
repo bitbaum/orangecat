@@ -4,7 +4,6 @@
  */
 import { addDays } from '@bitbaum/whenkit';
 import { z } from 'zod';
-import { hasScope } from '@/lib/api/resolveRequestAuth';
 import { parseWhen, RANGE_DAYS_MAX, readAgendaBetween } from '@/services/planner/calendar';
 import { entryOfItem } from '@/services/planner/entry-shape';
 import { readTodos, TODOS_PER_PAGE_MAX } from '@/services/planner/todo-read';
@@ -12,7 +11,7 @@ import type { Todo } from '@/services/planner/todo-shape';
 import { readWaiting, type WaitingItem } from '@/services/planner/waiting';
 import { wallText, zonedIso } from '@/services/planner/when-text';
 import { logger } from '@/utils/logger';
-import { adminDb, toolError, type McpTool } from '../tool';
+import { adminDb, mayUse, toolError, type McpTool } from '../tool';
 import { plannerMarker } from './marker';
 import {
   answer,
@@ -144,7 +143,7 @@ export const agendaTool: McpTool = {
       return toolError(span.error);
     }
     const [from, to] = [span.from, span.until].map(d => zonedIso(d.toISOString(), zone));
-    const seesWaiting = hasScope(caller.scopes, 'approvals.read');
+    const seesWaiting = mayUse(caller, 'approvals.read');
     const marker = await plannerMarker(db, userId, {
       now,
       zone,

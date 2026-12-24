@@ -12,10 +12,9 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import { hasScope } from '@/lib/api/resolveRequestAuth';
 import { logger } from '@/utils/logger';
 import type { McpCaller } from './auth';
-import { missingScopeError, toolError, type McpTool } from './tool';
+import { mayUse, missingScopeError, toolError, type McpTool } from './tool';
 import { MCP_TOOLS } from './tools';
 
 export const MCP_SERVER_INFO = { name: 'orangecat', title: 'OrangeCat', version: '1.0.0' } as const;
@@ -34,7 +33,7 @@ const INSTRUCTIONS =
 function guarded(tool: McpTool, caller: McpCaller, request: Request) {
   return async (args: Record<string, unknown>): Promise<CallToolResult> => {
     const needed = tool.scopeFor?.(args ?? {}) ?? tool.scope;
-    if (needed && !hasScope(caller.scopes, needed)) {
+    if (needed && !mayUse(caller, needed)) {
       return missingScopeError(tool.name, needed);
     }
     try {

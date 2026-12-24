@@ -6,7 +6,8 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import type { z } from 'zod';
 import { SITE_URL } from '@/config/brand';
-import { OAUTH_SCOPES } from '@/lib/oauth/config';
+import { hasScope } from '@/lib/api/resolveRequestAuth';
+import { OAUTH_RESOURCES, OAUTH_SCOPES } from '@/lib/oauth/config';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import type { McpCaller } from './auth';
@@ -49,6 +50,22 @@ export function ok(summary: string, data: Record<string, unknown>): CallToolResu
 export function toolError(message: string): CallToolResult {
   return { isError: true, content: [{ type: 'text', text: message }] };
 }
+
+/** What nobody is given without asking for it by name. */
+const ASKED_BY_NAME = new Set<string>(
+  OAUTH_RESOURCES.orangecat.scopes.filter(
+    s => !(OAUTH_RESOURCES.orangecat.defaultScopes as readonly string[]).includes(s)
+  )
+);
+
+/**
+ * Whether this connection has a permission. A key made with "full access" is
+ * one that somebody put in their website to sell things there. It was made
+ * before to-dos and approvals could be reached from outside, and must not read
+ * their owner's calendar or say yes for them now: those are named, or not had.
+ */
+export const mayUse = (caller: McpCaller, scope: string): boolean =>
+  ASKED_BY_NAME.has(scope) ? caller.scopes.includes(scope) : hasScope(caller.scopes, scope);
 
 /** The tool error for a call the connection was not granted. */
 export function missingScopeError(toolName: string, scope: string): CallToolResult {
