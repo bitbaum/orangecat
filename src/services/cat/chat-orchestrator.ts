@@ -699,7 +699,7 @@ async function runStreamingToolPhase(
         // read-only.
         {
           actorId: turn.actorId,
-          zone: turn.body.timeZone,
+          ...(turn.body.timeZone ? { zone: turn.body.timeZone } : {}),
           // A person's own model may think longer than the free ones before it
           // asks for a tool (a reminder on Grok "did not finish" at 25s, live
           // 2026-11-15); the browser now waits on silence, not on the total.
@@ -1554,7 +1554,7 @@ async function answerCatChat(turn: CatTurn, rl: RateLimitResult): Promise<Respon
         // Same as the streaming path: an actor is what makes actions callable.
         {
           actorId: turn.actorId,
-          zone: turn.body.timeZone,
+          ...(turn.body.timeZone ? { zone: turn.body.timeZone } : {}),
           ephemeral: turn.prepared.ephemeral,
           toolEndpoint,
           toolKey,

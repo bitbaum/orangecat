@@ -663,7 +663,7 @@ describe('streaming', () => {
       expect(JSON.stringify(response)).not.toContain('Not in your data.');
       expect(enforceGrounding).not.toHaveBeenCalled();
       expect(maybeEnrichWithSearchResults).not.toHaveBeenCalled();
-      expect(runExecActions).toHaveBeenCalledWith(expect.anything(), USER, null, []);
+      expect(runExecActions).toHaveBeenCalledWith(expect.anything(), USER, null, [], undefined);
       expect(saveMessages).toHaveBeenCalled();
     }
   );
