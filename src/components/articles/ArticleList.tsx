@@ -1,7 +1,7 @@
 import Link from '@/components/ui/Link';
 import { Clock } from 'lucide-react';
 import { ROUTES } from '@/config/routes';
-import type { Article } from '@/services/articles/types';
+import type { ArticleSummary } from '@/services/articles/types';
 import { FormattedDate } from '@/components/ui/FormattedDate';
 
 /** Shared presentational list of article cards — used by the /articles index and
@@ -11,7 +11,7 @@ export default function ArticleList({
   articles,
   showAuthor = true,
 }: {
-  articles: Article[];
+  articles: ArticleSummary[];
   /** Hide the byline where the surrounding context already names the author
    *  (e.g. the author's own profile tab). */
   showAuthor?: boolean;

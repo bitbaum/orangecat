@@ -128,7 +128,11 @@ export function transformEnrichedEventToDisplay(
  * posts.
  */
 export async function displayEventsFromView(
-  rows: EnrichedTimelineViewRow[] | null | undefined
+  // `unknown` because the feeds select named columns, one of them computed by
+  // the database, which the schema types cannot describe.
+  rows: readonly unknown[] | null | undefined
 ): Promise<TimelineDisplayEvent[]> {
-  return attachLiveOriginalAuthors((rows || []).map(transformEnrichedEventToDisplay));
+  return attachLiveOriginalAuthors(
+    ((rows ?? []) as EnrichedTimelineViewRow[]).map(transformEnrichedEventToDisplay)
+  );
 }

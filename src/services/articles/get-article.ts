@@ -6,13 +6,13 @@
 
 import { cache } from 'react';
 import { createServerClient } from '@/lib/supabase/server';
-import { looseClient } from '@/lib/supabase/untyped';
+import { fromTable, looseClient } from '@/lib/supabase/untyped';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { logger } from '@/utils/logger';
 import { ARTICLE_METADATA_FLAG } from '@/config/articles';
 import { bylineName } from '@/utils/byline';
-import type { Article, ArticleMetadataPayload } from './types';
+import type { Article, ArticleMetadataPayload, ArticleSummary } from './types';
 
 interface AuthorProfileData {
   id: string;
@@ -30,22 +30,25 @@ export interface EnrichedArticleRow {
   is_deleted: boolean | null;
   actor_id: string;
   actor_data: AuthorProfileData | null;
-  metadata: { is_article?: boolean; article?: ArticleMetadataPayload } | null;
+  metadata: { is_article?: boolean; article?: Partial<ArticleMetadataPayload> } | null;
 }
 
-export const ENRICHED_VIEW = DATABASE_TABLES.ENRICHED_TIMELINE_EVENTS;
+const ENRICHED_VIEW = DATABASE_TABLES.ENRICHED_TIMELINE_EVENTS;
 
 /** Columns needed to render an article — never `select('*')`. */
-export const ARTICLE_COLUMNS =
+const ARTICLE_COLUMNS =
   'id, title, description, visibility, event_timestamp, is_deleted, actor_id, actor_data, metadata';
 
-export function rowToArticle(row: EnrichedArticleRow): Article | null {
+/**
+ * The same for a list, without the text: the database leaves it out
+ * (`card_metadata`, migration 20261224140000), so a page of thirty articles
+ * does not send thirty articles.
+ */
+const ARTICLE_SUMMARY_COLUMNS = ARTICLE_COLUMNS.replace('metadata', 'metadata:card_metadata');
+
+function rowToSummary(row: EnrichedArticleRow): ArticleSummary | null {
   const payload = row.metadata?.article;
-  if (
-    !payload?.slug ||
-    typeof payload.body !== 'string' ||
-    !['public', 'followers', 'private'].includes(row.visibility ?? '')
-  ) {
+  if (!payload?.slug || !['public', 'followers', 'private'].includes(row.visibility ?? '')) {
     return null;
   }
 
@@ -55,7 +58,6 @@ export function rowToArticle(row: EnrichedArticleRow): Article | null {
     slug: payload.slug,
     title: row.title ?? 'Untitled',
     excerpt: row.description ?? '',
-    body: payload.body,
     coverImage: payload.cover_image || undefined,
     readingTime: payload.reading_time ?? 1,
     visibility: row.visibility as Article['visibility'],
@@ -71,6 +73,42 @@ export function rowToArticle(row: EnrichedArticleRow): Article | null {
   };
 }
 
+export function rowToArticle(row: EnrichedArticleRow): Article | null {
+  const summary = rowToSummary(row);
+  const body = row.metadata?.article?.body;
+  return summary && typeof body === 'string' ? { ...summary, body } : null;
+}
+
+const summaries = (rows: EnrichedArticleRow[]): ArticleSummary[] =>
+  rows.map(rowToSummary).filter((a): a is ArticleSummary => a !== null);
+
+/**
+ * The row behind /articles/<slug>, or null. The address is a column with an
+ * index, so opening an article does not read through every post there is. The
+ * oldest wins should two authors ever share one, so a link never changes hands.
+ */
+export async function readRowBySlug(
+  client: AnySupabaseClient,
+  slug: string
+): Promise<EnrichedArticleRow | null> {
+  const { data: found } = await fromTable(client, DATABASE_TABLES.TIMELINE_EVENTS)
+    .select('id')
+    .eq('article_slug', slug)
+    .eq('is_deleted', false)
+    .order('created_at', { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (!found) {
+    return null;
+  }
+  const { data } = await looseClient(client)
+    .from(ENRICHED_VIEW)
+    .select(ARTICLE_COLUMNS)
+    .eq('id', (found as { id: string }).id)
+    .maybeSingle<EnrichedArticleRow>();
+  return data;
+}
+
 /**
  * Fetch a single article by slug. Non-public articles are returned only to their
  * author or an eligible follower (the server client carries session cookies).
@@ -82,15 +120,8 @@ export function rowToArticle(row: EnrichedArticleRow): Article | null {
 export const getArticleBySlug = cache(async (slug: string): Promise<Article | null> => {
   try {
     const supabase = await createServerClient();
-    const { data, error } = await supabase
-      .from(ENRICHED_VIEW)
-      .select(ARTICLE_COLUMNS)
-      .eq('metadata->article->>slug', slug)
-      .eq('is_deleted', false)
-      .limit(1)
-      .maybeSingle<EnrichedArticleRow>();
-
-    if (error || !data) {
+    const data = await readRowBySlug(supabase, slug);
+    if (!data) {
       return null;
     }
 
@@ -146,12 +177,12 @@ export async function isCurrentUserArticleAuthor(authorProfileId: string): Promi
 }
 
 /** List public, published articles, newest first. */
-export async function listPublishedArticles(limit = 30): Promise<Article[]> {
+export async function listPublishedArticles(limit = 30): Promise<ArticleSummary[]> {
   try {
     const supabase = await createServerClient();
-    const { data, error } = await supabase
+    const { data, error } = await looseClient(supabase)
       .from(ENRICHED_VIEW)
-      .select(ARTICLE_COLUMNS)
+      .select(ARTICLE_SUMMARY_COLUMNS)
       .eq(`metadata->>${ARTICLE_METADATA_FLAG}`, 'true')
       .eq('visibility', 'public')
       .eq('is_deleted', false)
@@ -162,7 +193,7 @@ export async function listPublishedArticles(limit = 30): Promise<Article[]> {
     if (error || !data) {
       return [];
     }
-    return data.map(rowToArticle).filter((a): a is Article => a !== null);
+    return summaries(data);
   } catch (err) {
     logger.error('Failed to list published articles', { err }, 'Articles');
     return [];
@@ -186,7 +217,7 @@ export async function listPublicArticleRefs(
 ): Promise<PublicArticleRef[]> {
   const { data, error } = await looseClient(client)
     .from(ENRICHED_VIEW)
-    .select('metadata, event_timestamp')
+    .select(ARTICLE_SUMMARY_COLUMNS)
     .eq(`metadata->>${ARTICLE_METADATA_FLAG}`, 'true')
     .eq('visibility', 'public')
     .eq('is_deleted', false)
@@ -197,14 +228,9 @@ export async function listPublicArticleRefs(
     throw new Error(`listPublicArticleRefs failed: ${error.message}`);
   }
 
-  return (data ?? []).flatMap(row => {
-    const metadata = row.metadata as { article?: ArticleMetadataPayload } | null;
-    const slug = metadata?.article?.slug;
-    if (!slug) {
-      return [];
-    }
-    return [{ slug, publishedAt: String(row.event_timestamp) }];
-  });
+  return summaries((data ?? []) as unknown as EnrichedArticleRow[]).map(
+    ({ slug, publishedAt }) => ({ slug, publishedAt })
+  );
 }
 
 /**
@@ -216,7 +242,7 @@ export async function listPublicArticleRefs(
 export async function listArticlesByAuthor(
   authorUserId: string,
   options: { includeNonPublic?: boolean; limit?: number } = {}
-): Promise<Article[]> {
+): Promise<ArticleSummary[]> {
   const { includeNonPublic = false, limit = 50 } = options;
   try {
     const supabase = await createServerClient();
@@ -225,9 +251,9 @@ export async function listArticlesByAuthor(
     } = includeNonPublic ? await supabase.auth.getUser() : { data: { user: null } };
     const canIncludeNonPublic = includeNonPublic && user?.id === authorUserId;
 
-    let query = supabase
+    let query = looseClient(supabase)
       .from(ENRICHED_VIEW)
-      .select(ARTICLE_COLUMNS)
+      .select(ARTICLE_SUMMARY_COLUMNS)
       .eq(`metadata->>${ARTICLE_METADATA_FLAG}`, 'true')
       .eq('actor_id', authorUserId)
       .eq('is_deleted', false)
@@ -242,7 +268,7 @@ export async function listArticlesByAuthor(
     if (error || !data) {
       return [];
     }
-    return data.map(rowToArticle).filter((a): a is Article => a !== null);
+    return summaries(data);
   } catch (err) {
     logger.error('Failed to list articles by author', { err, authorUserId }, 'Articles');
     return [];
@@ -250,12 +276,12 @@ export async function listArticlesByAuthor(
 }
 
 /** Public articles written in response to another article, newest first. */
-export async function listArticleResponses(slug: string, limit = 20): Promise<Article[]> {
+export async function listArticleResponses(slug: string, limit = 20): Promise<ArticleSummary[]> {
   try {
     const supabase = await createServerClient();
-    const { data, error } = await supabase
+    const { data, error } = await looseClient(supabase)
       .from(ENRICHED_VIEW)
-      .select(ARTICLE_COLUMNS)
+      .select(ARTICLE_SUMMARY_COLUMNS)
       .eq(`metadata->>${ARTICLE_METADATA_FLAG}`, 'true')
       .eq('metadata->article->respond_to->>slug', slug)
       .eq('visibility', 'public')
@@ -267,7 +293,7 @@ export async function listArticleResponses(slug: string, limit = 20): Promise<Ar
     if (error || !data) {
       return [];
     }
-    return data.map(rowToArticle).filter((a): a is Article => a !== null);
+    return summaries(data);
   } catch (err) {
     logger.error('Failed to list article responses', { err, slug }, 'Articles');
     return [];
@@ -278,7 +304,7 @@ export async function listArticleResponses(slug: string, limit = 20): Promise<Ar
  * The signed-in writer's drafts: their own articles saved "Only me", newest
  * first. Empty for a visitor.
  */
-export async function listOwnDrafts(): Promise<Article[]> {
+export async function listOwnDrafts(): Promise<ArticleSummary[]> {
   const supabase = await createServerClient();
   const {
     data: { user },

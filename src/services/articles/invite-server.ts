@@ -9,13 +9,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { createServerClient } from '@/lib/supabase/server';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { logger } from '@/utils/logger';
-import {
-  ARTICLE_COLUMNS,
-  ENRICHED_VIEW,
-  getArticleBySlug,
-  rowToArticle,
-  type EnrichedArticleRow,
-} from './get-article';
+import { getArticleBySlug, readRowBySlug, rowToArticle } from './get-article';
 import { isInviteKey, sameInviteKey } from './invite-key';
 import type { Article } from './types';
 
@@ -27,14 +21,8 @@ export async function getInvitedArticle(slug: string, key: unknown): Promise<Art
     return null;
   }
   try {
-    const { data, error } = await createAdminClient()
-      .from(ENRICHED_VIEW)
-      .select(ARTICLE_COLUMNS)
-      .eq('metadata->article->>slug', slug)
-      .eq('is_deleted', false)
-      .limit(1)
-      .maybeSingle<EnrichedArticleRow>();
-    if (error || !data || data.visibility !== 'private') {
+    const data = await readRowBySlug(createAdminClient(), slug);
+    if (!data || data.visibility !== 'private') {
       return null;
     }
     if (!sameInviteKey(key, (data.metadata as InviteMetadata)?.article?.invite_key)) {

@@ -37,6 +37,9 @@ export interface Article {
   respondTo?: ArticleResponseRef;
 }
 
+/** An article as a list shows it: everything but the text itself. */
+export type ArticleSummary = Omit<Article, 'body'>;
+
 /** The payload persisted at `metadata.article`. */
 export interface ArticleMetadataPayload {
   slug: string;

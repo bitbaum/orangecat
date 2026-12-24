@@ -10,12 +10,14 @@
  */
 
 import supabase from '@/lib/supabase/browser';
+import { looseClient } from '@/lib/supabase/untyped';
 import { logger } from '@/utils/logger';
 import { withApiRetry } from '@/utils/retry';
 import { TIMELINE_TABLES } from '@/config/database-tables';
 import { EXCLUDE_AUTOMATED_PUBLISH_OR_FILTER } from '@/config/external-publish';
 import type { TimelineFeedResponse, TimelineFilters, TimelinePagination } from '@/types/timeline';
 import { pageWindow, feedResponse, emptyFeed } from './feed-shape';
+import { COMMUNITY_POST_COLUMNS } from './columns';
 import { displayEventsFromView } from './helpers';
 import { NOT_A_FIXTURE_AUTHOR } from '@/domain/people/publicPeopleFilter';
 
@@ -38,9 +40,9 @@ export async function getCommunityFeed(
           data: enrichedEvents,
           error,
           count,
-        } = await supabase
+        } = await looseClient(supabase)
           .from(TIMELINE_TABLES.COMMUNITY_VIEW)
-          .select('*', { count: 'exact' })
+          .select(COMMUNITY_POST_COLUMNS, { count: 'exact' })
           // Automated build updates stay on the project's own wall; the public
           // feed is for what people post (config/external-publish.ts).
           .or(EXCLUDE_AUTOMATED_PUBLISH_OR_FILTER)

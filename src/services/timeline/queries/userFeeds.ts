@@ -11,7 +11,7 @@
  * Last Modified Summary: Extracted from feeds.ts
  */
 
-import { callRpc } from '@/lib/supabase/untyped';
+import { callRpc, looseClient } from '@/lib/supabase/untyped';
 import supabase from '@/lib/supabase/browser';
 import { logger } from '@/utils/logger';
 import { DATABASE_TABLES, TIMELINE_TABLES } from '@/config/database-tables';
@@ -22,6 +22,7 @@ import type {
   TimelinePagination,
 } from '@/types/timeline';
 import { pageWindow, feedResponse, emptyFeed } from './feed-shape';
+import { ENRICHED_POST_COLUMNS, STORED_POST_COLUMNS } from './columns';
 import { getCurrentUserId, displayEventsFromView } from './helpers';
 import { getDateRangeFilter } from '@/services/timeline/formatters/filters';
 import { enrichEventsForDisplay } from '@/services/timeline/processors/enrichment';
@@ -59,7 +60,7 @@ export async function getUserFeed(
       p_user_id: userId,
       p_limit: limit,
       p_offset: offset,
-    });
+    }).select(STORED_POST_COLUMNS);
 
     // Apply additional filters
     if (filters?.eventTypes?.length) {
@@ -154,9 +155,9 @@ export async function getFollowedUsersFeed(
     }
 
     // Build query for events from followed users
-    let query = supabase
+    let query = looseClient(supabase)
       .from(TIMELINE_TABLES.ENRICHED_VIEW)
-      .select('*', { count: 'exact' })
+      .select(ENRICHED_POST_COLUMNS, { count: 'exact' })
       .in('actor_id', followedUserIds)
       .eq('is_deleted', false)
       .order('event_timestamp', { ascending: false })
@@ -230,7 +231,7 @@ export async function getEnrichedUserFeed(
         p_user_id: userId,
         p_limit: limit,
         p_offset: offset,
-      });
+      }).select(STORED_POST_COLUMNS);
 
       if (basicError) {
         logger.warn('Basic timeline feed not available, using empty feed', basicError, 'Timeline');
