@@ -58,8 +58,17 @@ function CardHead({
 }
 
 export function RunsOnSection() {
-  const { keys, preferences, isLoading, hasByok, addKey, deleteKey, setPrimaryKey, reorderKeys } =
-    useAISettings();
+  const {
+    keys,
+    preferences,
+    isLoading,
+    hasByok,
+    addKey,
+    deleteKey,
+    setPrimaryKey,
+    setKeyResting,
+    reorderKeys,
+  } = useAISettings();
 
   return (
     <div className="space-y-4">
@@ -94,6 +103,7 @@ export function RunsOnSection() {
             onAdd={addKey}
             onDelete={deleteKey}
             onSetPrimary={setPrimaryKey}
+            onRest={setKeyResting}
             onReorder={reorderKeys}
             platformPosition={preferences?.platform_chain_position ?? 0}
             isLoading={isLoading}

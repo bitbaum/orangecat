@@ -11,6 +11,7 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-24
 
+- **Keep an AI key without using it.** In Cat's settings every key you saved has a switch, "Keep it, but don't use it". Cat, your bots, pictures and a group's shared AI leave that key alone, and nothing falls back to it, until you switch it off again.
 - **What you write is saved by itself, on your account.** An article is a draft on your account from its first words, with or without a title, so you can start on the phone and go on at the laptop. The editor always shows whether your words are saved. Without a connection it says so, keeps a copy on your device, and sends it when the connection is back.
 - **Changes to a published article wait for Update.** You can work on a published article over several days. Readers see the new text when you press Update, and you can go back to the published text at any time before that.
 - **The visual article editor works the way you expect.** Enter starts a new paragraph, Backspace joins two, the arrow keys move between paragraphs, lists continue by themselves, and the toolbar changes the paragraph you are in. Bold, italic, links and saving have their usual keys. A picture, and what Cat writes, lands where your cursor was.

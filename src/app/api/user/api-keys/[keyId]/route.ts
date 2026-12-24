@@ -2,7 +2,7 @@
  * Single API Key Management
  *
  * DELETE - Remove an API key
- * PATCH - Update API key (set as primary)
+ * PATCH - Update API key (set as primary, keep it without using it)
  *
  * Last Modified: 2026-01-28
  * Last Modified Summary: Refactored to use withAuth middleware
@@ -27,6 +27,8 @@ interface RouteContext {
 
 const updateKeySchema = z.object({
   isPrimary: z.boolean().optional(),
+  /** Keep it, but don't use it. */
+  resting: z.boolean().optional(),
 });
 
 /**
@@ -94,6 +96,13 @@ export const PATCH = withAuth(async (request: AuthenticatedRequest, context: Rou
       const success = await keyService.setPrimary(user.id, keyId);
       if (!success) {
         return apiBadRequest('Failed to set primary key');
+      }
+    }
+
+    if (result.data.resting !== undefined) {
+      const success = await keyService.setResting(user.id, keyId, result.data.resting);
+      if (!success) {
+        return apiBadRequest('Failed to change this key');
       }
     }
 

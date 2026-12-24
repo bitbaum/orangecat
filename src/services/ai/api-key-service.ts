@@ -30,6 +30,8 @@ export interface UserApiKey {
   key_name: string;
   key_hint: string;
   is_valid: boolean;
+  /** Kept, but not used by anything until its owner switches it back on. */
+  resting: boolean;
   is_primary: boolean;
   sort_order: number;
   last_validated_at: string | null;
@@ -226,7 +228,7 @@ export class ApiKeyService {
     const { data, error } = await this.supabase
       .from(DATABASE_TABLES.USER_API_KEYS)
       .select(
-        'id, user_id, provider, key_name, key_hint, is_valid, is_primary, sort_order, last_validated_at, last_used_at, total_requests, total_tokens_used, created_at, updated_at'
+        'id, user_id, provider, key_name, key_hint, is_valid, resting, is_primary, sort_order, last_validated_at, last_used_at, total_requests, total_tokens_used, created_at, updated_at'
       )
       .eq('user_id', userId)
       .order('sort_order', { ascending: true })
@@ -250,6 +252,7 @@ export class ApiKeyService {
       .eq('user_id', userId)
       .eq('provider', provider)
       .eq('is_valid', true)
+      .eq('resting', false)
       .eq('is_primary', true)
       .single();
 
@@ -278,6 +281,7 @@ export class ApiKeyService {
       .select('id, provider, encrypted_key, sort_order')
       .eq('user_id', userId)
       .eq('is_valid', true)
+      .eq('resting', false)
       .order('sort_order', { ascending: true })
       .order('created_at', { ascending: true });
 
@@ -364,6 +368,17 @@ export class ApiKeyService {
     return !error;
   }
 
+  /** Keep a key without using it, or use it again. */
+  async setResting(userId: string, keyId: string, resting: boolean): Promise<boolean> {
+    const { error } = await this.supabase
+      .from(DATABASE_TABLES.USER_API_KEYS)
+      .update({ resting })
+      .eq('id', keyId)
+      .eq('user_id', userId);
+
+    return !error;
+  }
+
   /**
    * Delete an API key
    */
@@ -387,6 +402,7 @@ export class ApiKeyService {
       .eq('user_id', userId)
       .eq('provider', provider)
       .eq('is_valid', true)
+      .eq('resting', false)
       .limit(1)
       .single();
 
@@ -509,12 +525,17 @@ export class ApiKeyService {
 
 /**
  * SSOT for "does this user bring their own key?" — the fallback chain walks
- * every VALID key regardless of is_primary, so any valid key means BYOK.
+ * every key in use regardless of is_primary, so any key in use means BYOK.
  * (The API route and the settings hook previously computed this differently.)
  */
-export function hasActiveByok(keys: Array<Pick<UserApiKey, 'is_valid'>>): boolean {
-  return keys.some(k => k.is_valid);
+export function hasActiveByok(keys: ReadonlyArray<KeyState>): boolean {
+  return keys.some(isInUse);
 }
+
+type KeyState = Pick<UserApiKey, 'is_valid' | 'resting'>;
+
+/** May anything be asked on this key? Not when it is refused, or kept and not used. */
+export const isInUse = (key: KeyState): boolean => key.is_valid && !key.resting;
 
 export function createApiKeyService(supabase: AnySupabaseClient): ApiKeyService {
   return new ApiKeyService(supabase);

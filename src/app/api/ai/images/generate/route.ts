@@ -17,7 +17,7 @@ import { z } from 'zod';
 import { withAuth, type AuthenticatedRequest } from '@/lib/api/withAuth';
 import { createRateLimitResponse, rateLimitWriteAsync } from '@/lib/rate-limit';
 import { apiError, apiInternalError, apiSuccess } from '@/lib/api/standardResponse';
-import { createApiKeyService } from '@/services/ai/api-key-service';
+import { createApiKeyService, isInUse } from '@/services/ai/api-key-service';
 import { IMAGE_PROVIDER_RUNTIME } from '@/config/ai-provider-runtime';
 import { generateAndStoreImage } from '@/services/images/generate-and-store';
 import { IMAGE_PROMPT_LIMITS } from '@/config/images';
@@ -33,7 +33,7 @@ export const GET = withAuth(async (request: AuthenticatedRequest) => {
   const { user, supabase } = request;
   try {
     const keys = await createApiKeyService(supabase).getKeys(user.id);
-    const capable = keys.find(k => k.is_valid && k.provider in IMAGE_PROVIDER_RUNTIME);
+    const capable = keys.find(k => isInUse(k) && k.provider in IMAGE_PROVIDER_RUNTIME);
     return apiSuccess({
       canGenerate: Boolean(capable),
       provider: capable?.provider ?? null,
