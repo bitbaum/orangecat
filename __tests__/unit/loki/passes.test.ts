@@ -1,7 +1,7 @@
 /**
  * Contract test for the Loki Bitcoin entitlement rail.
  *
- * Proves the seed's product tags (what OrangeCat WRITES) are exactly what the
+ * Proves the pass products' tags (what OrangeCat WRITES) are exactly what the
  * settlement notifier PARSES, and that the derived webhook payload satisfies
  * Loki's receiver contract. Loki's verifier
  * (src/app/api/orangecat/entitlement/route.ts in the Loki repo) enforces:
@@ -54,11 +54,10 @@ describe('Loki passes — tag/parse contract', () => {
     }
   });
 
-  it('prices match Loki /pricing (all to-be-announced), guarding accidental drift', () => {
+  it('prices match Loki /pricing, guarding accidental drift', () => {
     const byPlan = Object.fromEntries(LOKI_PASSES.map(p => [p.plan, p.price]));
-    // null = price not announced yet. When pricing launches, set the numbers in
-    // BOTH configs (here and Loki's plans.ts) and update this guard.
-    expect(byPlan).toEqual({ personal: null, pro: null, team: null });
+    // The same numbers as BUILT_PRICE in Loki's src/config/plans.ts. Change both.
+    expect(byPlan).toEqual({ personal: 15, pro: 40, team: 90 });
     for (const p of LOKI_PASSES) {
       expect(p.currency).toBe('CHF');
     }
