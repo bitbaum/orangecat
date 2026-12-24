@@ -14,15 +14,14 @@
  *
  * This file is the ONE place that knows the plan set, the tag format, the
  * parser, and the canonical pass catalogue:
- *   - the seed (scripts/seed-loki-passes.ts) WRITES tags via passTags()
+ *   - services/loki/passes.ts WRITES the product, tags via passTags()
  *   - the notifier READS them via parseLokiPass()
  * Same source → they cannot drift (guarded by __tests__/unit/loki).
  *
- * Prices mirror Loki's /pricing. Both are currently "to be announced"
- * (price: null; the seed pauses the pass products so nothing can be bought at
- * a stale price) — announce by setting numbers here AND in Loki's
- * src/config/plans.ts, then re-run the seed. OrangeCat converts CHF → BTC at
- * checkout.
+ * Prices mirror Loki's /pricing (src/config/plans.ts there, and what its owner
+ * changed since). Loki asks before it saves a price that differs from the one
+ * here. A price of null means "to be announced": the pass is paused and cannot
+ * be bought. OrangeCat converts CHF → BTC at checkout.
  */
 
 /** The paid Loki tiers sold as OrangeCat passes (excludes the free tier). */
@@ -72,7 +71,7 @@ export interface LokiPass {
   description: string;
   /**
    * Price in `currency`; OrangeCat converts to BTC at checkout.
-   * null = to be announced — the seed pauses the pass so it cannot be bought.
+   * null = to be announced: the pass is paused so it cannot be bought.
    */
   price: number | null;
   currency: 'CHF';
@@ -81,13 +80,16 @@ export interface LokiPass {
   tags: string[];
 }
 
+/** Where Loki's plan buttons send a buyer: `/loki-pass/<plan>`. */
+export const isLokiPlan = (value: string): value is LokiPlan => PLAN_SET.has(value);
+
 /**
- * Actor that sells the passes. There is no dedicated "Loki" platform
- * actor — the founder's `mao` actor already owns the OrangeCat and Loki
- * projects, so it sells the passes too and its wallet receives the BTC. Swap to
- * a dedicated actor/group later by changing this slug and re-running the seed.
+ * The account that sells the passes; its wallet receives the BTC. There is no
+ * dedicated "Loki" account: the founder's own already owns the OrangeCat and
+ * Loki projects. Its handle, not an actor slug: a slug kept the old name after
+ * the handle changed, and the passes had no seller.
  */
-export const OWNER_ACTOR_SLUG = 'mao';
+export const SELLER_USERNAME = 'cato';
 
 interface PassSpec {
   plan: LokiPlan;
@@ -101,30 +103,29 @@ const PASS_SPECS: PassSpec[] = [
     plan: 'personal',
     title: 'Loki Pass — Personal',
     description:
-      'One month of Loki Personal, paid in Bitcoin. Room for a real ' +
-      'project portfolio, the full captain dashboard, and your own runner and ' +
-      'agent keys. Renewable — pay again to extend.',
-    price: null,
+      'One month of Loki Personal: more projects, more answers and more builds ' +
+      'every month. Paid in Bitcoin. It does not renew by itself; pay again to go on.',
+    price: 15,
   },
   {
     plan: 'pro',
     title: 'Loki Pass — Pro',
     description:
-      'One month of Loki Pro, paid in Bitcoin. For operators running many ' +
-      'projects at once — no ceiling as your fleet grows. Renewable.',
-    price: null,
+      'One month of Loki Pro, for people running many projects at once. ' +
+      'Paid in Bitcoin. It does not renew by itself; pay again to go on.',
+    price: 40,
   },
   {
     plan: 'team',
     title: 'Loki Pass — Team',
     description:
-      'One month of Loki Team, paid in Bitcoin. Shared projects and fleet ' +
-      'visibility for a studio. Renewable.',
-    price: null,
+      'One month of Loki Team, for a studio: shared projects everyone can see. ' +
+      'Paid in Bitcoin. It does not renew by itself; pay again to go on.',
+    price: 90,
   },
 ];
 
-/** The canonical pass catalogue the seed inserts and the notifier honours. */
+/** The canonical pass catalogue: what is sold, and what the notifier honours. */
 export const LOKI_PASSES: LokiPass[] = PASS_SPECS.map(s => ({
   plan: s.plan,
   title: s.title,

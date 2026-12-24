@@ -1,7 +1,7 @@
 /**
  * The preamble every owner-gated operational script shares.
  *
- * Five scripts (seed-loki-passes, seed-revive-my-old-ride,
+ * Four scripts (seed-revive-my-old-ride,
  * solon/seed-genesis-policy, solon/pin-trusted-keys, oauth/register-client)
  * each opened with the same thirty lines: load .env.local, read the service
  * role key, refuse to run without ORANGECAT_OWNER_SEED=1, build an admin
