@@ -119,6 +119,66 @@ describe('changing an entry', () => {
   });
 });
 
+describe('leaving out one day of a repeating entry', () => {
+  const yoga = { title: 'Yoga', start: '2026-12-28T23:30', minutes: 60, repeats: 'every Monday' };
+  const span = ['2026-12-27T23:00:00Z', '2027-01-20T23:00:00Z'] as const;
+  const daysWith = (days: Array<{ day: string; rows: Array<{ title: string }> }>) =>
+    days.filter(d => d.rows.some(i => i.title === 'Yoga')).map(d => d.day);
+
+  it('takes out that day only, also when tapped on its part past midnight, and gives it back', async () => {
+    const { add, change, page, stored } = setup();
+    const { entry } = await add(yoga);
+    const id = entry.id as string;
+    const before = await page(...span);
+    const out = await change(id, { skip: '2027-01-05' });
+    expect(stored()[0].skipped).toEqual(['2027-01-04']);
+    const after = await page(...span);
+    expect(daysWith(before)).toContain('2027-01-04');
+    expect(daysWith(after)).not.toContain('2027-01-04');
+    expect(daysWith(after)).toEqual(expect.arrayContaining(['2026-12-28', '2027-01-11']));
+
+    const {
+      id: _id,
+      zone: _zone,
+      ...back
+    } = (out.undo?.arguments ?? {}) as EntryFields & {
+      id: string;
+      zone?: string;
+    };
+    await change(id, back);
+    expect(await page(...span)).toEqual(before);
+  });
+
+  it('keeps the gap when the whole entry moves, and through remove and undo', async () => {
+    const { db, add, change, stored } = setup();
+    const { entry } = await add(yoga);
+    const id = entry.id as string;
+    await change(id, { skip: '2027-01-04' });
+    await change(id, { start: '2026-12-29T18:00' });
+    expect(stored()[0].skipped).toEqual(['2027-01-05']);
+    const before = stored();
+    const removed = await removeEntry(db.client, 'u1', id, opts);
+    const { zone: on, ...fields } = (removed.ok && removed.undo?.arguments) as EntryFields & {
+      zone: string;
+    };
+    await add(fields, { zone: on });
+    expect(stored()[0].skipped).toEqual(before[0].skipped);
+  });
+
+  it('refuses a day it does not happen on, and an entry that happens once', async () => {
+    const { db, add } = setup();
+    const weekly = await add(yoga);
+    const once = await add({ title: 'Dentist', start: '2026-12-28T09:00' });
+    for (const [id, skip] of [
+      [weekly.entry.id, '2027-01-07'],
+      [once.entry.id, '2026-12-28'],
+    ]) {
+      const out = await changeEntry(db.client, 'u1', id as string, { skip: skip as string }, opts);
+      expect(out).toMatchObject({ ok: false, code: 'invalid' });
+    }
+  });
+});
+
 describe('removing an entry', () => {
   it('answers with the whole entry, which puts it back as it was', async () => {
     const { db, add, stored } = setup();

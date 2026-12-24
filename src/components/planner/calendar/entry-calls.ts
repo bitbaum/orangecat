@@ -1,5 +1,6 @@
 /** What the calendar does to one of the person's own entries, and how it is taken back. */
 import { toast } from 'sonner';
+import type { ISODate } from '@bitbaum/whenkit';
 import { API_ROUTES } from '@/config/api-routes';
 import type { CalendarEntry } from '@/services/planner/entry-shape';
 import { plannerCall } from '../planner-call';
@@ -26,12 +27,18 @@ export type EntryEdit = {
 export const editEntry = (id: string, edit: EntryEdit) =>
   plannerCall<{ entry: CalendarEntry; undo: TakeBack | null }>(R.BY_ID(id), 'PATCH', edit);
 
-/** Take an entry out, and offer to put it back. Null when it is out, else why not. */
+/**
+ * Take an entry out, or with `day` that one day of it, and offer to put it
+ * back. Null when it is out, else why not.
+ */
 export async function dropEntry(
-  entry: { id: string; title: string },
+  entry: { id: string; title: string; day?: ISODate },
   onChanged: () => unknown
 ): Promise<string | null> {
-  const gone = await plannerCall<{ undo: TakeBack | null }>(R.BY_ID(entry.id), 'DELETE');
+  const { day } = entry;
+  const gone = await (day
+    ? plannerCall<{ undo: TakeBack | null }>(R.BY_ID(entry.id), 'PATCH', { skip: day })
+    : plannerCall<{ undo: TakeBack | null }>(R.BY_ID(entry.id), 'DELETE'));
   if (!gone.ok) {
     return gone.error;
   }
@@ -43,7 +50,11 @@ export async function dropEntry(
   return null;
 
   async function putBack() {
-    const put = back ? await plannerCall(R.BASE, 'POST', back.arguments) : null;
+    const put = !back
+      ? null
+      : day
+        ? await plannerCall(R.BY_ID(entry.id), 'PATCH', back.arguments)
+        : await plannerCall(R.BASE, 'POST', back.arguments);
     if (put?.ok) {
       toast.success(C.isBack(entry.title));
     } else {

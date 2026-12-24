@@ -23,15 +23,23 @@ const fundingModelValues = FUNDING_MODELS.map(f => f.value) as [string, ...strin
 const progressFrequencyValues = PROGRESS_FREQUENCIES.map(p => p.value) as [string, ...string[]];
 const transparencyLevelValues = TRANSPARENCY_LEVELS.map(t => t.value) as [string, ...string[]];
 
+/** May be left out. An untouched text box or list sends '', which is stored as nothing. */
+export const mayBeEmpty = <T extends z.ZodType>(schema: T) =>
+  z
+    .literal('')
+    .transform(() => null)
+    .or(schema)
+    .nullish();
+
 // Research entity validation schema
 export const researchEntitySchema = z.object({
   title: z.string().min(1).max(200),
   description: z.string().min(1).max(2000),
   field: z.enum(researchFieldValues),
-  methodology: z.enum(methodologyValues),
-  expected_outcome: z.string().min(1).max(1000),
-  timeline: z.enum(timelineValues),
-  funding_goal_btc: z.number().positive('Funding goal must be greater than 0'),
+  methodology: mayBeEmpty(z.enum(methodologyValues)),
+  expected_outcome: mayBeEmpty(z.string().max(1000)),
+  timeline: mayBeEmpty(z.enum(timelineValues)),
+  funding_goal_btc: z.number().positive('Funding goal must be greater than 0').nullish(),
   funding_model: z.enum(fundingModelValues),
   resource_needs: z
     .array(
@@ -52,7 +60,7 @@ export const researchEntitySchema = z.object({
       })
     )
     .optional(),
-  lead_researcher: z.string().min(1),
+  lead_researcher: mayBeEmpty(z.string().max(200)),
   team_members: z
     .array(
       z.object({
@@ -167,14 +175,12 @@ export const researchConfig: EntityConfig<ResearchEntity> = {
       name: 'methodology',
       label: 'Research Methodology',
       type: 'select',
-      required: true,
       options: [...METHODOLOGIES],
     },
     {
       name: 'expected_outcome',
       label: 'Expected Outcome',
       type: 'textarea',
-      required: true,
       placeholder: 'What understanding or breakthrough do you hope to achieve?',
       maxLength: 1000,
     },
@@ -182,7 +188,6 @@ export const researchConfig: EntityConfig<ResearchEntity> = {
       name: 'timeline',
       label: 'Research Timeline',
       type: 'select',
-      required: true,
       options: [...TIMELINES],
     },
   ],
@@ -198,7 +203,6 @@ export const researchConfig: EntityConfig<ResearchEntity> = {
           name: 'funding_goal_btc',
           label: 'Funding Goal (BTC)',
           type: 'number',
-          required: true,
           placeholder: 'How much BTC do you need to complete this research?',
           min: 0.00001, // Minimum ~1000 sats
         },
@@ -235,7 +239,6 @@ export const researchConfig: EntityConfig<ResearchEntity> = {
           name: 'lead_researcher',
           label: 'Lead Researcher',
           type: 'text',
-          required: true,
           placeholder: 'A name or a pseudonym — real identity is never required',
         },
         {
@@ -373,7 +376,8 @@ export const researchConfig: EntityConfig<ResearchEntity> = {
     custom: [
       {
         field: 'funding_goal_btc',
-        rule: (value: unknown) => typeof value === 'number' && value >= 0.00001,
+        rule: (value: unknown) =>
+          value === null || value === undefined || (typeof value === 'number' && value >= 0.00001),
         message: 'Funding goal must be at least 0.00001 BTC',
       },
       {

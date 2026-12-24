@@ -119,7 +119,9 @@ export function generateActionDescription(action: CatAction, parameters: Params)
     case 'calendar_add':
       return `Put "${String(parameters.title ?? '').slice(0, 120)}" in your calendar for ${String(parameters.start ?? 'a time to be set').slice(0, 40)}`;
     case 'calendar_remove':
-      return 'Take an entry out of your calendar';
+      return parameters.day
+        ? `Leave out ${String(parameters.day).slice(0, 10)} of an entry that repeats`
+        : 'Take an entry out of your calendar';
     case 'calendar_move':
       return parameters.start
         ? `Move an entry in your calendar to ${String(parameters.start).slice(0, 40)}`

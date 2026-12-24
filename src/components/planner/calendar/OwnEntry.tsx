@@ -5,6 +5,7 @@ import { useCallback, useState } from 'react';
 import type { ISODate } from '@bitbaum/whenkit';
 import Button from '@/components/ui/Button';
 import type { CalendarEntry } from '@/services/planner/entry-shape';
+import { dayHeading } from '../days';
 import { LoadingRows } from '../LoadingRows';
 import { SavedLine } from '../SavedLine';
 import { SavedText } from '../SavedText';
@@ -51,9 +52,9 @@ export function OwnEntry({
   // One that happens once is on its own day, also when it was opened on its second.
   const day = entry.repeats ? shown : entry.start.slice(0, 10);
 
-  async function remove() {
+  async function remove(only?: ISODate) {
     setBusy(true);
-    const refused = await dropEntry({ id, title: entry.title }, onChanged);
+    const refused = await dropEntry({ id, title: entry.title, day: only }, onChanged);
     setBusy(false);
     setError(refused);
     if (!refused) {
@@ -99,6 +100,17 @@ export function OwnEntry({
         <p role="alert" className="mb-0 text-sm text-status-negative">
           {error}
         </p>
+      )}
+      {entry.repeats && (
+        <Button
+          type="button"
+          variant="ghost"
+          disabled={busy}
+          onClick={() => void remove(day)}
+          className="self-start text-status-negative"
+        >
+          {C.removeDay(dayHeading(day, today))}
+        </Button>
       )}
       <Button
         type="button"

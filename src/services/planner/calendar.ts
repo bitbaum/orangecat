@@ -25,7 +25,7 @@ import type { PlannerOutcome } from './tasks';
 import { duePartsOf } from './due';
 import { readOwnItems } from './entry-read';
 import type { CalendarEntry } from './entry-shape';
-import { addEntry, NO_START, removeEntry } from './entry-write';
+import { addEntry, changeEntry, NO_START, removeEntry } from './entry-write';
 import type { Repeats } from './repeat';
 import type { WordsFrom } from './result';
 import { parseReminderDate, plainWhen, type WhenOptions } from './when';
@@ -163,7 +163,7 @@ export async function addCalendarEntry(
 }
 
 /**
- * Take an own entry out. An id that is not this person's entry removes nothing.
+ * Take an own entry out, or with `day` one day of a repeating one. An id that is not this person's entry removes nothing.
  * Moving or changing one is calendar-move.ts (`calendar_move`).
  */
 export async function removeCalendarEntry(
@@ -179,12 +179,19 @@ export async function removeCalendarEntry(
       error: 'An entry is removed by the entry_id the calendar shows beside it.',
     };
   }
-  const removed = await removeEntry(supabase, userId, id, opts);
+  const day = said(params.day)?.trim();
+  const removed = day
+    ? await changeEntry(supabase, userId, id, { skip: day.slice(0, 10) }, opts)
+    : await removeEntry(supabase, userId, id, opts);
   if (!removed.ok) {
     return { success: false, error: removed.error };
   }
   const { entry } = removed;
-  const all = entry.repeats ? `, all of it (${entry.repeats.words})` : '';
+  const all = day
+    ? ` on ${whenText(day.slice(0, 10), true, opts.zone ?? null)}`
+    : entry.repeats
+      ? `, all of it (${entry.repeats.words})`
+      : '';
   return {
     success: true,
     data: {

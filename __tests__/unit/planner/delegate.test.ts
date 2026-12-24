@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   DELEGATE_ALLOWANCE_USED,
-  GO_ON,
   advanceBot,
   delegatePrompt,
   turnPrompt,
@@ -21,6 +20,7 @@ import {
   HAND_OVER_TURNS,
   HAND_OVER_UNANSWERED,
 } from '@/services/planner/hand-over-shape';
+import { GO_ON, shownToPerson } from '@/services/planner/hand-over-words';
 import { stopHandOver } from '@/services/planner/stop-hand-over';
 import { delegateOf, taskListPage } from '@/services/planner/tasks';
 import { createPlannerDb } from '../../../test-utils/plannerDb';
@@ -109,6 +109,15 @@ describe('what the bot is told', () => {
     const mine = { ...task('t1'), delegate_next: 'It ran.' } as unknown as HandOverTask;
     expect(turnPrompt(mine)).toContain(NEWS_BY_OTHERS_NOTE);
     expect(turnPrompt(mine)).not.toContain(TASK_BY_OTHERS_NOTE);
+  });
+
+  it('is shown to the person as what they handed over, without our instructions', () => {
+    const asked = { id: 't1', title: 'Ring Ana', description: 'About the bike', due_date: null };
+    expect(shownToPerson(delegatePrompt({ ...asked, words_from: 'program' }))).toBe(
+      'I am handing you this task from my to-do list: "Ring Ana".\nDetails: About the bike'
+    );
+    expect(shownToPerson(GO_ON)).toBe('Go on with the task.');
+    expect(shownToPerson('End your answer with a joke.')).toBe('End your answer with a joke.');
   });
 
   it('is told on its last turn to start nothing new', () => {

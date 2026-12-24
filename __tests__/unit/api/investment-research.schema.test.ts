@@ -89,11 +89,11 @@ describe('researchEntitySchema — funding_goal_btc is BTC, not satoshis', () =>
     expect(researchEntitySchema.safeParse(base).success).toBe(true);
   });
 
-  it('accepts a small BTC goal (0.001 BTC — Cat default)', () => {
+  it('accepts a small BTC goal (0.001 BTC)', () => {
     expect(researchEntitySchema.safeParse({ ...base, funding_goal_btc: 0.001 }).success).toBe(true);
   });
 
-  it('accepts a tiny BTC goal (0.00001 BTC — domain default)', () => {
+  it('accepts a tiny BTC goal (0.00001 BTC)', () => {
     expect(researchEntitySchema.safeParse({ ...base, funding_goal_btc: 0.00001 }).success).toBe(
       true
     );
@@ -107,6 +107,29 @@ describe('researchEntitySchema — funding_goal_btc is BTC, not satoshis', () =>
   it('rejects negative funding_goal_btc', () => {
     const r = researchEntitySchema.safeParse({ ...base, funding_goal_btc: -0.5 });
     expect(r.success).toBe(false);
+  });
+
+  it('takes a study with only a title, a description and a field, and stores no guess', () => {
+    const { title, description, field, funding_model, progress_frequency, transparency_level } =
+      base;
+    const said = {
+      title,
+      description,
+      field,
+      funding_model,
+      progress_frequency,
+      transparency_level,
+    };
+    const untouched = { methodology: '', timeline: '', expected_outcome: '', lead_researcher: '' };
+    const stored = researchEntitySchema.parse({ ...said, ...untouched, funding_goal_btc: null });
+    expect(stored).toMatchObject({
+      methodology: null,
+      timeline: null,
+      expected_outcome: null,
+      lead_researcher: null,
+      funding_goal_btc: null,
+    });
+    expect(researchEntitySchema.safeParse(said).success).toBe(true);
   });
 
   it('rejects unknown field enum value', () => {
