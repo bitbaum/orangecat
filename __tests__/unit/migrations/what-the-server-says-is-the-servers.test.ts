@@ -91,3 +91,35 @@ describe('a new function', () => {
     expect(silent).toEqual([]);
   });
 });
+
+// ── 6
+describe('what the server counts', () => {
+  it('cannot be written by the person whose row it is', () => {
+    for (const column of [
+      'raised_amount',
+      'bitcoin_balance_btc@bitcoin_address',
+      'balance_btc@address_or_xpub',
+      'current_balance_btc@bitcoin_address',
+      'funded_amount_btc',
+      'total_revenue',
+      'current_attendees',
+      'is_verified',
+    ]) {
+      expect(sql).toContain(`'${column}'`);
+    }
+    expect(laterWith(/DROP TRIGGER [^;]*the_server_counts/)).toEqual([]);
+  });
+
+  // Each of these once wrote with the person's own client.
+  it.each([
+    ['src/app/api/projects/[id]/refresh-balance/route.ts', /await getAdminClient\(\)\s+\.from/],
+    ['src/app/api/wallets/[id]/transactions/route.ts', /await getAdminClient\(\)\s+\.from/],
+    ['src/app/api/wallets/[id]/refresh/route.ts', /refreshWalletBalance\(\s*getAdminClient\(\)/],
+    [
+      'src/services/groups/mutations/treasury.ts',
+      /fromTable\(server, DATABASE_TABLES\.GROUP_WALLETS/,
+    ],
+  ])('%s stores a balance with the server client', (file, writes) => {
+    expect(readFileSync(join(process.cwd(), file), 'utf8')).toMatch(writes);
+  });
+});

@@ -17,6 +17,7 @@ import { withAuth, type AuthenticatedRequest } from '@/lib/api/withAuth';
 import { validateUUID, getValidationError } from '@/lib/api/validation';
 import { auditSuccess, AUDIT_ACTIONS } from '@/lib/api/auditLog';
 import { logger } from '@/utils/logger';
+import { getAdminClient } from '@/lib/supabase/admin';
 import { getTableName } from '@/config/entity-registry';
 import { rateLimitWriteAsync, retryAfterSeconds } from '@/lib/rate-limit';
 
@@ -88,13 +89,16 @@ export const POST = withAuth(async (request: AuthenticatedRequest, context: Rout
       return apiInternalError('Failed to fetch balance from blockchain');
     }
 
-    const { error: updateError } = await supabase
+    // The balance is what the chain says, so the server writes it. Whose
+    // project it is was settled above.
+    const { error: updateError } = await getAdminClient()
       .from(getTableName('project'))
       .update({
         bitcoin_balance_btc: balance.balance_btc,
         bitcoin_balance_updated_at: balance.updated_at,
       })
-      .eq('id', projectId);
+      .eq('id', projectId)
+      .eq('user_id', user.id);
 
     if (updateError) {
       logger.error('Failed to update project balance', { projectId, error: updateError.message });

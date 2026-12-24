@@ -218,3 +218,86 @@ CREATE OR REPLACE FUNCTION public.open_with_full_rights() RETURNS TABLE(kind tex
 $$;
 REVOKE ALL ON FUNCTION public.open_with_full_rights() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.open_with_full_rights() TO service_role;
+
+-- ── 6. What the server counts ───────────────────────────────────────────────
+-- The row is yours, and what it raised, what it holds and who came is not
+-- yours to say. A trigger and not column grants: with those, every column
+-- added later would be closed until somebody remembered it.
+--
+-- Each argument is a column. `column@address`: the number was read from the
+-- chain at that address, so a new address starts from nothing, and the owner
+-- may always forget the old reading. It binds a person's own client only.
+CREATE OR REPLACE FUNCTION public.the_server_counts() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+DECLARE
+  n jsonb := to_jsonb(NEW);
+  o jsonb := CASE WHEN TG_OP = 'UPDATE' THEN to_jsonb(OLD) END;
+  v_forget jsonb := '{}';
+  v_empty boolean;
+  k text;
+  v_address text;
+  i integer;
+BEGIN
+  IF current_user NOT IN ('anon', 'authenticated') THEN RETURN NEW; END IF;
+  FOR i IN 0 .. TG_NARGS - 1 LOOP
+    k := split_part(TG_ARGV[i], '@', 1);
+    v_address := NULLIF(split_part(TG_ARGV[i], '@', 2), '');
+    v_empty := COALESCE(n->k, 'null') IN ('null', '0', 'false', '{}', '[]');
+    IF o IS NOT NULL AND v_address IS NOT NULL AND n->v_address IS DISTINCT FROM o->v_address THEN
+      v_forget := v_forget || jsonb_build_object(k, CASE WHEN jsonb_typeof(o->k) = 'number' THEN 0 END);
+    ELSIF o IS NOT NULL AND n->k IS NOT DISTINCT FROM o->k THEN
+      NULL;
+    ELSIF v_empty AND (o IS NULL OR v_address IS NOT NULL OR n->k = 'false') THEN
+      NULL;
+    ELSE
+      RAISE EXCEPTION '% is written by the server', k USING ERRCODE = '42501';
+    END IF;
+  END LOOP;
+  IF v_forget <> '{}' THEN NEW := jsonb_populate_record(NEW, v_forget); END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.the_server_counts() FROM PUBLIC, anon, authenticated;
+
+DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN SELECT * FROM (VALUES
+    ('projects', ARRAY['raised_amount', 'contributor_count', 'bitcoin_balance_btc@bitcoin_address', 'bitcoin_balance_updated_at@bitcoin_address']),
+    ('user_causes', ARRAY['total_raised', 'total_distributed']),
+    ('investments', ARRAY['total_raised']),
+    ('research_entities', ARRAY['funding_raised_btc', 'is_featured']),
+    ('research_progress_updates', ARRAY['votes_up', 'votes_down']),
+    ('wallets', ARRAY['balance_btc@address_or_xpub', 'balance_updated_at@address_or_xpub']),
+    ('group_wallets', ARRAY['current_balance_btc@bitcoin_address', 'balance_updated_at@bitcoin_address']),
+    ('wishlist_items', ARRAY['funded_amount_btc', 'is_fully_funded']),
+    ('wishlist_fulfillment_proofs', ARRAY['is_verified']),
+    ('ai_assistants', ARRAY['total_conversations', 'total_revenue', 'total_withdrawn_btc', 'average_rating', 'is_featured']),
+    ('events', ARRAY['current_attendees']),
+    ('circles', ARRAY['member_count']),
+    ('availability_slots', ARRAY['current_bookings']),
+    ('profiles', ARRAY['verification_data']),
+    ('transactions', ARRAY['confirmed_at', 'settled_at'])) AS t(tab, cols)
+  LOOP
+    EXECUTE format('DROP TRIGGER IF EXISTS the_server_counts ON public.%I', r.tab);
+    EXECUTE format('CREATE TRIGGER the_server_counts BEFORE INSERT OR UPDATE ON public.%I FOR EACH ROW EXECUTE FUNCTION public.the_server_counts(%s)',
+      r.tab, (SELECT string_agg(quote_literal(c), ', ') FROM unnest(r.cols) AS c));
+  END LOOP;
+END $$;
+
+-- An ask for money starts open, and is marked paid by the payment itself
+-- (src/domain/payments/paymentRequestService.ts). The two people in it may
+-- only say no to it: neither changes what was asked, or of whom.
+DROP POLICY IF EXISTS payment_requests_insert_own ON public.payment_requests;
+CREATE POLICY payment_requests_insert_own ON public.payment_requests FOR INSERT TO authenticated WITH CHECK (
+  requester_id = (SELECT auth.uid()) AND status = 'pending' AND paid_intent_id IS NULL AND paid_at IS NULL);
+REVOKE UPDATE ON public.payment_requests FROM PUBLIC, anon, authenticated;
+GRANT UPDATE (status, updated_at) ON public.payment_requests TO authenticated;
+
+-- Tickets are written by the ticket functions and by the payment. An organizer
+-- could write a row that says somebody paid. They still read the list, through
+-- can_check_in_at.
+DROP POLICY IF EXISTS event_attendees_organizer_write ON public.event_attendees;
+REVOKE INSERT, UPDATE, DELETE ON public.event_attendees FROM PUBLIC, anon, authenticated;
