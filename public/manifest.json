@@ -1,7 +1,7 @@
 {
   "name": "OrangeCat — Turn who you are into income",
   "short_name": "OrangeCat",
-  "description": "Turn who you are into income. Make something, share one link, and get paid in Bitcoin, straight to your own wallet. 0% platform fee.",
+  "description": "Turn who you are into income. Make something, share one link, and get paid directly: in Bitcoin, or by Twint, PayPal or a bank account. 0% platform fee.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0a0a0a",
