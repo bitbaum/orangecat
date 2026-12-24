@@ -11,9 +11,7 @@
  */
 
 import { ENTITY_REGISTRY, getTableName } from '@/config/entity-registry';
-import { EVENT_PUBLIC_STATUSES } from '@/config/events';
-import { INVESTMENT_PUBLIC_STATUSES } from '@/config/investments';
-import { PUBLIC_VISIBILITY } from '@/config/public-visibility';
+import { STRANGER_VISIBILITY } from '@/config/public-visibility';
 import { fetchEntityOwner } from '@/lib/entities/fetchEntityOwner';
 import { applyVisibility, type VisibilityFilter } from '@/lib/entities/visibility';
 import { iconNodeOf, loadCardImage, makerName } from '@/lib/og/card-parts';
@@ -29,23 +27,9 @@ import {
 
 export { ENTITY_CARD_TYPES, isEntityCardType, type EntityCardType };
 
-/**
- * Each kind's public rule — the same constants its detail page config uses
- * (PUBLIC_VISIBILITY, the event and investment status lists, the wishlist's
- * own switch); everything else is public when active.
- */
-const CARD_VISIBILITY: Partial<Record<EntityCardType, VisibilityFilter>> = {
-  ...PUBLIC_VISIBILITY,
-  event: { column: 'status', value: EVENT_PUBLIC_STATUSES },
-  investment: { column: 'status', value: INVESTMENT_PUBLIC_STATUSES },
-  wishlist: [
-    { column: 'is_active', value: true },
-    { column: 'visibility', value: ['public', 'unlisted'] },
-  ],
-};
-
+/** Each kind's public rule: the one its page and the database apply. */
 export function entityCardVisibility(type: EntityCardType): VisibilityFilter | undefined {
-  return CARD_VISIBILITY[type];
+  return STRANGER_VISIBILITY[type] ?? undefined;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

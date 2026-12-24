@@ -22,7 +22,6 @@ const path = require('path');
 // ---------------------------------------------------------------------------
 const EXCEPTIONS = [
   // API routes > 150
-  'src/app/api/entities/[entityType]/[id]/status/route.ts',
   'src/app/api/groups/[slug]/events/route.ts',
   'src/app/api/cat/permissions/route.ts',
   'src/app/api/ai/form-prefill/route.ts',
