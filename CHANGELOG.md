@@ -11,6 +11,7 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-24
 
+- **Your own research shows up in your list.** The page listed what everybody had published and none of your drafts. It is now the same list as for everything else you make, with editing and publishing in place.
 - **Leave out one day of something that repeats.** Open it on that day and tap "Remove only", or tell your Cat "no yoga this Monday". The other days stay, and a calendar that follows yours on your phone leaves it out too.
 - **Starting a study takes a title, a description and a field.** The rest can wait, the goal is typed in your own currency, and anything you leave empty is left off the page.
 - **A bot's chat shows what you handed over, not our instructions to it.** The working instructions around a to-do used to read as if you had written them.

@@ -7,6 +7,9 @@
  * can't silently reappear for a single entity type.
  */
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { ResearchEntity } from '@/types/research';
 import { ENTITY_REGISTRY, type EntityType } from '@/config/entity-registry';
 import { assetEntityConfig } from '@/config/entities/assets';
 import { aiAssistantEntityConfig } from '@/config/entities/ai-assistants';
@@ -50,6 +53,23 @@ describe('entity edit convention (createPath?edit=<id>)', () => {
       expect(config.editPath?.('abc-123')).toBe(`${meta.createPath}?edit=abc-123`);
     }
   );
+
+  // A list of its own once asked for everybody's studies and showed the owner none of theirs.
+  it.each(LIST_CONFIGS.map(c => c.entityType).filter(t => t !== 'loan'))(
+    '%s: "my list" is the shared one, which asks for the owner\'s',
+    entityType => {
+      const { basePath } = ENTITY_REGISTRY[entityType as EntityType];
+      const page = join(process.cwd(), 'src/app/(authenticated)', basePath, 'page.tsx');
+      expect(readFileSync(page, 'utf8')).toContain('<EntityDashboardPage');
+    }
+  );
+
+  it('shows the goal of a study only when there is one', () => {
+    const study = { id: 'r', title: 'Bees', field: 'biology', status: 'draft' } as ResearchEntity;
+    expect(researchEntityConfig.makeCardProps(study, 'BTC').priceLabel).toBeUndefined();
+    const goal = { ...study, funding_goal_btc: 0.5 };
+    expect(researchEntityConfig.makeCardProps(goal, 'BTC').priceLabel).toMatch(/^Goal: .*0\.5/);
+  });
 
   it('covers every entity type that has a create form', () => {
     const covered = new Set(LIST_CONFIGS.map(c => c.entityType));
