@@ -75,7 +75,10 @@ export function PostHeader({
   // Use eventTimestamp as primary, fallback to createdAt for backward compatibility
   const timestamp = event.eventTimestamp || event.createdAt;
   const updatedTimestamp = event.updatedAt;
-  const isEdited = updatedTimestamp && updatedTimestamp !== timestamp;
+  // Publishing a draft sets both moments, a blink apart. That is not an edit.
+  const isEdited =
+    !!updatedTimestamp &&
+    new Date(updatedTimestamp).getTime() - new Date(timestamp).getTime() > 60_000;
 
   return (
     <div className="flex items-center gap-2">

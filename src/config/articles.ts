@@ -23,6 +23,9 @@ export const ARTICLE_EVENT_TYPE = 'status_update' as const;
 /** Discriminator stored at `metadata.is_article`. */
 export const ARTICLE_METADATA_FLAG = 'is_article' as const;
 
+/** What a draft without a title is called, on every screen that lists it. */
+export const UNTITLED_ARTICLE = 'Untitled';
+
 /** Words-per-minute used to estimate reading time. */
 const WORDS_PER_MINUTE = 200;
 
@@ -61,9 +64,32 @@ export const ARTICLE_COPY = {
   },
   edit: {
     heading: 'Edit article',
-    subheading: 'Update your article. Changes go live immediately.',
-    save: 'Save changes',
-    saving: 'Saving…',
+    subheading: 'Your changes are kept here. Readers see them after you press Update.',
+    save: 'Update',
+    saving: 'Updating…',
+    draftHeading: 'Edit draft',
+    draftSubheading: 'Only you can see this draft until you publish it.',
+    /** Changes to a published article that readers do not have yet. */
+    pending: 'You have changes that readers do not see yet.',
+    dropPending: 'Go back to the published text',
+    dropConfirm: 'Throw away your changes and go back to the published text?',
+  },
+  /** Whether what was written is kept, always in sight in the editor. */
+  save: {
+    idle: 'Saves by itself',
+    saving: 'Saving',
+    saved: 'Saved',
+    offline: 'Not saved: no connection.',
+    notSavedYet: 'This did not go through. Your writing is still here. Try again.',
+    signedOut: 'Not saved: you are signed out.',
+    failed: 'Not saved. It tries again by itself.',
+    onDevice: 'A copy is kept on this device.',
+    nowhere: 'Copy your writing before you leave.',
+    leave: 'Your latest changes are not saved. Leave anyway?',
+    otherCopy:
+      'This device has a copy with changes that were never saved. The text here is newer or was changed somewhere else.',
+    useOther: 'Use the copy from this device',
+    deleteOther: 'Delete that copy',
   },
   reader: {
     back: 'All articles',
@@ -161,6 +187,11 @@ export const ARTICLE_COPY = {
   drafts: {
     heading: (count: number) => (count === 1 ? 'Your draft' : `Your ${count} drafts`),
     onlyYou: 'Only you see these',
+    where: 'Saved on your account. Only you can see them.',
+    unread: 'The drafts on your account could not be read. Close this and open it again.',
+    deviceOnly: 'on this device only',
+    last: (title: string) => `You have a draft: ${title}`,
+    goOn: 'Go on with it',
     minutes: 'min read',
   },
   index: {

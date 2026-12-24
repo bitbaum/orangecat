@@ -1,4 +1,8 @@
-/** Device drafts are scoped to the signed-in profile. Older unowned drafts require explicit recovery. */
+/**
+ * Writing that could not reach the account: no connection, or signed out. It
+ * is kept on this device until it can, then removed here. Scoped to the
+ * signed-in profile. Older unowned drafts require explicit recovery.
+ */
 import type { TimelineVisibility } from '@/types/timeline';
 
 export interface LocalArticleDraft {
@@ -9,6 +13,15 @@ export interface LocalArticleDraft {
   body: string;
   visibility: TimelineVisibility;
   updatedAt: number;
+  /** The row on the account this is a newer copy of, once there is one. */
+  article?: {
+    id: string;
+    slug: string;
+    /** The mark of the text last seen in that row; see `writingMark`. */
+    base: string | null;
+    /** Changes to an article its readers already have, not a draft. */
+    published: boolean;
+  };
 }
 
 const OLD_KEYS = ['oc:drafts:articles', 'oc:draft:article'] as const;
@@ -42,7 +55,9 @@ function isDraft(value: unknown): value is LocalArticleDraft {
     ) &&
     typeof d.updatedAt === 'number' &&
     Number.isFinite(d.updatedAt) &&
-    ['public', 'followers', 'private'].includes(d.visibility ?? '')
+    ['public', 'followers', 'private'].includes(d.visibility ?? '') &&
+    (d.article === undefined ||
+      (typeof d.article?.id === 'string' && typeof d.article.slug === 'string'))
   );
 }
 

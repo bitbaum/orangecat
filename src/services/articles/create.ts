@@ -18,10 +18,14 @@ interface PublishArticleUser {
   id: string;
 }
 
-type PublishArticleResult = { success: true; slug: string } | { success: false; error: string };
+export type PublishArticleResult =
+  { success: true; slug: string } | { success: false; error: string };
 
 /** Keep only the requested projects the writer owns; ask the database only when some were requested. */
-async function ownProjects(userId: string, requested: string[] | undefined): Promise<string[]> {
+export async function ownProjects(
+  userId: string,
+  requested: string[] | undefined
+): Promise<string[]> {
   if (!requested?.length) {
     return [];
   }

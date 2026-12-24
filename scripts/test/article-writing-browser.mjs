@@ -40,7 +40,7 @@ const bundle = await build({
         b.onResolve(
           {
             filter:
-              /^(next\/(navigation|link|image)|@\/hooks\/useAuth|@\/services\/articles\/(create|update)|@\/services\/images\/upload|@\/services\/timeline\/utils\/post-composer)$/,
+              /^(next\/(navigation|link|image)|@\/hooks\/useAuth|@\/lib\/supabase\/browser|@\/services\/articles\/(create|update|drafts|pending-edits|release)|@\/services\/images\/upload|@\/services\/timeline\/utils\/post-composer)$/,
           },
           a => ({ path: a.path, namespace: 'boundary' })
         );
@@ -50,17 +50,24 @@ const bundle = await build({
           contents:
             a.path === '@/hooks/useAuth'
               ? 'export const useAuth=()=>({user:{id: "fixture-account-a"}});'
-              : a.path === 'next/navigation'
-                ? 'export const useRouter=()=>({push:path=>window.paths.push(path)});'
-                : a.path === 'next/link'
-                  ? 'import React from "react";export default function Link({children,...props}){return <a {...props}>{children}</a>}'
-                  : a.path === 'next/image'
-                    ? 'import React from "react";export default function Image(props){return <img {...props}/>}'
-                    : a.path.includes('/post-composer')
-                      ? 'export const fetchUserProjects=async()=>window.ownProjects??[];'
-                      : a.path.includes('/articles/')
-                        ? 'export async function publishArticle(user,input){window.published.push({user,input});return {success:true,slug:"fixture-article"}};export const updateArticle=publishArticle;'
-                        : 'export const IMAGE_UPLOAD_ACCEPT="image/png,image/jpeg,image/webp,image/gif";export const IMAGE_UPLOAD_FORMATS_LABEL="Images";export const uploadUserImage=async()=>{throw Error("Upload not exercised in this fixture")};',
+              : a.path === '@/lib/supabase/browser'
+                ? 'export default {};'
+                : a.path === 'next/navigation'
+                  ? 'export const useRouter=()=>({push:path=>window.paths.push(path)});'
+                  : a.path === 'next/link'
+                    ? 'import React from "react";export default function Link({children,...props}){return <a {...props}>{children}</a>}'
+                    : a.path === 'next/image'
+                      ? 'import React from "react";export default function Image(props){return <img {...props}/>}'
+                      : a.path.includes('/post-composer')
+                        ? 'export const fetchUserProjects=async()=>window.ownProjects??[];'
+                        : a.path.includes('/articles/')
+                          ? 'export async function publishArticle(user,input){window.published.push({user,input});return {success:true,slug:"fixture-article"}};export const updateArticle=publishArticle;export const releaseDraft=(user,draft,input)=>publishArticle(user,input);' +
+                            // The account: a list in this browser, out of reach while "fixture-offline" is set.
+                            'const rows=()=>JSON.parse(localStorage.getItem("fixture-account")??"[]");const put=list=>localStorage.setItem("fixture-account",JSON.stringify(list));' +
+                            'export async function saveDraft(_owner,fields,{ref}){if(localStorage.getItem("fixture-offline"))return {success:false,problem:"offline"};const id=ref?.id??crypto.randomUUID();put([{id,slug:id,title:fields.title,updatedAt:new Date().toISOString()},...rows().filter(r=>r.id!==id)]);return {success:true,ref:{id,slug:id},mark:"saved"}};' +
+                            'export const listAccountDrafts=async()=>rows();export const deleteArticle=async id=>{put(rows().filter(r=>r.id!==id));return {success:true}};' +
+                            'export const savePendingEdit=async()=>({success:false,problem:"failed"});export const dropPendingEdit=async()=>true;'
+                          : 'export const IMAGE_UPLOAD_ACCEPT="image/png,image/jpeg,image/webp,image/gif";export const IMAGE_UPLOAD_FORMATS_LABEL="Images";export const uploadUserImage=async()=>{throw Error("Upload not exercised in this fixture")};',
         }));
         b.onResolve({ filter: /^@\// }, a => {
           const target = path.join(root, 'src', a.path.slice(2));
@@ -262,9 +269,18 @@ try {
     await assertFits();
     await assertTargets();
     await page.getByRole('button', { name: 'Return to editor', exact: true }).click();
+    await page.getByText('Saved', { exact: true }).waitFor();
+    // The connection goes: the editor says so and keeps a copy here, which a
+    // reload brings back.
+    const keptHere = page.getByText('Not saved: no connection. A copy is kept on this device.', {
+      exact: true,
+    });
+    await page.evaluate(() => localStorage.setItem('fixture-offline', '1'));
     await title.fill('Human article');
     await body.fill('Human writing.');
-    await page.getByText('Draft saved on this device.', { exact: true }).waitFor();
+    await keptHere.waitFor();
+    await assertFits();
+    page.once('dialog', dialog => dialog.accept());
     await page.reload();
     await page.evaluate(() =>
       Object.assign(window, { process: { env: { NODE_ENV: 'production' } } })
@@ -283,7 +299,7 @@ try {
       })
     );
     await page.getByText('Brought over from biaslens.orangecat.ch.', { exact: false }).waitFor();
-    await page.getByText('Draft saved on this device.', { exact: true }).waitFor();
+    await keptHere.waitFor();
     assert.equal(await title.inputValue(), 'Imported article');
     await page.getByRole('button', { name: 'Markdown', exact: true }).click();
     assert.equal(await body.inputValue(), 'Imported source text.');
@@ -328,12 +344,15 @@ try {
       ),
       ['project-solon']
     );
+    // The connection is back: what was kept here goes to the account by itself.
     await page.evaluate(() => {
+      localStorage.removeItem('fixture-offline');
       window.ownProjects = [];
       window.mount('fixture-account-a');
     });
     // No projects, nothing to choose: the control is not there at all.
     await page.getByText('Also post', { exact: false }).waitFor({ state: 'detached' });
+    await page.getByText('Saved', { exact: true }).waitFor();
     await page.evaluate(() => {
       document.activeElement?.blur();
       scrollTo({ top: 0, behavior: 'instant' });

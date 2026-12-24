@@ -9,6 +9,14 @@ reads, and [orangecat.ch/changelog](https://orangecat.ch/changelog) renders
 it from there. One `## YYYY-MM-DD` heading per day; bullets under it travel
 to the map, sub-bullets stay here for the human reader.
 
+## 2026-12-24
+
+- **What you write is saved by itself, on your account.** An article is a draft on your account from its first words, with or without a title, so you can start on the phone and go on at the laptop. The editor always shows whether your words are saved. Without a connection it says so, keeps a copy on your device, and sends it when the connection is back.
+- **Changes to a published article wait for Update.** You can work on a published article over several days. Readers see the new text when you press Update, and you can go back to the published text at any time before that.
+- **The visual article editor works the way you expect.** Enter starts a new paragraph, Backspace joins two, the arrow keys move between paragraphs, lists continue by themselves, and the toolbar changes the paragraph you are in. Bold, italic, links and saving have their usual keys. A picture, and what Cat writes, lands where your cursor was.
+- **Editing the right thing.** "Edit" on an article opens the article editor, and editing a short post shows who can read it: everyone, your followers, or only you.
+- **Fixed:** a change that could not be saved is no longer reported as saved.
+
 ## 2026-12-23
 
 - **A person can now really read what you send.** Everything sent from the feedback page was answered by the Cat and stored, but the people who run OrangeCat had no screen to read it on. They have one now, with the oldest unread message first in line. It opens only for the people who run OrangeCat.

@@ -1,24 +1,28 @@
+import { ARTICLE_COPY } from '@/config/articles';
 import { cn } from '@/lib/utils';
+import type { SaveStatus } from './useArticleAutosave';
 
-export type DraftSaveState = 'idle' | 'saving' | 'saved' | 'error';
+const copy = ARTICLE_COPY.save;
+const PROBLEM = {
+  offline: copy.offline,
+  'signed-out': copy.signedOut,
+  failed: copy.failed,
+} as const;
 
-/** Status line reporting whether the current article draft is saved on this device. */
-export default function DraftStatusNotice({ status }: { status: DraftSaveState }) {
+/** Says at every moment whether what was written is kept, and where. */
+export default function DraftStatusNotice({ status }: { status: SaveStatus }) {
+  const failing = 'onDevice' in status;
   return (
     <p
       role="status"
       className={cn(
-        'mt-4 text-sm',
-        status === 'error' ? 'text-status-negative' : 'text-fg-secondary'
+        'mb-0 text-sm',
+        failing ? 'basis-full text-status-negative' : 'text-fg-secondary'
       )}
     >
-      {status === 'error'
-        ? "Couldn't update drafts on this device. Copy your writing before leaving; storage may be full."
-        : status === 'saved'
-          ? 'Draft saved on this device.'
-          : status === 'saving'
-            ? 'Saving draft…'
-            : 'Drafts are saved on this device as you write.'}
+      {failing
+        ? `${PROBLEM[status.state]} ${status.onDevice ? copy.onDevice : copy.nowhere}`
+        : copy[status.state]}
     </p>
   );
 }

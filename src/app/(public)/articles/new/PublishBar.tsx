@@ -10,7 +10,7 @@ import type { ProjectWalls } from './useProjectWalls';
 
 /**
  * Where the article goes and the button that sends it there: who can read it,
- * which of the writer's projects it also goes on (new articles only), publish.
+ * which of the writer's projects it also goes on (until it is published), publish.
  */
 export default function PublishBar({
   visibility,
@@ -26,6 +26,7 @@ export default function PublishBar({
   setVisibility: (v: TimelineVisibility) => void;
   publishing: boolean;
   canPublish: boolean;
+  /** Its readers have it already: this sends them the changes. */
   isEditing: boolean;
   onPublish: () => void;
   /** Absent when editing: an edit keeps the walls it was published on. */

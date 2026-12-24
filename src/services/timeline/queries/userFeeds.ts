@@ -28,6 +28,21 @@ import { enrichEventsForDisplay } from '@/services/timeline/processors/enrichmen
 import { attachReactionState } from '@/services/timeline/processors/reaction-state';
 
 /**
+ * A person's own feed answers with their private rows, and since articles save
+ * themselves that would show every half-written one as a card among the posts.
+ * Drafts have their own place, the drafts list.
+ */
+export function withoutDrafts(rows: unknown[]): unknown[] {
+  return rows.filter(row => {
+    const { visibility, metadata } = row as {
+      visibility?: unknown;
+      metadata?: { is_article?: unknown } | null;
+    };
+    return !(visibility === 'private' && metadata?.is_article === true);
+  });
+}
+
+/**
  * Get user's personalized timeline feed
  */
 export async function getUserFeed(
@@ -89,7 +104,7 @@ export async function getUserFeed(
     }
 
     // Transform to display events
-    const displayEvents = await enrichEventsForDisplay(events || []);
+    const displayEvents = await enrichEventsForDisplay(withoutDrafts(events || []));
 
     const { count } = await countQuery;
 
@@ -174,9 +189,7 @@ export async function getFollowedUsersFeed(
     // Transform enriched VIEW data to display events. The view carries no
     // reaction columns, so without this every post in the followed feed
     // renders as though nobody had ever liked it.
-    const displayEvents = await attachReactionState(
-      await displayEventsFromView(events)
-    );
+    const displayEvents = await attachReactionState(await displayEventsFromView(events));
 
     return feedResponse(displayEvents, { page, limit }, count || 0, filters);
   } catch (error) {
@@ -256,7 +269,7 @@ export async function getEnrichedUserFeed(
     // — columns `timeline_events` has never had — so every enriched counter was
     // replaced by `undefined || 0` on its way to the screen.
     const displayEvents = (await enrichEventsForDisplay(
-      events || []
+      withoutDrafts(events || [])
     )) as TimelineDisplayEvent[];
 
     return feedResponse(displayEvents, { page, limit }, totalEvents, filters);

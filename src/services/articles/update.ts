@@ -6,9 +6,8 @@
  */
 
 import { updateEvent, deleteEvent } from '@/services/timeline/mutations/events';
-import supabase from '@/lib/supabase/browser';
-import { TIMELINE_TABLES } from '@/config/database-tables';
 import { isInviteKey } from './invite-key';
+import { readStoredArticle } from './stored';
 import { keepVersion, replacesSomething } from './versions';
 import { logger } from '@/utils/logger';
 import { buildArticleMetadata, validateArticleInput } from './write-shared';
@@ -16,43 +15,6 @@ import type { CreateArticleInput } from './types';
 import { apiErrorMessage } from '@/lib/api/errorMessage';
 
 type ArticleWriteResult = { success: true } | { success: false; error: string };
-
-interface StoredArticle {
-  actorId: string;
-  title: string;
-  excerpt: string;
-  body: string;
-  inviteKey: unknown;
-}
-
-/**
- * What the article says right now, read back before it is replaced: the save
- * keeps it as a version, and carries a draft's invite key over (the metadata
- * is replaced whole).
- */
-async function readStored(articleId: string): Promise<StoredArticle | null> {
-  const { data } = await supabase
-    .from(TIMELINE_TABLES.EVENTS)
-    .select('actor_id, title, description, metadata')
-    .eq('id', articleId)
-    .maybeSingle<{
-      actor_id: string;
-      title: string | null;
-      description: string | null;
-      metadata: { article?: { body?: unknown; invite_key?: unknown } } | null;
-    }>();
-  if (!data) {
-    return null;
-  }
-  const body = data.metadata?.article?.body;
-  return {
-    actorId: data.actor_id,
-    title: data.title ?? '',
-    excerpt: data.description ?? '',
-    body: typeof body === 'string' ? body : '',
-    inviteKey: data.metadata?.article?.invite_key,
-  };
-}
 
 export async function updateArticle(
   article: { id: string; slug: string },
@@ -64,7 +26,13 @@ export async function updateArticle(
   }
   const { title, body, excerpt, coverImage } = validation.value;
 
-  const stored = await readStored(article.id);
+  const read = await readStoredArticle(article.id);
+  if ('error' in read) {
+    // Saving without knowing what is there would lose it, and a draft's invite key.
+    logger.error('Failed to read an article before saving', { error: read.error }, 'Articles');
+    return { success: false, error: 'Nothing was saved. Check your connection and try again.' };
+  }
+  const stored = read.article;
   if (stored && replacesSomething(stored, { title, body })) {
     await keepVersion(article.id, stored.actorId, stored);
   }

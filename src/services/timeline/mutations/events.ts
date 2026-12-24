@@ -40,6 +40,8 @@ export async function updateEvent(
     description?: string;
     visibility?: TimelineVisibility;
     metadata?: Record<string, unknown>;
+    /** The date it carries in every list. Set when a draft is published, never on an edit. */
+    eventTimestamp?: string;
   }
 ): Promise<ServiceResult> {
   try {
@@ -59,6 +61,10 @@ export async function updateEvent(
 
     if (updates.metadata !== undefined) {
       updateData.metadata = updates.metadata;
+    }
+
+    if (updates.eventTimestamp !== undefined) {
+      updateData.event_timestamp = updates.eventTimestamp;
     }
 
     updateData.updated_at = new Date().toISOString();
