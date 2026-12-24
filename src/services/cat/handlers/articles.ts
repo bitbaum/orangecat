@@ -12,12 +12,17 @@ import {
   releaseArticle,
   type ArticleStore,
 } from '@/services/articles/article-service';
-import type { StoredArticle, WritingFields } from '@/services/articles/article-row';
+import {
+  writingMark,
+  type StoredArticle,
+  type WritingFields,
+} from '@/services/articles/article-row';
 import { findOwnArticle, type OwnArticle } from '@/services/articles/find-own';
 import { pickPassage } from '@/services/articles/passage';
 import {
-  clearPendingEdit,
+  pendingAsVersion,
   readPendingEdit,
+  settlePendingEdit,
   writePendingEdit,
 } from '@/services/articles/pending-edit-store';
 import { serverArticles } from '@/services/articles/server-store';
@@ -31,6 +36,9 @@ const failed = (error: string): Failure => ({ success: false, error });
 const words = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
 const NOT_WRITTEN = 'Nothing was saved: the writing help did not answer. Try again in a minute.';
+
+const CHANGED_MEANWHILE =
+  'Nothing was saved: the article changed while I was working on it. Ask me again.';
 
 interface Opened {
   article: OwnArticle;
@@ -143,6 +151,17 @@ export const articleHandlers: Record<string, ActionHandler> = {
     if ('success' in reworked) {
       return reworked;
     }
+    if (change) {
+      // The writing help takes a while, and the person may be typing meanwhile.
+      const again = await open(supabase, userId, article.id);
+      if (
+        'success' in again ||
+        again.stored.visibility !== stored.visibility ||
+        writingMark(again.waiting ?? again.stored) !== writingMark(now)
+      ) {
+        return failed(CHANGED_MEANWHILE);
+      }
+    }
     // A summary taken from the text follows the text; one they wrote is theirs.
     const ownSummary = now.excerpt && now.excerpt !== deriveExcerpt(now.body) ? now.excerpt : '';
     const input = {
@@ -165,8 +184,8 @@ export const articleHandlers: Record<string, ActionHandler> = {
       if (!valid.success) {
         return failed(valid.error);
       }
-      if (waiting) {
-        await store.keepVersion(article.id, userId, waiting);
+      if (waiting && !(await store.keepVersion(article.id, userId, pendingAsVersion(waiting)))) {
+        return failed('The change was not saved. Try again.');
       }
       const { error } = await writePendingEdit(supabase, userId, article.id, {
         ...valid.value,
@@ -239,7 +258,7 @@ export const articleHandlers: Record<string, ActionHandler> = {
         return failed(saved.error);
       }
       if (waiting) {
-        await clearPendingEdit(supabase, article.id);
+        await settlePendingEdit(supabase, userId, article.id, [writingMark(waiting)]);
       }
     }
     const readers = visibility === 'public' ? 'Everyone' : 'Your followers';

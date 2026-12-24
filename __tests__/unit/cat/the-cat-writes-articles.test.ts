@@ -132,6 +132,16 @@ describe('change the ending', () => {
     });
   });
 
+  it('saves nothing over words typed while the Cat was writing', async () => {
+    ai.edit.mockImplementation(async () => {
+      rows = [article({ metadata: { article: { slug: 's', body: 'Typed meanwhile.' } } })];
+      return 'A new ending.';
+    });
+    const result = await act('update_article', change);
+    expect(result.error).toMatch(/changed while I was working/);
+    expect(written).toEqual([]);
+  });
+
   it('cannot reach an article that is somebody else’s', async () => {
     rows = [article({ actor_id: 'someone-else' })];
     expect((await act('update_article', { ...change, article: DRAFT })).success).toBe(false);

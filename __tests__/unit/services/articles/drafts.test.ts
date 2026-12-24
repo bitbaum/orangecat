@@ -3,7 +3,7 @@
  * the row a second device changed, not one that was published meanwhile.
  */
 import { saveDraft } from '@/services/articles/drafts';
-import { savePendingEdit } from '@/services/articles/pending-edits';
+import { dropPendingEdit, savePendingEdit } from '@/services/articles/pending-edits';
 import { releaseDraft } from '@/services/articles/release';
 import { withoutDrafts } from '@/services/timeline/queries/userFeeds';
 import { writingMark, type StoredArticle } from '@/services/articles/stored';
@@ -16,6 +16,9 @@ const mocks = vi.hoisted(() => ({
   upsert: vi.fn(),
   pendingRow: vi.fn(),
   session: vi.fn(),
+  firstSave: vi.fn(),
+  insert: vi.fn(),
+  remove: vi.fn(),
 }));
 vi.mock('@/lib/supabase/browser', () => ({
   default: { auth: { getSession: mocks.session } },
@@ -24,7 +27,14 @@ vi.mock('@/lib/supabase/untyped', async original => ({
   ...(await original<object>()),
   fromTable: () => ({
     upsert: mocks.upsert,
-    select: () => ({ eq: () => ({ maybeSingle: mocks.pendingRow }) }),
+    insert: mocks.insert,
+    delete: () => ({ eq: mocks.remove }),
+    select: () => ({
+      eq: () => ({
+        maybeSingle: mocks.pendingRow,
+        eq: () => ({ like: () => ({ limit: () => ({ maybeSingle: mocks.firstSave }) }) }),
+      }),
+    }),
   }),
 }));
 vi.mock('@/services/timeline', () => ({
@@ -51,6 +61,7 @@ const stored: StoredArticle = {
   visibility: 'private',
   slug: ref.slug,
   inviteKey: undefined,
+  addressOpen: true,
 };
 const fields = { ...stored, body: 'New text', visibility: 'public' as const };
 
@@ -63,6 +74,9 @@ beforeEach(() => {
   mocks.keep.mockResolvedValue(true);
   mocks.upsert.mockResolvedValue({ error: null });
   mocks.pendingRow.mockResolvedValue({ data: null, error: null });
+  mocks.firstSave.mockResolvedValue({ data: null, error: null });
+  mocks.insert.mockResolvedValue({ error: null });
+  mocks.remove.mockResolvedValue({ error: null });
 });
 
 describe('saving a draft', () => {
@@ -107,13 +121,75 @@ describe('saving a draft', () => {
   });
 });
 
+describe('a save whose answer never came', () => {
+  const mark = writingMark(stored);
+
+  it('is found again by its address and written on, not made twice', async () => {
+    mocks.firstSave.mockResolvedValue({ data: { id: 'row', article_slug: ref.slug }, error: null });
+    const result = await saveDraft('me', fields, {
+      ref: null,
+      base: null,
+      tried: [mark],
+      token: 'abc123',
+    });
+    expect(result).toMatchObject({ success: true, ref });
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.update.mock.calls[0][0]).toBe('row');
+  });
+
+  it('is enough when the row already says these words', async () => {
+    const result = await saveDraft('me', stored, { ref, base: 'before' });
+    expect(result).toEqual({ success: true, ref, mark });
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it('does not make a second row when it cannot ask', async () => {
+    mocks.firstSave.mockResolvedValue({ data: null, error: { message: 'Failed to fetch' } });
+    const options = { ref: null, base: null, tried: [mark], token: 'abc123' };
+    expect(await saveDraft('me', fields, options)).toEqual({ success: false, problem: 'offline' });
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+});
+
+it('a draft goes on answering the article it answered', async () => {
+  const respondTo = { slug: 'asked', title: 'Asked', author: 'Ann' };
+  mocks.read.mockResolvedValue({ article: { ...stored, respondTo } });
+  await saveDraft('me', fields, { ref, base: writingMark(stored) });
+  expect(mocks.update.mock.calls[0][1].metadata.article.respond_to).toEqual(respondTo);
+});
+
 describe('changes to a published article', () => {
+  beforeEach(() => mocks.read.mockResolvedValue({ article: { ...stored, visibility: 'public' } }));
+
+  it.each([
+    ['taken back', stored],
+    ['deleted', null],
+  ])('do not wait for an Update that cannot come, when it was %s', async (_what, article) => {
+    mocks.read.mockResolvedValue({ article });
+    expect(await savePendingEdit('me', ref, fields, [null])).toEqual({ withdrawn: true });
+    expect(mocks.upsert).not.toHaveBeenCalled();
+  });
+
+  it('are dropped after Update, but not what another device wrote meanwhile', async () => {
+    const phone = { ...stored, cover_image: '', body: 'From the phone' };
+    mocks.pendingRow.mockResolvedValue({ data: phone, error: null });
+    expect(await dropPendingEdit('me', 'row', ['seen'])).toBe(true);
+    expect(mocks.insert.mock.calls[0][0]).toMatchObject({ body: 'From the phone' });
+    expect(mocks.remove).toHaveBeenCalledOnce();
+    mocks.insert.mockResolvedValue({ error: { message: 'no' } });
+    expect(await dropPendingEdit('me', 'row', ['seen'])).toBe(false);
+    expect(mocks.remove).toHaveBeenCalledOnce();
+    expect(await dropPendingEdit('me', 'row', [writingMark(phone)])).toBe(true);
+    expect(mocks.insert).toHaveBeenCalledTimes(2);
+  });
+
   it('are kept apart, and what another device wrote is kept as a version first', async () => {
     mocks.pendingRow.mockResolvedValue({
       data: { ...stored, cover_image: '', body: 'From the phone' },
       error: null,
     });
-    const result = await savePendingEdit('me', ref, fields, 'what this device saw');
+    const result = await savePendingEdit('me', ref, fields, ['what this device saw']);
     expect(result.success).toBe(true);
     expect(mocks.keep.mock.calls[0][2]).toMatchObject({ body: 'From the phone' });
     expect(mocks.upsert.mock.calls[0][0]).toMatchObject({ article_id: 'row', body: 'New text' });
@@ -136,6 +212,12 @@ describe('publishing a draft', () => {
     mocks.read.mockResolvedValue({
       article: { ...stored, inviteKey: 'a'.repeat(32) },
     });
+    const result = await releaseDraft({ id: 'me' }, ref, input);
+    expect(result.success && result.slug).toBe(ref.slug);
+  });
+
+  it('keeps the address of an article that was published before and taken back', async () => {
+    mocks.read.mockResolvedValue({ article: { ...stored, addressOpen: false } });
     const result = await releaseDraft({ id: 'me' }, ref, input);
     expect(result.success && result.slug).toBe(ref.slug);
   });

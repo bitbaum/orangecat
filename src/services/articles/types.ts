@@ -49,6 +49,8 @@ export interface ArticleMetadataPayload {
   respond_to?: ArticleResponseRef;
   /** The secret in a draft's invite link; see `invite-key.ts`. Never sent to a reader. */
   invite_key?: string;
+  /** This draft was never published: its address may still be made from the final title. */
+  address_open?: true;
 }
 
 export interface CreateArticleInput {

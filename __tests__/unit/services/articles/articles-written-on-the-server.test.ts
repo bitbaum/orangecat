@@ -44,7 +44,7 @@ const draftOf = (actor: string): Row => ({
   title: 'First words',
   description: '',
   visibility: 'private',
-  metadata: { article: { slug: 'first-words-abc123', body: 'Old text' } },
+  metadata: { article: { slug: 'first-words-abc123', body: 'Old text', address_open: true } },
 });
 const input = { title: 'The real title', body: 'New text', visibility: 'public' as const };
 const draft = { id: 'row', slug: 'first-words-abc123' };

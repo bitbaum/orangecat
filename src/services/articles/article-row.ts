@@ -23,6 +23,8 @@ export interface StoredArticle extends WritingFields {
   actorId: string;
   slug: string;
   inviteKey: unknown;
+  /** Never published, so nobody has its address yet; see `address_open`. */
+  addressOpen?: boolean;
   /** The article this one answers, when it is a response. */
   respondTo?: ArticleResponseRef;
 }
@@ -71,6 +73,7 @@ export async function readArticleRow(
       coverImage: text(payload?.cover_image),
       slug: text(payload?.slug),
       inviteKey: payload?.invite_key,
+      addressOpen: payload?.address_open === true,
       respondTo: responseRef(payload?.respond_to),
     },
   };

@@ -109,7 +109,7 @@ it('sends changes of a published article only on Update', async () => {
   expect(updateArticle).not.toHaveBeenCalled();
   await press('Update');
   expect(vi.mocked(updateArticle).mock.calls[0][1].title).toBe('A better title');
-  expect(dropPendingEdit).toHaveBeenCalledWith('row');
+  expect(dropPendingEdit).toHaveBeenCalledWith('me', 'row', expect.any(Array));
   expect(push).toHaveBeenCalledWith(`/articles/${ref.slug}`);
 });
 

@@ -6,7 +6,9 @@ import { fromTable } from '@/lib/supabase/untyped';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { logger } from '@/utils/logger';
-import type { WritingFields } from './article-row';
+import { UNTITLED_ARTICLE } from '@/config/articles';
+import { writingMark, type WritingFields } from './article-row';
+import { keepArticleVersion, type ArticleText } from './version-keep';
 
 interface PendingRow {
   title: string;
@@ -66,11 +68,41 @@ export async function writePendingEdit(
   return error ? { error: error.message } : {};
 }
 
-/** Forget the pending changes: they were published, undone or thrown away. */
-export async function clearPendingEdit(
+/** Pending changes as an earlier version, which has to have a title. */
+export const pendingAsVersion = (edit: WritingFields): ArticleText => ({
+  title: edit.title.trim() || UNTITLED_ARTICLE,
+  body: edit.body,
+  excerpt: edit.excerpt,
+});
+
+/**
+ * The pending changes are done with. `seen` are the marks of what the caller
+ * knows: words another device put there meanwhile go with the earlier versions
+ * first, and stay where they are when that does not work.
+ */
+export async function settlePendingEdit(
   client: AnySupabaseClient,
-  articleId: string
+  authorId: string,
+  articleId: string,
+  seen: (string | null)[]
 ): Promise<boolean> {
+  const existing = await readPendingEdit(client, articleId);
+  if ('error' in existing) {
+    return false;
+  }
+  if (!existing.edit) {
+    return true;
+  }
+  if (
+    !seen.includes(writingMark(existing.edit)) &&
+    !(await keepArticleVersion(client, articleId, authorId, pendingAsVersion(existing.edit)))
+  ) {
+    return false;
+  }
+  return clearPendingEdit(client, articleId);
+}
+
+async function clearPendingEdit(client: AnySupabaseClient, articleId: string): Promise<boolean> {
   const { error } = await fromTable(client, DATABASE_TABLES.ARTICLE_PENDING_EDITS)
     .delete()
     .eq('article_id', articleId);

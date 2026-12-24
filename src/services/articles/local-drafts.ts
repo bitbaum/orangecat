@@ -4,6 +4,7 @@
  * signed-in profile. Older unowned drafts require explicit recovery.
  */
 import type { TimelineVisibility } from '@/types/timeline';
+import type { ArticleResponseRef } from './types';
 
 export interface LocalArticleDraft {
   id: string;
@@ -13,6 +14,10 @@ export interface LocalArticleDraft {
   body: string;
   visibility: TimelineVisibility;
   updatedAt: number;
+  /** The article this one answers, when it is a response. */
+  respondTo?: ArticleResponseRef;
+  /** Marks of saves that were begun and whose answer never came: one may have arrived. */
+  tried?: string[];
   /** The row on the account this is a newer copy of, once there is one. */
   article?: {
     id: string;

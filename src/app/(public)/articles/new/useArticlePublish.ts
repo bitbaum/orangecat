@@ -5,10 +5,8 @@ import { useRouter } from 'next/navigation';
 import { ROUTES } from '@/config/routes';
 import { ARTICLE_COPY } from '@/config/articles';
 import { publishArticle } from '@/services/articles/create';
-import { dropPendingEdit } from '@/services/articles/pending-edits';
 import { releaseDraft } from '@/services/articles/release';
 import type { WritingFields } from '@/services/articles/stored';
-import type { ArticleResponseRef } from '@/services/articles/types';
 import { updateArticle } from '@/services/articles/update';
 import type { BylinePrompt } from './BylineField';
 import type { OpenedArticle } from './article-work';
@@ -19,7 +17,6 @@ export function useArticlePublish({
   user,
   opened,
   fields,
-  respondTo,
   projectIds,
   byline,
   autosave,
@@ -27,7 +24,6 @@ export function useArticlePublish({
   user: { id: string };
   opened?: OpenedArticle;
   fields: WritingFields;
-  respondTo?: ArticleResponseRef;
   projectIds: string[];
   byline: BylinePrompt;
   autosave: ReturnType<typeof useArticleAutosave>;
@@ -45,7 +41,7 @@ export function useArticlePublish({
       excerpt: excerpt || undefined,
       coverImage: coverImage || undefined,
       visibility,
-      respondTo,
+      respondTo: autosave.respondTo,
     };
     // A save that is still on its way must not arrive after this one.
     const ref = await autosave.hold();
@@ -55,7 +51,7 @@ export function useArticlePublish({
       if (!result.success) {
         return { error: result.error };
       }
-      await dropPendingEdit(opened.id);
+      await autosave.settlePending(opened.id);
       return { slug: opened.slug };
     }
 

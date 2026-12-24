@@ -110,6 +110,7 @@ export default function ComposerEditor({
         label="Title"
         placeholder={ARTICLE_COPY.new.titlePlaceholder}
         maxLength={ARTICLE_LIMITS.title}
+        disabled={publishing}
         className="[&_input]:!text-xl [&_input]:!font-semibold"
       />
       <div className="space-y-2">
@@ -191,6 +192,7 @@ export default function ComposerEditor({
         </div>
         {editorMode === 'visual' ? (
           <VisualArticleEditor
+            key={draftKey}
             markdown={body}
             onChange={setBody}
             disabled={publishing}
@@ -215,6 +217,7 @@ export default function ComposerEditor({
               placeholder={ARTICLE_COPY.new.bodyPlaceholder}
               rows={6}
               maxLength={ARTICLE_LIMITS.body}
+              disabled={publishing}
               aria-label="Article body"
               className={cn(
                 COMPONENT_STYLES.field.control,
@@ -234,6 +237,7 @@ export default function ComposerEditor({
             onChange={e => setExcerpt(e.target.value)}
             placeholder={ARTICLE_COPY.new.excerptPlaceholder}
             maxLength={ARTICLE_LIMITS.excerpt}
+            disabled={publishing}
             rows={2}
             label="Summary"
             aria-label="Excerpt"

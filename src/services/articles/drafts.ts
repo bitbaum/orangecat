@@ -39,9 +39,35 @@ interface SaveDraftOptions {
   ref: DraftRef | null;
   /** The mark of the text this device last saw in that row. */
   base: string | null;
+  /** Marks of saves that were begun and never answered: the row may say one of these. */
+  tried?: string[];
+  /** Always the same for one piece of writing, so a first save is not made twice. */
+  token?: string;
   respondTo?: ArticleResponseRef;
   /** Keep what the row says now as an earlier version: once for each sitting, not each pause. */
   keepEarlier?: boolean;
+}
+
+/**
+ * The row of a first save whose answer never came: the page closed, or the
+ * connection was lost, after the account had it.
+ */
+async function findFirstSave(
+  userId: string,
+  token: string
+): Promise<{ ref: DraftRef | null } | { error: string }> {
+  const { data, error } = await fromTable(supabase, TIMELINE_TABLES.EVENTS)
+    .select('id, article_slug')
+    .eq('actor_id', userId)
+    .eq('is_deleted', false)
+    .like('article_slug', `%-${token}`)
+    .limit(1)
+    .maybeSingle();
+  if (error) {
+    return { error: error.message };
+  }
+  const row = data as { id: string; article_slug: string } | null;
+  return { ref: row ? { id: row.id, slug: row.article_slug } : null };
 }
 
 /**
@@ -52,7 +78,7 @@ interface SaveDraftOptions {
 export async function saveDraft(
   userId: string,
   fields: WritingFields,
-  { ref, base, respondTo, keepEarlier }: SaveDraftOptions
+  { ref, base, tried = [], token, respondTo, keepEarlier }: SaveDraftOptions
 ): Promise<DraftSave> {
   const failed = (message?: string): DraftSave => {
     logger.warn('A draft was not saved', { message }, 'Articles');
@@ -74,30 +100,45 @@ export async function saveDraft(
     };
     const mark = writingMark({ ...row, coverImage: row.coverImage ?? '' });
 
-    if (ref) {
-      const stored = await readStoredArticle(ref.id);
+    let target = ref;
+    if (!target && token && tried.length > 0) {
+      const found = await findFirstSave(userId, token);
+      if ('error' in found) {
+        return failed(found.error);
+      }
+      target = found.ref;
+    }
+    if (target) {
+      const stored = await readStoredArticle(target.id);
       if ('error' in stored) {
         return failed(stored.error);
       }
       const { article } = stored;
-      if (article?.visibility === 'private' && writingMark(article) === base) {
+      const now = article?.visibility === 'private' ? writingMark(article) : null;
+      if (now === mark) {
+        // An earlier try arrived after all.
+        return { success: true, ref: target, mark };
+      }
+      if (article && now && (now === base || tried.includes(now))) {
         if (keepEarlier && replacesSomething(article, row)) {
-          await keepVersion(ref.id, userId, article);
+          await keepVersion(target.id, userId, article);
         }
-        const result = await updateEvent(ref.id, {
+        const result = await updateEvent(target.id, {
           title: row.title,
           description: row.excerpt,
           metadata: buildArticleMetadata({
             ...row,
-            slug: ref.slug,
+            slug: target.slug,
+            respondTo: respondTo ?? article.respondTo,
             inviteKey: isInviteKey(article.inviteKey) ? article.inviteKey : undefined,
+            addressOpen: article.addressOpen,
           }),
         });
-        return result.success ? { success: true, ref, mark } : failed(result.error);
+        return result.success ? { success: true, ref: target, mark } : failed(result.error);
       }
     }
 
-    const slug = buildArticleSlug(row.title, shortToken());
+    const slug = buildArticleSlug(row.title, target || !token ? shortToken() : token);
     const result = await timelineService.createEventWithVisibility({
       eventType: ARTICLE_EVENT_TYPE,
       actorId: userId,
@@ -106,7 +147,7 @@ export async function saveDraft(
       title: row.title,
       description: row.excerpt,
       visibility: 'private',
-      metadata: buildArticleMetadata({ ...row, slug }),
+      metadata: buildArticleMetadata({ ...row, slug, addressOpen: true }),
       timelineContexts: buildTimelineContexts('profile', userId, userId, [], 'private'),
     });
     return result.success && result.event

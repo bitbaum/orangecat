@@ -7,7 +7,9 @@ import { listLocalDrafts, saveLocalDraft } from '@/services/articles/local-draft
 import { saveDraft } from '@/services/articles/drafts';
 import { dropPendingEdit, savePendingEdit } from '@/services/articles/pending-edits';
 import { deleteArticle } from '@/services/articles/update';
+import { readLatestWriting } from '@/services/articles/latest';
 import { writingMark, type WritingFields } from '@/services/articles/stored';
+import type { ArticleResponseRef } from '@/services/articles/types';
 
 vi.mock('@/lib/supabase/browser', () => ({ default: {} }));
 vi.mock('@/services/articles/drafts', () => ({ saveDraft: vi.fn() }));
@@ -16,6 +18,7 @@ vi.mock('@/services/articles/pending-edits', () => ({
   dropPendingEdit: vi.fn(),
 }));
 vi.mock('@/services/articles/update', () => ({ deleteArticle: vi.fn() }));
+vi.mock('@/services/articles/latest', () => ({ readLatestWriting: vi.fn() }));
 
 const blank: WritingFields = {
   title: '',
@@ -41,9 +44,15 @@ const kept = (over: Partial<Parameters<typeof saveLocalDraft>[1]> = {}) => ({
   ...over,
 });
 
-function useDraft(opened?: OpenedArticle) {
+function useDraft(opened?: OpenedArticle, respondTo?: ArticleResponseRef) {
   const [fields, setFields] = useState(opened?.current ?? blank);
-  const draft = useArticleAutosave({ ownerId: 'owner-a', opened, fields, setFields });
+  const draft = useArticleAutosave({
+    ownerId: 'owner-a',
+    opened,
+    fields,
+    setFields,
+    respondTo,
+  });
   return {
     ...draft,
     title: fields.title,
@@ -74,6 +83,7 @@ beforeEach(() => {
     mark: writingMark(fields),
   }));
   vi.mocked(dropPendingEdit).mockResolvedValue(true);
+  vi.mocked(readLatestWriting).mockResolvedValue(null);
   vi.mocked(deleteArticle).mockResolvedValue({ success: true });
 });
 afterEach(() => {
@@ -327,7 +337,7 @@ describe('a published article', () => {
     expect(result.current.pending).toBe(true);
     act(() => result.current.dropChanges());
     await wait(1500);
-    expect(dropPendingEdit).toHaveBeenCalledWith('article-1');
+    expect(vi.mocked(dropPendingEdit).mock.calls[0].slice(0, 2)).toEqual(['owner-a', 'article-1']);
     expect(result.current.title).toBe('Published');
     expect(result.current.pending).toBe(false);
   });
@@ -350,5 +360,108 @@ describe('a published article', () => {
     act(() => result.current.takeOtherCopy());
     expect(result.current.title).toBe('Old copy');
     expect(result.current.otherCopy).toBeNull();
+  });
+});
+
+describe('words that could have been lost', () => {
+  const article = { id: 'article-1', slug: 'published-abc', published: true };
+
+  it('does not delete another copy of the article when its own save arrives', async () => {
+    saveLocalDraft('owner-a', kept({ title: 'Old copy', article: { ...article, base: 'older' } }));
+    const { result } = open(publishedArticle);
+    act(() => result.current.setTitle('Typed now'));
+    await wait(1500);
+    expect(result.current.status.state).toBe('saved');
+    expect(listLocalDrafts('owner-a').map(d => d.title)).toEqual(['Old copy']);
+  });
+
+  it('keeps two tabs apart on the device', async () => {
+    vi.mocked(savePendingEdit).mockResolvedValue({ success: false, problem: 'offline' });
+    const [one, two] = [open(publishedArticle), open(publishedArticle)];
+    act(() => one.result.current.setTitle('First tab'));
+    act(() => two.result.current.setTitle('Second tab'));
+    await wait(1500);
+    expect(
+      listLocalDrafts('owner-a')
+        .map(d => d.title)
+        .sort()
+    ).toEqual(['First tab', 'Second tab']);
+  });
+
+  it('keeps what the account had when the copy from the device takes its place', async () => {
+    saveLocalDraft('owner-a', kept({ title: 'Old copy', article: { ...article, base: 'older' } }));
+    const { result } = open(publishedArticle);
+    act(() => result.current.takeOtherCopy());
+    await wait(1500);
+    // Nothing counts as seen, so the changes that waited go with the earlier versions.
+    expect(vi.mocked(savePendingEdit).mock.calls[0][3]).toEqual([]);
+  });
+
+  it('says which saves were begun, so one that arrived unheard is recognised', async () => {
+    offline();
+    const { result, unmount } = open();
+    act(() => result.current.setTitle('One'));
+    await wait(1500);
+    act(() => result.current.setTitle('One two'));
+    unmount();
+    await wait(0);
+    const first = vi.mocked(saveDraft).mock.calls[0][2];
+    online();
+    open();
+    await wait(1500);
+    const again = vi.mocked(saveDraft).mock.calls.at(-1)![2];
+    expect(again.token).toBe(first.token);
+    expect(again.tried).toEqual(
+      expect.arrayContaining(['One', 'One two'].map(title => writingMark({ ...blank, title })))
+    );
+  });
+
+  it('keeps which article a response answers, and gives it to no other draft', async () => {
+    const answered = { slug: 'asked-abc', title: 'Asked', author: 'Ann' };
+    offline();
+    const { result, unmount } = renderHook(() => useDraft(undefined, answered));
+    act(() => result.current.setTitle('My answer'));
+    unmount();
+    await wait(0);
+    expect(listLocalDrafts('owner-a')[0].respondTo).toEqual(answered);
+    online();
+    open();
+    await wait(1500);
+    expect(vi.mocked(saveDraft).mock.calls.at(-1)![2].respondTo).toEqual(answered);
+
+    saveLocalDraft('owner-a', kept());
+    renderHook(() => useDraft(undefined, answered));
+    await wait(1500);
+    expect(saved().at(-1)).toBe('Other writing');
+    expect(vi.mocked(saveDraft).mock.calls.at(-1)![2].respondTo).toBeUndefined();
+  });
+
+  it('saves changes to an article that was taken back meanwhile as a draft', async () => {
+    vi.mocked(savePendingEdit).mockResolvedValue({ withdrawn: true });
+    const { result } = open(publishedArticle);
+    act(() => result.current.setTitle('Still typing'));
+    await wait(1500);
+    expect(saved()).toEqual(['Still typing']);
+    expect(vi.mocked(saveDraft).mock.calls[0][2].base).toBe(writingMark(live));
+    expect(result.current.status.state).toBe('saved');
+  });
+
+  it('shows the newest text when the Back button brings an old page', async () => {
+    const newer = { ...live, body: 'Written after the page was first opened' };
+    vi.mocked(readLatestWriting).mockResolvedValue({ live: newer, current: newer });
+    const { result } = open(publishedArticle);
+    await wait(0);
+    expect(result.current.body).toBe(newer.body);
+    expect(result.current.pending).toBe(false);
+  });
+
+  it('leaves alone what was typed before the newest text was read', async () => {
+    const newer = { ...live, body: 'Newer' };
+    vi.mocked(readLatestWriting).mockResolvedValue({ live: newer, current: newer });
+    const { result } = open(publishedArticle);
+    act(() => result.current.setTitle('Quick'));
+    await wait(0);
+    expect(result.current.title).toBe('Quick');
+    expect(result.current.body).toBe(live.body);
   });
 });

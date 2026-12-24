@@ -8,10 +8,12 @@ import {
   recoverOlderDeviceDrafts,
   type LocalArticleDraft,
 } from '@/services/articles/local-drafts';
+import { dropPendingEdit } from '@/services/articles/pending-edits';
 import type { SaveProblem } from '@/services/articles/save-problem';
-import type { WritingFields } from '@/services/articles/stored';
+import { writingMark, type WritingFields } from '@/services/articles/stored';
 import type { ArticleResponseRef } from '@/services/articles/types';
 import { deleteArticle } from '@/services/articles/update';
+import { readLatestWriting } from '@/services/articles/latest';
 import {
   deviceWork,
   differsFromLive,
@@ -19,6 +21,7 @@ import {
   keepOnDevice,
   newWork,
   openedWork,
+  sameWriting,
   sendToAccount,
   type ArticleWork,
   type OpenedArticle,
@@ -62,7 +65,8 @@ export function useArticleAutosave({
   const paused = useRef(false);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const unsavedSince = useRef<number | null>(null);
-  const [draftId, setDraftId] = useState(first.id);
+  /** The piece on the screen, for what is drawn; `work` is the same one for what runs later. */
+  const [current, setCurrent] = useState(first);
   const [status, setStatus] = useState<SaveStatus>({ state: 'idle' });
   /** Raised when a save arrives and the words have changed meanwhile, to look again. */
   const [recheck, setRecheck] = useState(0);
@@ -71,10 +75,7 @@ export function useArticleAutosave({
   const [hasOlderDrafts, setHasOlderDrafts] = useState(false);
 
   const listDevice = useCallback(
-    () =>
-      setDeviceDrafts(
-        listLocalDrafts(ownerId).filter(d => !d.article?.published && d.id !== work.current.id)
-      ),
+    () => setDeviceDrafts(listLocalDrafts(ownerId).filter(d => d.id !== work.current.id)),
     [ownerId]
   );
 
@@ -125,7 +126,7 @@ export function useArticleAutosave({
     (piece: ArticleWork) => {
       work.current = piece;
       unsavedSince.current = null;
-      setDraftId(piece.id);
+      setCurrent(piece);
       setStatus({ state: 'idle' });
       setFields(piece.fields);
       listDevice();
@@ -152,25 +153,41 @@ export function useArticleAutosave({
         .forEach(piece => void send(piece));
       return;
     }
-    const copy = kept.find(d => d.article?.id === opened.id);
-    if (!copy) {
+    const copies = kept.filter(d => d.article?.id === opened.id);
+    const newer = copies.filter(copy => !sameWriting(copy, opened));
+    copies
+      .filter(copy => !newer.includes(copy))
+      .forEach(copy => deleteLocalDraft(ownerId, copy.id));
+    const { base, live } = work.current;
+    const next = newer.find(
+      ({ article, tried }) => article?.base === base || (!!base && !!tried?.includes(base))
+    );
+    if (next) {
+      show(deviceWork(next, live));
       return;
     }
-    if (!differsFromLive(copy, opened.current)) {
-      deleteLocalDraft(ownerId, copy.id);
-    } else if (copy.article?.base === work.current.base) {
-      show(deviceWork(copy, work.current.live));
-    } else {
-      setOtherCopy(copy);
+    if (newer[0]) {
+      setOtherCopy(newer[0]);
     }
+    // The browser's Back button brings this page as it was before the last saves.
+    const piece = work.current;
+    void readLatestWriting(opened.id, opened.published).then(latest => {
+      const now = latest && openedWork({ ...opened, ...latest });
+      const untouched = work.current === piece && !isUnsaved(piece) && !paused.current;
+      if (now && mounted.current && untouched && !sameWriting(now.fields, opened, latest.live)) {
+        show(now);
+      }
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for the article it opened on
   }, []);
 
   // Keep the latest edit at hand for a page that closes before the next save.
   useLayoutEffect(() => {
     work.current.fields = { title, excerpt, coverImage, body, visibility };
-    work.current.respondTo = respondTo;
-  }, [title, excerpt, coverImage, body, visibility, respondTo]);
+    if (opened || !work.current.fromDevice) {
+      work.current.respondTo = respondTo;
+    }
+  }, [title, excerpt, coverImage, body, visibility, respondTo, opened, current]);
 
   const saveNow = useCallback(() => {
     const piece = work.current;
@@ -205,10 +222,10 @@ export function useArticleAutosave({
       Math.min(AUTOSAVE_AFTER_MS, Math.max(0, longest))
     );
     return () => clearTimeout(timer);
-  }, [title, excerpt, coverImage, body, visibility, draftId, recheck, saveNow]);
+  }, [title, excerpt, coverImage, body, visibility, current, recheck, saveNow]);
 
   const failing = 'onDevice' in status;
-  const live = opened?.published ? opened.live : null;
+  const live = current.live;
   useEffect(() => {
     if (!failing) {
       return;
@@ -335,8 +352,10 @@ export function useArticleAutosave({
   }
 
   return {
-    draftId,
+    draftId: current.id,
     status,
+    /** The article this piece answers. */
+    respondTo: !opened && current.fromDevice ? current.respondTo : respondTo,
     /** Leaving now would leave words behind that the account does not have, and saving fails. */
     warnsBeforeLeaving: () => failing && isUnsaved(work.current),
     saveNow,
@@ -346,6 +365,11 @@ export function useArticleAutosave({
     dropChanges: () => live && setFields(live),
     /** The draft's row on the account, once it has one. */
     savedRef: () => work.current.ref,
+    /** Forget the changes that waited for Update: readers have them now. */
+    settlePending: (articleId: string) => {
+      const { base, tried, fields: published } = work.current;
+      return dropPendingEdit(ownerId, articleId, [base, ...tried, writingMark(published)]);
+    },
     /** Hold autosave and let a running save finish, before publishing. */
     hold: async () => {
       paused.current = true;
@@ -373,7 +397,7 @@ export function useArticleAutosave({
     takeOtherCopy: () => {
       if (otherCopy && setAside()) {
         const { ref, base } = work.current;
-        show({ ...deviceWork(otherCopy, live), ref, base });
+        show({ ...deviceWork(otherCopy, live), ref, base, keepEarlier: true });
         setOtherCopy(null);
       }
     },

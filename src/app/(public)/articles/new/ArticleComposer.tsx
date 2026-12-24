@@ -41,6 +41,7 @@ export default function ArticleComposer({
   prefill,
   projectParam = null,
   respondTo,
+  responding = false,
 }: {
   user: { id: string };
   initial?: ArticleInitial;
@@ -49,6 +50,8 @@ export default function ArticleComposer({
   projectParam?: string | null;
   /** Parent article when writing a response (`/articles/new?respondTo=<slug>`). */
   respondTo?: ArticleResponseRef;
+  /** The page was opened to answer an article, which may still be loading. */
+  responding?: boolean;
 }) {
   const published = !!initial?.published;
   const start = initial?.current;
@@ -70,21 +73,20 @@ export default function ArticleComposer({
     setBody(next.body);
     setVisibility(next.visibility);
   }, []);
-  const answers = initial?.respondTo ?? respondTo;
   const drafts = useArticleAutosave({
     ownerId: user.id,
     opened: initial,
     fields,
     setFields,
-    respondTo: answers,
-    restoreLatest: !prefill,
+    respondTo: initial?.respondTo ?? respondTo,
+    // Another piece of writing must not become the answer to this article.
+    restoreLatest: !prefill && !responding,
   });
   const accountDrafts = useAccountDrafts(user.id);
   const { publishing, error, publish } = useArticlePublish({
     user,
     opened: initial,
     fields,
-    respondTo: answers,
     projectIds: projectWalls.selected,
     byline,
     autosave: drafts,
@@ -198,7 +200,7 @@ export default function ArticleComposer({
           </p>
         </header>
 
-        {respondTo && !initial && <RespondToBanner target={respondTo} />}
+        {drafts.respondTo && !initial && <RespondToBanner target={drafts.respondTo} />}
         {prefill && !initial && drafts.draftId === prefillDraftId && (
           <ImportNotice host={prefill.host} />
         )}

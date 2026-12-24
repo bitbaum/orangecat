@@ -104,7 +104,8 @@ export default function DraftsPanel({
           setLibraryOpen(false);
         }
       },
-      href: undefined,
+      // Changes to an article its readers have go on where that article is edited.
+      href: draft.article?.published ? ROUTES.ARTICLE_EDIT(draft.article.slug) : undefined,
     })),
     ...(accountDrafts?.drafts ?? [])
       .filter(draft => draft.id !== currentId && !onDevice.has(draft.id))

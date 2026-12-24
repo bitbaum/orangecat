@@ -85,6 +85,7 @@ export async function createArticle(
       coverImage,
       slug,
       respondTo: input.respondTo,
+      addressOpen: isDraft,
     }),
     timelineContexts: await wallsFor(store, user.id, input),
   });
@@ -133,11 +134,13 @@ export async function releaseArticle(
   if (replacesSomething(stored.article, { title, body })) {
     await store.keepVersion(draft.id, user.id, stored.article);
   }
-  // People were sent this draft's address. Without an invite nobody has it, and
-  // it was made from the first words typed, not from the title.
-  const slug = isInviteKey(stored.article.inviteKey)
-    ? draft.slug
-    : buildArticleSlug(title, draft.slug.split('-').pop() ?? '');
+  // A new draft's address was made from the first words typed, and nobody has
+  // it. People do have the address of a draft they were invited to, and of an
+  // article that was published once and taken back: those stay as they are.
+  const slug =
+    stored.article.addressOpen && !isInviteKey(stored.article.inviteKey)
+      ? buildArticleSlug(title, draft.slug.split('-').pop() ?? '')
+      : draft.slug;
 
   // The walls first: they show nothing while the article is still private, and
   // a failure here leaves a draft and not an article missing from its walls.
@@ -158,7 +161,7 @@ export async function releaseArticle(
       excerpt,
       coverImage,
       slug,
-      respondTo: input.respondTo,
+      respondTo: input.respondTo ?? stored.article.respondTo,
     }),
   });
   if (!result.success) {
@@ -187,13 +190,20 @@ export async function changeArticle(
     return { success: false, error: 'Nothing was saved. Check your connection and try again.' };
   }
   const stored = read.article;
-  if (stored && replacesSomething(stored, { title, body })) {
+  if (!stored) {
+    return {
+      success: false,
+      error: 'This article was deleted, so nothing was saved. Copy your text to a new article.',
+    };
+  }
+  if (replacesSomething(stored, { title, body })) {
     await store.keepVersion(article.id, stored.actorId, stored);
   }
   // A draft's invite link survives an edit; releasing the draft drops it,
   // since a released article is read by its own, public, address.
-  const kept = stored?.inviteKey;
-  const inviteKey = input.visibility === 'private' && isInviteKey(kept) ? kept : undefined;
+  const kept = stored.inviteKey;
+  const isDraft = input.visibility === 'private';
+  const inviteKey = isDraft && isInviteKey(kept) ? kept : undefined;
 
   const result = await store.change(article.id, {
     title,
@@ -207,8 +217,9 @@ export async function changeArticle(
       excerpt,
       coverImage,
       slug: article.slug,
-      respondTo: input.respondTo,
+      respondTo: input.respondTo ?? stored.respondTo,
       inviteKey,
+      addressOpen: isDraft && stored.addressOpen,
     }),
   });
 
