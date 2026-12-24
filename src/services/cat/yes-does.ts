@@ -94,6 +94,19 @@ const LINES: Readonly<Record<string, YesLine>> = {
   review_research: open(
     p => `Posts your review of a research project in public${words(p.body)} It cannot be edited.`
   ),
+  create_article: own(
+    p => `Writes ${named('the article', p.title)} as a draft. Nobody else sees it.`
+  ),
+  update_article: own(
+    p =>
+      `Changes ${named('your article', p.article)}${words(p.change)} If it is published, readers keep the earlier text until you publish the change.`
+  ),
+  publish_article: open(
+    p =>
+      `Publishes ${named('your article', p.article)}, with any changes that wait. ${
+        p.visibility === 'followers' ? 'Your followers' : 'Others'
+      } can read it.`
+  ),
   update_entity: open(
     p =>
       `Changes one of your things (${plain(p.entity_type, 'kind not said')}): ${plain(

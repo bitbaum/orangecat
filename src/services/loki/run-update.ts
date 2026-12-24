@@ -17,7 +17,7 @@ import { userOfActor } from '@/domain/actors';
 import { NotificationService } from '@/lib/services/notifications';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { fromTable } from '@/lib/supabase/untyped';
-import { runEnded } from '@/services/planner/hand-over';
+import { runEnded } from '@/services/planner/hand-over-answers';
 import {
   isFinalRun,
   LOKI_RUN_STATES,

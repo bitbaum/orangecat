@@ -8,12 +8,11 @@ import {
 } from '@/services/planner/delegate';
 import {
   DELEGATE_NOTE_MAX,
-  answerHandOvers,
   delegateNote,
-  runEnded,
   startDelegation,
   type HandOverTask,
 } from '@/services/planner/hand-over';
+import { answerHandOvers, runEnded } from '@/services/planner/hand-over-answers';
 import { sweepHandOvers } from '@/services/planner/hand-over-sweep';
 import { botsWithWork } from '@/services/planner/hand-over-loki';
 import { NEWS_BY_OTHERS_NOTE, TASK_BY_OTHERS_NOTE } from '@/services/planner/others-words';

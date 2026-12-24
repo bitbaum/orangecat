@@ -15,7 +15,7 @@ import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { fromTable } from '@/lib/supabase/untyped';
 import { outcomeLine, outcomeParts, recordCardOutcome } from '@/services/companions/outcomes';
 import { runsStarted } from '@/services/companions/work-loop';
-import { answerHandOvers } from '@/services/planner/hand-over';
+import { answerHandOvers } from '@/services/planner/hand-over-answers';
 import { TAKE_LIST, takeList } from '@/services/planner/take-list';
 import { logger } from '@/utils/logger';
 import { createActionExecutor } from './action-executor';

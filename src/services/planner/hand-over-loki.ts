@@ -10,7 +10,7 @@ import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { fromTable } from '@/lib/supabase/untyped';
 import { followLokiRun, runMoves } from '@/services/loki/follow-run';
 import { readLokiSessions } from '@/services/loki/sessions';
-import { runEnded } from './hand-over';
+import { runEnded } from './hand-over-answers';
 import { waitOf } from './hand-over-shape';
 
 export interface BotOfPerson {

@@ -25,18 +25,14 @@ import {
   settleAssistantCharge,
 } from '@/services/ai/assistant-charge';
 import type { SendMessageResult, SendMessageError, TurnOptions } from './sendMessage-types';
+import { readHistory } from './turn-history';
 import { turnAllowance } from './turn-allowance';
 import type { WaitedRun } from '@/services/planner/hand-over-shape';
 import { recallCompanionMemories, extractCompanionMemories } from '@/services/companions/memory';
 import { buildCompanionSystemPrompt } from '@/services/companions/system-prompt';
 import { afterModel, beforeModel } from '@/services/turn/in-code';
 import { adoptJob, isJobAnswer } from '@/services/companions/born';
-import {
-  proposalFromMetadata,
-  stepResultMessage,
-  withProposal,
-  type Proposal,
-} from '@/services/companions/hands';
+import { stepResultMessage, withProposal, type Proposal } from '@/services/companions/hands';
 import { getUserActorId } from '@/domain/actors';
 import { mayTakeStep, noteHeldStep, runAutoStep } from '@/services/companions/work-loop';
 import {
@@ -64,16 +60,6 @@ import {
   storeUserMessage,
   storeAssistantMessage,
 } from './sendMessage-internals';
-
-type HistoryRow = { role: string; content: string; metadata?: unknown };
-
-/** Lines of a thread the model is shown each turn. */
-export const HISTORY_LINES = 20;
-
-/** Rows read newest first, put back in the order they were said. */
-export function latestFirstToChronological<T>(rows: readonly T[]): T[] {
-  return [...rows].reverse();
-}
 
 export type { SendMessageResult, SendMessageError } from './sendMessage-types';
 
@@ -120,28 +106,8 @@ export async function sendAiMessage(
     };
   }
 
-  // 5. Get conversation history: the LATEST lines, oldest first. Read
-  //    ascending with a limit, a thread longer than the limit showed the
-  //    model its first lines forever and never the newest ones (a bot's own
-  //    steps and routines add lines fast).
-  const { data: historyData } = await supabase
-    .from(DATABASE_TABLES.AI_MESSAGES)
-    .select('role, content, metadata')
-    .eq('conversation_id', convId)
-    // Legacy threads stored the prompt as a system row; the prompt is composed
-    // per turn now (with memory), so a stored copy would only go stale.
-    .neq('role', 'system')
-    .order('created_at', { ascending: false })
-    .limit(HISTORY_LINES);
-  // A stored turn is the words the person saw; the model is shown the fence
-  // it wrote too, or it learns from its own history to stop proposing.
-  const history = latestFirstToChronological((historyData || []) as HistoryRow[]).map(row => {
-    const proposal = row.role === 'assistant' ? proposalFromMetadata(row.metadata) : null;
-    return {
-      role: row.role,
-      content: proposal ? withProposal(row.content, proposal) : row.content,
-    };
-  });
+  // 5. What was said so far
+  const history = await readHistory(supabase, convId);
 
   // 6. Free message check
   const freeMessagesPerDay = assistant.free_messages_per_day || 0;
@@ -230,26 +196,21 @@ export async function sendAiMessage(
   const ownerRules =
     botSettings && ownerZone ? rulesSection({ ...botSettings, timeZone: ownerZone }) : undefined;
   timer.mark('context');
-  const systemPrompt = buildCompanionSystemPrompt({
-    definition: assistant.system_prompt,
-    memories: recalled.map(m => m.content),
-    hands: hands?.section,
-    rules: ownerRules,
-    readNow,
-  });
+  const promptWith = (section?: string) =>
+    buildCompanionSystemPrompt({
+      definition: assistant.system_prompt,
+      memories: recalled.map(m => m.content),
+      hands: section,
+      rules: ownerRules,
+      readNow,
+    });
+  const systemPrompt = promptWith(hands?.section);
   // The same prompt for a model that is given the hands as functions; which
   // one a turn uses is the model's profile (sendMessage-internals.ts).
   const native = hands?.allowed.length
     ? {
         actions: hands.allowed.map(a => a.action),
-        systemPrompt:
-          buildCompanionSystemPrompt({
-            definition: assistant.system_prompt,
-            memories: recalled.map(m => m.content),
-            hands: hands.nativeSection,
-            rules: ownerRules,
-            readNow,
-          }) ?? null,
+        systemPrompt: promptWith(hands.nativeSection) ?? null,
       }
     : undefined;
   const aiResult = await generateReply({

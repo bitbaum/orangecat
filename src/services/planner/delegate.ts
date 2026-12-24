@@ -26,13 +26,13 @@ import { logger } from '@/utils/logger';
 import {
   claimNextTask,
   ownBot,
-  passOnEarlyAnswer,
   settleTurn,
   tellOwner,
   turnStands,
   type HandOverOutcome,
   type HandOverTask,
 } from './hand-over';
+import { passOnEarlyAnswer } from './hand-over-answers';
 import { endForeignQueue } from './hand-over-sweep';
 import { FINISHED_MARK, HAND_OVER_TURNS, STUCK_MARK, readTurnEnd } from './hand-over-shape';
 import { NEWS_BY_OTHERS_NOTE, TASK_BY_OTHERS_NOTE } from './others-words';

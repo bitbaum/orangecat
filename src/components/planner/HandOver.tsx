@@ -188,7 +188,7 @@ export function HandOver({
       ) : (
         <>
           {bots.length > 1 && (
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {bots.map(b => (
                 <button
                   key={b.id}
@@ -196,7 +196,7 @@ export function HandOver({
                   disabled={busy}
                   aria-pressed={b.id === bot?.id}
                   onClick={() => setPicked(b.id)}
-                  className={`min-h-11 rounded-full border px-4 text-sm text-fg-primary hover:bg-surface-raised disabled:opacity-60 ${
+                  className={`min-h-11 truncate rounded-full border px-4 text-sm text-fg-primary hover:bg-surface-raised disabled:opacity-60 ${
                     b.id === bot?.id ? 'border-fg-primary font-medium' : 'border-default'
                   }`}
                 >
