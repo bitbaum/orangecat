@@ -18,13 +18,12 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Sparkles, ArrowRight, Check, Loader2 } from 'lucide-react';
+import { Sparkles, Loader2 } from 'lucide-react';
 import { STORAGE_KEYS } from '@/config/storage-keys';
 import { ENTITY_REGISTRY, isValidEntityType, type EntityType } from '@/config/entity-registry';
-import { resolvePublishStatus } from '@/config/entity-status';
 import { ENTITY_STATUS } from '@/config/database-constants';
-import { SellerWalletBanner } from '@/components/payment/SellerWalletBanner';
-import { ShareLinkCard } from '@/components/share/ShareLinkCard';
+import { hasPublishState, isUnpublishedDraft } from '@/domain/entities/reach';
+import { publishEntity } from '@/lib/entities/send-status';
 import { useAuth } from '@/hooks/useAuth';
 import { useUserCurrency } from '@/hooks/useUserCurrency';
 import { Textarea } from '@/components/ui/Textarea';
@@ -33,6 +32,7 @@ import { getEntityConfig } from '@/config/entity-configs/get-config';
 import type { PrefillProposal } from '../types';
 import { DraftPhoto, publishDraftPhoto } from './DraftPhoto';
 import { draftPriceField } from './draft-price-field';
+import { PrefilledFormDone } from './PrefilledFormDone';
 
 /** First clause of the description, capped — a starting point the user edits. */
 export function fallbackTitle(source: string): string {
@@ -141,8 +141,11 @@ export function PrefilledFormCard({ proposal }: PrefilledFormCardProps) {
   const [goal, setGoal] = useState(present(data.goal_amount) ? String(data.goal_amount) : '');
 
   const [phase, setPhase] = useState<Phase>('idle');
-  const [published, setPublished] = useState(false);
-  const [publishedId, setPublishedId] = useState<string | null>(null);
+  /** The stored row, and why it was not published when it should have been. */
+  const [saved, setSaved] = useState<{
+    row: Record<string, unknown>;
+    problem: string | null;
+  } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Soft-nudge (C-2): if the just-published entity takes payments but the owner
@@ -158,6 +161,10 @@ export function PrefilledFormCard({ proposal }: PrefilledFormCardProps) {
   if (!valid || !meta) {
     return null;
   }
+  const type = entityType as EntityType;
+  // A document has nothing to publish, and a bot is ready (and private) from
+  // the first save: neither is ever a draft, so there is one button.
+  const savesInOneStep = !hasPublishState(type) || type === 'ai_assistant';
 
   const extraFields = Object.entries(data).filter(([k, v]) => {
     if (EDITABLE_KEYS.includes(k)) {
@@ -181,32 +188,35 @@ export function PrefilledFormCard({ proposal }: PrefilledFormCardProps) {
     return url ? { ...values, [proposal.photo.field]: url } : values;
   };
 
-  const buildPayload = (status: string): Record<string, unknown> => {
-    const payload: Record<string, unknown> = { ...data, status };
-    payload.title = title.trim();
-    payload.description = description.trim() || undefined;
+  // The draft as the person left it on this card: what is created from here,
+  // and what the full form opens with. The form used to get its own, shorter
+  // copy, which put a service's price in a field the service form does not have.
+  const draftValues = (): Record<string, unknown> => {
+    const values: Record<string, unknown> = { ...data };
+    values.title = title.trim();
+    values.description = description.trim() || undefined;
     if (hasPrice) {
       const n = parseFloat(price);
       if (!isNaN(n)) {
         if (priceField !== 'price') {
-          delete payload.price;
+          delete values.price;
         }
-        payload[priceField] = n;
+        values[priceField] = n;
       }
     }
     if (currency) {
-      payload.currency = currency;
+      values.currency = currency;
     }
     if (hasGoal) {
       const g = parseFloat(goal);
       if (!isNaN(g) && g > 0) {
-        payload.goal_amount = g;
-        payload.currency = currency ?? goalCurrency;
+        values.goal_amount = g;
+        values.currency = currency ?? goalCurrency;
       } else {
-        delete payload.goal_amount;
+        delete values.goal_amount;
       }
     }
-    return payload;
+    return values;
   };
 
   const submit = async (publish: boolean) => {
@@ -214,16 +224,15 @@ export function PrefilledFormCard({ proposal }: PrefilledFormCardProps) {
     setErrorMsg(null);
     try {
       const photo = await withPhoto({});
-      // 1. Create. The entity create API always persists a DRAFT (status in the
-      //    body is ignored on create), so publishing is a second step.
+      // 1. Create. What comes back is the stored row; most types are drafts.
       const res = await fetch(meta.apiEndpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ ...buildPayload(ENTITY_STATUS.DRAFT), ...photo }),
+        body: JSON.stringify({ ...draftValues(), status: ENTITY_STATUS.DRAFT, ...photo }),
       });
       const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.success) {
+      if (!res.ok || !json?.success || !json.data?.id) {
         const firstDetail = Array.isArray(json?.error?.details)
           ? (json.error.details[0] as { message?: string } | undefined)?.message
           : undefined;
@@ -231,35 +240,28 @@ export function PrefilledFormCard({ proposal }: PrefilledFormCardProps) {
           firstDetail ||
           json?.error?.message ||
           (typeof json?.error === 'string' ? json.error : null) ||
-          `Couldn't create this — try "Open full form".`;
+          `Couldn't create this. Try "Open full form".`;
         setErrorMsg(msg);
         setPhase('error');
         return;
       }
 
-      // 2. Publish: flip the draft to its per-type live status via the update
-      //    endpoint. Only claim "published" if this actually succeeds (honest state).
-      const id = json.data?.id as string | undefined;
-      setPublishedId(id ?? null);
-      let didPublish = false;
-      if (publish && id) {
-        const liveStatus = isValidEntityType(entityType)
-          ? resolvePublishStatus(entityType as EntityType, ENTITY_STATUS.ACTIVE)
-          : ENTITY_STATUS.ACTIVE;
-        const pubRes = await fetch(`${meta.apiEndpoint}/${id}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({ ...buildPayload(liveStatus), ...photo }),
-        });
-        const pubJson = await pubRes.json().catch(() => null);
-        didPublish = pubRes.ok && pubJson?.success === true;
+      // 2. Publish, through the one endpoint that knows what it takes per type.
+      //    A PUT with a status used to answer 200 and change nothing for six
+      //    types, and the card said "published". It says what the row says now.
+      let row = json.data as Record<string, unknown>;
+      let problem: string | null = null;
+      if (publish && isUnpublishedDraft(type, row)) {
+        try {
+          row = await publishEntity(type, String(row.id), { userId: user?.id });
+        } catch (error) {
+          problem = error instanceof Error ? error.message : 'It was not published. Try again.';
+        }
       }
-
-      setPublished(didPublish);
+      setSaved({ row, problem });
       setPhase('done');
     } catch {
-      setErrorMsg('Network error — try "Open full form".');
+      setErrorMsg('Could not reach the server. Try again.');
       setPhase('error');
     }
   };
@@ -268,17 +270,9 @@ export function PrefilledFormCard({ proposal }: PrefilledFormCardProps) {
     const photo = await withPhoto({});
     if (typeof window !== 'undefined') {
       try {
-        const merged = {
-          ...data,
-          ...photo,
-          title,
-          description,
-          ...(hasPrice && !isNaN(parseFloat(price)) ? { price: parseFloat(price) } : {}),
-          ...(hasGoal && parseFloat(goal) > 0 ? { goal_amount: parseFloat(goal) } : {}),
-        };
         window.localStorage.setItem(
-          STORAGE_KEYS.ENTITY_PREFILL(entityType as EntityType),
-          JSON.stringify(merged)
+          STORAGE_KEYS.ENTITY_PREFILL(type),
+          JSON.stringify({ ...draftValues(), ...photo })
         );
       } catch {
         /* localStorage unavailable; the form will start empty */
@@ -288,68 +282,15 @@ export function PrefilledFormCard({ proposal }: PrefilledFormCardProps) {
   };
 
   // ── Success state ──────────────────────────────────────────────────────────
-  if (phase === 'done') {
-    // C-4: once published, link to the entity's PUBLIC page (not the owner list)
-    // so the creator immediately sees the live, shareable result of the loop.
-    const publicUrl =
-      published && publishedId && meta.publicBasePath
-        ? `${meta.publicBasePath}/${publishedId}`
-        : null;
+  if (phase === 'done' && saved) {
     return (
-      <div className="mt-3 rounded-md border border-subtle bg-surface-raised/30 p-4">
-        <div className="flex items-center gap-2">
-          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-status-positive">
-            <Check className="h-3 w-3 text-fg-inverted" />
-          </span>
-          <span className="text-sm font-semibold text-fg-primary">
-            {published ? `${meta.name} published` : `Draft saved`}: {title}
-          </span>
-        </div>
-        {/* Payable state: reassure when ready, nudge to connect a wallet when not.
-            SellerWalletBanner self-gates (renders nothing once a wallet exists). */}
-        {published && receivesPayments && payable && (
-          <p className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-status-positive">
-            <Check className="h-3 w-3" /> People can pay you on it
-          </p>
-        )}
-        {published && receivesPayments && !payable && (
-          <div className="mt-3">
-            <SellerWalletBanner isOwner hasWallet={hasWallet} />
-          </div>
-        )}
-        {/* Live means: send it. The link, the code and Share sit right here. */}
-        {publicUrl && (
-          <div className="mt-3 max-w-sm">
-            <ShareLinkCard path={publicUrl} title={title} />
-          </div>
-        )}
-        {/* C-4: lead with the public, shareable page; keep the owner list secondary. */}
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          {publicUrl && (
-            <a
-              href={publicUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-fg-primary px-4 py-2 text-sm font-medium text-fg-inverted transition-colors hover:bg-fg-primary/90"
-            >
-              View public page
-              <ArrowRight className="h-4 w-4" />
-            </a>
-          )}
-          <button
-            type="button"
-            onClick={() => router.push(meta.basePath)}
-            className={
-              publicUrl
-                ? 'inline-flex min-h-11 items-center text-sm font-medium text-fg-secondary hover:text-fg-primary'
-                : 'inline-flex min-h-11 items-center gap-1.5 rounded-md bg-fg-primary px-4 py-2 text-sm font-medium text-fg-inverted transition-colors hover:bg-fg-primary/90'
-            }
-          >
-            Open your {meta.namePlural.toLowerCase()}
-            {!publicUrl && <ArrowRight className="h-4 w-4" />}
-          </button>
-        </div>
-      </div>
+      <PrefilledFormDone
+        entityType={type}
+        title={title}
+        row={saved.row}
+        problem={saved.problem}
+        payments={receivesPayments ? { hasWallet, payable } : null}
+      />
     );
   }
 
@@ -463,16 +404,18 @@ export function PrefilledFormCard({ proposal }: PrefilledFormCardProps) {
           className="inline-flex min-h-11 items-center gap-1.5 rounded-md bg-fg-primary px-4 py-2 text-sm font-medium text-fg-inverted transition-colors hover:bg-fg-primary/90 disabled:opacity-50"
         >
           {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-          Publish
+          {savesInOneStep ? 'Save' : 'Publish'}
         </button>
-        <button
-          type="button"
-          onClick={() => submit(false)}
-          disabled={saving || !title.trim()}
-          className="inline-flex min-h-11 items-center rounded-md border border-default px-4 py-2 text-sm font-medium text-fg-primary transition-colors hover:bg-surface-raised disabled:opacity-50"
-        >
-          Save draft
-        </button>
+        {!savesInOneStep && (
+          <button
+            type="button"
+            onClick={() => submit(false)}
+            disabled={saving || !title.trim()}
+            className="inline-flex min-h-11 items-center rounded-md border border-default px-4 py-2 text-sm font-medium text-fg-primary transition-colors hover:bg-surface-raised disabled:opacity-50"
+          >
+            Save draft
+          </button>
+        )}
         <button
           type="button"
           onClick={() => void openInForm()}
