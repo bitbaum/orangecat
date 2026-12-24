@@ -10,7 +10,7 @@
 
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
-import { sweepHandOvers } from '@/services/planner/hand-over';
+import { sweepHandOvers } from '@/services/planner/hand-over-sweep';
 import { sendDueReminders } from '@/services/planner/reminders';
 import { CRON } from '@/constants/cron';
 import { logger } from '@/utils/logger';

@@ -213,17 +213,18 @@ export async function sendAiMessage(
   // bitcoin price and "email me this" (to the person's own address) are for
   // anyone.
   const offered = new Set(hands?.allowed.map(h => h.action.id) ?? []);
-  const inCode = options.answerOnly
-    ? null
-    : await beforeModel(supabase, {
-        userId,
-        message: content,
-        history,
-        zone: ownerZone,
-        allowed: id => isOwner && offered.has(id),
-        writeCalendar:
-          isOwner && Boolean(hands?.allowed.some(h => h.action.id === 'calendar_add' && h.auto)),
-      });
+  const inCode =
+    options.answerOnly || options.othersWords
+      ? null
+      : await beforeModel(supabase, {
+          userId,
+          message: content,
+          history,
+          zone: ownerZone,
+          allowed: id => isOwner && offered.has(id),
+          writeCalendar:
+            isOwner && Boolean(hands?.allowed.some(h => h.action.id === 'calendar_add' && h.auto)),
+        });
   const readNow = inCode?.block;
   // An owner who saved no zone still gets a bot that knows what day it is.
   const ownerRules =
@@ -371,6 +372,12 @@ export async function sendAiMessage(
           steps -= 1;
           break;
         }
+      }
+      // Taken back while it was thinking: nothing more is done, and nothing is asked.
+      if (options.stillWanted && !(await options.stillWanted())) {
+        steps -= 1;
+        step = null;
+        break;
       }
       // It has run: whatever happens next, it is never queued again.
       step = null;

@@ -34,6 +34,7 @@ import {
 import { followLokiRun, runMoves, runToFollow } from '@/services/loki/follow-run';
 import { LOKI_HANDS, isLokiHand } from '@/services/loki/hands';
 import { PLANNER_HANDS, isPlannerHand } from '@/services/planner/hands';
+import { LIST_BY_OTHERS_NOTE } from '@/services/planner/others-words';
 import type { LokiSession } from '@/services/loki/sessions';
 import type { LokiTaskProjectResult } from '@/services/loki/task-dispatch';
 import { logger } from '@/utils/logger';
@@ -45,6 +46,8 @@ const LOG = 'CompanionWorkLoop';
 
 /** Hands a bot may run in one turn before it stops and reports. */
 export const MAX_AUTO_STEPS = 6;
+/** The planner's hands that read a list back. */
+const PLANNER_READS: readonly string[] = ['tasks_read', 'calendar_read'];
 /** No new step starts after this much of the turn has gone. */
 export const AUTO_STEP_BUDGET_MS = 150_000;
 
@@ -118,7 +121,9 @@ export async function runAutoStep(
     return { ok: true, text: `${line}\n\n${OUTSIDE_CONTENT_NOTE}` };
   }
   if (plans) {
-    return { ok: true, text: line };
+    // A list holds what others wrote too: a to-do somebody asked for, an invitation.
+    const listed = PLANNER_READS.includes(proposal.action);
+    return { ok: true, text: listed ? `${line}\n\n${LIST_BY_OTHERS_NOTE}` : line };
   }
   const target =
     proposal.action === 'send_task_to_loki'

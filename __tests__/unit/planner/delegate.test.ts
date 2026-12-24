@@ -12,14 +12,17 @@ import {
   delegateNote,
   runEnded,
   startDelegation,
-  sweepHandOvers,
   type HandOverTask,
 } from '@/services/planner/hand-over';
+import { sweepHandOvers } from '@/services/planner/hand-over-sweep';
+import { botsWithWork } from '@/services/planner/hand-over-loki';
+import { NEWS_BY_OTHERS_NOTE, TASK_BY_OTHERS_NOTE } from '@/services/planner/others-words';
 import {
   HAND_OVER_STOPPED,
   HAND_OVER_TURNS,
   HAND_OVER_UNANSWERED,
 } from '@/services/planner/hand-over-shape';
+import { stopHandOver } from '@/services/planner/stop-hand-over';
 import { delegateOf, taskListPage } from '@/services/planner/tasks';
 import { createPlannerDb } from '../../../test-utils/plannerDb';
 
@@ -33,6 +36,7 @@ const task = (id: string, more: Record<string, unknown> = {}) => ({
   due_date: null,
   is_completed: false,
   is_archived: false,
+  words_from: 'me',
   delegate_turns: 0,
   updated_at: '2026-12-24T09:00:00.000Z',
   ...more,
@@ -76,6 +80,7 @@ describe('what the bot is told', () => {
       title: 'Renew the domain',
       description: 'orangecat.ch, at the registrar',
       due_date: '2026-11-20T22:59:00.000Z',
+      words_from: 'me',
     });
     expect(prompt).toContain('"Renew the domain"');
     expect(prompt).toContain('Details: orangecat.ch, at the registrar');
@@ -83,9 +88,28 @@ describe('what the bot is told', () => {
     expect(prompt).toContain('what is left for me to do');
     expect(prompt).toContain('[task: finished]');
     expect(prompt.endsWith('[task_id: t1]')).toBe(true);
+    expect(prompt).not.toContain(TASK_BY_OTHERS_NOTE);
     expect(
-      delegatePrompt({ id: 't2', title: 'Bare', description: null, due_date: null })
+      delegatePrompt({
+        id: 't2',
+        title: 'Bare',
+        description: null,
+        due_date: null,
+        words_from: 'cat',
+      })
     ).not.toMatch(/Details|due/);
+  });
+
+  it('hears whose words they are when they are not the person’s, on every turn', () => {
+    for (const words_from of ['others', 'bot', null]) {
+      const theirs = { ...task('t1'), words_from } as unknown as HandOverTask;
+      expect(delegatePrompt(theirs)).toContain(TASK_BY_OTHERS_NOTE);
+      expect(turnPrompt({ ...theirs, delegate_next: 'It ran.' })).toContain(TASK_BY_OTHERS_NOTE);
+    }
+    // What Loki or an action answered is never the person speaking.
+    const mine = { ...task('t1'), delegate_next: 'It ran.' } as unknown as HandOverTask;
+    expect(turnPrompt(mine)).toContain(NEWS_BY_OTHERS_NOTE);
+    expect(turnPrompt(mine)).not.toContain(TASK_BY_OTHERS_NOTE);
   });
 
   it('is told on its last turn to start nothing new', () => {
@@ -124,7 +148,7 @@ describe('a hand-over', () => {
       expect.any(String),
       undefined,
       undefined,
-      { taskId: 't1' },
+      { taskId: 't1', stillWanted: expect.any(Function) },
     ]);
     expect(notices(db)).toHaveLength(1);
     expect(JSON.stringify(notices(db)[0])).toContain('talk?with=b1');
@@ -208,6 +232,57 @@ describe('a hand-over', () => {
     expect(await advanceBot(db.client, 'u1', 'b2', { send, clock })).toBe(0);
     expect(spy).not.toHaveBeenCalled();
     expect(await startDelegation(db.client, 'u1', 't1', 'b2', NOW)).toMatchObject({ ok: false });
+    // It does not stand in front of everybody else's for ever either.
+    expect(db.table('tasks')[0].delegate_state).toBe('failed');
+    expect(await botsWithWork(db.client, 10)).toEqual([]);
+  });
+});
+
+describe('taking it back, or giving it to another, while the bot works', () => {
+  it('stops its next step, and what it asked is not asked any more', async () => {
+    const db = withBot([task('t1')]);
+    db.table('cat_pending_actions').push({
+      id: 'p1',
+      user_id: 'u1',
+      action_id: 'send_message',
+      status: 'pending',
+    });
+    await startDelegation(db.client, 'u1', 't1', 'b1', NOW);
+    const wanted: boolean[] = [];
+    const send = async (...args: unknown[]) => {
+      const { stillWanted } = args[7] as { stillWanted: () => Promise<boolean> };
+      wanted.push(await stillWanted());
+      await stopHandOver(db.client, 'u1', 't1', NOW);
+      wanted.push(await stillWanted());
+      return card('p1');
+    };
+    await advanceBot(db.client, 'u1', 'b1', { send: send as never, clock });
+    expect(wanted).toEqual([true, false]);
+    expect(db.table('cat_pending_actions')[0].status).toBe('rejected');
+    expect(db.table('tasks')[0].delegate_state).toBeNull();
+    expect(notices(db)).toHaveLength(0);
+  });
+
+  it('withdraws the question of the bot that had it before', async () => {
+    const db = withBot([task('t1')]);
+    db.table('ai_assistants').push({ id: 'b3', user_id: 'u1', title: 'Scout' });
+    db.table('cat_pending_actions').push({ id: 'p1', user_id: 'u1', status: 'pending' });
+    await startDelegation(db.client, 'u1', 't1', 'b1', NOW);
+    await advanceBot(db.client, 'u1', 'b1', { send: bot(card('p1')).send, clock });
+    expect(await startDelegation(db.client, 'u1', 't1', 'b3', NOW)).toMatchObject({ ok: true });
+    expect(db.table('cat_pending_actions')[0].status).toBe('rejected');
+    expect(db.table('tasks')[0]).toMatchObject({
+      delegate_assistant_id: 'b3',
+      delegate_state: 'working',
+    });
+  });
+
+  it('a to-do that was removed is not handed over', async () => {
+    const db = withBot([task('t1', { is_archived: true })]);
+    expect(await startDelegation(db.client, 'u1', 't1', 'b1', NOW)).toEqual({
+      ok: false,
+      refusal: 'task_not_found',
+    });
   });
 });
 
@@ -252,6 +327,30 @@ describe('what a hand-over waits for', () => {
     expect(db.table('tasks')[0].delegate_state).toBe('reported');
     // The same answer again changes nothing.
     expect(await answerHandOvers(db.client, 'u1', 'p1', yes)).toEqual([]);
+  });
+
+  it('an answer that came before the turn had ended is passed on, not lost', async () => {
+    const db = withBot([task('t1')]);
+    await startDelegation(db.client, 'u1', 't1', 'b1', NOW);
+    const asked: string[] = [];
+    const send = async (...args: unknown[]) => {
+      asked.push(String(args[4]));
+      if (asked.length > 1) {
+        return { assistantMessage: { content: 'Done. [task: finished]' } };
+      }
+      // The person says yes on another page while the turn is still being written down.
+      db.table('cat_pending_actions').push({
+        id: 'p1',
+        user_id: 'u1',
+        status: 'confirmed',
+        outcome: { answer: 'yes', ok: true, sentence: 'It is sent.', url: null, undo: null },
+      });
+      return card('p1');
+    };
+    expect(await advanceBot(db.client, 'u1', 'b1', { send: send as never, clock })).toBe(2);
+    expect(asked[1]).toContain('What came back: It is sent.');
+    expect(db.table('tasks')[0].delegate_state).toBe('reported');
+    expect(JSON.stringify(notices(db))).not.toContain('needs your yes');
   });
 
   it('a no ends it, and says what was not done', async () => {
@@ -355,6 +454,64 @@ describe('a hand-over always ends', () => {
     await advanceBot(db.client, 'u1', 'b1', { send: send as never, clock });
     expect(db.table('tasks')[0].delegate_note).toBe(HAND_OVER_STOPPED);
     expect(notices(db)).toHaveLength(1);
+  });
+
+  it('ends quietly what waits in the queue of a to-do that is over, or of a bot that is gone', async () => {
+    const queued = {
+      delegate_assistant_id: 'b1',
+      delegate_state: 'working',
+      delegate_turn_at: null,
+      delegated_at: NOW.toISOString(),
+      updated_at: NOW.toISOString(),
+    };
+    const db = withBot([
+      task('ticked', { ...queued, is_completed: true, delegate_note: 'Half of it is written.' }),
+      task('removed', { ...queued, is_archived: true }),
+      task('no bot', { ...queued, delegate_assistant_id: null }),
+      task('waits its turn', queued),
+    ]);
+    // A moment for Undo first.
+    expect((await sweepHandOvers(db.client, 50, NOW)).over).toBe(0);
+    expect((await sweepHandOvers(db.client, 50, later)).over).toBe(3);
+    expect(db.table('tasks').map(t => t.delegate_state)).toEqual([
+      'reported',
+      null,
+      null,
+      'working',
+    ]);
+    expect(db.table('tasks')[0].delegate_note).toBe('Half of it is written.');
+    expect(notices(db)).toHaveLength(0);
+  });
+
+  it('a wait dated far ahead is no way to stay for ever', async () => {
+    const db = withBot([
+      task('t1', {
+        delegate_assistant_id: 'b1',
+        delegate_state: 'working',
+        delegated_at: '2026-12-01T00:00:00.000Z',
+        delegate_waits: {
+          kind: 'run',
+          runs: [{ project: 'shop', runId: 'r1' }],
+          since: '2999-01-01T00:00:00.000Z',
+        },
+      }),
+    ]);
+    expect((await sweepHandOvers(db.client, 50, NOW)).gaveUp).toBe(1);
+  });
+
+  it('one person’s long list does not keep the others waiting', async () => {
+    const queued = (id: string, by: string, at: string) =>
+      task(id, {
+        created_by: by,
+        delegate_assistant_id: `bot of ${by}`,
+        delegate_state: 'working',
+        delegated_at: at,
+      });
+    const db = withBot([
+      ...Array.from({ length: 40 }, (_, i) => queued(`a${i}`, 'u1', '2026-12-24T08:00:00.000Z')),
+      queued('b', 'u2', '2026-12-24T09:00:00.000Z'),
+    ]);
+    expect((await botsWithWork(db.client, 12)).map(b => b.userId)).toEqual(['u1', 'u2']);
   });
 
   it('a question nobody answered in a day ends too', async () => {

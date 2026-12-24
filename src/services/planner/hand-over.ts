@@ -17,19 +17,16 @@ import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { fromTable } from '@/lib/supabase/untyped';
 import { ensureThread } from '@/services/companions/thread';
 import { logger } from '@/utils/logger';
+import { keptAnswerOf } from '@/services/cat/kept-answer';
 import {
-  HAND_OVER_RUN_TOO_LONG,
-  HAND_OVER_STOPPED,
   HAND_OVER_TURNS,
-  HAND_OVER_UNANSWERED,
-  RUN_WAIT_MS,
-  TURN_LOST_MS,
   turnLost,
   waitOf,
   type DelegateState,
   type HandOverWait,
   type WaitedRun,
 } from './hand-over-shape';
+import { withdrawQuestion } from './withdraw-question';
 
 const LOG = 'PlannerHandOver';
 export const DELEGATE_NOTE_MAX = 600;
@@ -54,6 +51,8 @@ export interface HandOverTask {
   description: string | null;
   due_date: string | null;
   is_completed: boolean;
+  is_archived: boolean;
+  words_from: string | null;
   delegate_assistant_id: string | null;
   delegate_state: string | null;
   delegate_note: string | null;
@@ -65,12 +64,12 @@ export interface HandOverTask {
   updated_at: string | null;
 }
 
-const COLUMNS =
-  'id, created_by, title, description, due_date, is_completed, delegate_assistant_id, delegate_state, ' +
-  'delegate_note, delegate_conversation_id, delegate_turns, delegate_turn_at, delegate_waits, ' +
-  'delegate_next, updated_at';
+export const HAND_OVER_COLUMNS =
+  'id, created_by, title, description, due_date, is_completed, is_archived, words_from, ' +
+  'delegate_assistant_id, delegate_state, delegate_note, delegate_conversation_id, ' +
+  'delegate_turns, delegate_turn_at, delegate_waits, delegate_next, updated_at';
 
-const tasksTable = (admin: AnySupabaseClient) => fromTable(admin, DATABASE_TABLES.TASKS);
+export const tasksTable = (admin: AnySupabaseClient) => fromTable(admin, DATABASE_TABLES.TASKS);
 
 /** The first lines of a reply, as the task shows them. Pure. */
 export function delegateNote(reply: string): string {
@@ -84,11 +83,15 @@ export async function ownBot(
   userId: string,
   assistantId: string
 ): Promise<{ id: string; title: string } | null> {
-  const { data } = await fromTable(admin, DATABASE_TABLES.AI_ASSISTANTS)
+  const { data, error } = await fromTable(admin, DATABASE_TABLES.AI_ASSISTANTS)
     .select('id, title')
     .eq('id', assistantId)
     .eq('user_id', userId)
     .maybeSingle();
+  // Not read is not "not theirs": a queue is ended on that word.
+  if (error) {
+    throw error;
+  }
   const bot = data as { id: string; title: string | null } | null;
   return bot ? { id: bot.id, title: bot.title || 'Your bot' } : null;
 }
@@ -112,20 +115,39 @@ export async function startDelegation(
   assistantId: string,
   now: Date = new Date()
 ): Promise<DelegationStarted | { ok: false; refusal: DelegateRefusal }> {
+  // Written only on the row as it was read. When something else changed it in
+  // between, another tap or the bot taking its turn, it is looked at once more.
+  return (
+    (await tryDelegation(admin, userId, taskId, assistantId, now)) ??
+    (await tryDelegation(admin, userId, taskId, assistantId, now)) ?? {
+      ok: false,
+      refusal: 'already_working',
+    }
+  );
+}
+
+/** One try; null when the row changed under it. */
+async function tryDelegation(
+  admin: AnySupabaseClient,
+  userId: string,
+  taskId: string,
+  assistantId: string,
+  now: Date
+): Promise<DelegationStarted | { ok: false; refusal: DelegateRefusal } | null> {
   const { data } = await tasksTable(admin)
-    .select(COLUMNS)
+    .select(HAND_OVER_COLUMNS)
     .eq('id', taskId)
     .eq('created_by', userId)
     .maybeSingle();
   const task = data as HandOverTask | null;
-  if (!task || task.is_completed) {
+  if (!task || task.is_completed || task.is_archived) {
     return { ok: false, refusal: 'task_not_found' };
   }
+  const waits = waitOf(task.delegate_waits);
   if (task.delegate_assistant_id === assistantId) {
     if (task.delegate_state === 'working' && !turnLost(task.delegate_turn_at, now)) {
       return { ok: false, refusal: 'already_working' };
     }
-    const waits = waitOf(task.delegate_waits);
     if (
       task.delegate_state === 'needs_you' &&
       waits?.kind === 'yes' &&
@@ -147,7 +169,7 @@ export async function startDelegation(
     assistant_id: assistantId,
     user_id: userId,
   });
-  await tasksTable(admin)
+  const { data: queued, error } = await tasksTable(admin)
     .update({
       delegate_assistant_id: assistantId,
       delegate_state: 'working',
@@ -161,7 +183,17 @@ export async function startDelegation(
       current_status: 'in_progress',
     })
     .eq('id', taskId)
-    .eq('created_by', userId);
+    .eq('created_by', userId)
+    .eq('updated_at', task.updated_at)
+    .select('id');
+  if (error) {
+    throw error;
+  }
+  if (!Array.isArray(queued) || queued.length === 0) {
+    return null;
+  }
+  // What the bot before asked about this is not asked any more.
+  await withdrawQuestion(admin, userId, waits, now);
   return { ok: true, taskId, title: task.title, botTitle: bot.title, conversationId };
 }
 
@@ -178,7 +210,7 @@ export async function claimNextTask(
 ): Promise<HandOverTask | null> {
   const queue = () =>
     tasksTable(admin)
-      .select(COLUMNS)
+      .select(HAND_OVER_COLUMNS)
       .eq('created_by', userId)
       .eq('delegate_assistant_id', assistantId)
       .eq('delegate_state', 'working');
@@ -207,7 +239,7 @@ export async function claimNextTask(
     .eq('delegate_state', 'working')
     .is('delegate_turn_at', null)
     .is('delegate_waits', null)
-    .select(COLUMNS)
+    .select(HAND_OVER_COLUMNS)
     .maybeSingle();
   return error ? null : ((claimed as HandOverTask | null) ?? null);
 }
@@ -249,6 +281,20 @@ export async function settleTurn(
     .eq('delegate_turn_at', task.delegate_turn_at)
     .select('id');
   return Array.isArray(data) && data.length > 0;
+}
+
+/** Is this turn's work still wanted: not taken back, ticked off or counted as lost? Not known is no. */
+export async function turnStands(admin: AnySupabaseClient, task: HandOverTask): Promise<boolean> {
+  const { data } = await tasksTable(admin)
+    .select('id')
+    .eq('id', task.id)
+    .eq('created_by', task.created_by)
+    .eq('delegate_assistant_id', task.delegate_assistant_id)
+    .eq('delegate_turn_at', task.delegate_turn_at)
+    .eq('is_completed', false)
+    .eq('is_archived', false)
+    .maybeSingle();
+  return Boolean(data);
 }
 
 /** Tell the owner, with the way to the bot's chat. Never throws. */
@@ -327,7 +373,7 @@ async function waitingTasks(
   userId: string
 ): Promise<Array<{ task: HandOverTask; waits: HandOverWait }>> {
   const { data } = await tasksTable(admin)
-    .select(COLUMNS)
+    .select(HAND_OVER_COLUMNS)
     .eq('created_by', userId)
     .in('delegate_state', ['working', 'needs_you'])
     .not('delegate_waits', 'is', null)
@@ -355,6 +401,24 @@ export async function answerHandOvers(
   answered: Answered
 ): Promise<string[]> {
   const bots = new Set<string>();
+  // Read again when the to-do was changed in between: the answer is given once.
+  for (let round = 0; round < 3; round++) {
+    if (!(await answerRound(admin, userId, actionId, answered, bots))) {
+      break;
+    }
+  }
+  return [...bots];
+}
+
+/** One look at what waits for this answer. True when something was missed. */
+async function answerRound(
+  admin: AnySupabaseClient,
+  userId: string,
+  actionId: string,
+  answered: Answered,
+  bots: Set<string>
+): Promise<boolean> {
+  let missed = false;
   for (const { task, waits } of await waitingTasks(admin, userId)) {
     if (waits.kind !== 'yes' || waits.action !== actionId || !task.delegate_assistant_id) {
       continue;
@@ -393,11 +457,43 @@ export async function answerHandOvers(
     const news = answered.ok
       ? `I said yes to: ${waits.sentence}\nIt ran. What came back: ${answered.line}`
       : `I said yes to: ${waits.sentence}\nIt did not go through: ${answered.line}`;
-    if ((await goOn(admin, task, news, answered.line)) === 'goes_on') {
+    const went = await goOn(admin, task, news, answered.line);
+    missed ||= went === 'missed';
+    if (went === 'goes_on') {
       bots.add(task.delegate_assistant_id);
     }
   }
-  return [...bots];
+  return missed;
+}
+
+/**
+ * The question can be answered before the turn that asked it has written that
+ * it waits: it shows wherever things wait the moment it is asked. Then the
+ * answer found nobody waiting, and is passed on here. False when it is still open.
+ */
+export async function passOnEarlyAnswer(
+  admin: AnySupabaseClient,
+  userId: string,
+  actionId: string
+): Promise<boolean> {
+  const { data } = await fromTable(admin, DATABASE_TABLES.CAT_PENDING_ACTIONS)
+    .select('outcome')
+    .eq('id', actionId)
+    .eq('user_id', userId)
+    .maybeSingle();
+  const kept = keptAnswerOf((data as { outcome?: unknown } | null)?.outcome);
+  if (!kept) {
+    return false;
+  }
+  await answerHandOvers(
+    admin,
+    userId,
+    actionId,
+    kept.answer === 'yes'
+      ? { yes: true, ok: kept.ok, line: kept.sentence, runs: [] }
+      : { yes: false }
+  );
+  return true;
 }
 
 /**
@@ -443,90 +539,4 @@ export async function runEnded(
     }
   }
   return [...bots];
-}
-
-export interface HandOverSweep {
-  stopped: number;
-  unanswered: number;
-  gaveUp: number;
-}
-
-/**
- * A hand-over always ends. What is asked of the job every five minutes: end
- * the turns that were lost, the questions nobody answered in time, and the
- * waits for work in Loki that went on for a day; and tell each owner once.
- */
-export async function sweepHandOvers(
-  admin: AnySupabaseClient,
-  limit: number,
-  now: Date = new Date()
-): Promise<HandOverSweep> {
-  const run: HandOverSweep = { stopped: 0, unanswered: 0, gaveUp: 0 };
-  const lost = new Date(now.getTime() - TURN_LOST_MS).toISOString();
-  const { data: lostRows } = await tasksTable(admin)
-    .select(COLUMNS)
-    .eq('delegate_state', 'working')
-    .lt('delegate_turn_at', lost)
-    .order('delegate_turn_at', { ascending: true })
-    .limit(limit);
-  for (const task of (lostRows ?? []) as HandOverTask[]) {
-    if (await endHandOver(admin, task, HAND_OVER_STOPPED)) {
-      run.stopped += 1;
-    }
-  }
-  const { data: waitingRows } = await tasksTable(admin)
-    .select(COLUMNS)
-    .in('delegate_state', ['working', 'needs_you'])
-    .not('delegate_waits', 'is', null)
-    // No wait is older than its hand-over, and none lasts less than a day.
-    .lt('delegated_at', new Date(now.getTime() - RUN_WAIT_MS).toISOString())
-    .order('delegated_at', { ascending: true })
-    .limit(limit);
-  for (const task of (waitingRows ?? []) as HandOverTask[]) {
-    const waits = waitOf(task.delegate_waits);
-    if (waits?.kind === 'yes' && !(Date.parse(waits.until) > now.getTime())) {
-      run.unanswered += (await endHandOver(admin, task, HAND_OVER_UNANSWERED)) ? 1 : 0;
-    } else if (waits?.kind === 'run' && !(Date.parse(waits.since) + RUN_WAIT_MS > now.getTime())) {
-      run.gaveUp += (await endHandOver(admin, task, HAND_OVER_RUN_TOO_LONG)) ? 1 : 0;
-    } else if (!waits) {
-      // Something is stored that nothing can answer.
-      run.stopped += (await endHandOver(admin, task, HAND_OVER_STOPPED)) ? 1 : 0;
-    }
-  }
-  return run;
-}
-
-/** End one, and tell its owner. Whoever changes the row first tells them, so it is once. */
-async function endHandOver(
-  admin: AnySupabaseClient,
-  task: HandOverTask,
-  note: string
-): Promise<boolean> {
-  const { data } = await tasksTable(admin)
-    .update({
-      delegate_state: 'failed',
-      delegate_note: note,
-      delegate_waits: null,
-      delegate_next: null,
-      delegate_turn_at: null,
-      current_status: 'idle',
-    })
-    .eq('id', task.id)
-    .eq('created_by', task.created_by)
-    .eq('delegate_state', task.delegate_state)
-    .eq('updated_at', task.updated_at)
-    .select('id');
-  if (!Array.isArray(data) || data.length === 0) {
-    return false;
-  }
-  if (task.delegate_assistant_id) {
-    await tellOwner(admin, {
-      userId: task.created_by,
-      assistantId: task.delegate_assistant_id,
-      taskId: task.id,
-      title: task.title,
-      message: note,
-    });
-  }
-  return true;
 }

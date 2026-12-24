@@ -26,12 +26,18 @@ import { logger } from '@/utils/logger';
 import {
   claimNextTask,
   ownBot,
+  passOnEarlyAnswer,
   settleTurn,
   tellOwner,
+  turnStands,
   type HandOverOutcome,
   type HandOverTask,
 } from './hand-over';
+import { endForeignQueue } from './hand-over-sweep';
 import { FINISHED_MARK, HAND_OVER_TURNS, STUCK_MARK, readTurnEnd } from './hand-over-shape';
+import { NEWS_BY_OTHERS_NOTE, TASK_BY_OTHERS_NOTE } from './others-words';
+import { readWordsFrom } from './result';
+import { withdrawQuestion } from './withdraw-question';
 
 const LOG = 'PlannerDelegate';
 /** Turns taken in one go before the next request or the job carries on. */
@@ -51,13 +57,18 @@ const LAST_TURN =
 /** What the bot is told when it neither finished nor said that it cannot go on. */
 export const GO_ON = `Go on with the task. If nothing is left for you to do, tell me briefly what came of it. ${HOW_TO_END}`;
 
+type Worded = Pick<HandOverTask, 'words_from'>;
+/** The person's own words, or what their Cat wrote down for them. Unknown is not. Pure. */
+const ownWords = (task: Worded) => ['me', 'cat'].includes(readWordsFrom(task.words_from));
+
 /** What the bot is asked. Pure. */
 export function delegatePrompt(
-  task: Pick<HandOverTask, 'id' | 'title' | 'description' | 'due_date'>
+  task: Pick<HandOverTask, 'id' | 'title' | 'description' | 'due_date' | 'words_from'>
 ) {
   return [
     `I am handing you this task from my to-do list: "${task.title}".`,
     task.description ? `Details: ${task.description}` : null,
+    ownWords(task) ? null : TASK_BY_OTHERS_NOTE,
     task.due_date ? `It is due ${task.due_date.slice(0, 10)}.` : null,
     'Do as much of it as you can now with what you are allowed to use. Then tell me, briefly: what you did, what the result is, and exactly what is left for me to do. If you cannot do any of it, say what you would need.',
     HOW_TO_END,
@@ -76,7 +87,9 @@ export function turnPrompt(task: HandOverTask): string {
       ? GO_ON
       : [
           `About the task "${task.title}" I handed you.`,
+          ...(ownWords(task) ? [] : [TASK_BY_OTHERS_NOTE]),
           task.delegate_next,
+          NEWS_BY_OTHERS_NOTE,
           `Go on with the task from here. ${HOW_TO_END}`,
         ].join('\n\n');
   return task.delegate_turns >= HAND_OVER_TURNS && !first ? `${asked}\n\n${LAST_TURN}` : asked;
@@ -165,7 +178,11 @@ async function takeTurn(
       turnPrompt(task),
       undefined,
       undefined,
-      { taskId: task.id }
+      {
+        taskId: task.id,
+        ...(readWordsFrom(task.words_from) === 'others' ? { othersWords: true } : {}),
+        stillWanted: () => turnStands(admin, task),
+      }
     );
     if ('code' in sent) {
       logger.warn('delegated task turn failed', { taskId: task.id, code: sent.code }, LOG);
@@ -210,6 +227,7 @@ export async function advanceBot(
   try {
     const bot = await ownBot(admin, userId, assistantId);
     if (!bot) {
+      await endForeignQueue(admin, userId, assistantId);
       return 0;
     }
     let allowanceNotice: Parameters<typeof tellOwner>[1] | null = null;
@@ -229,6 +247,13 @@ export async function advanceBot(
       turns += 1;
       const taken = await takeTurn(admin, task, assistantId, send, clock());
       const stands = await settleTurn(admin, task, taken.outcome);
+      const { waits } = taken.outcome;
+      if (!stands) {
+        // Taken back, or given to another bot, while it worked: what it asked is not asked any more.
+        await withdrawQuestion(admin, userId, waits, clock());
+      } else if (waits?.kind === 'yes' && (await passOnEarlyAnswer(admin, userId, waits.action))) {
+        continue;
+      }
       const notice = stands ? noticeOf(taken.outcome, bot.title, task.title) : null;
       const told = notice && { userId, assistantId, taskId: task.id, ...notice };
       if (told && taken.allowanceUsed) {

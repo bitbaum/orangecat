@@ -13,11 +13,12 @@ import { handsFor } from '@/services/companions/hands-server';
 import { ensureThread } from '@/services/companions/thread';
 import { DELEGATE_ALLOWANCE_USED } from './delegate';
 import { DELEGATE_REFUSALS, ownBot } from './hand-over';
+import { LIST_BY_OTHERS_NOTE } from './others-words';
 import { TAKE_LIST, TAKE_LIST_MAX, takeListSentence } from './take-list';
 import { readTodos } from './todo-read';
 import type { Todo } from './todo-shape';
 
-type Listed = Pick<Todo, 'id' | 'title' | 'due_day' | 'notes'>;
+type Listed = Pick<Todo, 'id' | 'title' | 'due_day' | 'notes'> & Partial<Pick<Todo, 'text_from'>>;
 
 export interface OfferedTodo {
   id: string;
@@ -50,6 +51,9 @@ export function offerPrompt(list: readonly Listed[], abilities: readonly string[
   return [
     'This is what is open on my to-do list. Which of these could you do for me, all or a good part of it? Do not start any of them now.',
     list.map(line).join('\n'),
+    ...(list.some(t => t.text_from === 'others' || t.text_from === 'bot')
+      ? [LIST_BY_OTHERS_NOTE]
+      : []),
     abilities.length
       ? `When you work on one you may use: ${abilities.join('; ')}. You can also write, think and research from what you know.`
       : 'When you work on one you can write, think and research from what you know. You have nothing else to use.',

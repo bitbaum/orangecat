@@ -31,6 +31,10 @@ export interface TurnOptions {
   taskId?: string;
   /** Only an answer is wanted: the bot is given no hands and nothing is done in code. */
   answerOnly?: boolean;
+  /** The words of this turn are somebody else's: nothing they ask for is done in code. */
+  othersWords?: boolean;
+  /** Asked before each step the bot takes on its own. False: the work was taken back, so it stops. */
+  stillWanted?: () => Promise<boolean>;
 }
 
 export interface SendMessageResult {
