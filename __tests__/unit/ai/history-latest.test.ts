@@ -7,11 +7,11 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { HISTORY_LINES, latestFirstToChronological } from '@/services/ai/sendMessage';
+import { HISTORY_LINES, latestFirstToChronological } from '@/services/ai/turn-history';
 
 describe('the thread the model reads', () => {
   it('reads the newest lines, then puts them back in the order they were said', () => {
-    const src = readFileSync('src/services/ai/sendMessage.ts', 'utf8');
+    const src = readFileSync('src/services/ai/turn-history.ts', 'utf8');
     const query = src.slice(
       src.indexOf('.from(DATABASE_TABLES.AI_MESSAGES)'),
       src.indexOf('.limit(HISTORY_LINES)')

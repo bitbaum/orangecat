@@ -1,63 +1,78 @@
 /**
- * PATCH /api/planner/tasks/[id] — move one of your own tasks to another day,
- * or to no day: { day: "YYYY-MM-DD" | null, zone? }
+ * /api/planner/tasks/[id] — one to-do of yours, or one you were asked to do.
+ *   GET    → { todo }
+ *   PATCH  { title?, notes?, day? | due?, priority?, reminder?, repeats?, done?, removed?, zone? }
+ *   DELETE → takes it off the list; { removed: false } puts it back
+ * A write answers { id, todo, undo }: `undo.arguments` is the PATCH that takes it back.
+ * The rules are services/planner/todo-write.ts.
  */
-
-import type { NextRequest } from 'next/server';
-import { z } from 'zod';
 import { withAuth, type AuthenticatedRequest } from '@/lib/api/withAuth';
-import {
-  apiBadRequest,
-  apiInternalError,
-  apiNotFound,
-  apiRateLimited,
-  apiSuccess,
-} from '@/lib/api/standardResponse';
-import { rateLimitWriteAsync, retryAfterSeconds } from '@/lib/rate-limit';
+import { createPlannerRoute, plannerRefused } from '@/lib/api/plannerRoute';
+import { apiNotFound, apiServiceUnavailable, apiSuccess } from '@/lib/api/standardResponse';
 import { getValidationError, validateUUID } from '@/lib/api/validation';
-import { dueInstant, updateTask } from '@/services/planner/tasks';
-import { logger } from '@/utils/logger';
-import { plannerZone } from '@/services/planner/zone';
+import { todoPatchSchema, todoZoneSchema } from '@/lib/schemas/planner';
+import { findTodo } from '@/services/planner/todo-read';
+import { todoOf } from '@/services/planner/todo-shape';
+import {
+  changeTodo,
+  NO_SUCH_TODO,
+  removeTodo,
+  type TodoResult,
+} from '@/services/planner/todo-write';
+import { handZone } from '@/services/planner/zone';
 
-interface RouteContext {
-  params: Promise<{ id: string }>;
-}
+const answer = (result: TodoResult) =>
+  result.ok
+    ? apiSuccess({ id: result.todo.id, todo: result.todo, undo: result.undo })
+    : plannerRefused(result);
 
-const moveSchema = z.object({
-  day: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .nullable(),
-  zone: z.string().optional().nullable(),
+export const GET = withAuth(
+  async (request: AuthenticatedRequest, context: { params: Promise<{ id: string }> }) => {
+    const { id } = await context.params;
+    const invalid = getValidationError(validateUUID(id, 'ID'));
+    if (invalid) {
+      return invalid;
+    }
+    const { supabase, user } = request;
+    const offered = new URL(request.url).searchParams.get('zone');
+    const found = await findTodo(supabase, user.id, id);
+    if (found === 'failed') {
+      return apiServiceUnavailable('This to-do could not be loaded just now. Try again.');
+    }
+    if (!found) {
+      return apiNotFound(NO_SUCH_TODO);
+    }
+    const zone = await handZone(supabase, user.id, offered);
+    const todo = todoOf(found.row, {
+      viewer: user.id,
+      zone,
+      now: new Date(),
+      askedBy: found.askedBy,
+    });
+    return apiSuccess({ todo }, { headers: { 'Cache-Control': 'private, no-store' } });
+  }
+);
+
+export const PATCH = createPlannerRoute({
+  schema: todoPatchSchema,
+  failure: 'That could not be changed',
+  handler: async ({ supabase, userId, id, zone, data: { zone: _zone, day, due, ...change } }) =>
+    answer(
+      await changeTodo(
+        supabase,
+        userId,
+        id,
+        { ...change, due: due === undefined ? day : due },
+        {
+          zone,
+        }
+      )
+    ),
 });
 
-export const PATCH = withAuth(async (request: AuthenticatedRequest, context: RouteContext) => {
-  const { id } = await context.params;
-  const invalid = getValidationError(validateUUID(id, 'task ID'));
-  if (invalid) {
-    return invalid;
-  }
-  try {
-    const rl = await rateLimitWriteAsync(request.user.id);
-    if (!rl.success) {
-      return apiRateLimited('Too many requests. Please slow down.', retryAfterSeconds(rl));
-    }
-    const parsed = moveSchema.safeParse(await (request as NextRequest).json());
-    if (!parsed.success) {
-      return apiBadRequest(parsed.error.issues[0]?.message || 'Invalid request data');
-    }
-    const { day, zone } = parsed.data;
-    const own = await plannerZone(request.supabase, request.user.id, zone);
-    const moved = await updateTask(
-      request.supabase,
-      request.user.id,
-      // An empty date is "no date": updateTask clears it.
-      { task_id: id, due_date: day ? (dueInstant(day, own) ?? '') : '' },
-      { zone: own }
-    );
-    return moved.success ? apiSuccess({ id, day }) : apiNotFound('Task not found');
-  } catch (error) {
-    logger.error('task move failed', error, 'PlannerTasksAPI');
-    return apiInternalError('That could not be changed');
-  }
+export const DELETE = createPlannerRoute({
+  schema: todoZoneSchema,
+  failure: 'That could not be deleted',
+  handler: async ({ supabase, userId, id, zone }) =>
+    answer(await removeTodo(supabase, userId, id, { zone })),
 });

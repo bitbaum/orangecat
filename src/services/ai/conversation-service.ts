@@ -9,6 +9,7 @@
  * HTTP response (no HTTP concerns in this layer).
  */
 
+import { waitingCardIn } from '@/services/cat/waiting-card';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { logger } from '@/utils/logger';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
@@ -40,7 +41,7 @@ export async function getConversationDetail(
     return { ok: false, code: 'not_found', message: 'Conversation not found' };
   }
 
-  const [{ data: messages, error: msgError }, { data: assistant }] = await Promise.all([
+  const [{ data: messages, error: msgError }, { data: assistant }, waiting] = await Promise.all([
     supabase
       .from(DATABASE_TABLES.AI_MESSAGES)
       .select('*')
@@ -52,6 +53,7 @@ export async function getConversationDetail(
       .select('id, title, avatar_url, pricing_model, price_per_message, price_per_1k_tokens')
       .eq('id', assistantId)
       .single(),
+    waitingCardIn(supabase, userId, convId),
   ]);
 
   if (msgError) {
@@ -65,6 +67,7 @@ export async function getConversationDetail(
       ...(conversation as Record<string, unknown>),
       messages: messages || [],
       assistant,
+      waiting,
     },
   };
 }

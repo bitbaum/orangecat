@@ -8,7 +8,7 @@
  * the person ready for it, a tap to put them on the list below.
  */
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from '@/components/ui/Link';
 import { ChevronRight, ListPlus } from 'lucide-react';
 import { addDays, formatTime, isWallTime } from '@bitbaum/whenkit';
@@ -16,16 +16,20 @@ import { API_ROUTES } from '@/config/api-routes';
 import { ROUTES } from '@/config/routes';
 import { LinkedCalendars } from '@/components/planner/calendar/LinkedCalendars';
 import { dayChip } from '@/components/planner/days';
+import { LoadingRows } from '@/components/planner/LoadingRows';
+import { plannerCall } from '@/components/planner/planner-call';
 import { PrepareFor } from '@/components/planner/PrepareFor';
 import { ReadyFromCat } from '@/components/planner/ReadyFromCat';
+import { TryAgain } from '@/components/planner/TryAgain';
 import type { CalendarPage, CalendarPageRow } from '@/services/planner/calendar-page';
 import { APP_LOCALE } from '@/utils/locale';
-import { browserTimeZone } from '@/utils/timezone';
 
 export const TODAY_COPY = {
   title: 'Your calendar',
   today: 'Today',
   open: 'Open calendar',
+  loading: 'Loading your calendar',
+  failed: 'Your calendar could not be loaded.',
   empty: 'Nothing in your calendar today.',
   more: (n: number) => `and ${n} more`,
   ahead: 'Coming up · get ready',
@@ -75,27 +79,30 @@ export function TodayInCalendar({
 }) {
   const [page, setPage] = useState<CalendarPage | null>(null);
   const [preparing, setPreparing] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    const q = new URLSearchParams({
-      from: today,
-      to: addDays(today, AHEAD_DAYS),
-      zone: browserTimeZone(),
-    });
-    fetch(`${API_ROUTES.CALENDAR.BASE}?${q.toString()}`)
-      .then(res => (res.ok ? res.json() : null))
-      .then((json: { data?: CalendarPage } | null) => {
-        if (live && json?.data) {
-          setPage(json.data);
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
+  const [failed, setFailed] = useState(false);
+  const asked = useRef(0);
+  const load = useCallback(async () => {
+    const mine = ++asked.current;
+    setFailed(false);
+    const q = new URLSearchParams({ from: today, to: addDays(today, AHEAD_DAYS) });
+    const read = await plannerCall<CalendarPage>(`${API_ROUTES.CALENDAR.BASE}?${q.toString()}`);
+    if (mine !== asked.current) {
+      return;
+    }
+    if (read.ok) {
+      setPage(read.data);
+    }
+    setFailed(!read.ok);
   }, [today]);
+  useEffect(() => {
+    void load();
+  }, [load]);
   if (!page) {
-    return null;
+    return failed ? (
+      <TryAgain message={TODAY_COPY.failed} onRetry={() => void load()} />
+    ) : (
+      <LoadingRows label={TODAY_COPY.loading} rows={1} />
+    );
   }
   const rows = calendarRowsToday(page);
   const ahead = calendarRowsAhead(page);

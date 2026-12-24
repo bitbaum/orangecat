@@ -1,18 +1,22 @@
 /**
- * Task Domain Service
- *
- * Business logic for updating and archiving tasks, extracted from the API route.
+ * The older task form's writes. What a to-do says, its priority and whether it
+ * is on the list are the planner's to change (services/planner/todo-write.ts),
+ * so its rules hold here too: only the person who made it changes it. What is
+ * written here directly is what only that form knows: category, tags, project.
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import {
-  apiForbidden,
-  apiNotFound,
-  apiInternalError,
-  apiSuccess,
-} from '@/lib/api/standardResponse';
+import { plannerRefused } from '@/lib/api/plannerRoute';
+import { apiInternalError, apiNotFound, apiSuccess } from '@/lib/api/standardResponse';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import type { TaskUpdateInput } from '@/lib/schemas/tasks';
+import { readTodo } from '@/services/planner/todo-read';
+import {
+  changeTodo,
+  NO_SUCH_TODO,
+  removeTodo,
+  type TodoChange,
+} from '@/services/planner/todo-write';
 import { logger } from '@/utils/logger';
 import type { NextResponse } from 'next/server';
 
@@ -65,61 +69,60 @@ export function buildTaskUpdates(updateData: TaskUpdateInput): Record<string, un
   return updates;
 }
 
-/** Apply updates to a task and return the updated record. */
+/** The columns the planner looks after, taken out of the form's updates. */
+function plannerChange(updates: Record<string, unknown>): {
+  change: TodoChange;
+  rest: Record<string, unknown>;
+} {
+  const { title, description, priority, is_archived: removed, ...rest } = updates;
+  return {
+    change: {
+      ...(title === undefined ? {} : { title: String(title) }),
+      ...(description === undefined ? {} : { notes: (description as string | null) ?? null }),
+      ...(priority === undefined ? {} : { priority: String(priority) }),
+      ...(removed === undefined ? {} : { removed: removed === true }),
+    },
+    rest,
+  };
+}
+
+/** Apply updates to a task of the person's own and return the updated record. */
 export async function updateTask(
   supabase: SupabaseClient,
   id: string,
+  userId: string,
   updates: Record<string, unknown>
 ): Promise<AnyResponse> {
-  const { data: task, error } = await supabase
-    .from(DATABASE_TABLES.TASKS)
-    .update(updates)
-    .eq('id', id)
-    .select('*, project:task_projects(id, title, status)')
-    .single();
+  const { change, rest } = plannerChange(updates);
+  if (Object.keys(change).length > 0) {
+    const changed = await changeTodo(supabase, userId, id, change);
+    if (!changed.ok) {
+      return plannerRefused(changed);
+    }
+  } else if (!(await readTodo(supabase, userId, id, { zone: null }))?.editable) {
+    return apiNotFound(NO_SUCH_TODO);
+  }
+  const query = supabase.from(DATABASE_TABLES.TASKS);
+  const columns = '*, project:task_projects(id, title, status)';
+  const { data: task, error } = await (
+    Object.keys(rest).length > 0
+      ? query.update(rest).eq('id', id).eq('created_by', userId).select(columns)
+      : query.select(columns).eq('id', id).eq('created_by', userId)
+  ).single();
 
   if (error) {
-    if (error.code === 'PGRST116') {
-      return apiNotFound('Task not found');
-    }
     logger.error('Failed to update task', { error, id }, 'TasksAPI');
     return apiInternalError('Failed to update task');
   }
   return apiSuccess({ task });
 }
 
-/** Verify ownership then soft-delete (archive) a task. */
+/** Take a task off the list; only the person who made it can. */
 export async function archiveTask(
   supabase: SupabaseClient,
   id: string,
   userId: string
 ): Promise<AnyResponse> {
-  const { data: existing, error: fetchError } = await supabase
-    .from(DATABASE_TABLES.TASKS)
-    .select('created_by')
-    .eq('id', id)
-    .single();
-
-  if (fetchError) {
-    if (fetchError.code === 'PGRST116') {
-      return apiNotFound('Task not found');
-    }
-    logger.error('Failed to fetch task for deletion', { error: fetchError, id }, 'TasksAPI');
-    return apiInternalError();
-  }
-
-  if ((existing as { created_by: string }).created_by !== userId) {
-    return apiForbidden('Only the creator can archive this task');
-  }
-
-  const { error } = await supabase
-    .from(DATABASE_TABLES.TASKS)
-    .update({ is_archived: true })
-    .eq('id', id);
-
-  if (error) {
-    logger.error('Failed to archive task', { error, id }, 'TasksAPI');
-    return apiInternalError('Failed to archive task');
-  }
-  return apiSuccess(null);
+  const removed = await removeTodo(supabase, userId, id);
+  return removed.ok ? apiSuccess(null) : plannerRefused(removed);
 }

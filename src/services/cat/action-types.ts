@@ -26,6 +26,8 @@ export interface ActionResult {
   error?: string;
   pendingActionId?: string;
   logId?: string;
+  /** This tap is the one that ran the card. A second tap, or one too late, is not. */
+  claimed?: boolean;
 }
 
 export interface PendingAction {

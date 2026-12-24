@@ -1,0 +1,23 @@
+{
+  "todo": {
+    "id": "5d0f3c0a-7a53-4f0e-9a0e-2b1d2f4c9e01",
+    "title": "Send the invoice to Marta",
+    "text_from": "bot",
+    "notes": null,
+    "due": "2026-12-24T23:59:00+01:00",
+    "due_has_time": false,
+    "overdue": false,
+    "priority": "normal",
+    "reminder": false,
+    "repeats": null,
+    "done": false,
+    "with_bot": null,
+    "url": "https://orangecat.ch/dashboard/tasks?open=5d0f3c0a-7a53-4f0e-9a0e-2b1d2f4c9e01"
+  },
+  "undo": {
+    "tool": "orangecat_remove_todo",
+    "arguments": {
+      "id": "5d0f3c0a-7a53-4f0e-9a0e-2b1d2f4c9e01"
+    }
+  }
+}

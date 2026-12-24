@@ -44,11 +44,9 @@ export function PlannerQuickCreate({
   const noPage = {
     anchor: today,
     today,
-    openedTitle: undefined,
     setBusy,
     setAnchor: nothing,
     reload: async () => readPageAgain(),
-    onClosed: nothing,
     onTaskChanged: nothing,
   };
   const { add: addEntry } = useCalendarWrites(noPage);
@@ -56,7 +54,7 @@ export function PlannerQuickCreate({
   // Not the calendar's own addTask: that gives a to-do without a day today's.
   async function addTodo(entry: Parsed, files: Attachment[]): Promise<boolean> {
     setBusy(true);
-    const id = await taskAdd(entry.title, entry.day, files);
+    const id = await taskAdd(entry.title, entry.day, files, entry);
     setBusy(false);
     if (!id) {
       toast.error(CALENDAR_COPY.notAdded);

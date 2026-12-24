@@ -7,6 +7,7 @@ import { OAUTH_SCOPES, OAUTH_TTL } from '@/lib/oauth/config';
 import { DCR_LIMITS } from '@/services/auth/oauthRegistration';
 import { DesktopSection, SeveralServersSection } from './DesktopSections';
 import { Section, Snippet } from './parts';
+import { ToolsSection } from './ToolsSection';
 import {
   authJsSnippet,
   authorizeSnippet,
@@ -187,6 +188,7 @@ export default function SignInWithOrangeCatPage() {
 
         <DesktopSection />
         <SeveralServersSection />
+        <ToolsSection />
 
         <Section icon={KeyRound} title="Scopes">
           <p className="text-sm">

@@ -12,8 +12,10 @@
 import { deriveTitle } from '@bitbaum/chatkit';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { fromTable } from '@/lib/supabase/untyped';
+import { ownersGreeting } from '@/config/companions';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { logger } from '@/utils/logger';
+import { botsThatPlanAlone } from './hand-grants';
 import { visibleReply } from './memory-lines';
 import { fleetBots, type FleetBot } from './rooms/fleet';
 import { listRooms } from './rooms/store';
@@ -70,7 +72,7 @@ export function previewOf(content: string | null | undefined, role?: string): st
 }
 
 export async function loadTalkHome(supabase: AnySupabaseClient, userId: string): Promise<TalkHome> {
-  const [mine, talked, rooms, fleet] = await Promise.all([
+  const [mine, talked, rooms, fleet, alone] = await Promise.all([
     fromTable(supabase, DATABASE_TABLES.AI_ASSISTANTS)
       .select('id, title, description, avatar_url, welcome_message, user_id, updated_at')
       .eq('user_id', userId)
@@ -86,6 +88,7 @@ export async function loadTalkHome(supabase: AnySupabaseClient, userId: string):
       .limit(200),
     listRooms(supabase),
     fleetBots(),
+    botsThatPlanAlone(supabase, userId),
   ]);
   if (mine.error) {
     logger.error('talk home: companions failed', mine.error, 'TalkHome');
@@ -101,7 +104,7 @@ export async function loadTalkHome(supabase: AnySupabaseClient, userId: string):
       title: a.title,
       description: a.description,
       avatarUrl: a.avatar_url,
-      welcomeMessage: a.welcome_message,
+      welcomeMessage: ownersGreeting(a.welcome_message, alone.has(a.id)),
       mine: true,
       lastAt: null,
       preview: null,

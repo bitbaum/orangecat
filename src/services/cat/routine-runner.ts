@@ -138,13 +138,19 @@ export async function runDueCatRoutines(
         zone: row.zone,
         days: row.days,
       });
-      await fromTable(admin, DATABASE_TABLES.CAT_ROUTINES)
+      const { data: claimed } = await fromTable(admin, DATABASE_TABLES.CAT_ROUTINES)
         .update({
           next_run_at: next,
           ...(due ? { last_run_at: now.toISOString() } : {}),
           updated_at: now.toISOString(),
         })
-        .eq('id', row.id);
+        .eq('id', row.id)
+        // Two rounds can be under way at once: only the first to move it runs it.
+        .eq('next_run_at', row.next_run_at)
+        .select('id');
+      if (!Array.isArray(claimed) || claimed.length === 0) {
+        continue;
+      }
       if (!due) {
         // Already ran today, or too late to be worth sending: the next one is set.
         result.skipped += 1;

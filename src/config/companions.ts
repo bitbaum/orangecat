@@ -227,6 +227,7 @@ export const COMPANION_COPY = {
       needsKey: 'Runs on your own key, which you have not added yet.',
       addKey: 'Add your key',
       skipped: 'The last run was skipped: it needs your own key.',
+      lastFailed: 'The last run did not work. It tries again at its next time.',
       failed: 'That did not save. Try again.',
       /** The last row once a bot has a routine: one more, at its own time. */
       add: 'Add another routine',
@@ -365,6 +366,19 @@ export const COMPANION_HONESTY =
 export function starterGreeting(name: string): string {
   return `Hi, I\u2019m ${name}. I\u2019m ready as soon as you tell me what you need me for.`;
 }
+
+/**
+ * Said to its maker under a bot's first line while its two switches are really
+ * on: it may change what only they see, and asks about everything that reaches
+ * anyone else. Never stored with the bot: a stranger who talks to it, or a copy
+ * of it, has no such switches.
+ */
+const PLANS_ALONE_LINE =
+  'I may change your to-dos and your calendar without asking: only you see them, and each change can be undone. I ask you first before anything reaches other people or costs money. You can change this in my details.';
+
+/** A bot's first line as its maker reads it. */
+export const ownersGreeting = (welcome: string | null, plansAlone: boolean): string | null =>
+  plansAlone ? [welcome, PLANS_ALONE_LINE].filter(Boolean).join('\n\n') : welcome;
 
 /**
  * The shelf: bots that come with a job, so nobody has to name one and

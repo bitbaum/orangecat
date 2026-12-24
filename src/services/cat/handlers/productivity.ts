@@ -1,5 +1,6 @@
 import { DATABASE_TABLES } from '@/config/database-tables';
-import { completeTask, createTask, setReminder, updateTask } from '@/services/planner/tasks';
+import { PLANNER_HANDS } from '@/services/planner/hands';
+import { setReminder } from '@/services/planner/tasks';
 import { handZone } from '@/services/planner/zone';
 import type { ActionHandler } from './types';
 import { createSocialWatch } from './social-watch-create';
@@ -119,11 +120,15 @@ export const productivityHandlers: Record<string, ActionHandler> = {
 
   // The person's own list. The bodies are services/planner/tasks.ts, shared
   // with a bot's own work loop. A time in them is on the person's own clock.
-  create_task: async (supabase, userId, _actorId, params, turn) =>
-    createTask(supabase, userId, params, { zone: await handZone(supabase, userId, turn?.zone) }),
+  create_task: (supabase, userId, _actorId, params, turn) =>
+    PLANNER_HANDS.create_task(supabase, userId, params, 'cat', turn?.zone),
   set_reminder: async (supabase, userId, _actorId, params, turn) =>
-    setReminder(supabase, userId, params, { zone: await handZone(supabase, userId, turn?.zone) }),
-  complete_task: (supabase, userId, _actorId, params) => completeTask(supabase, userId, params),
-  update_task: async (supabase, userId, _actorId, params, turn) =>
-    updateTask(supabase, userId, params, { zone: await handZone(supabase, userId, turn?.zone) }),
+    setReminder(supabase, userId, params, {
+      madeBy: 'cat',
+      zone: await handZone(supabase, userId, turn?.zone),
+    }),
+  complete_task: (supabase, userId, _actorId, params, turn) =>
+    PLANNER_HANDS.complete_task(supabase, userId, params, 'cat', turn?.zone),
+  update_task: (supabase, userId, _actorId, params, turn) =>
+    PLANNER_HANDS.update_task(supabase, userId, params, 'cat', turn?.zone),
 };

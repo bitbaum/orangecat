@@ -168,6 +168,19 @@ describe('tools', () => {
       'orangecat_update_event',
       'orangecat_upload_image',
       'orangecat_create_profile_for_person',
+      'orangecat_agenda',
+      'orangecat_todos',
+      'orangecat_add_todo',
+      'orangecat_update_todo',
+      'orangecat_remove_todo',
+      'orangecat_add_calendar_entry',
+      'orangecat_update_calendar_entry',
+      'orangecat_remove_calendar_entry',
+      'orangecat_bots',
+      'orangecat_give_to_bot',
+      'orangecat_job',
+      'orangecat_waiting',
+      'orangecat_decide',
     ]);
   });
 
@@ -190,6 +203,32 @@ describe('tools', () => {
     expect(body.result.isError).toBe(true);
     expect(body.result.content[0].text).toContain('"project.write"');
     expect(createProjectV1).not.toHaveBeenCalled();
+  });
+
+  it('gives no key the to-dos or the approvals because it has full access', async () => {
+    (verifyIntegrationKey as MockedFunction<typeof verifyIntegrationKey>).mockResolvedValue({
+      userId: 'user-1',
+      actorId: 'actor-1',
+      keyId: 'key-1',
+      scopes: ['*'],
+      isTest: false,
+    });
+    const id = '11111111-1111-4111-8111-111111111111';
+    for (const [name, args, scope] of [
+      ['orangecat_agenda', {}, 'planner.read'],
+      ['orangecat_add_todo', { title: 'Milk' }, 'planner.write'],
+      ['orangecat_update_todo', { id, bot_id: null }, 'bots.run'],
+      ['orangecat_bots', {}, 'bots.read'],
+      ['orangecat_waiting', {}, 'approvals.read'],
+      ['orangecat_decide', { id, decision: 'yes' }, 'approvals.decide'],
+    ] as const) {
+      const res = await POST(
+        rpc({ method: 'tools/call', params: { name, arguments: args } }, 'ock_live')
+      );
+      const { result } = await res.json();
+      expect(result.isError, name).toBe(true);
+      expect(result.content[0].text).toContain(`"${scope}"`);
+    }
   });
 
   it.each([

@@ -79,5 +79,6 @@ export function entryParams(entry: CalendarEntryAsk): Record<string, unknown> {
         : {}),
     ...(entry.zone ? { zone: entry.zone } : {}),
     ...(entry.place ? { location: entry.place } : {}),
+    ...(entry.repeats ? { repeats: entry.repeats } : {}),
   };
 }

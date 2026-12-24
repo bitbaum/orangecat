@@ -7,12 +7,18 @@
  * used to notify every account on the platform.
  */
 
-import { apiNotFound, apiInternalError, apiSuccess } from '@/lib/api/standardResponse';
+import {
+  apiForbidden,
+  apiInternalError,
+  apiNotFound,
+  apiSuccess,
+} from '@/lib/api/standardResponse';
 import { createTaskActionRoute } from '@/lib/api/taskActionRoute';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { taskRequestSchema } from '@/lib/schemas/tasks';
 import { TASK_STATUSES, REQUEST_STATUSES } from '@/config/tasks';
 import { NotificationService } from '@/lib/services/notifications';
+import { getAdminClient } from '@/lib/supabase/admin';
 import { logger } from '@/utils/logger';
 
 export const POST = createTaskActionRoute({
@@ -22,11 +28,16 @@ export const POST = createTaskActionRoute({
     // Verify task exists
     const { data: task, error: taskError } = await supabase
       .from(DATABASE_TABLES.TASKS)
-      .select('id, title')
+      .select('id, title, created_by')
       .eq('id', taskId)
       .single();
     if (taskError) {
       return taskError.code === 'PGRST116' ? apiNotFound('Task not found') : apiInternalError();
+    }
+
+    // Asking someone shows them the task, so it is for the person whose task it is.
+    if (task.created_by !== user.id) {
+      return apiForbidden('Only the person who made this task can ask someone to do it.');
     }
 
     // The person asked must exist
@@ -68,7 +79,7 @@ export const POST = createTaskActionRoute({
       .eq('id', user.id)
       .single();
     const requesterName = profile?.display_name || profile?.username || 'Someone';
-    const notificationService = new NotificationService(supabase);
+    const notificationService = new NotificationService(getAdminClient());
     const notifBase = {
       title: '',
       message: d.message || null,

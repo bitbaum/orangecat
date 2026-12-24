@@ -16,10 +16,13 @@ import { COMPANION_COPY } from '@/config/companions';
 
 export function DoItCard({
   action,
+  asker,
   onDone,
   onOutcome,
 }: {
   action: PendingAction;
+  /** The bot's name. */
+  asker: string;
   onDone: () => void;
   /** The action ran (well or not): the thread now holds its outcome line. */
   onOutcome?: () => void;
@@ -58,6 +61,7 @@ export function DoItCard({
     <div className="mb-2">
       <PendingActionsCard
         action={action}
+        asker={asker}
         onConfirm={async id => {
           // A card that ran and failed is finished too: the reason becomes the
           // outcome line. Left as a card, its Confirm would run an action that
@@ -77,6 +81,7 @@ export function DoItCard({
         onReject={async id => {
           await rejectAction(id);
           onDone();
+          onOutcome?.();
         }}
       />
     </div>

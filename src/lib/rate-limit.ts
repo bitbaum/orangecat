@@ -107,6 +107,9 @@ const oauthRegistrationLimiter = slidingWindow({ limit: 10, windowMs: 60 * 60_00
 // Writes are additionally held to the ordinary per-user write limit, because
 // they run through the /api/v1 handlers.
 const mcpLimiter = slidingWindow({ limit: 120, windowMs: 60_000 });
+// The agenda over MCP, per person. A panel is told to ask every five minutes;
+// this is what stops one that does not listen, on every computer they use together.
+const agendaLimiter = slidingWindow({ limit: 30, windowMs: 5 * 60_000 });
 // "@cat <instruction>" under a post: the Cat ACTS for the tagger. Each one is a
 // platform LLM call plus a write in their name, triggered from a public surface,
 // so a person gets a handful per ten minutes — plenty for real use, flat for a
@@ -304,6 +307,11 @@ export async function rateLimitOAuthRegistration(request: RequestLike): Promise<
 /** MCP requests per signed-in person: 120 per minute. */
 export async function rateLimitMcp(userId: string): Promise<RateLimitResult> {
   return toRateLimitResult(mcpLimiter.check(`mcp:${userId}`));
+}
+
+/** The agenda read by a program outside, per person: 30 per 5 minutes. */
+export async function rateLimitAgenda(userId: string): Promise<RateLimitResult> {
+  return toRateLimitResult(agendaLimiter.check(`mcp-agenda:${userId}`));
 }
 
 /** Listen pieces read aloud per signed-in person: 120 per 10 minutes. */

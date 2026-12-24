@@ -106,23 +106,12 @@ export async function insertResearch(
     // dropped in migration 20260404000005 — inserting them breaks live.
   };
 
-  logger.info('Attempting to create research entity', {
-    tableName,
-    userId,
-    insertData: JSON.stringify(insertData),
-  });
-
   // Verify the user has a profile (required for FK constraint)
   const { data: profileData, error: profileError } = await supabase
     .from(DATABASE_TABLES.PROFILES)
     .select('id')
     .eq('id', userId)
     .single();
-
-  logger.info('Profile check result', {
-    hasProfile: !!profileData,
-    profileError: profileError ? JSON.stringify(profileError) : null,
-  });
 
   if (profileError || !profileData) {
     logger.error('User profile not found - cannot create research entity', {
@@ -132,53 +121,16 @@ export async function insertResearch(
     throw new Error('User profile not found. Please complete your profile setup first.');
   }
 
-  // Insert with detailed error logging retained for diagnosis
-  try {
-    const response = await fromTable(supabase, tableName).insert(insertData).select().single();
-
-    const { data: researchEntity, error, status, statusText } = response;
-
-    logger.info('Supabase insert result', {
-      hasData: !!researchEntity,
-      hasError: !!error,
-      status,
-      statusText,
-      dataKeys: researchEntity ? Object.keys(researchEntity) : [],
-      errorMessage: error?.message,
-      errorCode: error?.code,
-      errorDetails: error?.details,
-      errorHint: error?.hint,
-      errorKeys: error ? Object.keys(error) : [],
-      errorProto: error ? Object.getPrototypeOf(error)?.constructor?.name : null,
-    });
-
-    if (error || status >= 400) {
-      logger.error('Research entity creation failed', {
-        userId,
-        status,
-        statusText,
-        error: error?.message,
-        errorCode: error?.code,
-        errorDetails: error?.details,
-        errorHint: error?.hint,
-        fullError: JSON.stringify(error, Object.getOwnPropertyNames(error || {})),
-      });
-      // As it is, with its code: the route tells the person which field it was.
-      throw error ?? new Error(`Database error (status ${status}): ${statusText || 'unknown'}`);
-    }
-
-    logger.info('Research entity created successfully', {
-      researchEntityId: researchEntity.id,
+  const { data, error } = await fromTable(supabase, tableName).insert(insertData).select().single();
+  if (error || !data) {
+    // Its code and column, never what the person wrote.
+    logger.error('Research entity creation failed', {
       userId,
+      error: error?.message,
+      errorCode: error?.code,
     });
-
-    return researchEntity as Record<string, unknown>;
-  } catch (insertError) {
-    logger.error('Supabase insert threw exception', {
-      message: (insertError as Error).message,
-      name: (insertError as Error).name,
-      stack: (insertError as Error).stack,
-    });
-    throw insertError;
+    // As it is, with its code: the route tells the person which field it was.
+    throw error ?? new Error('Database error: nothing came back');
   }
+  return data as Record<string, unknown>;
 }

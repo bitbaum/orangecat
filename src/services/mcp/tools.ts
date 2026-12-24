@@ -2,10 +2,11 @@
  * The tools OrangeCat's MCP server offers — what an AI app (claude.ai, ChatGPT,
  * Claude Code, Cursor) can do for the person who connected it.
  *
- * A deliberately small first set. Every tool reuses the code path its /api/v1
- * twin runs — search through searchPlatform, writes through the v1 handlers
- * themselves (see v1Bridge.ts) — so MCP never becomes a second implementation
- * of a business rule.
+ * The to-dos, the calendar, the bots and what waits for a yes are in planner/;
+ * what is here reads and writes the public side. Every tool reuses the code
+ * path its /api/v1 twin runs — search through searchPlatform, writes through
+ * the v1 handlers themselves (see v1Bridge.ts) — so MCP never becomes a second
+ * implementation of a business rule.
  *
  * Descriptions are written for a MODEL deciding whether to call the tool: when
  * it applies, what it needs, what comes back. Each tool names the one scope it
@@ -14,8 +15,6 @@
  */
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import { SITE_URL } from '@/config/brand';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { ENTITY_TYPES, getEntityMetadata, type EntityType } from '@/config/entity-registry';
 import { EXTERNAL_PUBLISHABLE_EVENT_TYPES, externalPublishSchema } from '@/config/external-publish';
@@ -26,8 +25,6 @@ import {
 } from '@/config/public-api';
 import { ROUTES } from '@/config/routes';
 import { OAUTH_SCOPES } from '@/lib/oauth/config';
-import { createAdminClient } from '@/lib/supabase/admin';
-import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { projectSchema } from '@/lib/validation/projects';
 import { webUrl } from '@/lib/validation/base';
 import { EVENT_TYPES, EVENT_STATUSES } from '@/config/events';
@@ -40,55 +37,9 @@ import { POST as uploadMediaV1 } from '@/app/api/v1/media/route';
 import { POST as createProfileClaimV1 } from '@/app/api/v1/profile-claims/route';
 import { POST as publishTimelineV1 } from '@/app/api/v1/timeline/publish/route';
 import type { McpCaller } from './auth';
+import { PLANNER_TOOLS } from './planner';
+import { absoluteUrl, adminDb, ok, toolError, type McpTool } from './tool';
 import { callV1, describeV1Failure, type V1Handler } from './v1Bridge';
-
-export interface McpToolContext {
-  caller: McpCaller;
-  /** The inbound MCP request — origin + client-IP hop for bridged v1 calls. */
-  request: Request;
-}
-
-export interface McpTool {
-  name: string;
-  title: string;
-  description: string;
-  /** The scope this tool needs, or null when any connected caller may use it. */
-  scope: string | null;
-  /** When the scope depends on the arguments (which type to list), per call. */
-  scopeFor?: (args: Record<string, unknown>) => string;
-  inputSchema: z.ZodRawShape;
-  readOnly: boolean;
-  run(args: Record<string, unknown>, ctx: McpToolContext): Promise<CallToolResult>;
-}
-
-// ── Result helpers ───────────────────────────────────────────────────────────
-
-/** A result as both prose-readable JSON text and structured content. */
-function ok(summary: string, data: Record<string, unknown>): CallToolResult {
-  return {
-    content: [{ type: 'text', text: `${summary}\n\n${JSON.stringify(data, null, 2)}` }],
-    structuredContent: data,
-  };
-}
-
-export function toolError(message: string): CallToolResult {
-  return { isError: true, content: [{ type: 'text', text: message }] };
-}
-
-/** The tool error for a call the connection was not granted. */
-export function missingScopeError(toolName: string, scope: string): CallToolResult {
-  const what = OAUTH_SCOPES.find(s => s.name === scope)?.description ?? scope;
-  return toolError(
-    `This connection is missing the "${scope}" permission (${what}), which ${toolName} needs. ` +
-      'Ask the person to reconnect OrangeCat and allow it, then try again.'
-  );
-}
-
-function absoluteUrl(path: string): string {
-  return new URL(path, SITE_URL).toString();
-}
-
-const adminDb = (): AnySupabaseClient => createAdminClient() as unknown as AnySupabaseClient;
 
 // ── orangecat_my_entities: which types can be listed ─────────────────────────
 
@@ -489,4 +440,5 @@ export const MCP_TOOLS: readonly McpTool[] = [
   updateEventTool,
   uploadImageTool,
   createProfileForPersonTool,
+  ...PLANNER_TOOLS,
 ];

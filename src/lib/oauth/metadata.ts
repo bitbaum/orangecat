@@ -81,7 +81,8 @@ export const OPEN_CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
   'Access-Control-Allow-Headers':
     'Authorization, Content-Type, Accept, Mcp-Protocol-Version, Mcp-Session-Id, Last-Event-ID',
-  'Access-Control-Expose-Headers': 'WWW-Authenticate, Mcp-Session-Id, Mcp-Protocol-Version',
+  'Access-Control-Expose-Headers':
+    'WWW-Authenticate, Retry-After, Mcp-Session-Id, Mcp-Protocol-Version',
   'Access-Control-Max-Age': '86400',
 };
 

@@ -7,7 +7,7 @@
 import { useCallback } from 'react';
 import { API_ROUTES } from '@/config/api-routes';
 import { apiErrorMessage } from '@/lib/api/errorMessage';
-import { announceWaitingChanged, setWaitingCount } from '@/stores/waiting';
+import { waitingActions } from '@/stores/waiting';
 
 export interface PendingAction {
   id: string;
@@ -41,7 +41,7 @@ export function usePendingActions() {
       if (!res.ok) {
         throw new Error(apiErrorMessage(json, `Failed to confirm action (${res.status})`));
       }
-      announceWaitingChanged();
+      void waitingActions.refresh();
       // The route returns the executor's ActionResult; a handler's message and
       // link live one level down, on `result.data`. Reading the top level only
       // showed "Action confirmed and executed" for a handler that had returned
@@ -71,7 +71,7 @@ export function usePendingActions() {
       if (!res.ok) {
         throw new Error(apiErrorMessage(json, `Failed to reject action (${res.status})`));
       }
-      announceWaitingChanged();
+      void waitingActions.refresh();
       return json;
     },
     []
@@ -86,10 +86,7 @@ export function usePendingActions() {
     if (!json.success) {
       return [];
     }
-    const waiting: PendingAction[] = json.data.pendingActions;
-    // The list just read is the truth the badges show.
-    setWaitingCount(waiting.length);
-    return waiting;
+    return json.data.pendingActions;
   }, []);
 
   return {

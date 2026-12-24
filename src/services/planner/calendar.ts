@@ -7,10 +7,11 @@
  * and, where they connected one, their Google calendar. One list in time
  * order, so no model has to know there were three places to look.
  *
- * Every write checks the row is the person's own: a routine runs with the
- * service-role client, where row-level security does not.
+ * The writing is entry-write.ts and the reading of own entries entry-read.ts,
+ * which the pages and programs outside call too; here it is put into words.
  */
 
+import { addDays } from '@bitbaum/whenkit';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { getAdminClient } from '@/lib/supabase/admin';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
@@ -21,13 +22,19 @@ import { readLinkedCalendars } from './feeds';
 import { getGoogleConnection } from '@/services/google/connection';
 import { isValidTimeZone } from '@/utils/timezone';
 import type { PlannerOutcome } from './tasks';
-import { recentTwin } from './calendar-twin';
+import { duePartsOf } from './due';
+import { readOwnItems } from './entry-read';
+import type { CalendarEntry } from './entry-shape';
+import { addEntry, NO_START, removeEntry } from './entry-write';
+import type { Repeats } from './repeat';
+import type { WordsFrom } from './result';
 import { parseReminderDate, plainWhen, type WhenOptions } from './when';
 import { knownDue, wallText, whenText } from './when-text';
+import { handZone } from './zone';
 
 export const AGENDA_DAYS_DEFAULT = 7;
 export const AGENDA_DAYS_MAX = 62;
-const ENTRIES_MAX = 200;
+const TASKS_MAX = 1000;
 const DAY_MS = 86_400_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -44,17 +51,28 @@ export interface AgendaItem {
   /** The row to change or remove; absent for what lives elsewhere. */
   id?: string;
   title: string;
-  /** An instant, or YYYY-MM-DD for an all-day entry from outside. */
+  /** An instant, or YYYY-MM-DD for a whole day. */
   start: string;
+  /** For a whole day, its last day, when it is not the first. */
   end?: string | null;
   allDay: boolean;
   location?: string | null;
-  /** Who wrote an own entry: 'me', 'cat', or a bot's id. */
+  /** Who wrote an own entry: 'me', 'cat', or the id of a bot or a program. */
   madeBy?: string;
+  /** The program's name, where somebody looked it up (makers.ts). */
+  madeByName?: string;
   /** The name a linked calendar was given ("Work", "Family"). */
   calendarName?: string;
+  /** Where a linked calendar is kept, which is where its entries are changed. */
+  provider?: 'google' | 'apple' | 'outlook' | 'other';
   /** The page that acts on it: a booking to answer, an event to open. */
   href?: string;
+  notes?: string | null;
+  /** How often an own entry comes back; each time it happens is its own item. */
+  repeats?: Repeats;
+  /** Whose words an own entry is made of. */
+  wordsFrom?: WordsFrom;
+  updatedAt?: string | null;
 }
 
 /** How many days ahead, from what was asked: 1 to 62, a week when unsaid. Pure. */
@@ -88,8 +106,20 @@ export function isWholeDay(value: unknown): boolean {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(plainWhen(value));
 }
 
-const clean = (v: unknown, max: number): string | null =>
-  typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null;
+const said = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
+
+const NEEDS_START =
+  'A calendar entry needs "start": a date and time such as 2026-11-16T09:00, or a date alone for a whole day. Ask the user when.';
+
+/** "Mon 2026-11-16 09:00, every Monday": when an entry is, for a confirmation. Pure. */
+export function entryWhen(entry: CalendarEntry, zone: string | null): string {
+  const last =
+    entry.all_day && entry.end && entry.end !== entry.start
+      ? ` to ${whenText(entry.end, true, zone)}`
+      : '';
+  const often = entry.repeats ? `, ${entry.repeats.words}` : '';
+  return `${whenText(entry.start, entry.all_day, zone)}${last}${often}`;
+}
 
 /** Put something in the person's calendar. `madeBy`: 'me', 'cat', or a bot's id. */
 export async function addCalendarEntry(
@@ -98,68 +128,36 @@ export async function addCalendarEntry(
   params: Record<string, unknown>,
   opts: { madeBy?: string; zone?: string | null; now?: Date } = {}
 ): Promise<PlannerOutcome> {
-  const title = clean(params.title, 200);
-  if (!title) {
-    return { success: false, error: 'A calendar entry needs a title.' };
-  }
   // A zone named with the entry ("12:00 Zurich time") is the one its clock is in.
   const named = typeof params.zone === 'string' ? params.zone.trim() : '';
   const zone = (isValidTimeZone(named) ? named : null) ?? opts.zone ?? null;
-  const startsAt = parseWhen(params.start, zone, { now: opts.now });
-  if (!startsAt) {
-    return {
-      success: false,
-      error:
-        'A calendar entry needs "start": a date and time such as 2026-11-16T09:00, or a date alone for a whole day. Ask the user when.',
-    };
+  const start = said(params.start)?.trim() ?? '';
+  const minutes = Number(params.minutes);
+  const added = await addEntry(
+    supabase,
+    userId,
+    {
+      title: said(params.title),
+      start,
+      end: said(params.end),
+      minutes: Number.isFinite(minutes) ? minutes : null,
+      ...(params.all_day === true || params.all_day === 'true' ? { all_day: true } : {}),
+      where: said(params.location) ?? said(params.where),
+      notes: said(params.notes),
+      repeats: said(params.repeats),
+    },
+    { ...opts, zone }
+  );
+  if (!added.ok) {
+    const noStart = added.code === 'unreadable' ? !params.repeats : added.error === NO_START;
+    return { success: false, error: noStart ? NEEDS_START : added.error };
   }
-  // "For 30 minutes" is how people say an end; nobody types an end time.
-  const minutes = Math.round(Number(params.minutes));
-  const endsAt =
-    // "11:00" as an end is the eleven o'clock after it starts.
-    parseWhen(params.end, zone, { now: opts.now, after: new Date(startsAt) }) ??
-    (Number.isFinite(minutes) && minutes >= 5 && minutes <= 24 * 60
-      ? new Date(Date.parse(startsAt) + minutes * 60_000).toISOString()
-      : null);
-  if (endsAt && endsAt < startsAt) {
-    return { success: false, error: 'It cannot end before it starts.' };
-  }
-  const allDay = params.all_day === true || params.all_day === 'true' || isWholeDay(params.start);
-  const location = clean(params.location, 300);
-  // The Cat's code and the model both hold calendar_add: the same entry
-  // asked for twice in one turn is one entry, not two.
-  const twin = await recentTwin(supabase, userId, title, startsAt);
-  if (twin) {
-    return {
-      success: true,
-      data: {
-        ...twin,
-        displayMessage: `Already in your calendar: "${title}" on ${whenText(twin.starts_at, allDay, zone)} [entry_id: ${twin.id}]`,
-      },
-    };
-  }
-  const { data, error } = await fromTable(supabase, DATABASE_TABLES.CALENDAR_ENTRIES)
-    .insert({
-      user_id: userId,
-      title,
-      starts_at: startsAt,
-      ends_at: endsAt,
-      all_day: allDay,
-      location,
-      notes: clean(params.notes, 2000),
-      made_by: (opts.madeBy ?? 'me').slice(0, 64),
-    })
-    .select('id, title, starts_at, ends_at, all_day, location')
-    .single();
-  if (error) {
-    return { success: false, error: 'That could not be added to your calendar just now.' };
-  }
-  const row = data as { id: string; starts_at: string };
+  const { entry } = added;
   return {
     success: true,
     data: {
-      ...(data as Record<string, unknown>),
-      displayMessage: `Added to your calendar: "${title}" on ${whenText(row.starts_at, allDay, zone)} [entry_id: ${row.id}]`,
+      ...entry,
+      displayMessage: `${added.already ? 'Already in' : 'Added to'} your calendar: "${entry.title}" on ${entryWhen(entry, zone)} [entry_id: ${entry.id}]`,
     },
   };
 }
@@ -171,72 +169,48 @@ export async function addCalendarEntry(
 export async function removeCalendarEntry(
   supabase: AnySupabaseClient,
   userId: string,
-  params: Record<string, unknown>
+  params: Record<string, unknown>,
+  opts: { zone?: string | null } = {}
 ): Promise<PlannerOutcome> {
-  const id = typeof params.entry_id === 'string' ? params.entry_id.trim() : '';
+  const id = said(params.entry_id)?.trim() ?? '';
   if (!UUID.test(id)) {
     return {
       success: false,
       error: 'An entry is removed by the entry_id the calendar shows beside it.',
     };
   }
-  const { data, error } = await fromTable(supabase, DATABASE_TABLES.CALENDAR_ENTRIES)
-    .delete()
-    .eq('id', id)
-    .eq('user_id', userId)
-    .select('title');
-  const gone = !error && Array.isArray(data) ? (data[0] as { title?: string } | undefined) : null;
-  if (!gone) {
-    return { success: false, error: 'No such entry in your calendar.' };
+  const removed = await removeEntry(supabase, userId, id, opts);
+  if (!removed.ok) {
+    return { success: false, error: removed.error };
   }
+  const { entry } = removed;
+  const all = entry.repeats ? `, all of it (${entry.repeats.words})` : '';
   return {
     success: true,
-    data: { entry_id: id, displayMessage: `Removed from your calendar: "${gone.title ?? ''}"` },
+    data: {
+      entry_id: id,
+      entry,
+      undo: removed.undo,
+      displayMessage: `Removed from your calendar: "${entry.title}"${all}`,
+    },
   };
 }
 
 export interface Agenda {
   days: number;
   items: AgendaItem[];
-  /** Why the Google calendar is not in the list, when it was meant to be. */
+  /** What could not be read and why, when something could not. */
   googleNote: string | null;
+  /** The instants it was read between. */
+  span?: { from: string; until: string };
 }
 
-interface EntryRow {
-  id: string;
-  title: string;
-  starts_at: string;
-  ends_at: string | null;
-  all_day: boolean;
-  location: string | null;
-  made_by: string;
-}
 interface TaskRow {
   id: string;
   title: string;
   due_date: string;
+  due_has_time?: boolean | null;
   is_reminder: boolean;
-}
-
-async function ownEntries(
-  supabase: AnySupabaseClient,
-  userId: string,
-  now: Date,
-  until: string
-): Promise<EntryRow[]> {
-  try {
-    const { data } = await fromTable(supabase, DATABASE_TABLES.CALENDAR_ENTRIES)
-      .select('id, title, starts_at, ends_at, all_day, location, made_by')
-      .eq('user_id', userId)
-      // Still running counts: an entry that started this morning is on today.
-      .gte('starts_at', new Date(now.getTime() - DAY_MS).toISOString())
-      .lte('starts_at', until)
-      .order('starts_at', { ascending: true })
-      .limit(ENTRIES_MAX);
-    return (data ?? []) as unknown as EntryRow[];
-  } catch {
-    return [];
-  }
 }
 
 async function dueTasks(
@@ -244,26 +218,27 @@ async function dueTasks(
   userId: string,
   from: string,
   until: string
-): Promise<TaskRow[]> {
+): Promise<TaskRow[] | null> {
   try {
-    const { data } = await supabase
-      .from(DATABASE_TABLES.TASKS)
-      .select('id, title, due_date, is_reminder')
+    const { data, error } = await fromTable(supabase, DATABASE_TABLES.TASKS)
+      .select('id, title, due_date, due_has_time, is_reminder')
       .eq('created_by', userId)
       .eq('is_completed', false)
       .eq('is_archived', false)
       .gte('due_date', from)
       .lte('due_date', until)
       .order('due_date', { ascending: true })
-      .limit(ENTRIES_MAX);
-    return ((data ?? []) as unknown as TaskRow[]).filter(t => knownDue(t.due_date));
+      .limit(TASKS_MAX);
+    return error ? null : ((data ?? []) as TaskRow[]).filter(t => knownDue(t.due_date));
   } catch {
-    return [];
+    return null;
   }
 }
 
-/** The outside readers, replaceable in a test. */
+/** Whose clock whole days are read on, and the outside readers, replaceable in a test. */
 export interface AgendaDeps {
+  /** The person's zone; looked up when not given. */
+  zone?: string | null;
   google?: typeof readGoogleEvents;
   linked?: typeof readLinkedCalendars;
   commitments?: typeof readCommitments;
@@ -301,10 +276,9 @@ export function daySpan(
     return null;
   }
   const from = parseWhen(fromDay, zone);
-  const lastMidnight = parseWhen(toDay, zone);
-  return from && lastMidnight
-    ? { from: new Date(from), until: new Date(Date.parse(lastMidnight) + DAY_MS) }
-    : null;
+  // The next midnight, not 24 hours on: the day the clocks change is not that long.
+  const until = parseWhen(addDays(toDay, 1), zone);
+  return from && until ? { from: new Date(from), until: new Date(until) } : null;
 }
 
 /** How wide a span the calendar's month and week views may ask for at once. */
@@ -326,9 +300,16 @@ export async function readAgendaBetween(
     RANGE_DAYS_MAX,
     Math.max(1, Math.ceil((untilDate.getTime() - fromDate.getTime()) / DAY_MS))
   );
-  const until = new Date(fromDate.getTime() + span * DAY_MS);
+  // The end asked for, not a multiple of 24 hours: the day the clocks go back has 25.
+  const until = new Date(
+    Math.min(
+      Math.max(untilDate.getTime(), fromDate.getTime() + 1),
+      fromDate.getTime() + RANGE_DAYS_MAX * DAY_MS + 3_600_000
+    )
+  );
+  const zone = isValidTimeZone(deps.zone) ? deps.zone : await handZone(supabase, userId);
   const [entries, tasks, google, linked, commitments] = await Promise.all([
-    ownEntries(supabase, userId, fromDate, until.toISOString()),
+    readOwnItems(supabase, userId, fromDate, until, zone),
     dueTasks(supabase, userId, fromDate.toISOString(), until.toISOString()),
     (deps.google ?? readGoogleEvents)(userId, span, fromDate).catch(() => ({
       items: [],
@@ -340,43 +321,53 @@ export async function readAgendaBetween(
     })),
     (deps.commitments ?? readCommitments)(userId, fromDate, until).catch(() => [] as AgendaItem[]),
   ]);
-  const scheduled = new Set(entries.map(e => sameSlot(e.title, e.starts_at)));
+  const scheduled = new Set((entries ?? []).map(e => sameSlot(e.title, e.start)));
   const items: AgendaItem[] = [
-    ...entries
-      .filter(e => Date.parse(e.ends_at ?? e.starts_at) >= fromDate.getTime() || e.all_day)
-      .map(e => ({
-        source: 'calendar' as const,
-        id: e.id,
-        title: e.title,
-        start: e.starts_at,
-        end: e.ends_at,
-        allDay: e.all_day,
-        location: e.location,
-        madeBy: e.made_by,
-      })),
+    ...(entries ?? []),
     // A to-do given a time from its free times is an entry at that minute
     // too (when-to-do.ts); show it once, as the entry, not twice.
-    ...tasks
+    ...(tasks ?? [])
       .filter(t => !scheduled.has(sameSlot(t.title, t.due_date)))
-      .map(t => ({
-        source: t.is_reminder ? ('reminder' as const) : ('task' as const),
-        id: t.id,
-        title: t.title,
-        start: t.due_date,
-        allDay: false,
-      })),
+      .map(t => {
+        const due = duePartsOf(t.due_date, t.due_has_time, zone);
+        return {
+          source: t.is_reminder ? ('reminder' as const) : ('task' as const),
+          id: t.id,
+          title: t.title,
+          // A day with no time is a day, not its last minute.
+          start: due.time ? t.due_date : due.day,
+          allDay: !due.time,
+        };
+      }),
     ...google.items,
     ...linked.items,
     ...commitments,
   ].sort((a, b) => at(a) - at(b));
-  const notes = [google.note, ...linked.notes].filter(Boolean);
-  return { days: span, items, googleNote: notes.length > 0 ? notes.join(' ') : null };
+  // An empty day because nothing could be read must not look like a free one.
+  const notes = [
+    entries ? null : 'Your own entries could not be read just now.',
+    tasks ? null : 'Your to-dos could not be read just now.',
+    google.note,
+    ...linked.notes,
+  ].filter(Boolean);
+  return {
+    days: span,
+    items,
+    googleNote: notes.length > 0 ? notes.join(' ') : null,
+    span: { from: fromDate.toISOString(), until: until.toISOString() },
+  };
 }
 
 /** One key for "this title at this minute", to show a scheduled to-do once. Pure. */
 export function sameSlot(title: string, start: string | null | undefined): string {
   const t = Date.parse(start ?? '');
   return `${title.trim().toLowerCase()}@${Number.isFinite(t) ? Math.floor(t / 60_000) : start}`;
+}
+
+/** Google ends a whole-day event the day after; here it is its last day, when that is a later one. */
+function lastDay(first: string | undefined, dayAfter: string | undefined): string | null {
+  const last = first && dayAfter ? addDays(dayAfter, -1) : null;
+  return last && first && last > first ? last : null;
 }
 
 /** The connected Google calendar as agenda items; nothing, silently, when none is connected. */
@@ -403,7 +394,7 @@ export async function readGoogleEvents(
               source: 'google' as const,
               title: e.summary || '(no title)',
               start,
-              end: e.end?.dateTime ?? null,
+              end: e.end?.dateTime ?? lastDay(e.start?.date, e.end?.date),
               allDay: !e.start?.dateTime,
               location: e.location ?? null,
             },
@@ -434,7 +425,10 @@ export function agendaText(agenda: Agenda, zone: string | null): string {
     const end =
       i.end && !i.allDay && i.start.length > 10
         ? ` to ${wallText(i.end, zone).slice(11)}${known ? '' : ' UTC'}`
-        : '';
+        : i.end && i.allDay
+          ? ` to ${whenText(i.end, true, zone)}`
+          : '';
+    const often = i.repeats ? ` · ${i.repeats.words}` : '';
     const id =
       i.id && i.source === 'calendar' ? ` [entry_id: ${i.id}]` : i.id ? ` [task_id: ${i.id}]` : '';
     const link = i.href ? ` (${i.href})` : '';
@@ -447,7 +441,7 @@ export function agendaText(agenda: Agenda, zone: string | null): string {
       !i.allDay && i.start.length > 10 ? Number(wallText(i.start, zone).slice(11, 13)) : NaN;
     const odd = hour >= 0 && hour < 6 ? ' · starts in the small hours, check the time' : '';
     const readOnly = READ_ONLY_SOURCES.has(i.source) ? ' · read-only here' : '';
-    return `- ${when}${end} · ${i.title}${i.location ? ` · ${i.location}` : ''}${from}${odd}${readOnly}${id}${link}`;
+    return `- ${when}${end} · ${i.title}${i.location ? ` · ${i.location}` : ''}${often}${from}${odd}${readOnly}${id}${link}`;
   });
   return [
     lines.length > 0
