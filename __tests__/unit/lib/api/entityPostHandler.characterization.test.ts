@@ -460,7 +460,7 @@ describe('createEntityPostHandler — idempotency outcomes', () => {
     sessionDb = fakeDb('session', { data: null, error: { code: '23505', message: 'dup' } });
     const handler = createEntityPostHandler({ entityType: ENTITY, schema });
     const { status } = await run(handler, post({ title: 'A' }, { 'idempotency-key': 'k1' }));
-    expect(status).toBe(500);
+    expect(status).toBe(409);
     expect(releaseIdempotencyClaim).not.toHaveBeenCalled();
     expect(completeIdempotencyResult).not.toHaveBeenCalled();
   });
@@ -751,6 +751,36 @@ describe('createEntityPostHandler — default insert path', () => {
     );
     expect(auditLog).not.toHaveBeenCalled();
     expect(enqueueWebhookEvent).not.toHaveBeenCalled();
+  });
+
+  it('an insert the person can fix names the field, never the database text', async () => {
+    const dbError = {
+      code: '23502',
+      message: 'null value in column "price" of relation "user_products" violates not-null',
+    };
+    sessionDb = fakeDb('session', { data: null, error: dbError });
+    const viaInsert = await run(
+      createEntityPostHandler({ entityType: ENTITY, schema }),
+      post({ title: 'A' })
+    );
+    // A domain service throws the same error instead of returning it.
+    const viaService = await run(
+      createEntityPostHandler({
+        entityType: ENTITY,
+        schema,
+        createEntity: async () => {
+          throw dbError;
+        },
+      }),
+      post({ title: 'A' })
+    );
+    for (const { status, json } of [viaInsert, viaService]) {
+      expect(status).toBe(400);
+      expect((json.error as { message: string }).message).toBe(
+        'The price is missing. Fill it in and save again.'
+      );
+      expect(JSON.stringify(json)).not.toMatch(/relation|user_products|null value/);
+    }
   });
 
   it('_wallet_id is not inserted as a column; it links the wallet after the insert', async () => {

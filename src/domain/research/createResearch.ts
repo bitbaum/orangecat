@@ -151,9 +151,8 @@ export async function createResearch(
         errorHint: error?.hint,
         fullError: JSON.stringify(error, Object.getOwnPropertyNames(error || {})),
       });
-      throw new Error(
-        error?.message || `Database error (status ${status}): ${statusText || 'Unknown error'}`
-      );
+      // As it is, with its code: the route tells the person which field it was.
+      throw error ?? new Error(`Database error (status ${status}): ${statusText || 'unknown'}`);
     }
 
     logger.info('Research entity created successfully', {

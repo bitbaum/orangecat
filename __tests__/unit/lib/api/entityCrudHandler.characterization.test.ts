@@ -267,22 +267,25 @@ describe('GET', () => {
     ]);
   });
 
-  it('requireAuthForGet + actor ownership: filters by the caller actor id', async () => {
-    respond = () => ({ data: { id: ID, status: 'active', actor_id: ACTOR } });
+  it('requireAuthForGet + actor ownership: open to whoever may write it, 404 to others', async () => {
+    // The row belongs to a GROUP's actor. Filtering by the caller's own actor
+    // hid it from the members who may edit it.
+    respond = () => ({ data: { id: ID, status: 'draft', actor_id: 'a-group' } });
     const { GET: get } = createEntityCrudHandlers({
       ...BASE,
       requireAuthForGet: true,
+      requireActiveStatus: false,
       useActorOwnership: true,
       ownershipField: 'actor_id',
     });
-    await call(get, req('GET'));
-    expect(getOrCreateUserActor).toHaveBeenCalledWith(USER);
-    expect(session.queries[0].ops).toEqual([
-      ['select', '*'],
-      ['eq', 'id', ID],
-      ['eq', 'actor_id', ACTOR],
-      ['single'],
-    ]);
+    (checkOwnership as Mock).mockResolvedValueOnce(true);
+    expect((await call(get, req('GET'))).status).toBe(200);
+    expect(session.queries[0].ops).toEqual([['select', '*'], ['eq', 'id', ID], ['single']]);
+
+    (checkOwnership as Mock).mockResolvedValueOnce(false);
+    const refused = await call(get, req('GET'));
+    expect(refused.status).toBe(404);
+    expect(err(refused.json).message).toBe(`${meta.name} not found`);
   });
 
   it('PGRST116 is a named 404', async () => {

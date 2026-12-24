@@ -30,6 +30,7 @@ import {
   apiRateLimited,
 } from '@/lib/api/standardResponse';
 import { compose } from '@/lib/api/compose';
+import { insertErrorResponse } from '@/lib/api/insertError';
 import { withZodBody } from '@/lib/api/withZod';
 import { withRequestId } from '@/lib/api/withRequestId';
 import {
@@ -510,8 +511,13 @@ async function insertEntity(
       rawError: JSON.stringify(error, Object.getOwnPropertyNames(error || {}), 2),
     };
     logger.error(`Error creating ${entityType}`, errorDetails);
-    // Return generic error to client — details are already logged above
-    return { response: apiInternalError(`Failed to create ${meta.name.toLowerCase()}`) };
+    // Name the field when the person can fix it; otherwise a general answer.
+    // Details are already logged above.
+    return {
+      response:
+        insertErrorResponse(error) ??
+        apiInternalError(`Failed to create ${meta.name.toLowerCase()}`),
+    };
   }
 
   const createdEntity = entity as { id: string } & Record<string, unknown>;
@@ -676,7 +682,12 @@ export function createEntityPostHandler(config: EntityPostHandlerConfig) {
       if (owned && userId && key && path) {
         await releaseIdempotencyClaim({ userId, key, path });
       }
-      return handleApiError(error);
+      // A domain service throws the database's error as it is.
+      const fixable = insertErrorResponse(error);
+      if (fixable) {
+        logger.error(`Error creating ${entityType}`, { error });
+      }
+      return fixable ?? handleApiError(error);
     }
   });
 }

@@ -15,6 +15,7 @@ import {
 } from '@/lib/api/standardResponse';
 import { withAuth, type AuthenticatedRequest } from '@/lib/api/withAuth';
 import { compose } from '@/lib/api/compose';
+import { insertErrorResponse } from '@/lib/api/insertError';
 import { withRateLimit } from '@/lib/api/withRateLimit';
 import { withRequestId } from '@/lib/api/withRequestId';
 import { getPagination, getString } from '@/lib/api/query';
@@ -133,6 +134,6 @@ export const POST = withAuth(async (request: AuthenticatedRequest) => {
     const { response } = await createResearch(supabase, user.id, validatedBody);
     return applyRateLimitHeaders(response, rl);
   } catch (error) {
-    return handleApiError(error);
+    return insertErrorResponse(error) ?? handleApiError(error);
   }
 });

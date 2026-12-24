@@ -44,7 +44,6 @@ import { type EntityType, getEntityMetadata } from '@/config/entity-registry';
 import { ENTITY_STATUS } from '@/config/database-constants';
 import { canDeleteInStatus } from '@/config/entity-status';
 import { checkOwnership } from '@/services/actors';
-import { getOrCreateUserActor } from '@/services/actors/getOrCreateUserActor';
 import { validateUUID } from '@/lib/api/validation';
 
 // ==================== TYPES ====================
@@ -291,15 +290,12 @@ function createGetHandler(config: EntityHandlerConfig) {
 
       let query = fromTable(supabase, table).select('*').eq('id', entityId);
 
-      // If auth required, filter by ownership
-      if (requireAuthForGet && userId) {
-        if (config.useActorOwnership) {
-          // Resolve user ID to actor ID for actor-based ownership filtering
-          const actor = await getOrCreateUserActor(userId);
-          query = query.eq(ownershipField, actor.id);
-        } else {
-          query = query.eq(ownershipField, userId);
-        }
+      // If auth required, only for who owns it. An actor can be a group, so that
+      // is asked once the row is here (below): filtering by the caller's own
+      // actor hid a group's things from the members who may edit them.
+      const ownedByActor = requireAuthForGet && Boolean(config.useActorOwnership);
+      if (requireAuthForGet && userId && !ownedByActor) {
+        query = query.eq(ownershipField, userId);
       }
 
       if (requireActiveStatus && !userId) {
@@ -313,6 +309,20 @@ function createGetHandler(config: EntityHandlerConfig) {
           return apiNotFound(`${meta.name} not found`);
         }
         return handleSupabaseError(error);
+      }
+
+      if (ownedByActor && userId) {
+        // The same question PUT asks. 404, so a stranger learns nothing.
+        const mayWrite =
+          Boolean(entity.actor_id) &&
+          (await checkOwnership(
+            entity as { actor_id: string },
+            userId,
+            supabase as AnySupabaseClient
+          ));
+        if (!mayWrite) {
+          return apiNotFound(`${meta.name} not found`);
+        }
       }
 
       // Draft/unpublished rows: owners may read; everyone else gets 404.
