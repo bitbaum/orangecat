@@ -30,6 +30,10 @@ vi.mock('@/services/companions/answer', () => ({ companionAnswer }));
 const writeMessage = vi.hoisted(() => vi.fn(async () => 'new-message'));
 vi.mock('@/features/messaging/server/write-message', () => ({ writeMessage }));
 
+const sendAiMessage = vi.hoisted(() => vi.fn());
+vi.mock('@/services/ai/sendMessage', () => ({ sendAiMessage }));
+vi.mock('@/services/companions/thread', () => ({ ensureThread: async () => 'own-thread' }));
+
 import { answerAsBot, groupScene, transcriptForSeat } from '@/features/messaging/server/bot-answer';
 import { MAX_BOTS_PER_MESSAGE, namedBots } from '@/features/messaging/lib/named-bots';
 
@@ -59,6 +63,7 @@ beforeEach(() => {
   }
   db.filters.length = 0;
   companionAnswer.mockReset();
+  sendAiMessage.mockReset();
   companionAnswer.mockResolvedValue({ content: 'An answer.', settle: vi.fn() });
   writeMessage.mockClear();
 });
@@ -86,6 +91,54 @@ describe('one person and one bot', () => {
       content: 'An answer.',
       metadata: { is_bot_reply: true },
     });
+  });
+});
+
+describe('an owner writing to their own bot', () => {
+  const direct = (owner: string) =>
+    conversation({
+      members: [member('me'), member('s1')],
+      seats: [seat('s1', 'a1')],
+      profiles: [profile('me', 'Georgy'), profile('s1', 'Chef')],
+      messages: [{ sender_id: 'me', content: 'Put milk on my list' }],
+      companion: { status: 'active', is_public: true, user_id: owner },
+    });
+  const write = () =>
+    answerAsBot(admin, { conversationId: 'c', senderId: 'me', content: 'Put milk on my list' });
+
+  it('gets the same turn as in the bot’s own chat, and the question it asks', async () => {
+    direct('me');
+    sendAiMessage.mockResolvedValue({
+      assistantMessage: { content: 'I can do that. [task: finished]' },
+      pendingAction: { description: 'Add "milk" to your to-dos' },
+    });
+    expect(await write()).toBe(1);
+    expect(sendAiMessage.mock.calls[0]!.slice(1, 5)).toEqual([
+      'me',
+      'a1',
+      'own-thread',
+      'Put milk on my list',
+    ]);
+    expect(companionAnswer).not.toHaveBeenCalled();
+    const said = writeMessage.mock.calls[0]![1].content as string;
+    expect(said).toContain('I can do that.');
+    expect(said).not.toContain('[task');
+    expect(said).toContain('I need your yes for this: Add "milk" to your to-dos');
+    expect(said).toContain('/companions/talk?with=a1');
+  });
+
+  it('anybody else gets words only', async () => {
+    direct('maker');
+    expect(await write()).toBe(1);
+    expect(sendAiMessage).not.toHaveBeenCalled();
+    expect(companionAnswer).toHaveBeenCalledTimes(1);
+  });
+
+  it('is told when the daily allowance is used up', async () => {
+    direct('me');
+    sendAiMessage.mockResolvedValue({ code: 'RATE_LIMITED', message: 'Daily limit reached.' });
+    await write();
+    expect(writeMessage.mock.calls[0]![1].content).toBe('Daily limit reached.');
   });
 });
 
