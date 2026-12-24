@@ -3,7 +3,6 @@
  * exist; the rule here is that it always opens one that does.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { NextRequest } from 'next/server';
 
 const productId = vi.hoisted(() => vi.fn());
 vi.mock('@/services/loki/passes', () => ({ lokiPassProductId: productId }));
@@ -11,7 +10,7 @@ vi.mock('@/services/loki/passes', () => ({ lokiPassProductId: productId }));
 import { GET } from '@/app/loki-pass/[plan]/route';
 
 const open = (plan: string) =>
-  GET(new NextRequest(`https://orangecat.ch/loki-pass/${plan}`), {
+  GET(new Request(`https://orangecat.ch/loki-pass/${plan}`), {
     params: Promise.resolve({ plan }),
   });
 
