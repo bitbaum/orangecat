@@ -382,3 +382,36 @@ CREATE POLICY media_select_public ON public.project_media FOR SELECT USING (
 DROP POLICY IF EXISTS "Users create own integration keys" ON public.integration_keys;
 DROP POLICY IF EXISTS "Users revoke own integration keys" ON public.integration_keys;
 REVOKE INSERT, UPDATE, DELETE ON public.integration_keys FROM PUBLIC, anon, authenticated;
+
+-- ── 8. Files ────────────────────────────────────────────────────────────────
+-- Photos sent to the assistant and files on a to-do live in `documents`, and
+-- the code hands them out by links that end after ten minutes. No migration
+-- ever said the bucket is private; in a public one each file has a lasting
+-- address with no question asked.
+UPDATE storage.buckets SET public = false WHERE id = 'documents' AND public IS DISTINCT FROM false;
+
+-- Rules from scripts that were once run by hand. Pictures are read by their
+-- address, which asks no rule; what these add is a list of everybody's files,
+-- and room for any signed-in person to write in the folder of proofs.
+-- "Own profile images" and "Wishlist owner proofs" (20261104120000) stand,
+-- and the last gets its missing read: a file is found before it is deleted, so
+-- without the public rule nobody could take back their own proof.
+DROP POLICY IF EXISTS "Public profiles bucket is publicly readable" ON storage.objects;
+DROP POLICY IF EXISTS "Public avatars bucket is publicly readable" ON storage.objects;
+DROP POLICY IF EXISTS "proofs_public_read" ON storage.objects;
+DROP POLICY IF EXISTS "proofs_authenticated_insert" ON storage.objects;
+DROP POLICY IF EXISTS "proofs_authenticated_delete" ON storage.objects;
+DROP POLICY IF EXISTS "Wishlist owner proofs: select" ON storage.objects;
+CREATE POLICY "Wishlist owner proofs: select" ON storage.objects FOR SELECT TO authenticated
+  USING (bucket_id = 'proofs' AND owner_id = (SELECT auth.uid())::text);
+
+-- ── The gate ────────────────────────────────────────────────────────────────
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.open_with_full_rights() WHERE kind = 'default') THEN
+    RAISE EXCEPTION 'a new function would still start open';
+  END IF;
+  IF has_function_privilege('anon', 'public.claim_guest_ticket(uuid, text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'guest tickets can still be taken past the count';
+  END IF;
+END $$;
