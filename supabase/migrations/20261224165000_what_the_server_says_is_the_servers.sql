@@ -1,0 +1,84 @@
+-- A second look at who may read and write, after 20261224160000.
+--
+-- That change asked "is this your name?" of every row a browser writes. What
+-- was left asks the next question: may you see the thing you are answering,
+-- and is this number, this stamp or this other person yours to write at all?
+--
+-- Each opening was tried on a scratch Postgres with every migration applied,
+-- as a visitor and as an unrelated person, before and after this file, and
+-- then each thing the owner does. Nothing is deleted. Safe to run twice.
+
+-- ── 1. Answering a post ─────────────────────────────────────────────────────
+-- Is it the server asking? A browser arrives as anon or authenticated, and
+-- keeps that name inside a function that runs with its owner's rights, where
+-- current_user no longer tells. The same test is_group_member uses.
+CREATE OR REPLACE FUNCTION public.the_server_asks() RETURNS boolean
+    LANGUAGE sql STABLE
+    SET search_path TO ''
+    AS $$ SELECT COALESCE(current_setting('role', true), 'none') NOT IN ('anon', 'authenticated') $$;
+REVOKE ALL ON FUNCTION public.the_server_asks() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.the_server_asks() TO service_role;
+
+-- The read rule on timeline_events, for the places that run past it. A
+-- function with its owner's rights never meets the rule on the table, so it
+-- has to be asked. The two are kept the same by
+-- __tests__/unit/migrations/what-the-server-says-is-the-servers.test.ts.
+CREATE OR REPLACE FUNCTION public.can_read_post(p_event_id uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.timeline_events e
+    WHERE e.id = p_event_id AND NOT e.is_deleted AND (
+      e.actor_id = (SELECT auth.uid())
+      OR e.visibility = 'public'
+      OR (e.visibility = 'followers' AND EXISTS (
+        SELECT 1 FROM public.follows f
+        WHERE f.follower_id = (SELECT auth.uid()) AND f.following_id = e.actor_id))
+      OR (e.visibility = 'private' AND e.parent_event_id IS NOT NULL
+        AND public.owns_private_parent_event(e.parent_event_id))))
+$$;
+REVOKE ALL ON FUNCTION public.can_read_post(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.can_read_post(uuid) TO service_role;
+
+-- On the tables and not in each function, so the functions, a plain insert and
+-- the next way to answer a post all meet the same check. A post that is not
+-- there and a post that is not for you get the same answer.
+CREATE OR REPLACE FUNCTION public.an_answer_needs_a_post_you_can_read() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+DECLARE
+  n jsonb := to_jsonb(NEW);
+  v_post uuid := (n->>TG_ARGV[0])::uuid;
+BEGIN
+  IF v_post IS NULL OR public.the_server_asks() THEN RETURN NEW; END IF;
+  IF NOT public.can_read_post(v_post) THEN
+    RAISE EXCEPTION 'This post could not be found' USING ERRCODE = '42501';
+  END IF;
+  IF n->>'parent_comment_id' IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM public.timeline_comments c
+    WHERE c.id = (n->>'parent_comment_id')::uuid AND c.event_id = v_post) THEN
+    RAISE EXCEPTION 'This comment is not under that post' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.an_answer_needs_a_post_you_can_read() FROM PUBLIC, anon, authenticated;
+
+DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN SELECT * FROM (VALUES
+    ('timeline_comments', 'event_id', 'event_id, parent_comment_id'),
+    ('timeline_likes', 'event_id', 'event_id'),
+    ('timeline_dislikes', 'event_id', 'event_id'),
+    ('timeline_interactions', 'event_id', 'event_id'),
+    ('timeline_shares', 'original_event_id', 'original_event_id'),
+    -- A reply and a quote are posts that name the post they answer.
+    ('timeline_events', 'parent_event_id', 'parent_event_id')) AS t(tab, post, cols)
+  LOOP
+    EXECUTE format('DROP TRIGGER IF EXISTS an_answer_needs_a_post ON public.%I', r.tab);
+    EXECUTE format('CREATE TRIGGER an_answer_needs_a_post BEFORE INSERT OR UPDATE OF %s ON public.%I FOR EACH ROW EXECUTE FUNCTION public.an_answer_needs_a_post_you_can_read(%L)', r.cols, r.tab, r.post);
+  END LOOP;
+END $$;
