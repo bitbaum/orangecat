@@ -168,6 +168,19 @@ describe('tools', () => {
       'orangecat_update_event',
       'orangecat_upload_image',
       'orangecat_create_profile_for_person',
+      'orangecat_agenda',
+      'orangecat_todos',
+      'orangecat_add_todo',
+      'orangecat_update_todo',
+      'orangecat_remove_todo',
+      'orangecat_add_calendar_entry',
+      'orangecat_update_calendar_entry',
+      'orangecat_remove_calendar_entry',
+      'orangecat_bots',
+      'orangecat_give_to_bot',
+      'orangecat_job',
+      'orangecat_waiting',
+      'orangecat_decide',
     ]);
   });
 

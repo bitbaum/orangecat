@@ -34,7 +34,12 @@ interface Asked {
 }
 
 export interface WhoAnswers {
-  /** The person's own client, or the service role for a program outside: every query names them. */
+  /**
+   * The person's own client. A yes runs an action, and the actions count on the
+   * database refusing what is not this person's, so it is never the service
+   * role; a program outside brings a client made for the person
+   * (auth/clientAsPerson.ts). A no and a list for a bot name them in every query.
+   */
   supabase: AnySupabaseClient;
   /** For the bot's side of it: the hand-over is moved on by the server. */
   admin: AnySupabaseClient;

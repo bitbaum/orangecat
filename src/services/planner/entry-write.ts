@@ -315,7 +315,7 @@ export async function changeEntry(
     return refuse('not_found', NO_SUCH_ENTRY);
   }
   const patch: Record<string, unknown> = {};
-  const before: EntryFields = {};
+  const before: EntryFields & { zone?: string } = {};
   if (fields.title !== undefined) {
     const title = cleanText(fields.title, 200);
     if (!title) {
@@ -350,7 +350,8 @@ export async function changeEntry(
       return next;
     }
     Object.assign(patch, timeColumns(next));
-    Object.assign(before, saidTimes(row, was));
+    // With its clock: a whole day is the midnight of the place it was written in.
+    Object.assign(before, saidTimes(row, was), { zone: was.zone });
     if (next.rule && !was.rule) {
       before.repeats = null;
     }

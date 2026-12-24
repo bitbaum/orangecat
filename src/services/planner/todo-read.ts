@@ -134,6 +134,48 @@ export async function readTodos(
   };
 }
 
+/** Rows a stamp looks at; the count beside them tells when an older one went. */
+const STAMPS_MAX = 1000;
+
+/**
+ * What a program compares to know whether the list changed, without reading
+ * the list: of each to-do its id, when it last changed, and what only time
+ * changes (overdue, and how it stands with a bot).
+ */
+export async function todoStamps(
+  supabase: AnySupabaseClient,
+  userId: string,
+  opts: { zone: string; now: Date; state: 'open' | 'done' }
+): Promise<unknown> {
+  const done = opts.state === 'done';
+  const asks = done ? [] : await openAsks(supabase, userId);
+  let query = fromTable(supabase, DATABASE_TABLES.TASKS).select(
+    'id, created_by, updated_at, due_date, due_has_time, is_completed, delegate_assistant_id, ' +
+      'delegate_state, delegate_turn_at, delegate_waits',
+    { count: 'exact' }
+  );
+  query = asks.length
+    ? query.or(`created_by.eq.${userId},id.in.(${asks.map(a => a.task_id).join(',')})`)
+    : query.eq('created_by', userId);
+  const { data, error, count } = await query
+    .eq('is_completed', done)
+    .eq('is_archived', false)
+    .order('updated_at', { ascending: false })
+    .limit(STAMPS_MAX);
+  if (error) {
+    // Not known is never "nothing changed".
+    return opts.now.getTime();
+  }
+  return [
+    count,
+    asks.map(a => [a.task_id, a.status]),
+    ((data ?? []) as TodoRow[]).map(row => {
+      const todo = todoOf(row, { viewer: userId, zone: opts.zone, now: opts.now });
+      return [todo.id, todo.updated_at, todo.overdue, todo.bot?.state ?? null];
+    }),
+  ];
+}
+
 export interface FoundTodo {
   row: TodoRow;
   mine: boolean;
