@@ -63,6 +63,8 @@ export interface AgendaItem {
   madeByName?: string;
   /** The name a linked calendar was given ("Work", "Family"). */
   calendarName?: string;
+  /** Where a linked calendar is kept, which is where its entries are changed. */
+  provider?: 'google' | 'apple' | 'outlook' | 'other';
   /** The page that acts on it: a booking to answer, an event to open. */
   href?: string;
   notes?: string | null;

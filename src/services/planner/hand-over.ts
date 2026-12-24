@@ -158,7 +158,6 @@ export async function startDelegation(
       delegate_turn_at: null,
       delegate_waits: null,
       delegate_next: null,
-      loki_run: null,
       current_status: 'in_progress',
     })
     .eq('id', taskId)

@@ -2,10 +2,10 @@
 
 /**
  * Calendars kept elsewhere, both ways. Out: one private link that Apple
- * Calendar, Google Calendar or Outlook subscribes to, so OrangeCat entries
- * show on the phone. In: a calendar's own private iCal link, so its events
- * show here. No sign-in app on either side, so it works for every provider
- * today.
+ * Calendar, Google Calendar or Outlook subscribes to, so entries made here
+ * show on the phone (ShareOut.tsx). In: a calendar's own private iCal link,
+ * so its events show here. No sign-in app on either side, so it works for
+ * every provider today.
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -16,8 +16,9 @@ import { API_ROUTES } from '@/config/api-routes';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import type { LinkedCalendar } from '@/services/planner/feeds';
-import type { ShareLinks } from '@/services/planner/share';
-import { CONNECT_COPY as C, GOOGLE_ADD_BY_URL, PROVIDERS, type ProviderId } from './connect-copy';
+import { TryAgain } from '../TryAgain';
+import { CONNECT_COPY as C, PROVIDERS, type ProviderId } from './connect-copy';
+import { ShareOut } from './ShareOut';
 
 async function json<T>(res: Response): Promise<T | null> {
   const body = (await res.json().catch(() => null)) as { data?: T } | null;
@@ -38,20 +39,21 @@ export function ConnectSheet({
   /** A calendar was linked or removed: the view reloads. */
   onChanged: () => void;
 }) {
-  const [links, setLinks] = useState<ShareLinks | null>(null);
   const [calendars, setCalendars] = useState<LinkedCalendar[]>([]);
+  const [failed, setFailed] = useState(false);
   const [provider, setProvider] = useState<ProviderId>('google');
   const [url, setUrl] = useState('');
   const [name, setName] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const [share, linked] = await Promise.all([
-      fetch(API_ROUTES.CALENDAR.SHARE).then(r => json<{ links: ShareLinks | null }>(r)),
-      fetch(API_ROUTES.CALENDAR.LINKED).then(r => json<{ calendars: LinkedCalendar[] }>(r)),
-    ]).catch(() => [null, null] as const);
-    setLinks(share?.links ?? null);
-    setCalendars(linked?.calendars ?? []);
+    const linked = await fetch(API_ROUTES.CALENDAR.LINKED)
+      .then(r => json<{ calendars: LinkedCalendar[] }>(r))
+      .catch(() => null);
+    setFailed(!linked);
+    if (linked) {
+      setCalendars(linked.calendars);
+    }
   }, []);
 
   useEffect(() => {
@@ -59,24 +61,6 @@ export function ConnectSheet({
       void load();
     }
   }, [open, load]);
-
-  async function share(method: 'POST' | 'DELETE') {
-    setBusy('share');
-    const res = await fetch(API_ROUTES.CALENDAR.SHARE, { method }).catch(() => null);
-    setBusy(null);
-    if (!res?.ok) {
-      toast.error(C.failed);
-      return;
-    }
-    setLinks(
-      method === 'DELETE' ? null : ((await json<{ links: ShareLinks }>(res))?.links ?? null)
-    );
-  }
-
-  async function copy(text: string) {
-    await navigator.clipboard?.writeText(text).catch(() => undefined);
-    toast.success(C.copied);
-  }
 
   async function link() {
     setBusy('link');
@@ -117,82 +101,14 @@ export function ConnectSheet({
   return (
     <Sheet open={open} onClose={onClose} title={C.title} closeLabel={C.close}>
       <div className="flex flex-col gap-4 p-4">
-        <section className={section} aria-labelledby="cal-out">
-          <h2 id="cal-out" className="mb-0 text-base font-semibold text-fg-primary">
-            {C.outTitle}
-          </h2>
-          <p className="mb-0 text-sm text-fg-secondary">{C.outBody}</p>
-          {!links ? (
-            <Button
-              type="button"
-              variant="primary"
-              disabled={busy !== null}
-              onClick={() => void share('POST')}
-            >
-              {C.outOn}
-            </Button>
-          ) : (
-            <>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <Button href={links.webcal} variant="primary">
-                  {C.apple}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    void copy(links.https);
-                    window.open(GOOGLE_ADD_BY_URL, '_blank', 'noopener');
-                  }}
-                >
-                  {C.google}
-                </Button>
-              </div>
-              <p className="mb-0 text-xs text-fg-tertiary">{C.googleHint}</p>
-              <div className="flex items-center gap-2">
-                <code className="min-w-0 flex-1 truncate rounded-md bg-surface-raised px-2 py-2 text-xs text-fg-secondary">
-                  {links.https}
-                </code>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void copy(links.https)}
-                >
-                  {C.copy}
-                </Button>
-              </div>
-              <p className="mb-0 text-xs text-fg-tertiary">{C.outPrivate}</p>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={busy !== null}
-                  onClick={() => void share('POST')}
-                  title={C.renewHint}
-                >
-                  {C.renew}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={busy !== null}
-                  onClick={() => void share('DELETE')}
-                >
-                  {C.off}
-                </Button>
-              </div>
-            </>
-          )}
-        </section>
+        {open && <ShareOut />}
 
         <section className={section} aria-labelledby="cal-in">
           <h2 id="cal-in" className="mb-0 text-base font-semibold text-fg-primary">
             {C.inTitle}
           </h2>
           <p className="mb-0 text-sm text-fg-secondary">{C.inBody}</p>
+          {failed && <TryAgain message={C.inFailed} onRetry={() => void load()} />}
           {calendars.length > 0 && (
             <ul className="m-0 flex list-none flex-col gap-2 p-0">
               {calendars.map(cal => (

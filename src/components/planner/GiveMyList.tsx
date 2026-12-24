@@ -13,7 +13,7 @@ import { API_ROUTES } from '@/config/api-routes';
 import type { ListOffered, OfferedTodo } from '@/services/planner/offer-list';
 import { waitingActions } from '@/stores/waiting';
 import { browserTimeZone } from '@/utils/timezone';
-import type { Bot } from './HandOver';
+import { readBots, type Bot, type MyBots } from './HandOver';
 import { YesOrNo } from './YesOrNo';
 
 export const GIVE_LIST_COPY = {
@@ -51,7 +51,8 @@ function Rows({ title, rows }: { title: string; rows: readonly OfferedTodo[] }) 
   );
 }
 
-export function GiveMyList({ bots, onChanged }: { bots: Bot[] | null; onChanged: () => unknown }) {
+export function GiveMyList({ bots: mine, onChanged }: { bots: MyBots; onChanged: () => unknown }) {
+  const bots = readBots(mine);
   const [open, setOpen] = useState(false);
   const [asking, setAsking] = useState<Bot | null>(null);
   const [offer, setOffer] = useState<Offer | null>(null);

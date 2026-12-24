@@ -46,11 +46,12 @@ describe('a run update from Loki', () => {
       ok: true,
       duplicate: false,
     });
-    expect(db.table('tasks')[0].loki_run).toMatchObject({
-      run_id: RUN,
-      state: 'done',
-      project: 'shop',
-      url: 'https://loki.orangecat.ch/runs/1',
+    expect(db.table('tasks')[0]).toMatchObject({
+      loki_run_id: RUN,
+      loki_state: 'done',
+      loki_project: 'shop',
+      loki_url: 'https://loki.orangecat.ch/runs/1',
+      loki_note: 'The footer shows the address.',
     });
     expect(db.table('notifications')).toHaveLength(1);
     expect(db.table('notifications')[0]).toMatchObject({
@@ -67,13 +68,59 @@ describe('a run update from Loki', () => {
     await receiveRunUpdate(db.client, update({ state: 'done' }));
     await receiveRunUpdate(db.client, update({ state: 'needs_you' }));
     expect(db.table('notifications')).toHaveLength(2);
-    expect(db.table('tasks')[0].loki_run).toMatchObject({ state: 'done' });
+    expect(db.table('tasks')[0].loki_state).toBe('done');
+  });
+
+  it('follows a run that asks, goes on and asks nothing twice', async () => {
+    const db = world();
+    const at = (minute: number) => ({ issuedAt: `2026-12-24T10:0${minute}:00.000Z` });
+    await receiveRunUpdate(db.client, update({ state: 'working', ...at(1) }));
+    await receiveRunUpdate(db.client, update({ state: 'needs_you', ...at(2) }));
+    // An older word that comes late changes nothing.
+    await receiveRunUpdate(db.client, update({ state: 'working', ...at(1) }));
+    expect(db.table('tasks')[0].loki_state).toBe('needs_you');
+    // It was answered and works again: the to-do says so, without a second notice.
+    await receiveRunUpdate(db.client, update({ state: 'working', ...at(3) }));
+    expect(db.table('tasks')[0].loki_state).toBe('working');
+    expect(db.table('notifications')).toHaveLength(2);
+    await receiveRunUpdate(db.client, update({ state: 'needs_you', ...at(2) }));
+    expect(db.table('tasks')[0].loki_state).toBe('working');
+  });
+
+  it('does not cover the newest run with the end of an older one', async () => {
+    const sentAgain = {
+      loki_run_id: 'newer',
+      loki_state: 'working',
+      loki_at: '2026-12-24T09:00:00.000Z',
+    };
+    const db = world(sentAgain);
+    await receiveRunUpdate(db.client, update());
+    expect(db.table('tasks')[0]).toMatchObject(sentAgain);
+    // The person still hears that the older one ended.
+    expect(db.table('notifications')).toHaveLength(1);
+  });
+
+  it('does not take an older run for the one that is being sent now', async () => {
+    const db = world();
+    await receiveRunUpdate(db.client, update({ state: 'working' }));
+    const claimed = {
+      loki_state: 'waiting',
+      loki_run_id: null,
+      loki_at: '2026-12-24T10:00:30.000Z',
+    };
+    Object.assign(db.table('tasks')[0], claimed);
+    await receiveRunUpdate(db.client, update({ state: 'done' }));
+    expect(db.table('tasks')[0]).toMatchObject(claimed);
+    // The run nobody spoke of yet is the new one, and its word wins over the sender's.
+    await receiveRunUpdate(db.client, update({ state: 'needs_you', runId: 'new-run' }));
+    expect(db.table('tasks')[0]).toMatchObject({ loki_state: 'needs_you', loki_run_id: 'new-run' });
+    expect(db.table('tasks')[0].loki_at).not.toBe(claimed.loki_at);
   });
 
   it('leaves somebody else’s to-do alone and still tells the person', async () => {
     const db = world({ created_by: 'someone' });
     await receiveRunUpdate(db.client, update());
-    expect(db.table('tasks')[0].loki_run).toBeUndefined();
+    expect(db.table('tasks')[0].loki_state).toBeUndefined();
     expect(db.table('notifications')).toHaveLength(1);
     expect(db.table('notifications')[0].user_id).toBe('u1');
   });
@@ -93,7 +140,7 @@ describe('a run update from Loki', () => {
     ]) {
       const db = world();
       await receiveRunUpdate(db.client, update({ url }));
-      expect(db.table('tasks')[0].loki_run).toMatchObject({ url: null });
+      expect(db.table('tasks')[0]).toMatchObject({ loki_state: 'done', loki_url: null });
     }
   });
 

@@ -14,7 +14,7 @@ import { API_ROUTES } from '@/config/api-routes';
 import type { PrepEntry, PrepTodo } from '@/services/planner/prepare-shape';
 import { dayChip } from './days';
 import { HAND_TO_COPY } from './HandOverTo';
-import { HandOver, handOver, useMyBots, type Bot } from './HandOver';
+import { HandOver, handInOrder, useMyBots, type Bot } from './HandOver';
 import { taskAdd } from './task-actions';
 
 export const PREPARE_COPY = {
@@ -28,9 +28,9 @@ export const PREPARE_COPY = {
   keepAll: 'Add all',
   added: (n: number) => (n === 1 ? 'Added to your list.' : `${n} to-dos added to your list.`),
   notAdded: 'That could not be added. Try again.',
-  handLabel: (n: number) => (n === 1 ? 'Hand it to a bot' : `Hand these ${n} to a bot`),
+  handLabel: (n: number) => (n === 1 ? 'Hand to a bot' : `Hand these ${n} to a bot`),
   handed: (n: number, bot: string) =>
-    n === 1 ? `${bot} has it.` : `${bot} has ${n} and takes them one by one.`,
+    n === 1 ? `${bot} has it.` : `${bot} has all ${n} and takes them one after another.`,
 } as const;
 
 export function PrepareFor({
@@ -98,23 +98,14 @@ export function PrepareFor({
   /** Give every to-do this block added to one bot; each reports back on its own task. */
   async function handAll(bot: Bot) {
     setHanding(true);
-    // One after another: the bot takes them in this order.
-    const refusals: string[] = [];
-    for (const id of addedIds) {
-      const refused = await handOver(id, bot.id);
-      if (refused) {
-        refusals.push(refused);
-      }
-    }
+    const { left, refusal } = await handInOrder(addedIds, bot.id);
     setHanding(false);
     // One that was refused does not undo the others, so the list is read again either way.
     onAdded?.();
-    const given = addedIds.length - refusals.length;
-    if (given > 0) {
-      toast.success(PREPARE_COPY.handed(given, bot.title));
-    }
-    if (refusals.length) {
-      toast.error(refusals[0]);
+    if (refusal) {
+      toast.error(refusal);
+      // The ones that went are with the bot; a second try is for the others.
+      setAddedIds(left);
       return;
     }
     setHandedTo(bot.title);

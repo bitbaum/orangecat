@@ -11,6 +11,7 @@
  */
 import { z } from 'zod';
 import { DATABASE_TABLES } from '@/config/database-tables';
+import { lokiAddress } from '@/config/ecosystem';
 import { ROUTES } from '@/config/routes';
 import { userOfActor } from '@/domain/actors';
 import { NotificationService } from '@/lib/services/notifications';
@@ -20,14 +21,16 @@ import { runEnded } from '@/services/planner/hand-over';
 import {
   isFinalRun,
   LOKI_RUN_STATES,
-  lokiOwnUrl,
-  lokiRunOf,
   lokiRunWords,
   type LokiRunState,
 } from '@/services/planner/hand-over-shape';
 import { todoOfRef } from './todo-ref';
 
 const NOTICE_MAX = 300;
+/** What the to-do's own columns take (tasks_loki_words_check). */
+const RUN_ID_MAX = 100;
+const URL_MAX = 1000;
+const NOTE_MAX = 1000;
 
 export const runUpdateSchema = z.object({
   actorId: z.string().guid(),
@@ -60,20 +63,44 @@ export async function receiveRunUpdate(
   }
   const nothingNew = { ok: true, duplicate: true, userId, bots: [] } as const;
 
-  // An ended run stays ended: a late "working" must not reopen it.
   const { data: told, error: unread } = await updates(admin)
-    .select('state')
+    .select('state, issued_at')
     .eq('user_id', userId)
     .eq('run_id', update.runId);
   if (unread) {
     throw unread;
   }
-  const states = ((told ?? []) as Array<{ state: LokiRunState }>).map(row => row.state);
-  if (states.includes(update.state) || states.some(isFinalRun)) {
+  const words = (told ?? []) as Array<{ state: LokiRunState; issued_at: string }>;
+  const issued = Date.parse(update.issuedAt);
+  const latest = words.reduce<(typeof words)[number] | null>(
+    (a, b) => (a && Date.parse(a.issued_at) >= Date.parse(b.issued_at) ? a : b),
+    null
+  );
+  // An ended run stays ended, and an older word does not cover a newer one.
+  const older = latest !== null && issued < Date.parse(latest.issued_at);
+  if (words.some(w => isFinalRun(w.state)) || (older && !isFinalRun(update.state))) {
     return nothingNew;
   }
+  const url = lokiAddress(update.url);
+  const known = words.length > 0;
+  if (words.some(w => w.state === update.state)) {
+    if (latest?.state === update.state) {
+      return nothingNew;
+    }
+    // Back to a state it was in before (it asked, was answered, works again):
+    // the to-do says so, and the person is not told a second time.
+    await showOnTodo(admin, userId, update, url, known);
+    const { error: unkept } = await updates(admin)
+      .update({ issued_at: new Date(issued).toISOString(), summary: update.summary })
+      .eq('user_id', userId)
+      .eq('run_id', update.runId)
+      .eq('state', update.state);
+    if (unkept) {
+      throw unkept;
+    }
+    return { ...nothingNew, duplicate: false };
+  }
 
-  const url = lokiOwnUrl(update.url);
   const { error } = await updates(admin).insert({
     user_id: userId,
     run_id: update.runId,
@@ -83,7 +110,7 @@ export async function receiveRunUpdate(
     summary: update.summary,
     url,
     ref: update.ref,
-    issued_at: new Date(update.issuedAt).toISOString(),
+    issued_at: new Date(issued).toISOString(),
   });
   if (error) {
     // The same message twice at one moment: the other one is telling it.
@@ -94,7 +121,7 @@ export async function receiveRunUpdate(
   }
 
   try {
-    const onTodo = await showOnTodo(admin, userId, update, url);
+    const onTodo = await showOnTodo(admin, userId, update, url, known);
     const bots = isFinalRun(update.state)
       ? await runEnded(admin, userId, { runId: update.runId, line: lineForBot(update) })
       : [];
@@ -111,55 +138,80 @@ export async function receiveRunUpdate(
   }
 }
 
-/** The run's state on the to-do it came from. True when that to-do is this person's. */
+const isOpenRun = (state: unknown) =>
+  state === 'waiting' || LOKI_RUN_STATES.some(s => s === state && !isFinalRun(s));
+
+/**
+ * The run's state on the to-do it came from, in the columns "Send to Loki"
+ * writes too (todo-loki.ts). True when that to-do is this person's.
+ */
 async function showOnTodo(
   admin: AnySupabaseClient,
   userId: string,
   update: RunUpdate,
-  url: string | null
+  url: string | null,
+  /** Loki spoke of this run before. */
+  known: boolean
 ): Promise<boolean> {
   const todoId = todoOfRef(update.ref);
   if (!todoId) {
     return false;
   }
+  const runId = update.runId.slice(0, RUN_ID_MAX);
   const tasks = () => fromTable(admin, DATABASE_TABLES.TASKS);
-  const { data, error: unread } = await tasks()
-    .select('id, loki_run')
-    .eq('id', todoId)
-    .eq('created_by', userId)
-    .maybeSingle();
-  if (unread) {
-    throw unread;
-  }
-  if (!data) {
-    return false;
-  }
-  const stored = (data as { loki_run: unknown }).loki_run;
-  const before = lokiRunOf(stored);
-  // A to-do sent twice shows the newest run: the older one's end does not cover it.
-  const beganLater =
-    before &&
-    before.runId !== update.runId &&
-    !isFinalRun(before.state) &&
-    isFinalRun(update.state);
-  if (!beganLater) {
-    const { error } = await tasks()
+  // Read again when something else wrote in between: the to-do may be on its way to Loki.
+  for (let round = 0; round < 3; round++) {
+    const { data, error: unread } = await tasks()
+      .select('id, loki_state, loki_run_id, loki_at')
+      .eq('id', todoId)
+      .eq('created_by', userId)
+      .maybeSingle();
+    if (unread) {
+      throw unread;
+    }
+    if (!data) {
+      return false;
+    }
+    const shown = data as {
+      loki_state: string | null;
+      loki_run_id: string | null;
+      loki_at: string | null;
+    };
+    // A to-do sent twice shows the newest run. While that one is open, the end
+    // of another, or more words about one already known, does not cover it.
+    const another = (shown.loki_run_id ?? null) !== runId;
+    const covered =
+      another &&
+      isOpenRun(shown.loki_state) &&
+      (known || (Boolean(shown.loki_run_id) && isFinalRun(update.state)));
+    if (covered) {
+      return true;
+    }
+    // Always another moment than the one stored: that is how a sender still
+    // waiting for Loki's answer sees that newer words are here already.
+    const before = shown.loki_at ? Date.parse(shown.loki_at) : 0;
+    const change = tasks()
       .update({
-        loki_run: {
-          run_id: update.runId,
-          project: update.project.name,
-          state: update.state,
-          url,
-          summary: update.summary,
-        },
+        loki_state: update.state,
+        loki_run_id: runId,
+        loki_project: update.project.name,
+        loki_url: url && url.length <= URL_MAX ? url : null,
+        loki_note: update.summary?.slice(0, NOTE_MAX) || null,
+        loki_at: new Date(Math.max(Date.now(), before + 1)).toISOString(),
       })
       .eq('id', todoId)
       .eq('created_by', userId);
+    const { data: written, error } = await (
+      shown.loki_at ? change.eq('loki_at', shown.loki_at) : change.is('loki_at', null)
+    ).select('id');
     if (error) {
       throw error;
     }
+    if (Array.isArray(written) && written.length > 0) {
+      return true;
+    }
   }
-  return true;
+  throw new Error('The to-do kept changing while the run was written on it');
 }
 
 /** What the waiting bot is told: Loki's own words, marked as such. Pure. */

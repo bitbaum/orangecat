@@ -11,7 +11,6 @@
 --   delegate_turn_at  a turn is running since then; empty while it waits
 --   delegate_waits    what it waits for: a yes, or runs in Loki
 --   delegate_next     what the bot is told at the start of its next turn
---   loki_run          the last word from Loki about this to-do
 -- and a fourth state, needs_you: it asked, and only the person can answer.
 --
 -- The columns belong to the row, so the row's own rules cover them.
@@ -35,8 +34,7 @@ END $$;
 ALTER TABLE public.tasks
   ADD COLUMN IF NOT EXISTS delegate_turns integer NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS delegate_waits jsonb,
-  ADD COLUMN IF NOT EXISTS delegate_next text,
-  ADD COLUMN IF NOT EXISTS loki_run jsonb;
+  ADD COLUMN IF NOT EXISTS delegate_next text;
 
 -- migration-safety: contract-ok the check is only widened: everything the previous release writes still passes.
 ALTER TABLE public.tasks DROP CONSTRAINT IF EXISTS tasks_delegate_state_check;

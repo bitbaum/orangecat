@@ -3,7 +3,6 @@
  * Pure: the pages, the jobs and the runner all read it from here, so "how does
  * this stand?" has one answer.
  */
-import { ECOSYSTEM } from '@/config/ecosystem';
 
 /** Turns a bot gets on one hand-over. After them it says what is left. */
 export const HAND_OVER_TURNS = 5;
@@ -29,16 +28,6 @@ export interface WaitedRun {
 export type HandOverWait =
   | { kind: 'yes'; action: string; sentence: string; until: string }
   | { kind: 'run'; runs: WaitedRun[]; since: string };
-
-/** The last word from Loki about a to-do. */
-export interface LokiRunOnTodo {
-  runId: string;
-  project: string;
-  state: LokiRunState;
-  /** The run's page in Loki; null when the address was not Loki's own. */
-  url: string | null;
-  summary: string | null;
-}
 
 export const LOKI_RUN_STATES = ['working', 'needs_you', 'done', 'failed', 'stopped'] as const;
 export type LokiRunState = (typeof LOKI_RUN_STATES)[number];
@@ -73,36 +62,8 @@ export function waitOf(stored: unknown): HandOverWait | null {
   return null;
 }
 
-/** An address on Loki's own site, or null: nothing else is ever offered as "the run". */
-export function lokiOwnUrl(url: unknown): string | null {
-  if (typeof url !== 'string') {
-    return null;
-  }
-  try {
-    const parsed = new URL(url);
-    // The origin carries the protocol, so "javascript:" and a look-alike host both fail here.
-    return parsed.origin === new URL(ECOSYSTEM.loki.siteUrl).origin && !parsed.username
-      ? parsed.toString()
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Pure. */
-export function lokiRunOf(stored: unknown): LokiRunOnTodo | null {
-  if (!isRecord(stored)) {
-    return null;
-  }
-  const [runId, project] = [text(stored.run_id), text(stored.project)];
-  const state = LOKI_RUN_STATES.find(s => s === stored.state);
-  return runId && project && state
-    ? { runId, project, state, url: lokiOwnUrl(stored.url), summary: text(stored.summary) }
-    : null;
-}
-
 /** How a run in Loki stands, in the words a person reads. */
-export function lokiRunWords(run: Pick<LokiRunOnTodo, 'state' | 'project'>): string {
+export function lokiRunWords(run: { state: LokiRunState; project: string }): string {
   switch (run.state) {
     case 'working':
       return `Loki is working on it in ${run.project}`;

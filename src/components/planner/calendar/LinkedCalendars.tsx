@@ -14,12 +14,14 @@ import { AlertCircle, Link2 } from 'lucide-react';
 import { API_ROUTES } from '@/config/api-routes';
 import { ROUTES } from '@/config/routes';
 import type { FeedProvider, LinkedCalendar } from '@/services/planner/feeds';
+import { TryAgain } from '../TryAgain';
 
 export const LINKED_COPY = {
   label: 'Calendars shown',
   own: 'Your entries',
   link: 'Link a calendar',
   manage: 'Manage',
+  failed: 'Your linked calendars could not be loaded.',
   notRead: (name: string, reason: string) => `${name} could not be read last time: ${reason}`,
   provider: { google: 'Google', apple: 'Apple', outlook: 'Outlook', other: 'iCal' } as Record<
     FeedProvider,
@@ -43,21 +45,27 @@ export function LinkedCalendars({
   onConnect?: () => void;
 }) {
   const [calendars, setCalendars] = useState<LinkedCalendar[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [again, setAgain] = useState(0);
   useEffect(() => {
     let live = true;
     fetch(API_ROUTES.CALENDAR.LINKED)
       .then(res => (res.ok ? res.json() : null))
       .then((json: { data?: { calendars: LinkedCalendar[] } } | null) => {
         if (live) {
-          setCalendars(json?.data?.calendars ?? []);
+          setFailed(!json?.data);
+          setCalendars(json?.data?.calendars ?? null);
         }
       })
-      .catch(() => live && setCalendars([]));
+      .catch(() => live && setFailed(true));
     return () => {
       live = false;
     };
-  }, [version]);
+  }, [version, again]);
 
+  if (failed) {
+    return <TryAgain message={LINKED_COPY.failed} onRetry={() => setAgain(n => n + 1)} />;
+  }
   if (!calendars) {
     return null;
   }

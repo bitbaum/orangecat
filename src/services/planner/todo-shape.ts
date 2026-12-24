@@ -4,16 +4,15 @@
  * own rows are built from this. Pure.
  */
 import { todayIn, type ISODate, type WallTime } from '@bitbaum/whenkit';
+import { lokiAddress } from '@/config/ecosystem';
 import { isValidTimeZone } from '@/utils/timezone';
 import { duePartsOf } from './due';
 import {
   HAND_OVER_STOPPED,
   HAND_OVER_UNANSWERED,
-  lokiRunOf,
   turnLost,
   waitOf,
   type DelegateState,
-  type LokiRunOnTodo,
 } from './hand-over-shape';
 import { repeatsOf, type Repeats } from './repeat';
 import { readWordsFrom, type WordsFrom } from './result';
@@ -33,6 +32,27 @@ export interface TaskDelegate {
   /** When it was handed over, and when that ended. */
   startedAt?: string | null;
   endedAt?: string | null;
+}
+
+/** How a to-do that was sent to Loki stands there (migration 20261224172000). */
+export const TODO_LOKI_STATES = [
+  'waiting',
+  'working',
+  'needs_you',
+  'done',
+  'failed',
+  'stopped',
+] as const;
+export type TodoLokiState = (typeof TODO_LOKI_STATES)[number];
+
+export interface TodoLoki {
+  state: TodoLokiState;
+  /** The project's name in Loki. */
+  project: string | null;
+  /** Where in Loki to look. */
+  url: string | null;
+  /** Loki's last sentence about it. */
+  note: string | null;
 }
 
 /** Who asked, on a to-do somebody else made. */
@@ -74,8 +94,8 @@ export interface Todo {
   /** Set when somebody else asked this person to do it. */
   asked_by: TodoAsk | null;
   bot: TaskDelegate | null;
-  /** The last word from Loki, when work on this was sent there. */
-  loki: LokiRunOnTodo | null;
+  /** Set when it was sent to Loki. */
+  loki: TodoLoki | null;
   attachments: TaskAttachment[];
   /** Changes with every change, for a program that asks "anything new?". */
   updated_at: string | null;
@@ -87,8 +107,7 @@ export const TODO_COLUMNS =
   'id, created_by, title, description, due_date, due_has_time, priority, is_reminder, reminded_at, ' +
   'repeat_rule, is_completed, completed_at, is_archived, made_by, words_from, attachments, ' +
   'delegate_assistant_id, delegate_state, delegate_note, delegate_turn_at, delegate_waits, ' +
-  'delegated_at, delegate_ended_at, ' +
-  'loki_run, updated_at';
+  'delegated_at, delegate_ended_at, loki_state, loki_project, loki_url, loki_note, updated_at';
 
 const DELEGATE_STATES: readonly DelegateState[] = ['working', 'needs_you', 'reported', 'failed'];
 
@@ -129,6 +148,19 @@ export function delegateOf(t: TodoRow, now: Date = new Date()): TaskDelegate | n
 function botOf(row: TodoRow, now: Date): TaskDelegate | null {
   const bot = delegateOf(row, now);
   return bot && { ...bot, startedAt: text(row.delegated_at), endedAt: text(row.delegate_ended_at) };
+}
+
+/** Pure. */
+export function lokiOf(t: TodoRow): TodoLoki | null {
+  const state = TODO_LOKI_STATES.find(s => s === t.loki_state);
+  return state
+    ? {
+        state,
+        project: text(t.loki_project),
+        url: lokiAddress(t.loki_url),
+        note: text(t.loki_note),
+      }
+    : null;
 }
 
 /** What the Cat wrote into the notes of a reminder until 2026-12-24. */
@@ -189,8 +221,9 @@ export function todoOf(
     made_by: text(row.made_by),
     editable: mine,
     asked_by: mine ? null : (opts.askedBy ?? null),
-    bot: botOf(row, opts.now),
-    loki: lokiRunOf(row.loki_run),
+    // What a bot asks and reports is for the person who handed it over.
+    bot: mine ? botOf(row, opts.now) : null,
+    loki: mine ? lokiOf(row) : null,
     attachments: taskAttachmentsOf(row.attachments),
     updated_at: text(row.updated_at),
   };

@@ -18,11 +18,8 @@ import { createPlannerRoute, plannerRefused } from '@/lib/api/plannerRoute';
 import { withAuth, type AuthenticatedRequest } from '@/lib/api/withAuth';
 import { apiInternalError, apiServiceUnavailable, apiSuccess } from '@/lib/api/standardResponse';
 import { todoFieldsSchema } from '@/lib/schemas/planner';
-import {
-  TASK_FILES_MAX,
-  TASK_IMAGE_BYTES_MAX,
-  TASK_TEXT_CHARS_MAX,
-} from '@/services/planner/task-attachment-shape';
+import { taskFileSchema } from '@/lib/schemas/task-files';
+import { TASK_FILES_MAX } from '@/services/planner/task-attachment-shape';
 import { storeTaskFiles } from '@/services/planner/task-attachments';
 import { withMakerNames } from '@/services/planner/makers';
 import { openTaskOf, taskListPage } from '@/services/planner/tasks';
@@ -31,27 +28,10 @@ import { addTodo } from '@/services/planner/todo-write';
 import { handZone, rememberZone } from '@/services/planner/zone';
 import { logger } from '@/utils/logger';
 
-/** A base64 string of at most this many raw bytes. */
-const base64Within = (bytes: number) => z.string().max(Math.ceil(bytes / 3) * 4 + 4);
-
-const attachmentSchema = z.discriminatedUnion('kind', [
-  z.object({
-    kind: z.literal('image'),
-    name: z.string().max(200),
-    mimeType: z.string().regex(/^image\/[\w.+-]+$/),
-    dataBase64: base64Within(TASK_IMAGE_BYTES_MAX),
-  }),
-  z.object({
-    kind: z.literal('text'),
-    name: z.string().max(200),
-    content: z.string().max(TASK_TEXT_CHARS_MAX),
-  }),
-]);
-
 const newTaskSchema = todoFieldsSchema.extend({
   // Room for a pasted link: it leaves the title and becomes a link on the task.
   title: z.string().trim().min(1, 'A to-do needs a title.').max(2000),
-  attachments: z.array(attachmentSchema).max(TASK_FILES_MAX).optional(),
+  attachments: z.array(taskFileSchema).max(TASK_FILES_MAX).optional(),
 });
 
 /** A number from the address, or undefined when it holds none. */

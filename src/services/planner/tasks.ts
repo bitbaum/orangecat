@@ -10,11 +10,10 @@
 import { isValidTimeZone } from '@/utils/timezone';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { DUE_DAY_TIME, dueInstant, duePartsOf, dueWords } from './due';
-import type { LokiRunOnTodo } from './hand-over-shape';
 import type { PlannerRefusal } from './result';
 import type { TaskAttachment } from './task-attachment-shape';
 import { readTodos, type TodoPage } from './todo-read';
-import { delegateOf, type TaskDelegate, type Todo } from './todo-shape';
+import { delegateOf, type TaskDelegate, type Todo, type TodoLoki } from './todo-shape';
 import { addTodo, changeTodo, type TodoFields, type TodoWriteOptions } from './todo-write';
 import { dayText, whenText } from './when-text';
 
@@ -219,8 +218,8 @@ export interface OpenTask {
   askedBy?: Todo['asked_by'];
   /** Who it was handed to, and how that stands. */
   delegate: TaskDelegate | null;
-  /** The last word from Loki, when work on it was sent there. */
-  loki?: LokiRunOnTodo | null;
+  /** How it stands in Loki, when it was sent there. */
+  loki?: TodoLoki | null;
   /** 'me', 'cat', or the id of the bot or program that made it. */
   madeBy?: string | null;
   /** Photos, files and links it carries. */
@@ -324,7 +323,7 @@ export interface ListTask {
   priority: string;
   askedBy?: Todo['asked_by'];
   delegate: TaskDelegate | null;
-  loki?: LokiRunOnTodo | null;
+  loki?: TodoLoki | null;
   madeBy?: string | null;
   /** The name of the program, when a connected one wrote it. */
   madeByName?: string;

@@ -10,11 +10,18 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { Bot as BotIcon } from 'lucide-react';
 import { Sheet } from '@bitbaum/chatkit/react';
-import Link from '@/components/ui/Link';
-import { lokiRunWords } from '@/services/planner/hand-over-shape';
-import type { ListTask } from '@/services/planner/tasks';
+import type { ListTask, TaskDelegate } from '@/services/planner/tasks';
 import { waitingActions } from '@/stores/waiting';
-import { DelegateLine, HandOver, HAND_OVER_COPY, handOver, type Bot } from './HandOver';
+import {
+  DelegateLine,
+  HandOver,
+  HAND_OVER_COPY,
+  handOver,
+  readBots,
+  type Bot,
+  type MyBots,
+} from './HandOver';
+import { LokiLine } from './todo/LokiSend';
 import { YES_NO_COPY, YesOrNo } from './YesOrNo';
 
 export const TASK_BOT_COPY = {
@@ -22,7 +29,6 @@ export const TASK_BOT_COPY = {
   again: 'Hand it over again',
   handed: (title: string, bot: string) => `${title} is with ${bot}.`,
   close: 'Close',
-  openRun: 'Open it in Loki',
   madeByCat: 'Added by your Cat',
   madeBy: (bot: string) => `Added by ${bot}`,
   madeByProgram: 'Added by a program you connected',
@@ -31,7 +37,7 @@ export const TASK_BOT_COPY = {
 /** Who put it on the list, when it was not the person. Pure. */
 export function madeByWords(
   madeBy: string | null | undefined,
-  bots: Bot[] | null,
+  bots: MyBots,
   /** The program's own name, when a connected one wrote it. */
   program?: string
 ): string | null {
@@ -45,20 +51,56 @@ export function madeByWords(
     return TASK_BOT_COPY.madeBy(program);
   }
   // The bots are not read yet: say nothing rather than name the wrong one.
-  if (!bots) {
+  const known = readBots(bots);
+  if (!known) {
     return null;
   }
-  const bot = bots.find(b => b.id === madeBy);
+  const bot = known.find(b => b.id === madeBy);
   return bot ? TASK_BOT_COPY.madeBy(bot.title) : TASK_BOT_COPY.madeByProgram;
+}
+
+/** What the bot asks, with the two answers. Nothing when it asks nothing. */
+export function BotAsk({
+  delegate,
+  bots,
+  onAnswered,
+}: {
+  delegate: TaskDelegate | null;
+  bots: MyBots;
+  onAnswered: () => unknown;
+}) {
+  const ask = delegate?.ask;
+  if (!ask) {
+    return null;
+  }
+  const bot = readBots(bots)?.find(b => b.id === delegate.assistantId);
+  return (
+    <div className="my-1 rounded-xl border border-default p-3">
+      <p className="mb-1 text-sm font-medium text-fg-primary">
+        {YES_NO_COPY.needs(bot?.title ?? HAND_OVER_COPY.yourBot)}
+      </p>
+      <YesOrNo
+        id={ask.id}
+        sentence={ask.sentence}
+        onAnswered={() => {
+          waitingActions.drop(ask.id);
+          void onAnswered();
+        }}
+      />
+    </div>
+  );
 }
 
 export function TaskBot({
   task,
   bots,
+  choosing = false,
   onChanged,
 }: {
   task: ListTask;
-  bots: Bot[] | null;
+  bots: MyBots;
+  /** Several are being chosen for one bot: this one is not handed over alone. */
+  choosing?: boolean;
   /** Something about it changed: the list reads itself again. */
   onChanged: () => unknown;
 }) {
@@ -82,39 +124,16 @@ export function TaskBot({
   }
 
   const stopped = delegate?.state === 'failed';
-  const same = delegate && bots?.find(b => b.id === delegate.assistantId);
+  const same = delegate && readBots(bots)?.find(b => b.id === delegate.assistantId);
 
   return (
     <div className="flex flex-col gap-1">
       {madeBy && <span className="text-sm text-fg-secondary">{madeBy}</span>}
       {delegate && <DelegateLine delegate={delegate} bots={bots} />}
-      {delegate?.ask && (
-        <div className="my-1 rounded-xl border border-default p-3">
-          <p className="mb-1 text-sm font-medium text-fg-primary">
-            {YES_NO_COPY.needs(same ? same.title : HAND_OVER_COPY.yourBot)}
-          </p>
-          <YesOrNo
-            id={delegate.ask.id}
-            sentence={delegate.ask.sentence}
-            onAnswered={() => {
-              waitingActions.drop(delegate.ask?.id ?? '');
-              void onChanged();
-            }}
-          />
-        </div>
-      )}
-      {loki && (
-        <span className="text-sm text-fg-secondary">
-          {lokiRunWords(loki)}.{' '}
-          {loki.url && (
-            <Link href={loki.url} className="whitespace-nowrap underline underline-offset-2">
-              {TASK_BOT_COPY.openRun}
-            </Link>
-          )}
-        </span>
-      )}
+      <BotAsk delegate={delegate} bots={bots} onAnswered={onChanged} />
+      {loki && <LokiLine loki={loki} />}
       {/* A task somebody else asked for is theirs: it is not this person's to give away. */}
-      {!task.askedBy && !withBot && (
+      {!task.askedBy && !withBot && !choosing && (
         <button
           type="button"
           disabled={busy}

@@ -41,6 +41,14 @@ export const todoAnswerSchema = z.object({
   zone,
 });
 
+export const todoLokiSchema = z.object({
+  /** One of the person's own projects in Loki, by its name. */
+  project: words(200).min(1, 'Choose a project.'),
+  /** Send it although an earlier run has not ended. */
+  again: z.boolean().optional(),
+  zone,
+});
+
 export const todoZoneSchema = z.object({ zone });
 
 const entryFields = {

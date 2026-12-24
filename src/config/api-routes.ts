@@ -210,6 +210,10 @@ export const API_ROUTES = {
     DELEGATE: (id: string) => `/api/planner/tasks/${id}/delegate`,
     /** Ask one of your bots which of your open to-dos it can take. */
     OFFER: '/api/planner/tasks/offer',
+    /** GET: your Loki projects to choose from; POST { project }: send it there. */
+    LOKI: (id: string) => `/api/planner/tasks/${id}/loki`,
+    /** POST puts photos and text files on it, DELETE takes one thing off. */
+    ATTACHMENTS: (id: string) => `/api/planner/tasks/${id}/attachments`,
     /** One of your own task files, as a short-lived signed URL. */
     FILE: (path: string) => `/api/planner/tasks/files?path=${encodeURIComponent(path)}`,
     /** GET: free times for it; POST { start, zone }: put it in the calendar. */
