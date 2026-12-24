@@ -19,6 +19,7 @@
  */
 
 import { defineBrand } from '@bitbaum/design-tokens/brand';
+import { OTHER_WAYS_IN_WORDS } from './payment-methods';
 
 /**
  * The promise, written once. The home hero, the browser title, every share
@@ -49,8 +50,7 @@ export const brand = defineBrand({
   domain: 'orangecat.ch',
   kicker: 'AI economic agent',
   promise,
-  promiseHow:
-    'Make something, share one link, and get paid in Bitcoin, straight to your own wallet. 0% platform fee.',
+  promiseHow: `Make something, share one link, and get paid directly: in Bitcoin, or by ${OTHER_WAYS_IN_WORDS}. 0% platform fee.`,
   url: process.env.NEXT_PUBLIC_SITE_URL || undefined,
   contactEmail: 'cato@orangecat.ch',
   // The footer has always carried the promise alone, not the description.

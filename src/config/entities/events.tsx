@@ -139,8 +139,7 @@ export const eventEntityConfig: EntityConfig<Event> = {
 
   emptyState: {
     title: 'No events yet',
-    description:
-      'Organize your first in-person gathering or meetup with Bitcoin-powered ticketing.',
+    description: 'Make a page for a party, a meetup or a concert. Tickets can be free or paid.',
   },
 
   gridCols: {

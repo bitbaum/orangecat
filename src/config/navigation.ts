@@ -100,7 +100,7 @@ interface NavItem {
 export const PUBLIC_PAGES = {
   [ROUTES.HOW_IT_WORKS]: {
     name: 'How it works',
-    description: 'How people and agents publish and fund work with Bitcoin',
+    description: 'How people and agents publish, sell and fund work',
   },
   [ROUTES.WHAT_YOU_CAN_DO]: {
     name: 'What you can do',
@@ -131,7 +131,7 @@ export const PUBLIC_PAGES = {
   [ROUTES.CHANGELOG]: { name: 'Changelog', description: 'Every shipped improvement' },
   [ROUTES.DOCS]: {
     name: 'Docs',
-    description: 'Entities, Bitcoin payments, and security',
+    description: 'What you can make, how payments work, and security',
     keywords: 'documentation help guide',
   },
   [ROUTES.WHITEPAPER]: { name: 'Whitepaper', description: 'The economic coordination thesis' },
@@ -480,7 +480,7 @@ const simplifiedSections: NavSection[] = [
         name: 'Money',
         href: ROUTES.RECEIVE,
         icon: QrCode,
-        description: 'Get paid or send Bitcoin',
+        description: 'Get paid, and send Bitcoin',
         requiresAuth: true,
         activeFor: MONEY_PATHS,
       },

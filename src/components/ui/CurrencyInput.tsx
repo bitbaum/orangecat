@@ -179,10 +179,7 @@ export function CurrencyInput({
 
           <div className="mt-2 pt-2 border-t border-bitcoinOrange/20 flex items-start gap-1">
             <Info className="w-3 h-3 text-bitcoinOrange mt-0.5 flex-shrink-0" />
-            <p className="text-xs text-fg-secondary">
-              All transactions settle in Bitcoin. Amounts shown are estimates based on current
-              exchange rates.
-            </p>
+            <p className="text-xs text-fg-secondary">Worked out at today&apos;s rates.</p>
           </div>
         </div>
       )}

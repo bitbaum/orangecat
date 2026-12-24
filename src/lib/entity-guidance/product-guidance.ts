@@ -103,8 +103,7 @@ export const productGuidanceContent: Record<NonNullable<ProductFieldType>, Guida
   price: {
     icon: React.createElement(DollarSign, { className: 'w-5 h-5 text-fg-primary' }),
     title: 'Price',
-    description:
-      'Set your price in your preferred currency (CHF by default). All payments settle in Bitcoin.',
+    description: 'Set your price in the currency you think in (CHF by default).',
     tips: [
       'Research similar products to price competitively',
       'Consider your costs, time, and materials',
@@ -121,12 +120,10 @@ export const productGuidanceContent: Record<NonNullable<ProductFieldType>, Guida
   currency: {
     icon: React.createElement(DollarSign, { className: 'w-5 h-5 text-fg-primary' }),
     title: 'Display Currency',
-    description:
-      'Choose how to display your price. All payments are in Bitcoin, but you can show equivalent fiat.',
+    description: 'The currency the price is set in. Buyers see it in their own currency too.',
     tips: [
-      'BTC is the native Bitcoin unit',
-      'CHF (or your local currency) shows a familiar equivalent',
-      'Price is always paid in Bitcoin',
+      'Use the currency you pay your own costs in',
+      'Paid in Bitcoin, the amount is worked out at the rate of the moment',
     ],
     examples: ['CHF 50', '0.0005 BTC'],
   },
@@ -193,8 +190,7 @@ export const productGuidanceContent: Record<NonNullable<ProductFieldType>, Guida
 
 export const productDefaultGuidance: DefaultGuidance = {
   title: 'What is a Product?',
-  description:
-    'Products are items you sell on your personal marketplace. Physical goods, digital downloads, or services - all paid in Bitcoin.',
+  description: 'A product is something you sell: a thing you ship or hand over, or a file.',
   features: [
     {
       icon: React.createElement(Package, { className: 'w-4 h-4 text-fg-primary' }),
@@ -202,7 +198,7 @@ export const productDefaultGuidance: DefaultGuidance = {
     },
     {
       icon: React.createElement(DollarSign, { className: 'w-4 h-4 text-fg-primary' }),
-      text: 'Get paid instantly in Bitcoin',
+      text: 'Get paid directly, with no fee taken',
     },
     {
       icon: React.createElement(CheckCircle2, { className: 'w-4 h-4 text-fg-primary' }),

@@ -12,6 +12,7 @@
 import { PageHeading } from '@/components/layout/PageHeading';
 import { Breadcrumb } from '@/components/ui/Breadcrumb';
 import { MoneyTabs } from '@/components/money/MoneyTabs';
+import { OTHER_WAYS_LINE } from '@/config/pay-destination';
 
 export function WalletsPageHeader({ hasWallets = false }: { hasWallets?: boolean }) {
   return (
@@ -30,12 +31,11 @@ export function WalletsPageHeader({ hasWallets = false }: { hasWallets?: boolean
       ) : (
         <>
           <p className="hidden lg:block text-fg-secondary mb-4 max-w-2xl">
-            Wallets are how you get paid on OrangeCat. Add one to switch on your Lightning address,
-            and create separate wallets when you want to track a specific need — rent, food, medical
-            costs, or a one‑time savings goal.
+            A wallet is where Bitcoin paid to you lands. Add one to switch on your Lightning
+            address, or several to keep rent, food or a savings goal apart. {OTHER_WAYS_LINE}
           </p>
           <p className="lg:hidden text-sm text-fg-secondary mb-3">
-            Add a wallet to start receiving Bitcoin
+            Add a wallet to be paid in Bitcoin. {OTHER_WAYS_LINE}
           </p>
         </>
       )}

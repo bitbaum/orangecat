@@ -203,5 +203,5 @@ function leadsFirst(list: Capability[]): Capability[] {
 
 export const CAPABILITY_MAP_PAGE = {
   title: 'What you can do here',
-  lede: 'Everything on this page works today, for anyone, under any name, in any currency you like — settled in Bitcoin, paid to you directly. Start with a sentence, or find the thing you came for.',
+  lede: 'Everything on this page works today, for anyone, under any name, priced in any currency you like and paid to you directly. Start with a sentence, or find the thing you came for.',
 } as const;
