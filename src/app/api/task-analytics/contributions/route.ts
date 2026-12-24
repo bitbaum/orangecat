@@ -7,6 +7,8 @@
 import { withAuth, type AuthenticatedRequest } from '@/lib/api/withAuth';
 import { apiInternalError, apiSuccess } from '@/lib/api/standardResponse';
 import { DATABASE_TABLES } from '@/config/database-tables';
+import { handZone } from '@/services/planner/zone';
+import { dayStart, periodDays } from '@/services/tasks/analyticsPeriod';
 import { logger } from '@/utils/logger';
 import {
   aggregateContributions,
@@ -15,21 +17,21 @@ import {
 } from '@/services/tasks/contributionAnalytics';
 
 export const GET = withAuth(async (request: AuthenticatedRequest) => {
-  const { supabase } = request;
+  const { user, supabase } = request;
   try {
     const { searchParams } = new URL(request.url);
-    const days = Math.min(365, Math.max(1, parseInt(searchParams.get('days') || '30', 10)));
+    const days = periodDays(searchParams.get('days'), 30);
     const categoryFilter = searchParams.get('category') || undefined;
 
-    const startDate = new Date();
-    startDate.setDate(startDate.getDate() - days);
+    const zone = await handZone(supabase, user.id, searchParams.get('zone'));
+    const startDate = dayStart(zone, days);
 
     const { data, error } = await supabase
       .from(DATABASE_TABLES.TASK_COMPLETIONS)
       .select(
         'id, completed_by, completed_at, duration_minutes, task:tasks!task_completions_task_id_fkey(id, title, category)'
       )
-      .gte('completed_at', startDate.toISOString())
+      .gte('completed_at', startDate)
       .order('completed_at', { ascending: false });
 
     if (error) {
@@ -63,7 +65,7 @@ export const GET = withAuth(async (request: AuthenticatedRequest) => {
         uniqueContributors: contributions.length,
         averagePerPerson:
           contributions.length > 0 ? Math.round(totalCompletions / contributions.length) : 0,
-        period: { days, startDate: startDate.toISOString(), endDate: new Date().toISOString() },
+        period: { days, startDate, endDate: new Date().toISOString() },
       },
     });
   } catch (err) {

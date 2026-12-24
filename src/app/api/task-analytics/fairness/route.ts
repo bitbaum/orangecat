@@ -8,18 +8,20 @@ import { withAuth, type AuthenticatedRequest } from '@/lib/api/withAuth';
 import { apiInternalError, apiSuccess } from '@/lib/api/standardResponse';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { TASK_TYPES } from '@/config/tasks';
+import { handZone } from '@/services/planner/zone';
+import { dayStart, periodDays } from '@/services/tasks/analyticsPeriod';
 import { logger } from '@/utils/logger';
 import { computeFairnessMetrics } from '@/services/tasks/fairnessAnalytics';
 
 export const GET = withAuth(async (request: AuthenticatedRequest) => {
-  const { supabase } = request;
+  const { user, supabase } = request;
   try {
     const { searchParams } = new URL(request.url);
-    const days = Math.min(365, Math.max(1, parseInt(searchParams.get('days') || '90', 10)));
+    const days = periodDays(searchParams.get('days'), 90);
     const categoryFilter = searchParams.get('category') || undefined;
 
-    const startDate = new Date();
-    startDate.setDate(startDate.getDate() - days);
+    const zone = await handZone(supabase, user.id, searchParams.get('zone'));
+    const startDate = dayStart(zone, days);
 
     let tasksQuery = supabase
       .from(DATABASE_TABLES.TASKS)
@@ -38,7 +40,7 @@ export const GET = withAuth(async (request: AuthenticatedRequest) => {
     }
 
     const recurringTasks = tasksData || [];
-    const period = { days, startDate: startDate.toISOString(), endDate: new Date().toISOString() };
+    const period = { days, startDate, endDate: new Date().toISOString() };
 
     if (recurringTasks.length === 0) {
       return apiSuccess({
@@ -58,7 +60,7 @@ export const GET = withAuth(async (request: AuthenticatedRequest) => {
       .from(DATABASE_TABLES.TASK_COMPLETIONS)
       .select('id, task_id, completed_by, completed_at')
       .in('task_id', taskIds)
-      .gte('completed_at', startDate.toISOString())
+      .gte('completed_at', startDate)
       .order('completed_at', { ascending: false });
 
     if (completionsResult.error) {

@@ -5,6 +5,7 @@ import { logger } from '@/utils/logger';
 import { API_ROUTES } from '@/config/api-routes';
 import type { ContributionData, FairnessData, DashboardStats } from './types';
 import { apiErrorMessage } from '@/lib/api/errorMessage';
+import { browserTimeZone } from '@/utils/timezone';
 
 export function useTaskAnalytics() {
   const { user, isLoading: authLoading, hydrated } = useRequireAuth();
@@ -23,10 +24,11 @@ export function useTaskAnalytics() {
     setLoading(true);
     setError(null);
     try {
+      const zone = `zone=${encodeURIComponent(browserTimeZone())}`;
       const [statsRes, contributionsRes, fairnessRes] = await Promise.all([
-        fetch(API_ROUTES.TASKS.ANALYTICS),
-        fetch(`${API_ROUTES.TASKS.ANALYTICS}/contributions?days=${days}`),
-        fetch(`${API_ROUTES.TASKS.ANALYTICS}/fairness?days=${days}`),
+        fetch(`${API_ROUTES.TASKS.ANALYTICS}?${zone}`),
+        fetch(`${API_ROUTES.TASKS.ANALYTICS}/contributions?days=${days}&${zone}`),
+        fetch(`${API_ROUTES.TASKS.ANALYTICS}/fairness?days=${days}&${zone}`),
       ]);
       const [statsData, contributionsData, fairnessDataRes] = await Promise.all([
         statsRes.json(),
