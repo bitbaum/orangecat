@@ -5,7 +5,6 @@
  * what the row says instead of what it hoped for.
  */
 
-import { ENTITY_STATUS } from '@/config/database-constants';
 import {
   ENTITY_REGISTRY,
   getTableName,

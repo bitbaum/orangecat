@@ -7,7 +7,7 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/raise',
 }));
 vi.mock('@/hooks/useAuth', () => ({
-  useAuth: () => ({ user: { id: 'me' }, isLoading: false, hydrated: true }),
+  useAuth: () => ({ user: { id: 'me' }, isAuthenticated: true, isLoading: false, hydrated: true }),
 }));
 vi.mock('@/hooks/useDisplayCurrency', () => ({
   useDisplayCurrency: () => ({ displayCurrency: 'CHF' }),

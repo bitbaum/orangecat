@@ -98,7 +98,7 @@ it('a new bot is ready for its owner, and becomes public only when asked', async
   );
 
   fireEvent.click(screen.getByText('Let other people talk to it'));
-  await waitFor(() => expect(share()).toBe('/ai-assistants/id-1'));
+  await waitFor(() => expect(share()).toBe('/companions/id-1'));
   expect(sent(fetcher).body).toEqual({ status: 'active', open: true });
 });
 

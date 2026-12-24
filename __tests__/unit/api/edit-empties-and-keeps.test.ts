@@ -106,7 +106,7 @@ it('a cause, a loan and an investment can lose a number or a date', async () => 
   expect(
     await save('cause', putCause, {
       title: 'Trees',
-      cause_category: 'environment',
+      cause_category: 'Environment',
       goal_amount: null,
     })
   ).toMatchObject({ goal_amount: null });
