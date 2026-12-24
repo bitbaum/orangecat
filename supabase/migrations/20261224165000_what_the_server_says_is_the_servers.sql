@@ -129,3 +129,39 @@ $$;
 -- a fault inside it kept it from answering.
 REVOKE ALL ON FUNCTION public.user_is_participant(uuid, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.user_is_participant(uuid, uuid) TO service_role;
+
+-- ── 4. A comparison with nobody is not a yes ────────────────────────────────
+-- `auth.uid() <> p_user_id` is NULL when either side is, and IF takes NULL for
+-- "no objection". may_act_as says it whole: the person themselves, or the
+-- server, which has no auth.uid() and answers for whom it writes.
+--
+-- Changed where it stands instead of pasting eleven functions again: the
+-- rest of each body stays word for word what the database runs today.
+DO $$
+DECLARE
+  f record;
+  v_new text;
+BEGIN
+  FOR f IN SELECT p.oid, p.oid::regprocedure AS sig, pg_get_functiondef(p.oid) AS def FROM pg_proc p
+           WHERE p.pronamespace = 'public'::regnamespace AND p.proname = ANY (ARRAY[
+    'add_timeline_comment', 'update_timeline_comment', 'delete_timeline_comment',
+    'like_timeline_event', 'unlike_timeline_event', 'dislike_timeline_event', 'undislike_timeline_event',
+    'create_quote_reply', 'increment_platform_usage', 'check_platform_limit',
+    'accept_group_invitation', 'decline_group_invitation', 'refund_ticket'])
+  LOOP
+    v_new := regexp_replace(f.def, 'auth\.uid\(\) IS NOT NULL AND auth\.uid\(\) (<>|!=) (p_user_id|p_actor_id)', 'NOT public.may_act_as(\2)', 'g');
+    v_new := regexp_replace(v_new, 'auth\.uid\(\) (<>|!=) (p_user_id|p_actor_id)', 'NOT public.may_act_as(\2)', 'g');
+    v_new := regexp_replace(v_new, 'inv\.user_id (<>|!=) auth\.uid\(\)', 'inv.user_id IS DISTINCT FROM auth.uid()', 'g');
+    v_new := regexp_replace(v_new, '\) AND auth\.uid\(\) IS NOT NULL THEN', ') AND NOT public.the_server_asks() THEN', 'g');
+    IF v_new <> f.def THEN EXECUTE v_new; END IF;
+  END LOOP;
+
+  FOR f IN SELECT p.oid::regprocedure AS sig FROM pg_proc p
+           WHERE p.pronamespace = 'public'::regnamespace AND p.prosecdef
+             AND p.prosrc ~ '(auth\.uid\(\)\s*(<>|!=))|((<>|!=)\s*auth\.uid\(\))'
+  LOOP
+    RAISE EXCEPTION '% still lets a caller without a name through', f.sig;
+  END LOOP;
+END $$;
+
+ALTER FUNCTION public.check_booking_conflict(text, uuid, timestamptz, timestamptz, uuid) SET search_path TO 'public';

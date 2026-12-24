@@ -62,3 +62,10 @@ describe('who is on the crew', () => {
     expect(body.slice(0, body.indexOf('$$;'))).toContain('SELECT public.may_act_as(p_user_id) AND');
   });
 });
+
+// ── 4
+describe('a comparison with nobody', () => {
+  it('is never written again: NULL is not "no objection"', () => {
+    expect(laterWith(/auth\.uid\(\)\s*(<>|!=)|(<>|!=)\s*auth\.uid\(\)/)).toEqual([]);
+  });
+});
