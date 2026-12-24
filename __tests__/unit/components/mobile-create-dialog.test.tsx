@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { useRef, useState } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MobileCreateSheet } from '@/components/create/MobileCreateSheet';
+import { CreateSheet } from '@/components/create/CreateSheet';
 
-vi.mock('@/components/create/VoiceCreate', () => ({ VoiceCreate: () => null }));
+vi.mock('@/components/map/TheDoor', () => ({ TheDoor: () => null }));
 afterEach(cleanup);
 
 function Harness() {
@@ -14,7 +14,7 @@ function Harness() {
       <button ref={trigger} onClick={() => setOpen(true)}>
         Open Create
       </button>
-      <MobileCreateSheet isOpen={open} onClose={() => setOpen(false)} returnFocusRef={trigger} />
+      <CreateSheet isOpen={open} onClose={() => setOpen(false)} returnFocusRef={trigger} />
     </>
   );
 }

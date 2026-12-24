@@ -35,7 +35,7 @@ vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: null, hydrated: true
 vi.mock('@/hooks/useHeaderScroll', () => ({ useBottomNavScroll: () => ({ isCompact: false }) }));
 vi.mock('@/hooks/useSoftKeyboard', () => ({ useSoftKeyboard: () => false }));
 vi.mock('@/contexts/ComposerContext', () => ({ useComposer: () => ({ openComposer: vi.fn() }) }));
-vi.mock('@/components/create/VoiceCreate', () => ({ VoiceCreate: () => null }));
+vi.mock('@/components/map/TheDoor', () => ({ TheDoor: () => null }));
 
 const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8');
 const css = postcss.parse(read('src/app/globals.css'));

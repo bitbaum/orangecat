@@ -10,7 +10,7 @@ import { getRouteChrome, getShellSurface } from '@/config/routes';
 import { getContextualCreateType } from '@/lib/navigation/contextual-create';
 import { isNavHrefActive } from '@/lib/navigation/isActive';
 import { mobileTabBar, mobileTabBarAnonymous } from '@/config/navigation';
-import { MobileCreateSheet } from '@/components/create/MobileCreateSheet';
+import { CreateSheet } from '@/components/create/CreateSheet';
 import { NotificationBadge } from '@/components/ui/NotificationBadge';
 import { Z_INDEX } from '@/constants/z-index';
 import { useSoftKeyboard } from '@/hooks/useSoftKeyboard';
@@ -257,8 +257,7 @@ const MobileBottomNav = React.memo(function MobileBottomNav() {
         </nav>
       </div>
 
-      {/* Mobile Create Sheet - shown when "+" triggers menu action */}
-      <MobileCreateSheet
+      <CreateSheet
         isOpen={showCreateSheet}
         onClose={() => setShowCreateSheet(false)}
         returnFocusRef={createTriggerRef}

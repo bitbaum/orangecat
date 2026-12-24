@@ -4,14 +4,20 @@ import { useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChatInput } from '@/components/ai-chat/ModernChatPanel/components/ChatInput';
 import { DoorExamples } from '@/components/dashboard/DoorExamples';
-import { CAT_DOOR, CAT_QUERY_PARAM } from '@/config/cat-door';
-import { ROUTES } from '@/config/routes';
+import { CAT_DOOR, catHrefWithSentence } from '@/config/cat-door';
 import { CHAT_VOICE } from '@/hooks/useDictation';
 import { cn } from '@/lib/utils';
 
 interface TheDoorProps {
   /** A short row of example sentences the visitor can tap. */
   examples?: readonly string[];
+  /** The question, and the field's hint, where the door asks for one thing. */
+  prompt?: string;
+  placeholder?: string;
+  /** Turns the typed words into what the Cat is asked. */
+  sentenceFor?: (words: string) => string;
+  /** The person is on the way to the Cat: a sheet holding the door closes. */
+  onSent?: () => void;
   className?: string;
 }
 
@@ -29,7 +35,14 @@ interface TheDoorProps {
  * intact. The microphone is the same for everyone: the server transcriber
  * takes a visitor's take too, on a per-IP budget (api/cat/transcribe).
  */
-export function TheDoor({ examples, className }: TheDoorProps = {}) {
+export function TheDoor({
+  examples,
+  prompt = CAT_DOOR.prompt,
+  placeholder = CAT_DOOR.placeholder,
+  sentenceFor = words => words,
+  onSent,
+  className,
+}: TheDoorProps = {}) {
   const router = useRouter();
   const headingId = useId();
   const [value, setValue] = useState('');
@@ -44,14 +57,15 @@ export function TheDoor({ examples, className }: TheDoorProps = {}) {
   return (
     <section aria-labelledby={headingId} className={cn('space-y-2', className)}>
       <h2 id={headingId} className="font-heading text-lg text-fg-primary">
-        {CAT_DOOR.prompt}
+        {prompt}
       </h2>
       <ChatInput
         value={value}
         onChange={setValue}
         onSend={() => {
           if (!blockedReason) {
-            router.push(`${ROUTES.DASHBOARD.CAT}?${CAT_QUERY_PARAM}=${encodeURIComponent(text)}`);
+            router.push(catHrefWithSentence(sentenceFor(text)));
+            onSent?.();
           }
           // Keep the words until navigation succeeds and this entry unmounts.
           return false;
@@ -59,8 +73,8 @@ export function TheDoor({ examples, className }: TheDoorProps = {}) {
         isLoading={false}
         placement="inline"
         autoFocus={false}
-        placeholder={CAT_DOOR.placeholder}
-        ariaLabel={CAT_DOOR.prompt}
+        placeholder={placeholder}
+        ariaLabel={prompt}
         sendLabel={CAT_DOOR.submit}
         sendBlockedReason={blockedReason}
         voice={CHAT_VOICE}
