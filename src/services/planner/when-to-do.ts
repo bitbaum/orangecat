@@ -186,6 +186,11 @@ export async function scheduleTask(
   if (!added.success) {
     return { ok: false, error: added.error ?? 'It could not be put in your calendar.' };
   }
-  await updateTask(supabase, userId, { task_id: input.taskId, due_date: due });
+  await updateTask(
+    supabase,
+    userId,
+    { task_id: input.taskId, due_date: due },
+    { zone: input.zone }
+  );
   return { ok: true, entryId: (added.data as { id?: string } | undefined)?.id ?? null };
 }

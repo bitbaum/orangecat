@@ -14,9 +14,10 @@ import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { CatPermissionService } from '@/services/cat/permission-service';
 import { APP_LOCALE } from '@/utils/locale';
 import { logger } from '@/utils/logger';
-import { addCalendarEntry, whenText } from './calendar';
+import { addCalendarEntry } from './calendar';
 import { calendarWriteIntent, entryParams, type CalendarEntryAsk } from './calendar-intent';
 import { titleWithLinks } from './quick-add';
+import { whenText } from './when-text';
 import { FALLBACK_ZONE, plannerZone } from './zone';
 import { wallTimeToUtc } from '@/utils/timezone';
 

@@ -189,6 +189,27 @@ function takeDay(text: string, today: ISODate): Take<ISODate> {
   return null;
 }
 
+/** The day and the time in some words, and the words that were neither. */
+export interface DayTime {
+  day: ISODate | null;
+  time: WallTime | null;
+  rest: string;
+}
+
+/**
+ * The one reader of day and time words, for a typed line here and for a due
+ * date in when.ts. `today` is the person's own day. Never throws.
+ */
+export function readDayTime(text: string, today: ISODate): DayTime {
+  const day = takeDay(text, today);
+  const time = takeTime(day?.rest ?? text);
+  return {
+    day: day?.value ?? null,
+    time: time?.value ?? null,
+    rest: time?.rest ?? day?.rest ?? text,
+  };
+}
+
 /** "… at Chur", "… in Zürich", "… bei Ana": a place is a capitalised tail. */
 function takePlace(text: string): Take<string> {
   const hit = take(text, /\s(?:at|in|@|bei|im)\s+(\p{Lu}[\p{L}\p{N} .'’-]{1,60})\s*$/u);
@@ -215,16 +236,10 @@ export function parseQuickAdd(line: string, today: ISODate): QuickAdd {
     out.minutes = length.value;
     text = length.rest;
   }
-  const day = takeDay(text, today);
-  if (day) {
-    out.day = day.value;
-    text = day.rest;
-  }
-  const time = takeTime(text);
-  if (time) {
-    out.time = time.value;
-    text = time.rest;
-  }
+  const when = readDayTime(text, today);
+  out.day = when.day;
+  out.time = when.time;
+  text = when.rest;
   const place = takePlace(text.replace(/\s+/g, ' ').trimEnd());
   if (place) {
     out.place = place.value;
