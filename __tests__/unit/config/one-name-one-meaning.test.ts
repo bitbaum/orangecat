@@ -18,10 +18,7 @@ import { join } from 'node:path';
  */
 
 /** Same name in two feature configs, same value, no ambiguity to resolve. */
-const ALLOWED: Record<string, string> = {
-  OWNER_ACTOR_SLUG:
-    'feature-scoped constant in loki-passes and revive-my-old-ride; identical value, neither is a shared vocabulary',
-};
+const ALLOWED: Record<string, string> = {};
 
 const EXPORT = /^export (?:const|function|type|interface|enum) (\w+)/gm;
 
