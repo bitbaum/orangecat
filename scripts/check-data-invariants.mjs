@@ -567,7 +567,6 @@ const MAY_RUN_WITH_FULL_RIGHTS = new Set([
   'undislike_timeline_event',
   'unlike_timeline_event',
   'update_timeline_comment',
-  'user_is_participant',
   'wallet_may_be_paid_for',
 ]);
 

@@ -89,3 +89,43 @@ END $$;
 -- seat. The page now asks with the server's client.
 REVOKE ALL ON FUNCTION public.claim_guest_ticket(uuid, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.claim_guest_ticket(uuid, text) TO service_role;
+
+-- ── 3. Who is on the crew ───────────────────────────────────────────────────
+-- Both answered for any person's id. Now for yourself, or when the server asks.
+CREATE OR REPLACE FUNCTION public.may_act_as(p_user_id uuid) RETURNS boolean
+    LANGUAGE sql STABLE
+    SET search_path TO ''
+    AS $$ SELECT p_user_id IS NOT NULL AND (public.the_server_asks() OR p_user_id IS NOT DISTINCT FROM auth.uid()) $$;
+REVOKE ALL ON FUNCTION public.may_act_as(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.may_act_as(uuid) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.is_event_co_manager(p_event_id uuid, p_user_id uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  SELECT public.may_act_as(p_user_id) AND EXISTS (
+    SELECT 1
+    FROM public.event_managers m
+    JOIN public.actors a ON a.id = m.actor_id
+    WHERE m.event_id = p_event_id AND a.user_id = p_user_id
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.can_check_in_at(p_event_id uuid, p_user_id uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  SELECT public.may_act_as(p_user_id) AND (
+    EXISTS (SELECT 1 FROM public.events e WHERE e.id = p_event_id AND e.user_id = p_user_id)
+    OR public.is_event_co_manager(p_event_id, p_user_id)
+    OR EXISTS (
+      SELECT 1 FROM public.event_roles r
+      WHERE r.event_id = p_event_id AND r.can_check_in AND p_user_id = ANY (r.assignee_user_ids)
+    )
+  );
+$$;
+
+-- No rule and no code uses it. It asks who is in whose conversation, and only
+-- a fault inside it kept it from answering.
+REVOKE ALL ON FUNCTION public.user_is_participant(uuid, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.user_is_participant(uuid, uuid) TO service_role;

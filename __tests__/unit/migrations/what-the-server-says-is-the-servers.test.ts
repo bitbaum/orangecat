@@ -52,3 +52,13 @@ describe('a guest ticket', () => {
     expect(laterWith(/GRANT[^;]*claim_guest_ticket[^;]*(anon|authenticated|PUBLIC)/)).toEqual([]);
   });
 });
+
+// ── 3
+describe('who is on the crew', () => {
+  it.each(['is_event_co_manager', 'can_check_in_at'])('%s answers only about the caller', name => {
+    const files = [FILE, ...laterWith(new RegExp(`FUNCTION public\\.${name}\\(p_event_id`))];
+    const last = read(files[files.length - 1]);
+    const body = last.slice(last.lastIndexOf(`CREATE OR REPLACE FUNCTION public.${name}(`));
+    expect(body.slice(0, body.indexOf('$$;'))).toContain('SELECT public.may_act_as(p_user_id) AND');
+  });
+});
