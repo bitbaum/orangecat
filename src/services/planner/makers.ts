@@ -22,9 +22,9 @@ const isProgram = (madeBy: string | null | undefined): madeBy is string =>
   Boolean(madeBy) && madeBy !== 'me' && madeBy !== 'cat' && !UUID.test(madeBy as string);
 
 /** The same rows, those a program wrote with its name on them. Never throws. */
-export async function withMakerNames<T extends { madeBy?: string | null }>(
+export async function withMakerNames<T extends { madeBy?: string | null; madeByName?: string }>(
   rows: readonly T[]
-): Promise<Array<T & { madeByName?: string }>> {
+): Promise<T[]> {
   const ids = [...new Set(rows.flatMap(r => (isProgram(r.madeBy) ? [r.madeBy] : [])))];
   if (ids.length === 0) {
     return [...rows];
