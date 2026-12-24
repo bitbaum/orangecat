@@ -1,69 +1,44 @@
 'use client';
 
 /**
- * Entity Creation Success Component
- *
- * Shown after successful entity creation. A draft gets the choice to publish
- * now or keep it as a draft; something that is live on creation (an
- * assistant, a circle, a group, an active wishlist) is said to be live and
- * offered a link to it. It used to call everything a draft, and "Publish
- * Now" on an already-live item failed with "Failed to publish".
+ * What a person sees after creating something. It says who can open it now,
+ * read from the stored row: a draft offers to publish; something open to
+ * others hands over the link to send; something finished but private says so
+ * and offers what to do with it. It used to say "It's live" to all of them and
+ * share an address only the owner could open.
  *
  * Created: 2026-03-28
  */
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { CheckCircle2, Rocket, FileText, ExternalLink } from 'lucide-react';
+import { CheckCircle2, Rocket, FileText } from 'lucide-react';
 import { toast } from 'sonner';
 import Button from '@/components/ui/Button';
 import { Card, CardContent } from '@/components/ui/Card';
 import { SellerWalletBanner } from '@/components/payment/SellerWalletBanner';
-import { ShareLinkCard } from '@/components/share/ShareLinkCard';
 import { logger } from '@/utils/logger';
-import { entityEvents } from '@/lib/analytics';
-import { API_ROUTES } from '@/config/api-routes';
-import { ENTITY_STATUS } from '@/config/database-constants';
 import { ENTITY_REGISTRY, type EntityType } from '@/config/entity-registry';
-import { isLiveEntityStatus } from '@/config/entity-status';
+import { reachWords } from '@/config/reach-words';
+import { isOpenToOthers, isUnpublishedDraft, reachOf } from '@/domain/entities/reach';
+import { publishEntity } from '@/lib/entities/send-status';
 import { useAuth } from '@/hooks/useAuth';
 import { useSellerPaymentMethods } from '@/hooks/useSellerPaymentMethods';
-import { apiErrorMessage } from '@/lib/api/errorMessage';
+import { CreatedNextSteps } from './CreatedNextSteps';
 
 interface EntityCreationSuccessProps {
   /** Entity type identifier (e.g. 'product', 'service') */
-  entityType: string;
+  entityType: EntityType;
   /** ID of the newly created entity */
   entityId: string;
   /** Title of the newly created entity */
   entityTitle: string;
   /** Display name of the entity type (e.g. 'Product', 'Service') */
   entityTypeName: string;
-  /** URL to redirect to after action (dashboard list page) */
+  /** Where "Keep as draft" and "Back to dashboard" go (the dashboard list page) */
   dashboardUrl: string;
-  /** URL to the entity detail page (optional) */
-  detailUrl?: string;
   /** The created row, as the API returned it. */
   record?: Record<string, unknown>;
-}
-
-/**
- * Whether a just-created row is already visible. Publish state lives in
- * `status` for most types and in a boolean for wishlists; a group exists for
- * its members from the start — "listed in the directory" is a setting it was
- * created with, not a draft state to publish out of.
- */
-export function isLiveOnCreate(entityType: string, record: Record<string, unknown> = {}): boolean {
-  if (entityType === 'group') {
-    return true;
-  }
-  if ('status' in record) {
-    return isLiveEntityStatus(record.status as string | null);
-  }
-  if ('is_active' in record) {
-    return record.is_active === true;
-  }
-  return false;
 }
 
 export function EntityCreationSuccess({
@@ -72,60 +47,46 @@ export function EntityCreationSuccess({
   entityTitle,
   entityTypeName,
   dashboardUrl,
-  detailUrl,
   record,
 }: EntityCreationSuccessProps) {
   const router = useRouter();
-  // Live from the start, or made live here: either way the next screen is the
-  // link to send, not a list to go back to.
-  const [published, setPublished] = useState(false);
-  const isLive = isLiveOnCreate(entityType, record) || published;
-  const [isPublishing, setIsPublishing] = useState(false);
+  // The row as stored. Publishing replaces it with the one the server returned.
+  const [row, setRow] = useState<Record<string, unknown>>({ ...record, id: entityId });
+  const [isWorking, setIsWorking] = useState(false);
+
+  const isDraft = isUnpublishedDraft(entityType, row);
+  const reach = reachOf(entityType, row);
+  const words = reachWords(entityTitle, reach);
 
   // Soft-nudge (C-2): if this entity type receives payments and the owner has no
   // connected wallet, publishing produces a live-but-unpayable entity and they're
   // never told. Prompt them to connect one — without blocking publish. Skips
-  // entity types that don't take payments (group/circle/asset/loan/document).
+  // entity types that don't take payments (group/circle/asset/loan/document),
+  // and a private thing, which nobody else can pay on.
   const { user } = useAuth();
-  const receivesPayments =
-    !!ENTITY_REGISTRY[entityType as EntityType]?.paymentPattern &&
-    ENTITY_REGISTRY[entityType as EntityType]?.paymentPattern !== 'none';
+  const paymentPattern = ENTITY_REGISTRY[entityType].paymentPattern;
+  const receivesPayments = !!paymentPattern && paymentPattern !== 'none';
   const { hasWallet, otherWays } = useSellerPaymentMethods(
     receivesPayments ? (user?.id ?? null) : null
   );
+  const mentionWallet = receivesPayments && (isDraft || isOpenToOthers(reach));
 
-  const handlePublish = async () => {
-    setIsPublishing(true);
+  const send = async (open: boolean) => {
+    setIsWorking(true);
     try {
-      const response = await fetch(API_ROUTES.ENTITIES.STATUS(entityType, entityId), {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ status: ENTITY_STATUS.ACTIVE }),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(apiErrorMessage(errorData, 'Failed to publish'));
-      }
-
-      entityEvents.published(entityType, entityId);
-      // Stay here: the screen turns into "it is live, here is the link".
-      setPublished(true);
-      setIsPublishing(false);
+      const saved = await publishEntity(entityType, entityId, { open, userId: user?.id });
+      // Stay here: the screen turns into what the stored row says.
+      setRow({ ...saved, id: entityId });
     } catch (error) {
       logger.error(
         'Failed to publish entity',
-        { error, entityType, entityId },
+        { error, entityType, entityId, open },
         'EntityCreationSuccess'
       );
-      toast.error('Failed to publish. You can publish later from your dashboard.');
-      setIsPublishing(false);
+      toast.error(error instanceof Error ? error.message : 'It was not published. Try again.');
+    } finally {
+      setIsWorking(false);
     }
-  };
-
-  const handleKeepDraft = () => {
-    router.push(dashboardUrl);
   };
 
   return (
@@ -142,55 +103,40 @@ export function EntityCreationSuccess({
           {/* Success message */}
           <div className="space-y-2">
             <h2 className="text-xl font-semibold text-fg-primary">
-              {isLive ? 'It’s live.' : `${entityTypeName} created`}
+              {isDraft ? `${entityTypeName} created` : words.headline}
             </h2>
             <p className="text-sm text-fg-secondary">
-              {isLive ? (
-                <>&ldquo;{entityTitle}&rdquo; is ready. Send the link to the people it is for.</>
-              ) : (
+              {isDraft ? (
                 <>
                   &ldquo;{entityTitle}&rdquo; is saved as a{' '}
                   <span className="font-medium">draft</span>. It&apos;s not visible to anyone yet.
                 </>
+              ) : (
+                words.detail
               )}
             </p>
           </div>
 
           {/* Soft-nudge: connect a wallet so the entity is actually payable.
               Self-gates — renders nothing when the owner already has a wallet. */}
-          {receivesPayments && (
+          {mentionWallet && (
             <div className="text-left">
               <SellerWalletBanner isOwner hasWallet={hasWallet} otherWays={otherWays} />
             </div>
           )}
 
           {/* Actions */}
-          {isLive ? (
-            <div className="space-y-3">
-              {detailUrl && <ShareLinkCard path={detailUrl} title={entityTitle} />}
-              <Button
-                href={detailUrl || dashboardUrl}
-                variant={detailUrl ? 'outline' : 'primary'}
-                className="w-full"
-              >
-                <ExternalLink className="mr-2 h-4 w-4" />
-                View {entityTypeName.toLowerCase()}
-              </Button>
-              <Button href={dashboardUrl} variant="ghost" className="w-full">
-                Back to dashboard
-              </Button>
-            </div>
-          ) : (
+          {isDraft ? (
             <>
               <div className="space-y-3">
-                <Button onClick={handlePublish} disabled={isPublishing} className="w-full">
+                <Button onClick={() => void send(false)} disabled={isWorking} className="w-full">
                   <Rocket className="mr-2 h-4 w-4" />
-                  {isPublishing ? 'Publishing...' : 'Publish now'}
+                  {isWorking ? 'Publishing...' : 'Publish now'}
                 </Button>
                 <Button
-                  onClick={handleKeepDraft}
+                  onClick={() => router.push(dashboardUrl)}
                   variant="outline"
-                  disabled={isPublishing}
+                  disabled={isWorking}
                   className="w-full"
                 >
                   <FileText className="mr-2 h-4 w-4" />
@@ -201,6 +147,15 @@ export function EntityCreationSuccess({
                 You can always publish or unpublish from your dashboard.
               </p>
             </>
+          ) : (
+            <CreatedNextSteps
+              entityType={entityType}
+              title={entityTitle}
+              row={row}
+              dashboardUrl={dashboardUrl}
+              isOpening={isWorking}
+              onOpenToOthers={() => void send(true)}
+            />
           )}
         </CardContent>
       </Card>
