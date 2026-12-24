@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { API_ROUTES } from '@/config/api-routes';
 import type { TaskListPage } from '@/services/planner/tasks';
 import { plannerCall } from './planner-call';
+import { TODO_ADDED_EVENT } from './task-actions';
 
 /** How many are asked for at first, and with each "more". */
 const PAGE = 50;
@@ -34,8 +35,12 @@ export function useTodoList(state: 'open' | 'done') {
 
   useEffect(() => {
     void load();
+    // One added from the create sheet, which opens over this page.
+    window.addEventListener(TODO_ADDED_EVENT, load);
+    return () => window.removeEventListener(TODO_ADDED_EVENT, load);
   }, [load]);
 
+  const left = page?.more ?? 0;
   return {
     page,
     setPage,
@@ -43,8 +48,8 @@ export function useTodoList(state: 'open' | 'done') {
     load,
     /** Undefined when there is nothing more to show. */
     more:
-      page && page.more > 0 && shown < PAGE_MAX
-        ? { count: page.more, show: () => setShown(n => Math.min(PAGE_MAX, n + PAGE)) }
+      left > 0 && shown < PAGE_MAX
+        ? { count: left, show: () => setShown(n => Math.min(PAGE_MAX, n + PAGE)) }
         : undefined,
   };
 }

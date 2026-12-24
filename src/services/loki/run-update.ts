@@ -61,7 +61,7 @@ export async function receiveRunUpdate(
   if (!userId) {
     return { ok: false, code: 'unknown_actor' };
   }
-  const nothingNew = { ok: true, duplicate: true, userId, bots: [] } as const;
+  const nothingNew: RunUpdateResult = { ok: true, duplicate: true, userId, bots: [] };
 
   const { data: told, error: unread } = await updates(admin)
     .select('state, issued_at')
@@ -98,7 +98,7 @@ export async function receiveRunUpdate(
     if (unkept) {
       throw unkept;
     }
-    return { ...nothingNew, duplicate: false };
+    return { ok: true, duplicate: false, userId, bots: [] };
   }
 
   const { error } = await updates(admin).insert({

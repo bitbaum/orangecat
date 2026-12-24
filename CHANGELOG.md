@@ -26,6 +26,12 @@ to the map, sub-bullets stay here for the human reader.
 - **An organization's founders and admins can edit and publish its things,** not only the person who made them.
 - **The Cat makes things in your own currency.** Say "sell my bike for 200" and it is 200 francs if francs are your currency.
 - **To-do, Calendar and Bots are in the menu, each under its own name.** On a phone, open the menu, or the list of chats on the Cat's page, and tap one. A number on the Cat shows how many things wait for your yes.
+- **Tap a to-do or a calendar entry to change it.** It opens where you are: title, notes, day, time, reminder, repeat and files. It saves as you go, and what you did can be undone, a tick and a delete included.
+- **To-dos and calendar entries can repeat.** Write "every Monday" or choose it. Tick a repeating to-do and it moves to its next date.
+- **A bot takes your to-dos one after another.** Hand it one, several, or the whole list. It tells you which ones it can do, works through them, and asks when it needs your yes.
+- **What waits for your yes is in one place:** on the to-do, on the To-do and Cat pages, and in the bot's chat. A bot that goes quiet is stopped and you are told.
+- **Send a to-do to Loki.** Choose the project; the to-do then shows how the work stands, with a link.
+- **Programs you allow can use your to-dos, calendar and bots,** if you give them that permission by name. What they add says who added it. The [documentation](https://orangecat.ch/docs) lists what they can do.
 - **The plus opens one short list on every device.** Post, article, to-do and calendar entry come first, then things to offer or raise money for, then a bot. A to-do and a calendar entry are saved right there. Or write what you want to make in the line on top, and the Cat takes it from there.
 - **Forms ask first for what they need.** A product needs a name and a price. Everything else is under "More details" and can wait. The currency is asked once, on the amount.
 - **The Feedback tab no longer covers the page on a phone.** It lay over buttons and text. "Report a problem" is in the menu under your picture now.

@@ -25,6 +25,9 @@ const ok = (call: Promise<Response>) =>
 export const taskAnswer = (taskId: string, answer: 'accept' | 'decline') =>
   ok(fetch(API_ROUTES.PLANNER_TASKS.ANSWER(taskId), { method: 'POST', ...json({ answer }) }));
 
+/** Fired when a to-do was added, so a list that is open reads itself again. */
+export const TODO_ADDED_EVENT = 'orangecat:todo-added';
+
 /**
  * Add a task; `attachments` are what chatkit's paperclip staged, in its wire
  * shape. Resolves to the new task's id (so it can be handed to a bot at
@@ -51,6 +54,7 @@ export async function taskAdd(
   if (!res?.ok) {
     return null;
   }
+  window.dispatchEvent(new Event(TODO_ADDED_EVENT));
   const body = (await res.json().catch(() => null)) as { data?: { id?: unknown } } | null;
   return typeof body?.data?.id === 'string' ? body.data.id : null;
 }
