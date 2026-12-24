@@ -165,3 +165,56 @@ BEGIN
 END $$;
 
 ALTER FUNCTION public.check_booking_conflict(text, uuid, timestamptz, timestamptz, uuid) SET search_path TO 'public';
+
+-- ── 5. A new function starts closed ─────────────────────────────────────────
+-- Postgres opens every new function to everyone, and the first migration here
+-- opened them to anon and authenticated by name as well. So each function that
+-- forgot its REVOKE was a hole. From here on a migration says who may call a
+-- function (GRANT EXECUTE ... TO anon, authenticated), or only the server can.
+--
+-- For the role that runs migrations, which is the one running this. The grant
+-- to PUBLIC can only be taken back for all schemas at once, so the others get
+-- it back: they are not this app's to change.
+DO $$
+DECLARE s record;
+BEGIN
+  ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+  ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon, authenticated;
+  ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO service_role;
+  FOR s IN SELECT n.nspname FROM pg_namespace n
+           WHERE n.nspname NOT IN ('public', 'information_schema') AND n.nspname !~ '^pg_'
+             AND has_schema_privilege(current_user, n.oid, 'CREATE')
+  LOOP
+    EXECUTE format('ALTER DEFAULT PRIVILEGES IN SCHEMA %I GRANT EXECUTE ON FUNCTIONS TO PUBLIC', s.nspname);
+  END LOOP;
+END $$;
+
+-- The nightly check reads this. The third part is new: whether the next
+-- function would start open again.
+CREATE OR REPLACE FUNCTION public.open_with_full_rights() RETURNS TABLE(kind text, name text, who text)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  SELECT 'function', p.proname::text, CASE WHEN has_function_privilege('anon', p.oid, 'EXECUTE') THEN 'anon' ELSE 'authenticated' END
+  FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace AND p.prosecdef AND p.prorettype <> 'trigger'::regtype
+    AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')
+    AND (has_function_privilege('anon', p.oid, 'EXECUTE') OR has_function_privilege('authenticated', p.oid, 'EXECUTE'))
+  UNION ALL
+  SELECT 'view write', c.relname::text, r.who FROM pg_class c CROSS JOIN (VALUES ('anon'), ('authenticated')) AS r(who)
+  WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'v'
+    AND (has_table_privilege(r.who, c.oid, 'INSERT') OR has_table_privilege(r.who, c.oid, 'UPDATE') OR has_table_privilege(r.who, c.oid, 'DELETE'))
+  UNION ALL
+  SELECT DISTINCT 'default', 'every new function', CASE WHEN a.grantee = 0 THEN 'everyone' ELSE a.grantee::regrole::text END
+  FROM pg_proc me
+  CROSS JOIN LATERAL (
+    SELECT COALESCE((SELECT d.defaclacl FROM pg_default_acl d
+      WHERE d.defaclrole = me.proowner AND d.defaclnamespace = 0 AND d.defaclobjtype = 'f'), acldefault('f', me.proowner)) AS acl
+    UNION ALL
+    SELECT d.defaclacl FROM pg_default_acl d
+      WHERE d.defaclrole = me.proowner AND d.defaclnamespace = 'public'::regnamespace AND d.defaclobjtype = 'f') AS defaults
+  CROSS JOIN LATERAL aclexplode(defaults.acl) AS a
+  WHERE me.oid = 'public.open_with_full_rights()'::regprocedure
+    AND (a.grantee = 0 OR a.grantee IN (SELECT r.oid FROM pg_roles r WHERE r.rolname IN ('anon', 'authenticated')))
+$$;
+REVOKE ALL ON FUNCTION public.open_with_full_rights() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.open_with_full_rights() TO service_role;

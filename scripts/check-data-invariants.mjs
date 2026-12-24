@@ -515,8 +515,9 @@ async function checkFeedsRunAsTheReader() {
 /**
  * What a visitor or a signed-in person can reach that runs with the owner's
  * rights. Each name here was read and answers only for the caller, or tells
- * nothing private. A new function is open until a migration closes it, so a
- * name missing from this list is a finding, not a formality.
+ * nothing private. A name missing from this list is a finding, not a
+ * formality. A row of kind 'default' says that new functions start open again,
+ * which 20261224165000 ended.
  */
 const MAY_RUN_WITH_FULL_RIGHTS = new Set([
   'accept_group_invitation',

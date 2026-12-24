@@ -69,3 +69,25 @@ describe('a comparison with nobody', () => {
     expect(laterWith(/auth\.uid\(\)\s*(<>|!=)|(<>|!=)\s*auth\.uid\(\)/)).toEqual([]);
   });
 });
+
+// ── 5
+describe('a new function', () => {
+  it('starts closed', () => {
+    expect(sql).toMatch(/ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;/);
+    expect(
+      laterWith(
+        /ALTER DEFAULT PRIVILEGES[^;]*GRANT[^;]*(FUNCTIONS|ROUTINES)[^;]*(PUBLIC|anon|authenticated)/
+      )
+    ).toEqual([]);
+  });
+
+  it('says who may call it, or nobody but the server can', () => {
+    const silent = later.flatMap(({ name, text }) =>
+      [...text.matchAll(/CREATE (?:OR REPLACE )?FUNCTION (?:public\.)?(\w+)\s*\(([\s\S]*?)\$\$/gi)]
+        .filter(m => !/RETURNS\s+trigger/i.test(m[2]))
+        .filter(m => !new RegExp(`(GRANT|REVOKE)[^;]*\\b${m[1]}\\b`, 'i').test(text))
+        .map(m => `${name}: ${m[1]}`)
+    );
+    expect(silent).toEqual([]);
+  });
+});
