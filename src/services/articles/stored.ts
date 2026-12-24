@@ -1,84 +1,9 @@
-/**
- * What an article's own row says right now, read back before it is replaced:
- * a save keeps what it replaces, carries a draft's invite key over (the
- * metadata is replaced whole), and notices text saved from somewhere else.
- */
+/** An article's own row, read by the person signed in to this browser. */
 import supabase from '@/lib/supabase/browser';
-import { TIMELINE_TABLES } from '@/config/database-tables';
-import { UNTITLED_ARTICLE } from '@/config/articles';
-import type { TimelineVisibility } from '@/types/timeline';
+import { readArticleRow } from './article-row';
 
-/** Everything a writer types into the composer. */
-export interface WritingFields {
-  title: string;
-  excerpt: string;
-  coverImage: string;
-  body: string;
-  visibility: TimelineVisibility;
-}
+export { writingMark, type StoredArticle, type WritingFields } from './article-row';
 
-export interface StoredArticle extends WritingFields {
-  actorId: string;
-  slug: string;
-  inviteKey: unknown;
-}
-
-const text = (value: unknown) => (typeof value === 'string' ? value : '');
-
-/** The row, null when there is none this person can read, or the reason it could not be asked. */
-export async function readStoredArticle(
-  articleId: string
-): Promise<{ article: StoredArticle | null } | { error: string }> {
-  const { data, error } = await supabase
-    .from(TIMELINE_TABLES.EVENTS)
-    .select('actor_id, title, description, visibility, metadata')
-    .eq('id', articleId)
-    // Deleted rows stay in the table; writing into one would be writing into nothing.
-    .eq('is_deleted', false)
-    .maybeSingle<{
-      actor_id: string;
-      title: string | null;
-      description: string | null;
-      visibility: TimelineVisibility;
-      metadata: { article?: Record<string, unknown> } | null;
-    }>();
-  if (error) {
-    return { error: error.message };
-  }
-  if (!data) {
-    return { article: null };
-  }
-  const payload = data.metadata?.article;
-  return {
-    article: {
-      actorId: data.actor_id,
-      title: data.title ?? '',
-      excerpt: data.description ?? '',
-      visibility: data.visibility,
-      body: text(payload?.body),
-      coverImage: text(payload?.cover_image),
-      slug: text(payload?.slug),
-      inviteKey: payload?.invite_key,
-    },
-  };
-}
-
-/**
- * A short mark of the text, the same for the same text: enough to notice that
- * a row was changed on another device since this one last saved it. Who can
- * read it is left out, because a draft's row is always private while its
- * writer may already have chosen "Public" for later.
- */
-export function writingMark(fields: Omit<WritingFields, 'visibility'>): string {
-  const whole = JSON.stringify([
-    fields.title.trim() || UNTITLED_ARTICLE,
-    fields.excerpt.trim(),
-    fields.coverImage.trim(),
-    fields.body,
-  ]);
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < whole.length; i += 1) {
-    hash = Math.imul(hash ^ whole.charCodeAt(i), 0x01000193);
-  }
-  return `${whole.length}:${(hash >>> 0).toString(36)}`;
+export function readStoredArticle(articleId: string) {
+  return readArticleRow(supabase, articleId);
 }

@@ -13,13 +13,13 @@
 
 import { callRpc } from '@/lib/supabase/untyped';
 import supabase from '@/lib/supabase/browser';
-import type { TablesUpdate } from '@/types/database.generated';
 import { logger } from '@/utils/logger';
 import { TIMELINE_TABLES } from '@/config/database-tables';
 import type { TimelineVisibility } from '@/types/timeline';
 import type { ServiceResult } from '@/types/common';
 import { resolveActorId } from './events-helpers';
 import { createEvent } from './events-create';
+import { changePost, type PostChanges } from '../post-writer';
 import { apiErrorMessage } from '@/lib/api/errorMessage';
 
 export {
@@ -33,66 +33,8 @@ export {
 /**
  * Update event content (title, description, metadata)
  */
-export async function updateEvent(
-  eventId: string,
-  updates: {
-    title?: string;
-    description?: string;
-    visibility?: TimelineVisibility;
-    metadata?: Record<string, unknown>;
-    /** The date it carries in every list. Set when a draft is published, never on an edit. */
-    eventTimestamp?: string;
-  }
-): Promise<ServiceResult> {
-  try {
-    const updateData: Record<string, unknown> = {};
-
-    if (updates.title !== undefined) {
-      updateData.title = updates.title;
-    }
-
-    if (updates.description !== undefined) {
-      updateData.description = updates.description;
-    }
-
-    if (updates.visibility !== undefined) {
-      updateData.visibility = updates.visibility;
-    }
-
-    if (updates.metadata !== undefined) {
-      updateData.metadata = updates.metadata;
-    }
-
-    if (updates.eventTimestamp !== undefined) {
-      updateData.event_timestamp = updates.eventTimestamp;
-    }
-
-    updateData.updated_at = new Date().toISOString();
-
-    // Ask for the row back. A save the access rules turn away is not an error
-    // to the database, it is an update of no rows, and reporting that as saved
-    // told an author their text was kept when nothing had been.
-    const { data, error } = await supabase
-      .from(TIMELINE_TABLES.EVENTS)
-      .update(updateData as TablesUpdate<'timeline_events'>)
-      .eq('id', eventId)
-      .select('id');
-
-    if (error) {
-      logger.error('Failed to update timeline event', error, 'Timeline');
-      return { success: false, error: error.message };
-    }
-    if (!data?.length) {
-      logger.warn('A timeline event update changed no row', { eventId }, 'Timeline');
-      return { success: false, error: 'Nothing was saved. Reload the page and try again.' };
-    }
-
-    return { success: true };
-  } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-    logger.error('Error updating timeline event', error, 'Timeline');
-    return { success: false, error: errorMessage };
-  }
+export async function updateEvent(eventId: string, updates: PostChanges): Promise<ServiceResult> {
+  return changePost(supabase, eventId, updates);
 }
 
 /**

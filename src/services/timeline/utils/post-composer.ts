@@ -1,11 +1,7 @@
 import supabase from '@/lib/supabase/browser';
 import { logger } from '@/utils/logger';
 import { TimelineVisibility } from '@/types/timeline';
-import { getTableName } from '@/config/entity-registry';
-import { STORAGE_BUCKETS } from '@/config/database-tables';
-import { storagePublicUrl } from '@/lib/media/public-url';
 import { API_ROUTES } from '@/config/api-routes';
-import { ENTITY_STATUS } from '@/config/database-constants';
 import { TIMELINE_CONTENT_LIMITS } from '@/config/timeline';
 import { timelineService } from '@/services/timeline';
 import { offlineQueueService } from '@/lib/offline-queue';
@@ -17,8 +13,10 @@ import {
   isEventRecent,
 } from '@/services/timeline/formatters';
 import { apiErrorMessage } from '@/lib/api/errorMessage';
-import { getUserActorId } from '@/domain/actors';
 import { buildTimelineContexts } from './timeline-contexts';
+import { readUserProjects, type UserProject } from './user-projects';
+
+export type { UserProject } from './user-projects';
 
 const PROFILE_CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
 const profileCheckCache = new Map<string, { exists: boolean; timestamp: number }>();
@@ -212,15 +210,6 @@ function truncateToTitle(postContent: string): string {
 // POST SUBMISSION
 // =============================================================================
 
-export interface UserProject {
-  id: string;
-  title: string;
-  description?: string;
-  status: string;
-  contributor_count?: number;
-  thumbnail_url: string | null;
-}
-
 interface PostSubmitOptions {
   user: OptimisticEventUser;
   content: string;
@@ -392,66 +381,7 @@ export async function queueOfflinePost(options: PostSubmitOptions): Promise<void
   }
 }
 
-/**
- * Fetches user projects with thumbnails for the project selector.
- * Returns processed project list or empty array on failure.
- */
-export async function fetchUserProjects(userId: string): Promise<UserProject[]> {
-  try {
-    // Resolve user to actor for ownership filtering
-
-    const actorId = await getUserActorId(supabase, userId);
-    const actor = actorId ? { id: actorId } : null;
-
-    if (!actor) {
-      return [];
-    }
-
-    const { data, error } = await supabase
-      .from(getTableName('project'))
-      .select(
-        `
-        id,
-        title,
-        description,
-        status,
-        contributor_count,
-        project_media(id, storage_path, position)
-      `
-      )
-      .eq('actor_id', actor.id)
-      .neq('status', ENTITY_STATUS.DRAFT)
-      .order('updated_at', { ascending: false })
-      .limit(50);
-
-    if (error) {
-      throw error;
-    }
-
-    return (data || []).map((project): UserProject => {
-      let thumbnail_url: string | null = null;
-      if (project.project_media && project.project_media.length > 0) {
-        const firstMedia = project.project_media.sort((a, b) => a.position - b.position)[0];
-        if (firstMedia?.storage_path) {
-          thumbnail_url = storagePublicUrl(
-            supabase,
-            STORAGE_BUCKETS.PROJECT_MEDIA,
-            firstMedia.storage_path
-          );
-        }
-      }
-      const { project_media: _pm, description, contributor_count, ...rest } = project;
-      return {
-        ...rest,
-        title: rest.title ?? '',
-        status: rest.status ?? '',
-        description: description ?? undefined,
-        contributor_count: contributor_count ?? undefined,
-        thumbnail_url,
-      };
-    });
-  } catch (err) {
-    logger.warn('Failed to load user projects (non-blocking)', err, 'usePostComposer');
-    return [];
-  }
+/** The projects a person can also post to, for the project selector. */
+export function fetchUserProjects(userId: string): Promise<UserProject[]> {
+  return readUserProjects(supabase, userId);
 }

@@ -3,7 +3,7 @@ import { fromTable } from '@/lib/supabase/untyped';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { logger } from '@/utils/logger';
-import type { WritingFields } from './stored';
+import type { WritingFields } from './article-row';
 
 interface PendingRow {
   title: string;
