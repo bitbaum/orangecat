@@ -13,7 +13,7 @@ import { Check, Loader2, Plus, Sparkles } from 'lucide-react';
 import { API_ROUTES } from '@/config/api-routes';
 import type { PrepEntry, PrepTodo } from '@/services/planner/prepare-shape';
 import { dayChip } from './days';
-import { HandOver, handOver, useMyBots, type Bot } from './HandOver';
+import { HandOver, handInOrder, useMyBots, type Bot } from './HandOver';
 import { taskAdd } from './task-actions';
 
 export const PREPARE_COPY = {
@@ -27,9 +27,9 @@ export const PREPARE_COPY = {
   keepAll: 'Add all',
   added: (n: number) => (n === 1 ? 'Added to your list.' : `${n} to-dos added to your list.`),
   notAdded: 'That could not be added. Try again.',
-  handLabel: (n: number) => (n === 1 ? 'Hand it to a bot' : `Hand these ${n} to a bot`),
+  handLabel: (n: number) => (n === 1 ? 'Hand to a bot' : `Hand these ${n} to a bot`),
   handed: (n: number, bot: string) =>
-    n === 1 ? `${bot} is working on it.` : `${bot} is working on all ${n}.`,
+    n === 1 ? `${bot} has it.` : `${bot} has all ${n} and takes them one after another.`,
 } as const;
 
 export function PrepareFor({
@@ -97,11 +97,13 @@ export function PrepareFor({
   /** Give every to-do this block added to one bot; each reports back on its own task. */
   async function handAll(bot: Bot) {
     setHanding(true);
-    const refusals = await Promise.all(addedIds.map(id => handOver(id, bot.id)));
+    const { left, refusal } = await handInOrder(addedIds, bot.id);
     setHanding(false);
-    const refused = refusals.find((r): r is string => r !== null);
-    if (refused) {
-      toast.error(refused);
+    if (refusal) {
+      toast.error(refusal);
+      // The ones that went are with the bot; a second try is for the others.
+      setAddedIds(left);
+      onAdded?.();
       return;
     }
     setHandedTo(bot.title);

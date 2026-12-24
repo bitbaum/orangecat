@@ -14,7 +14,7 @@
  * the line shows as a chip and is kept on the task, out of its words.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link2 } from 'lucide-react';
 import type { Attachment } from '@bitbaum/chatkit';
 import { DictationField, useAttachments } from '@bitbaum/chatkit/react';
@@ -31,14 +31,9 @@ import {
 } from '@/services/planner/quick-add';
 import { repeatsOf } from '@/services/planner/repeat';
 import { APP_LOCALE } from '@/utils/locale';
+import { TimeChips } from './WhenChips';
 
-const ALL_DAY = 'all-day';
-/** The hours people start things at; a time said in the line joins them. */
-const HOURS: WallTime[] = Array.from(
-  { length: 15 },
-  (_, i) => `${String(i + 7).padStart(2, '0')}:00`
-);
-const LENGTHS = [30, 60, 90, 120];
+export const LENGTHS = [30, 60, 90, 120];
 
 export interface QuickAddCopy {
   label: string;
@@ -100,20 +95,6 @@ export function QuickAdd({
     minutes: minutes ?? read.minutes,
   };
   const ready = (entry.title.length > 0 || entry.links.length > 0) && !busy;
-
-  const times = useMemo(
-    () => (entry.time && !HOURS.includes(entry.time) ? [...HOURS, entry.time].sort() : HOURS),
-    [entry.time]
-  );
-
-  // The chosen start time is brought into view: nine in the morning said in
-  // the line would otherwise be selected just off the edge of the row.
-  const timesRow = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    timesRow.current
-      ?.querySelector<HTMLElement>('[data-selected]')
-      ?.scrollIntoView({ block: 'nearest', inline: 'center' });
-  }, [entry.time]);
 
   async function add() {
     if (!ready) {
@@ -182,18 +163,7 @@ export function QuickAdd({
       />
       {kind === 'calendar' && (
         <>
-          <div ref={timesRow}>
-            <ChipGroup<string>
-              label={copy.time}
-              className="oc-planner-times"
-              options={[
-                { value: ALL_DAY, label: copy.allDay },
-                ...times.map(t => ({ value: t, label: formatTime(t, APP_LOCALE) })),
-              ]}
-              value={entry.time ?? ALL_DAY}
-              onChange={value => setTime(value === ALL_DAY ? null : value)}
-            />
-          </div>
+          <TimeChips label={copy.time} none={copy.allDay} value={entry.time} onChange={setTime} />
           {entry.time && (
             <ChipGroup<number>
               label={copy.length}

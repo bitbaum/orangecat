@@ -40,6 +40,9 @@ import { VoiceButton } from './calendar/VoiceButton';
 import { WeekView } from './calendar/WeekView';
 import { browserToday } from './days';
 import { useMyBots } from './HandOver';
+import { LoadingRows } from './LoadingRows';
+import { TodoSheet } from './todo/TodoSheet';
+import { TryAgain } from './TryAgain';
 import { DAY_PARAM, PLAN_PARAM } from './task-actions';
 
 const MODES = (['month', 'week', 'list'] as const).map(value => ({
@@ -87,6 +90,8 @@ export function CalendarView() {
   const range = rangeFor(mode, anchor, weekWidth);
   const data = useCalendarData(range.from, range.to);
   const today = data.page?.today ?? browserToday();
+  /** What is on the screen was read for these days. */
+  const shown = data.read;
 
   const title =
     mode === 'month'
@@ -94,14 +99,12 @@ export function CalendarView() {
       : spanTitle(range.from, mode === 'list' ? range.to : range.to);
 
   const bots = useMyBots();
-  const { add, remove, addTask, changeTask, giveTask } = useCalendarWrites({
+  const { add, addTask } = useCalendarWrites({
     anchor,
     today,
-    openedTitle: opened?.row.title,
     setBusy,
     setAnchor,
     reload: data.reload,
-    onClosed: () => setOpened(null),
     onTaskChanged: () => setTodoVersion(v => v + 1),
   });
 
@@ -117,6 +120,10 @@ export function CalendarView() {
     void add({ ...entry, title: titleWithLinks(entry), day: entry.day ?? anchor });
   }
 
+  const todoChanged = () => {
+    setTodoVersion(v => v + 1);
+    void data.reload();
+  };
   const open = (row: CalendarPageRow, day: ISODate) => setOpened({ row, day });
 
   return (
@@ -155,10 +162,12 @@ export function CalendarView() {
       <TodoLine version={todoVersion} />
 
       {data.failed && (
-        <p role="alert" className="mb-0 text-sm text-status-negative">
-          {CALENDAR_COPY.failed}
-        </p>
+        <TryAgain
+          message={shown ? CALENDAR_COPY.stale : CALENDAR_COPY.failed}
+          onRetry={() => void data.reload()}
+        />
       )}
+      {!data.failed && !shown && <LoadingRows label={CALENDAR_COPY.loading} rows={1} />}
 
       {mode === 'month' && (
         <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
@@ -179,7 +188,9 @@ export function CalendarView() {
               byDay={data.byDay}
               onOpen={open}
               onAdd={day => setAdding({ day, time: null })}
-              showEmpty
+              // Until it is read nobody knows whether the day is empty.
+              showEmpty={shown}
+              showHeading
             />
           </div>
         </div>
@@ -199,7 +210,7 @@ export function CalendarView() {
         />
       )}
       {mode === 'list' &&
-        (data.page && data.page.byDay.length === 0 ? (
+        (shown && data.byDay.size === 0 ? (
           <p className="mb-0 py-10 text-center text-base text-fg-secondary">
             {CALENDAR_COPY.emptyList}
           </p>
@@ -240,24 +251,21 @@ export function CalendarView() {
         }}
       />
       <EventSheet
-        open={opened !== null}
-        row={opened?.row ?? null}
+        row={opened && !opened.row.taskId ? opened.row : null}
         day={opened?.day ?? null}
         today={today}
-        busy={busy}
         onClose={() => setOpened(null)}
-        onRemove={id => void remove(id)}
-        onTaskDone={row => void changeTask(row, null)}
-        onTaskMove={(row, day) => void changeTask(row, day)}
+        onChanged={data.reload}
+        onTaskAdded={todoChanged}
+      />
+      <TodoSheet
+        id={opened?.row.taskId ?? null}
         bots={bots}
-        onTaskHandOver={(row, bot) => void giveTask(row, bot)}
-        onTaskPlan={(row, day) => {
+        onClose={() => setOpened(null)}
+        onChanged={todoChanged}
+        onPlan={(line, day) => {
           setOpened(null);
-          setAdding({ day, time: null, line: row.title });
-        }}
-        onTaskAdded={() => {
-          setTodoVersion(v => v + 1);
-          void data.reload();
+          setAdding({ day: day && day >= today ? day : today, time: null, line });
         }}
       />
     </div>

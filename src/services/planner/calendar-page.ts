@@ -24,6 +24,8 @@ export interface CalendarPageRow {
   madeBy?: string;
   /** The name of the linked calendar it came from. */
   calendarName?: string;
+  /** Where that calendar is kept, which is where its entries are changed. */
+  provider?: AgendaItem['provider'];
   /** The page that acts on it: a booking to answer, an event to open. */
   href?: string;
   notes?: string;
@@ -117,6 +119,7 @@ function rowsOf(
     ...(item.repeats ? { repeats: item.repeats.words } : {}),
     ...(item.madeBy ? { madeBy: item.madeBy } : {}),
     ...(item.calendarName ? { calendarName: item.calendarName } : {}),
+    ...(item.provider ? { provider: item.provider } : {}),
     ...(item.href ? { href: item.href } : {}),
     ...(lastDay > first.day ? { firstDay: first.day, lastDay } : {}),
   };

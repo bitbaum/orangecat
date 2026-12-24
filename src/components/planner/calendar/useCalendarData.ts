@@ -16,8 +16,9 @@ export interface CalendarData {
   page: CalendarPage | null;
   /** Rows by day, `YYYY-MM-DD`. */
   byDay: ReadonlyMap<string, CalendarPageRow[]>;
+  /** These days were read. False while they are on their way, or could not be read. */
+  read: boolean;
   failed: boolean;
-  loading: boolean;
   reload: () => Promise<void>;
 }
 
@@ -26,12 +27,14 @@ const EMPTY = new Map<string, CalendarPageRow[]>();
 export function useCalendarData(from: string, to: string): CalendarData {
   const [page, setPage] = useState<CalendarPage | null>(null);
   const [failed, setFailed] = useState(false);
-  const [loading, setLoading] = useState(true);
+  /** The span the page in hand was read for. */
+  const [readFor, setReadFor] = useState<string | null>(null);
+  const span = `${from}/${to}`;
   const asked = useRef(0);
 
   const reload = useCallback(async () => {
     const mine = ++asked.current;
-    setLoading(true);
+    setFailed(false);
     try {
       const q = new URLSearchParams({ from, to, zone: browserTimeZone() });
       const res = await fetch(`${API_ROUTES.CALENDAR.BASE}?${q.toString()}`, { cache: 'no-store' });
@@ -42,16 +45,12 @@ export function useCalendarData(from: string, to: string): CalendarData {
       // A slower answer for a span the person already left is not shown.
       if (mine === asked.current) {
         setPage(json.data);
-        setFailed(false);
+        setReadFor(`${from}/${to}`);
       }
     } catch (error) {
       logger.error('calendar load failed', error, 'useCalendarData');
       if (mine === asked.current) {
         setFailed(true);
-      }
-    } finally {
-      if (mine === asked.current) {
-        setLoading(false);
       }
     }
   }, [from, to]);
@@ -85,5 +84,5 @@ export function useCalendarData(from: string, to: string): CalendarData {
         ])
       )
     : EMPTY;
-  return { page, byDay, failed, loading, reload };
+  return { page, byDay, read: readFor === span, failed, reload };
 }

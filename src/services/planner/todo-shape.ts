@@ -18,6 +18,8 @@ export interface TaskDelegate {
   state: 'working' | 'reported' | 'failed';
   /** The first lines of what the bot reported, or why it could not run. */
   note: string | null;
+  /** Working, but its turn has not come: the bot takes its tasks one by one. */
+  queued?: true;
 }
 
 /** How a to-do that was sent to Loki stands there (migration 20261224172000). */

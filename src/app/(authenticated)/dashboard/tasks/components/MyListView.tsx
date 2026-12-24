@@ -1,70 +1,63 @@
 'use client';
 
 /**
- * Your to-do list: one line to add a task (said or typed), a tap to tick
- * one off, a tap on its day to move it. What is late is on top. The same
- * list your Cat and your bots read and add to.
+ * Your to-do list: one line to add a task (said or typed), a tap to tick one
+ * off, a tap on its words to open it, a tap on its day to move it. What is
+ * late is on top. The same list your Cat and your bots read and add to.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import Link from '@/components/ui/Link';
+import { useEffect, useMemo, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
-import { CalendarDays, Circle, ListChecks } from 'lucide-react';
-import { DayStrip } from '@bitbaum/whenkit/react';
+import { ListChecks } from 'lucide-react';
 import '@bitbaum/whenkit/styles.css';
-import { API_ROUTES } from '@/config/api-routes';
 import { ROUTES } from '@/config/routes';
-import EntityListShell from '@/components/entity/EntityListShell';
-import { FreeTimes } from '@/components/planner/FreeTimes';
-import { PlanTabs } from '@/components/planner/PlanTabs';
+import { useMyBots, useReportWatch } from '@/components/planner/HandOver';
+import { LoadingRows } from '@/components/planner/LoadingRows';
 import { QuickAdd } from '@/components/planner/QuickAdd';
-import { TaskAttachments } from '@/components/planner/TaskAttachments';
-import { browserToday, dayChip } from '@/components/planner/days';
-import { taskAdd, taskDone, taskMove } from '@/components/planner/task-actions';
+import { TryAgain } from '@/components/planner/TryAgain';
+import { browserToday } from '@/components/planner/days';
+import { ADD_PARAM, OPEN_PARAM, planHref, taskAdd } from '@/components/planner/task-actions';
+import { dueText, editTodo, tickOff } from '@/components/planner/todo/todo-calls';
+import { TodoSheet } from '@/components/planner/todo/TodoSheet';
+import { useTodoList } from '@/components/planner/useTodoList';
 import type { Attachment } from '@bitbaum/chatkit';
 import type { QuickAdd as Parsed } from '@/services/planner/quick-add';
-import type { ListTask, TaskListPage } from '@/services/planner/tasks';
-import { APP_LOCALE } from '@/utils/locale';
-import { browserTimeZone } from '@/utils/timezone';
-import { logger } from '@/utils/logger';
-import * as Hand from '@/components/planner/HandOver';
-import { TaskNextSteps } from './TaskNextSteps';
-import { AskedBy } from './AskedBy';
-import { COPY, factsOf, ORDER, sectionOf } from './my-list';
+import type { ListTask } from '@/services/planner/tasks';
+import { HandSeveral } from './HandSeveral';
+import { COPY, ORDER, sectionOf } from './my-list';
 import { TodayInCalendar } from './TodayInCalendar';
+import { TodoListRow } from './TodoListRow';
 
-/** How many are asked for at first, and with each "more". */
-const PAGE = 50;
+const LINK_BUTTON =
+  'min-h-11 self-start rounded-full border border-default px-4 text-sm text-fg-primary hover:bg-surface-raised';
 
 export default function MyListView() {
-  const [page, setPage] = useState<TaskListPage | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [shown, setShown] = useState(PAGE);
+  const { page, setPage, failed, load, more } = useTodoList('open');
   const [busy, setBusy] = useState(false);
   const [moving, setMoving] = useState<string | null>(null);
-  const bots = Hand.useMyBots();
-  const [handing, setHanding] = useState(false);
+  const [opened, setOpened] = useState<string | null>(null);
+  /** The ones chosen for a bot; null while nothing is being chosen. */
+  const [chosen, setChosen] = useState<string[] | null>(null);
+  const bots = useMyBots();
+  const router = useRouter();
+  const params = useSearchParams();
 
-  const load = useCallback(async () => {
-    try {
-      const res = await fetch(
-        `${API_ROUTES.PLANNER_TASKS.BASE}?limit=${shown}&zone=${encodeURIComponent(browserTimeZone())}`
-      );
-      const json = (await res.json()) as { data?: TaskListPage };
-      if (!res.ok || !json.data) {
-        throw new Error('list not loaded');
-      }
-      setPage(json.data);
-      setFailed(false);
-    } catch (error) {
-      logger.error('task list load failed', error, 'MyListView');
-      setFailed(true);
-    }
-  }, [shown]);
-
+  // Arriving from the calendar, a notification or an older link to one to-do.
+  const asked = params?.get(OPEN_PARAM) ?? null;
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (asked) {
+      setOpened(asked);
+    }
+  }, [asked]);
+
+  function close() {
+    setOpened(null);
+    if (asked) {
+      // The address stops naming it, so going back or reloading does not open it again.
+      router.replace(ROUTES.DASHBOARD.TASKS, { scroll: false });
+    }
+  }
 
   const today = page?.today ?? browserToday();
   const titles = useMemo(() => (page?.tasks ?? []).map(t => t.title), [page]);
@@ -75,6 +68,11 @@ export default function MyListView() {
         tasks: (page?.tasks ?? []).filter(t => sectionOf(t, today) === key),
       })).filter(s => s.tasks.length > 0),
     [page, today]
+  );
+
+  useReportWatch(
+    (page?.tasks ?? []).some(t => t.delegate?.state === 'working'),
+    load
   );
 
   async function add(entry: Parsed, files: Attachment[]): Promise<boolean> {
@@ -92,185 +90,111 @@ export default function MyListView() {
   async function done(task: ListTask) {
     // Gone at once: the tap is the whole gesture. It comes back if the server refused.
     setPage(p => (p ? { ...p, tasks: p.tasks.filter(t => t.id !== task.id) } : p));
-    if (!(await taskDone(task.id))) {
-      toast.error(COPY.notChanged);
+    const refused = await tickOff(task, load);
+    if (refused) {
+      toast.error(refused);
       await load();
     }
   }
-
-  /** Give the task to a bot: shown as with it at once; the list is read again for what it reports. */
-  async function give(task: ListTask, bot: Hand.Bot) {
-    setHanding(true);
-    const refused = await Hand.handOver(task.id, bot.id);
-    setHanding(false);
-    if (refused) {
-      toast.error(refused);
-      return;
-    }
-    setMoving(null);
-    setPage(p =>
-      p
-        ? {
-            ...p,
-            tasks: p.tasks.map(t =>
-              t.id === task.id
-                ? { ...t, delegate: { assistantId: bot.id, state: 'working', note: null } }
-                : t
-            ),
-          }
-        : p
-    );
-    toast.success(COPY.handed(task.title, bot.title));
-  }
-
-  Hand.useReportWatch(
-    (page?.tasks ?? []).some(t => t.delegate?.state === 'working'),
-    load
-  );
 
   async function move(task: ListTask, day: string | null) {
     setMoving(null);
     setPage(p =>
       p ? { ...p, tasks: p.tasks.map(t => (t.id === task.id ? { ...t, dueDay: day } : t)) } : p
     );
-    if (!(await taskMove(task.id, day))) {
-      toast.error(COPY.notChanged);
-      await load();
+    const moved = await editTodo(task.id, { due: dueText(day, task.dueTime ?? null) });
+    if (!moved.ok) {
+      toast.error(moved.error);
     }
+    await load();
   }
 
-  return (
-    <EntityListShell
-      title={COPY.title}
-      description={COPY.description}
-      headerActions={
-        <Link
-          href={ROUTES.DASHBOARD.CALENDAR}
-          className="inline-flex min-h-11 w-fit items-center gap-2 rounded-full border border-default px-4 text-sm text-fg-primary hover:bg-surface-raised"
-        >
-          <CalendarDays className="h-4 w-4" aria-hidden="true" />
-          {COPY.calendar}
-        </Link>
-      }
-    >
-      <div className="oc-planner mx-auto flex max-w-2xl flex-col gap-8">
-        <PlanTabs />
-        <QuickAdd kind="task" today={today} copy={COPY.quick} busy={busy} onAdd={add} />
-        <TodayInCalendar today={today} taskTitles={titles} onTaskAdded={() => void load()} />
+  const choose = (id: string) =>
+    setChosen(c => (c?.includes(id) ? c.filter(x => x !== id) : [...(c ?? []), id]));
+  /** The chosen ones as they stand in the list, which is the order they are worked in. */
+  const inOrder = sections.flatMap(s => s.tasks.map(t => t.id)).filter(id => chosen?.includes(id));
 
-        {failed && (
-          <p role="alert" className="mb-0 text-sm text-status-negative">
-            {COPY.failed}
-          </p>
-        )}
-        {!failed && !page && (
-          <div className="space-y-2" aria-hidden="true">
-            {[0, 1, 2].map(i => (
-              <div key={i} className="h-14 animate-pulse rounded-2xl bg-surface-raised" />
-            ))}
-          </div>
-        )}
-        {page && page.tasks.length === 0 && (
-          <div className="flex flex-col items-center gap-2 py-10 text-center">
-            <ListChecks className="h-10 w-10 text-fg-tertiary" aria-hidden="true" />
-            <p className="mb-0 text-lg font-semibold text-fg-primary">{COPY.emptyTitle}</p>
-            <p className="mb-0 max-w-sm text-base text-fg-secondary">{COPY.empty}</p>
-          </div>
-        )}
-        {sections.map(section => (
-          <section key={section.key} aria-label={COPY.sections[section.key]}>
-            <h2
-              className={`mb-2 px-1 text-sm font-semibold ${
-                section.key === 'late' ? 'text-status-negative' : 'text-fg-secondary'
-              }`}
-            >
-              {COPY.sections[section.key]} · {section.tasks.length}
-            </h2>
-            <ul className="overflow-hidden rounded-2xl border border-default bg-surface-base">
-              {section.tasks.map(task => (
-                <li key={task.id} className="border-b border-subtle last:border-b-0">
-                  <div className="flex items-center gap-1 pr-3">
-                    <button
-                      type="button"
-                      aria-label={COPY.done(task.title)}
-                      onClick={() => void done(task)}
-                      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-fg-tertiary hover:text-status-positive"
-                    >
-                      <Circle className="h-6 w-6" aria-hidden="true" />
-                    </button>
-                    <span className="min-w-0 flex-1 py-3">
-                      <span className="block truncate text-base text-fg-primary">{task.title}</span>
-                      {factsOf(task) && (
-                        <span className="block text-sm text-fg-secondary">{factsOf(task)}</span>
-                      )}
-                      {task.askedBy && (
-                        <AskedBy taskId={task.id} ask={task.askedBy} onAnswered={load} />
-                      )}
-                      {task.delegate && <Hand.DelegateLine delegate={task.delegate} bots={bots} />}
-                      <TaskAttachments title={task.title} attachments={task.attachments ?? []} />
-                    </span>
-                    <button
-                      type="button"
-                      // Only who made it moves it.
-                      disabled={Boolean(task.askedBy)}
-                      aria-label={COPY.move(task.title)}
-                      aria-expanded={moving === task.id}
-                      onClick={() => setMoving(m => (m === task.id ? null : task.id))}
-                      className={`min-h-11 shrink-0 rounded-full border border-subtle px-3 text-sm hover:bg-surface-raised ${
-                        section.key === 'late' ? 'text-status-negative' : 'text-fg-secondary'
-                      }`}
-                    >
-                      {task.dueDay ? dayChip(task.dueDay, today) : COPY.noDate}
-                    </button>
-                  </div>
-                  {moving === task.id && (
-                    <div className="flex flex-col gap-3 px-4 pb-3">
-                      <FreeTimes
-                        taskId={task.id}
-                        onScheduled={() => {
-                          setMoving(null);
-                          void load();
-                        }}
-                      />
-                      <DayStrip
-                        label={COPY.quick.when}
-                        today={today}
-                        days={7}
-                        locale={APP_LOCALE}
-                        value={task.dueDay}
-                        allowClear
-                        otherDateLabel={COPY.quick.otherDate}
-                        onChange={next => void move(task, next.date)}
-                      />
-                      <Hand.HandOver
-                        bots={bots}
-                        busy={handing}
-                        onPick={bot => void give(task, bot)}
-                      />
-                      <TaskNextSteps title={task.title} day={task.dueDay} />
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-        {Boolean(page?.more) && (
-          <button
-            type="button"
-            onClick={() => setShown(n => n + PAGE)}
-            className="min-h-11 self-start rounded-full border border-default px-4 text-sm text-fg-primary hover:bg-surface-raised"
-          >
-            {COPY.more(page?.more ?? 0)}
+  return (
+    <>
+      <QuickAdd
+        kind="task"
+        today={today}
+        copy={COPY.quick}
+        busy={busy}
+        onAdd={add}
+        autoFocus={params?.get(ADD_PARAM) === '1'}
+      />
+      <TodayInCalendar today={today} taskTitles={titles} onTaskAdded={() => void load()} />
+
+      {failed && <TryAgain message={COPY.failed} onRetry={() => void load()} />}
+      {!failed && !page && <LoadingRows label={COPY.loading} />}
+      {page && page.tasks.length === 0 && (
+        <div className="flex flex-col items-center gap-2 py-10 text-center">
+          <ListChecks className="h-10 w-10 text-fg-tertiary" aria-hidden="true" />
+          <p className="mb-0 text-lg font-semibold text-fg-primary">{COPY.emptyTitle}</p>
+          <p className="mb-0 max-w-sm text-base text-fg-secondary">{COPY.empty}</p>
+        </div>
+      )}
+      {(page?.tasks.length ?? 0) > 1 &&
+        (chosen ? (
+          <HandSeveral
+            ids={inOrder}
+            bots={bots}
+            onCancel={() => setChosen(null)}
+            onHanded={left => {
+              setChosen(left.length > 0 ? left : null);
+              void load();
+            }}
+          />
+        ) : (
+          <button type="button" onClick={() => setChosen([])} className={LINK_BUTTON}>
+            {COPY.several}
           </button>
-        )}
-        <Link
-          href={`${ROUTES.DASHBOARD.TASKS}?view=all`}
-          className="self-start text-sm text-fg-secondary underline underline-offset-2 hover:text-fg-primary"
-        >
-          {COPY.all}
-        </Link>
-      </div>
-    </EntityListShell>
+        ))}
+      {sections.map(section => (
+        <section key={section.key} aria-label={COPY.sections[section.key]}>
+          <h2
+            className={`mb-2 px-1 text-sm font-semibold ${
+              section.key === 'late' ? 'text-status-negative' : 'text-fg-secondary'
+            }`}
+          >
+            {COPY.sections[section.key]} · {section.tasks.length}
+          </h2>
+          <ul className="overflow-hidden rounded-2xl border border-default bg-surface-base">
+            {section.tasks.map(task => (
+              <TodoListRow
+                key={task.id}
+                task={task}
+                today={today}
+                late={section.key === 'late'}
+                bots={bots}
+                moving={moving === task.id}
+                chosen={chosen ? chosen.includes(task.id) : undefined}
+                onTick={() => (chosen ? choose(task.id) : void done(task))}
+                onOpen={() => setOpened(task.id)}
+                onMoving={() => setMoving(m => (m === task.id ? null : task.id))}
+                onMove={day => void move(task, day)}
+                onChanged={() => {
+                  setMoving(null);
+                  void load();
+                }}
+              />
+            ))}
+          </ul>
+        </section>
+      ))}
+      {more && (
+        <button type="button" onClick={more.show} className={LINK_BUTTON}>
+          {COPY.more(more.count)}
+        </button>
+      )}
+      <TodoSheet
+        id={opened}
+        bots={bots}
+        onClose={close}
+        onChanged={load}
+        onPlan={(title, day) => router.push(planHref(title, day))}
+      />
+    </>
   );
 }

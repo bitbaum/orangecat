@@ -21,6 +21,7 @@ export function DayList({
   onOpen,
   onAdd,
   showEmpty,
+  showHeading = false,
 }: {
   days: ISODate[];
   today: ISODate;
@@ -30,12 +31,15 @@ export function DayList({
   onAdd?: (day: ISODate) => void;
   /** Show a day with nothing on it (the chosen day), or leave it out (the list). */
   showEmpty: boolean;
+  /** Name the day although nothing is said about it: it is still being read. */
+  showHeading?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-6">
       {days.map(day => {
         const rows = byDay.get(day) ?? [];
-        if (!showEmpty && rows.length === 0) {
+        const empty = rows.length === 0;
+        if (empty && !showEmpty && !showHeading) {
           return null;
         }
         return (
@@ -55,10 +59,12 @@ export function DayList({
                 </button>
               )}
             </div>
-            {rows.length === 0 ? (
-              <p className="mb-0 rounded-2xl border border-dashed border-default px-4 py-4 text-sm text-fg-secondary">
-                {CALENDAR_COPY.nothingThatDay}
-              </p>
+            {empty ? (
+              showEmpty && (
+                <p className="mb-0 rounded-2xl border border-dashed border-default px-4 py-4 text-sm text-fg-secondary">
+                  {CALENDAR_COPY.nothingThatDay}
+                </p>
+              )
             ) : (
               <ul className="overflow-hidden rounded-2xl border border-default bg-surface-base">
                 {rows.map((row, i) => (

@@ -12,13 +12,17 @@ import { API_ROUTES } from '@/config/api-routes';
 import { ROUTES } from '@/config/routes';
 import { useAuth } from '@/hooks/useAuth';
 import type { TaskDelegate } from '@/services/planner/tasks';
+import { TryAgain } from './TryAgain';
 
 export const HAND_OVER_COPY = {
-  label: 'Hand it to a bot',
+  label: 'Hand to a bot',
   hint: 'It works on the task with what you allowed it to use, and reports back here.',
   none: 'You have no bot yet.',
   make: 'Make a bot',
+  loading: 'Reading your bots…',
+  unread: 'Your bots could not be loaded.',
   handing: 'Handing over…',
+  waiting: (bot: string) => `Waiting. ${bot} takes it when the one before is done.`,
   working: (bot: string) => `${bot} is working on it.`,
   reported: (bot: string) => `${bot} reported:`,
   failed: (bot: string) => `${bot} could not run:`,
@@ -31,32 +35,40 @@ export interface Bot {
   title: string;
 }
 
+/** Null while they are read; a way to read them again when that failed. */
+export type MyBots = Bot[] | null | { retry: () => void };
+
 /** The person's own bots, read once per page. */
-export function useMyBots(): Bot[] | null {
+export function useMyBots(): MyBots {
   const { user } = useAuth();
-  const [bots, setBots] = useState<Bot[] | null>(null);
+  const [bots, setBots] = useState<MyBots>(null);
+  const [again, setAgain] = useState(0);
   useEffect(() => {
     if (!user?.id) {
       return;
     }
     let live = true;
+    const retry = () => {
+      setBots(null);
+      setAgain(n => n + 1);
+    };
     fetch(`${API_ROUTES.AI_ASSISTANTS.BASE}?limit=50&user_id=${encodeURIComponent(user.id)}`)
       .then(res => (res.ok ? res.json() : null))
       .then((json: { data?: Array<{ id: string; title?: string | null }> } | null) => {
         if (live) {
+          // "You have no bot yet" is only said when that was read.
           setBots(
-            (Array.isArray(json?.data) ? json.data : []).map(b => ({
-              id: b.id,
-              title: b.title?.trim() || 'Your bot',
-            }))
+            Array.isArray(json?.data)
+              ? json.data.map(b => ({ id: b.id, title: b.title?.trim() || 'Your bot' }))
+              : { retry }
           );
         }
       })
-      .catch(() => live && setBots([]));
+      .catch(() => live && setBots({ retry }));
     return () => {
       live = false;
     };
-  }, [user?.id]);
+  }, [user?.id, again]);
   return bots;
 }
 
@@ -85,13 +97,35 @@ export async function handOver(taskId: string, assistantId: string): Promise<str
   return body?.error?.message ?? HAND_OVER_COPY.failedToStart;
 }
 
+/**
+ * Hand several over, one request after another, so they stand in the bot's
+ * queue in this order. The ones that were refused come back, with the first reason.
+ */
+export async function handInOrder(
+  taskIds: readonly string[],
+  assistantId: string
+): Promise<{ handed: string[]; left: string[]; refusal: string | null }> {
+  const handed: string[] = [];
+  const left: string[] = [];
+  let first: string | null = null;
+  for (const id of taskIds) {
+    const refusal = await handOver(id, assistantId);
+    (refusal ? left : handed).push(id);
+    first ??= refusal;
+  }
+  return { handed, left, refusal: first };
+}
+
 /** Who has the task and what came back, under its title. */
-export function DelegateLine({ delegate, bots }: { delegate: TaskDelegate; bots: Bot[] | null }) {
-  const bot = bots?.find(b => b.id === delegate.assistantId)?.title ?? 'Your bot';
+export function DelegateLine({ delegate, bots }: { delegate: TaskDelegate; bots: MyBots }) {
+  const mine = Array.isArray(bots) ? bots : [];
+  const bot = mine.find(b => b.id === delegate.assistantId)?.title ?? 'Your bot';
   return (
     <span className="line-clamp-3 text-sm text-fg-secondary">
       {delegate.state === 'working'
-        ? HAND_OVER_COPY.working(bot)
+        ? delegate.queued
+          ? HAND_OVER_COPY.waiting(bot)
+          : HAND_OVER_COPY.working(bot)
         : `${delegate.state === 'reported' ? HAND_OVER_COPY.reported(bot) : HAND_OVER_COPY.failed(bot)} ${delegate.note ?? ''}`}{' '}
       <Link
         href={ROUTES.AI_ASSISTANTS.TALK_WITH(delegate.assistantId)}
@@ -109,7 +143,7 @@ export function HandOver({
   onPick,
   label = HAND_OVER_COPY.label,
 }: {
-  bots: Bot[] | null;
+  bots: MyBots;
   busy: boolean;
   onPick: (bot: Bot) => void;
   /** "Hand these 3 to a bot" when it is more than one task. */
@@ -118,7 +152,13 @@ export function HandOver({
   return (
     <section aria-label={label} className="flex flex-col gap-2">
       <h3 className="mb-0 text-sm font-medium text-fg-primary">{label}</h3>
-      {bots && bots.length === 0 ? (
+      {bots === null ? (
+        <p role="status" className="mb-0 text-sm text-fg-secondary">
+          {HAND_OVER_COPY.loading}
+        </p>
+      ) : !Array.isArray(bots) ? (
+        <TryAgain message={HAND_OVER_COPY.unread} onRetry={bots.retry} />
+      ) : bots.length === 0 ? (
         <p className="mb-0 text-sm text-fg-secondary">
           {HAND_OVER_COPY.none}{' '}
           <Link
@@ -131,7 +171,7 @@ export function HandOver({
       ) : (
         <>
           <div className="flex flex-wrap gap-2">
-            {(bots ?? []).map(bot => (
+            {bots.map(bot => (
               <button
                 key={bot.id}
                 type="button"

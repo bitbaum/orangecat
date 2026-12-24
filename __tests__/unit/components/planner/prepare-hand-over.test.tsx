@@ -61,7 +61,7 @@ describe('get ready, then hand it all to a bot', () => {
     await waitFor(() => expect(onAdded).toHaveBeenCalled());
 
     fireEvent.click(await screen.findByRole('button', { name: 'Max' }));
-    await waitFor(() => expect(delegated.sort()).toEqual(['task-1', 'task-2']));
-    expect(await screen.findByText('Max is working on all 2.')).toBeTruthy();
+    await waitFor(() => expect(delegated).toEqual(['task-1', 'task-2']));
+    expect(await screen.findByText('Max has all 2 and takes them one after another.')).toBeTruthy();
   });
 });

@@ -389,7 +389,7 @@ export async function readLinkedCalendars(
             .eq('id', row.id);
         }
         return {
-          items,
+          items: items.map(i => ({ ...i, provider: toLinked(row).provider })),
           note: complete
             ? null
             : `Your ${row.name} calendar is too large to read in full here; some repeating events may be missing.`,
