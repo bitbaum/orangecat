@@ -329,9 +329,10 @@ const sqlLiteral = (s: string): string => `'${s.replace(/'/g, "''")}'`;
  * client with no secret hash fails verifyClientSecret, twice inert. It exists
  * so that loki `app-secrets.sh` can give it a secret ON THE BOX, writing the
  * app's env and this row's hash in one step without printing either;
- * register-client.ts, by hand, remains the other way. A public client is created switched ON: it has no secret to
- * wait for, so nothing would ever switch it on. An existing row is never
- * touched here, so one that was switched off by hand stays off.
+ * register-client.ts, by hand, remains the other way. A public client is
+ * created switched ON: it has no secret to wait for, so nothing would ever
+ * switch it on. An existing row is never touched here, so one that was switched
+ * off by hand stays off.
  */
 export function clientRowInserts(): string[] {
   return Object.entries(CLIENT_SPECS).map(([clientId, spec]) => {
