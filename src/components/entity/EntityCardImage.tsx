@@ -63,7 +63,7 @@ export function EntityCardImage({
           {!imageLoaded && <ImageLoader />}
         </>
       ) : (
-        <EntityCoverPlaceholder type={entityType} />
+        <EntityCoverPlaceholder type={entityType} seed={title} />
       )}
     </Link>
   );
