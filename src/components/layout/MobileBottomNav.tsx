@@ -15,6 +15,7 @@ import { NotificationBadge } from '@/components/ui/NotificationBadge';
 import { Z_INDEX } from '@/constants/z-index';
 import { useSoftKeyboard } from '@/hooks/useSoftKeyboard';
 import { useUnreadCount } from '@/stores/messaging';
+import { useWaitingCount } from '@/stores/waiting';
 
 // sitekit gap (checked against 0.13.2's SiteTabBar, whose currentStyle 'ink'
 // and --sk-tab-* variables now cover this bar's current state, heights, lip,
@@ -43,6 +44,7 @@ const MobileBottomNav = React.memo(function MobileBottomNav() {
   // Messages button is hidden in favour of this tab, so this is the only place
   // a phone shows it.
   const unreadMessages = useUnreadCount();
+  const waiting = useWaitingCount();
 
   // Don't render until auth is hydrated to prevent layout shift
   if (!hydrated) {
@@ -142,10 +144,16 @@ const MobileBottomNav = React.memo(function MobileBottomNav() {
             // leads is contextual. It read "Post" on Messages, a second name
             // for the same button.
             const label = item.name;
-            const count = item.counter === 'messages' ? unreadMessages : 0;
+            const count =
+              item.counter === 'messages'
+                ? unreadMessages
+                : item.counter === 'waiting'
+                  ? waiting
+                  : 0;
+            const counted = item.counter === 'waiting' ? 'waiting for you' : 'unread';
             // Worded like the header's Messages button, so a screen reader
             // hears the count from either.
-            const accessibleName = count > 0 ? `${label} (${count} unread)` : label;
+            const accessibleName = count > 0 ? `${label} (${count} ${counted})` : label;
 
             return (
               <button

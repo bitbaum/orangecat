@@ -109,6 +109,7 @@ export function CompanionChat({
               <DoItCard
                 key={talk.pendingAction.id}
                 action={talk.pendingAction}
+                asker={name}
                 onDone={talk.clearPendingAction}
                 onOutcome={talk.showOutcome}
               />

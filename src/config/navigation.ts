@@ -57,7 +57,7 @@ import { CTA_LABELS } from './landing-page';
  * the public/header nav and NavItem (useNavigation) by the sidebar; both
  * agreed surfaces should accept the same set of sources.
  */
-export type NavCounterSource = 'messages';
+export type NavCounterSource = 'messages' | 'waiting';
 
 export interface NavigationItem {
   name: string;
@@ -413,6 +413,7 @@ const simplifiedSections: NavSection[] = [
         icon: BrandMarkIcon,
         description: 'Your AI agent and assistants',
         requiresAuth: true,
+        counter: 'waiting',
       },
       {
         // The one home: every sign-in lands here, with the Cat's prompt in it.
@@ -554,7 +555,7 @@ export interface MobileTabItem {
 }
 
 export const mobileTabBar: MobileTabItem[] = [
-  { name: 'Cat', href: ROUTES.DASHBOARD.CAT, icon: BrandMarkIcon },
+  { name: 'Cat', href: ROUTES.DASHBOARD.CAT, icon: BrandMarkIcon, counter: 'waiting' },
   { name: 'Home', href: ROUTES.DASHBOARD.HOME, icon: Home },
   // Same name as the sidebar's entry: one destination, one word.
   { name: 'Create', href: ROUTES.CREATE, icon: Plus, opensCreate: true, primary: true },

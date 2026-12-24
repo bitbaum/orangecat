@@ -14,7 +14,7 @@ import {
  * badge (e.g., unread messages). Reads from a dedicated hook in the
  * renderer so the nav config stays config (no hook calls here).
  */
-export type NavCounterSource = 'messages';
+export type NavCounterSource = 'messages' | 'waiting';
 
 export interface NavItem {
   name: string;

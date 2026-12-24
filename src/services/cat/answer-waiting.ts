@@ -1,0 +1,102 @@
+/**
+ * A person's yes or no to what one of their bots, or the Cat, asked.
+ *
+ * One rule for wherever they answer: the card in the bot's chat, the to-do,
+ * the "Waiting for you" list, a program outside. Yes: it runs once, what came
+ * of it is written into the thread it was asked in and on the to-do, and a bot
+ * that waited goes on. No: nothing runs, and both say so.
+ *
+ * It returns the bots with a turn to take instead of taking it: a turn asks a
+ * model for minutes, and the person's answer must not wait for that.
+ */
+import { DATABASE_TABLES } from '@/config/database-tables';
+import { STATUS } from '@/config/database-constants';
+import type { AnySupabaseClient } from '@/lib/supabase/types';
+import { fromTable } from '@/lib/supabase/untyped';
+import { outcomeLine, recordCardOutcome } from '@/services/companions/outcomes';
+import { runsStarted } from '@/services/companions/work-loop';
+import { answerHandOvers } from '@/services/planner/hand-over';
+import { TAKE_LIST, takeList } from '@/services/planner/take-list';
+import { logger } from '@/utils/logger';
+import { createActionExecutor } from './action-executor';
+import type { ActionResult } from './action-types';
+
+const LOG = 'AnswerWaiting';
+
+interface Asked {
+  id: string;
+  user_id: string;
+  action_id: string;
+  description: string | null;
+  parameters: Record<string, unknown> | null;
+  expires_at: string;
+}
+
+export interface WhoAnswers {
+  /** The person's own client, or the service role for a program outside: every query names them. */
+  supabase: AnySupabaseClient;
+  /** For the bot's side of it: the hand-over is moved on by the server. */
+  admin: AnySupabaseClient;
+  userId: string;
+}
+
+async function openQuestion(who: WhoAnswers, id: string): Promise<Asked | null> {
+  const { data } = await fromTable(who.supabase, DATABASE_TABLES.CAT_PENDING_ACTIONS)
+    .select('id, user_id, action_id, description, parameters, expires_at')
+    .eq('id', id)
+    .eq('user_id', who.userId)
+    .eq('status', STATUS.CAT_PENDING_ACTIONS.PENDING)
+    .maybeSingle();
+  return (data as Asked | null) ?? null;
+}
+
+/** Yes. `bots`: whoever has a turn to take now. */
+export async function answerYes(
+  who: WhoAnswers,
+  actorId: string,
+  id: string
+): Promise<{ result: ActionResult; bots: string[] }> {
+  const { supabase, admin, userId } = who;
+  const asked = await openQuestion(who, id);
+  if (asked?.action_id === TAKE_LIST) {
+    return takeList(admin, userId, asked);
+  }
+  const result = await createActionExecutor(supabase).confirmPendingAction(userId, actorId, id);
+  // A card proposed in a bot's thread leaves its outcome there, so what the
+  // bot did is readable where it was asked for (never fails the confirm).
+  // Only the tap that ran it writes: a second one would say it had expired.
+  if (!result.claimed) {
+    return { result, bots: [] };
+  }
+  await recordCardOutcome(supabase, userId, id, result);
+  const bots = await answerHandOvers(admin, userId, id, {
+    yes: true,
+    ok: result.success,
+    line: outcomeLine(result, asked?.description ?? ''),
+    runs: runsStarted(result.data),
+  }).catch(error => {
+    logger.error('hand-over not moved on after a yes', { id, error }, LOG);
+    return [];
+  });
+  return { result, bots };
+}
+
+/** No. False when there was nothing to say no to any more. */
+export async function answerNo(who: WhoAnswers, id: string, reason?: string): Promise<boolean> {
+  const { supabase, admin, userId } = who;
+  const asked = await openQuestion(who, id);
+  if (!asked) {
+    return false;
+  }
+  await createActionExecutor(supabase).rejectPendingAction(userId, id, reason);
+  await recordCardOutcome(supabase, userId, id, {
+    success: false,
+    actionId: asked.action_id,
+    status: 'denied',
+    error: `You said no, so this was not done: ${asked.description ?? 'what it asked for'}`,
+  });
+  await answerHandOvers(admin, userId, id, { yes: false }).catch(error =>
+    logger.error('hand-over not ended after a no', { id, error }, LOG)
+  );
+  return true;
+}

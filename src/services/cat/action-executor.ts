@@ -294,7 +294,7 @@ export class CatActionExecutor {
       });
     }
 
-    return this.performAction(
+    const result = await this.performAction(
       userId,
       actorId,
       action,
@@ -302,6 +302,7 @@ export class CatActionExecutor {
       pending.conversation_id,
       pending.message_id
     );
+    return { ...result, claimed: true };
   }
 
   /**

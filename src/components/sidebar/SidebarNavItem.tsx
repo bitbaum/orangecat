@@ -22,6 +22,7 @@ import type { NavItem } from '@/hooks/useNavigation';
 import { navigationLabels } from '@/config/navigation';
 import { SIDEBAR_COLORS, SIDEBAR_SPACING } from '@/constants/sidebar';
 import { useUnreadCount } from '@/stores/messaging';
+import { useWaitingCount } from '@/stores/waiting';
 import { FlyoutTooltip } from './FlyoutTooltip';
 
 interface SidebarNavItemProps {
@@ -59,14 +60,16 @@ export function SidebarNavItem({ item, isActive, isExpanded, onNavigate }: Sideb
     }
     touchTimer.current = setTimeout(() => setIsHovered(false), 2000);
   };
-  // Counter source is config-driven (item.counter='messages') instead
+  // Counter source is config-driven (item.counter) instead
   // of comparing href. Adding a new counter (e.g. notifications dot) is
   // a NavItem-config change, not a SidebarNavItem change. useUnreadCount
   // is called unconditionally to respect Rules of Hooks; when
   // item.counter is unset the value is simply ignored.
   const unreadCount = useUnreadCount();
-  const count = item.counter === 'messages' ? unreadCount : 0;
-  const showMessagesBadge = item.counter === 'messages';
+  const waitingCount = useWaitingCount();
+  const count =
+    item.counter === 'messages' ? unreadCount : item.counter === 'waiting' ? waitingCount : 0;
+  const showCount = Boolean(item.counter);
 
   // Active style follows the x.ai / Loki pattern: subtle background +
   // a 2px inset accent bar on the left edge, instead of a full bordered
@@ -111,8 +114,8 @@ export function SidebarNavItem({ item, isActive, isExpanded, onNavigate }: Sideb
       >
         {item.icon && <item.icon className={iconClasses} />}
 
-        {/* Collapsed (desktop): tiny unread dot for Messages */}
-        {showMessagesBadge && count > 0 && !isExpanded && (
+        {/* Collapsed (desktop): a small dot: unread, or waiting for an answer */}
+        {showCount && count > 0 && !isExpanded && (
           <span
             className="absolute right-1 top-1 flex h-2.5 w-2.5 items-center justify-center rounded-sm border-2 border-surface-page bg-fg-primary pointer-coarse:h-5 pointer-coarse:w-auto pointer-coarse:min-w-5 pointer-coarse:px-1 pointer-coarse:text-xs pointer-coarse:leading-none pointer-coarse:font-medium pointer-coarse:text-fg-inverted"
             aria-hidden="true"
@@ -147,8 +150,8 @@ export function SidebarNavItem({ item, isActive, isExpanded, onNavigate }: Sideb
           </span>
         )}
 
-        {/* Dynamic messages unread badge - mobile only */}
-        {showMessagesBadge && count > 0 && isExpanded && (
+        {/* Dynamic count - mobile only */}
+        {showCount && count > 0 && isExpanded && (
           <span className="ml-auto rounded-md bg-fg-primary px-2 py-0.5 text-xs font-medium text-fg-inverted">
             {count > 99 ? '99+' : count}
           </span>
@@ -172,7 +175,7 @@ export function SidebarNavItem({ item, isActive, isExpanded, onNavigate }: Sideb
                 {item.badge}
               </span>
             )}
-            {showMessagesBadge && count > 0 && (
+            {showCount && count > 0 && (
               <span className="text-xs bg-fg-primary text-fg-inverted px-1.5 py-0.5 rounded font-medium">
                 {count > 99 ? '99+' : count}
               </span>
