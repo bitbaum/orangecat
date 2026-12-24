@@ -97,7 +97,7 @@ export default function PeoplePage() {
   return (
     <EntityListShell
       title="People"
-      description="Connect with Bitcoin enthusiasts and easily access their profiles to send Bitcoin"
+      description="People you follow and people who follow you. Open a profile to write to them or pay them."
       headerActions={discoverButton}
     >
       <InviteBanner

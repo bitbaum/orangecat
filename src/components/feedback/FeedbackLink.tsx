@@ -3,7 +3,7 @@
 import type { MouseEvent } from 'react';
 import Link from '@/components/ui/Link';
 import { ROUTES } from '@/config/routes';
-import { openLoki } from '@/lib/feedback/report';
+import { openLoki, REPORT_A_PROBLEM } from '@/lib/feedback/report';
 
 /**
  * The feedback launcher, drawn by the page instead of floating over it.
@@ -30,7 +30,7 @@ export function FeedbackLink() {
       onClick={handleClick}
       className="inline-flex min-h-11 items-center text-fg-secondary hover:text-fg-primary transition-colors"
     >
-      Report a problem
+      {REPORT_A_PROBLEM}
     </Link>
   );
 }

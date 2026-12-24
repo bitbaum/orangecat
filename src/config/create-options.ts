@@ -1,4 +1,4 @@
-import { FileText, MessageSquare, type LucideIcon } from 'lucide-react';
+import { CalendarPlus, FileText, ListChecks, MessageSquare, type LucideIcon } from 'lucide-react';
 import { ROUTES } from '@/config/routes';
 import { getEntitiesForCreateMenu, type EntityMetadata } from '@/config/entity-registry';
 import { INTENT_IDS, INTENTS, type IntentId } from '@/config/intents';
@@ -15,23 +15,27 @@ export interface CreateOption {
   typeLabel?: string;
   href: string;
   icon: LucideIcon;
-  color: string;
-  bgColor: string;
   category: CreateOptionCategory;
 }
 
 export const CREATE_PAGE = {
   title: 'Create',
-  lede: 'Write an article, share an update, or start something new.',
+  lede: 'Write something, plan something, or start something new.',
+  /** The field on top: the words go to the Cat, which prepares it. */
+  say: 'Say what you want to make',
+  sayPlaceholder: 'Sell my old bike for 200 francs',
   /** The way out for the person the list does not answer: the map. */
   browseAll: 'Not sure which one? See everything you can do, explained.',
   /** Heading over the row for the kind of thing the page shows. */
   forThisPage: 'For this page',
+  /** Heading over the one row that makes a bot. */
+  bot: 'A helper of your own',
+  more: 'More options: loans, investments, wallets, documents',
 } as const;
 
-/** Group headings: "Share" for writing, then the intents' own titles. */
+/** Group headings: the daily things, then the intents' own titles. */
 export const CREATE_CATEGORY_LABELS: Record<CreateOptionCategory, string> = {
-  content: 'Share',
+  content: 'Every day',
   ...(Object.fromEntries(INTENT_IDS.map(id => [id, INTENTS[id].title])) as Record<
     IntentId,
     string
@@ -45,10 +49,37 @@ export const CREATE_RAISE_ROW = {
   href: ROUTES.RAISE,
 } as const;
 
-const CREATE_OPTION_ICON_STYLE = {
-  color: 'text-fg-primary',
-  bgColor: 'bg-surface-raised',
-} as const;
+/** What the sheet hands the Cat: a bare "old bike, 200" would read as small talk. */
+export const createAskFor = (words: string): string => `Make this for me: ${words}`;
+
+/** A to-do and a calendar entry: added right in the sheet, by the planner's own form. */
+export type PlannerCreateKind = 'task' | 'calendar';
+
+export interface PlannerCreateRow {
+  kind: PlannerCreateKind;
+  name: string;
+  description: string;
+  icon: LucideIcon;
+  /** Its page, for a visitor: adding needs an account, and the page asks for one. */
+  href: string;
+}
+
+export const CREATE_PLANNER_ROWS: readonly PlannerCreateRow[] = [
+  {
+    kind: 'task',
+    name: 'To-do',
+    description: 'Something you mean to do, with a day if it has one',
+    icon: ListChecks,
+    href: ROUTES.DASHBOARD.TASKS,
+  },
+  {
+    kind: 'calendar',
+    name: 'Calendar entry',
+    description: 'Somewhere to be, with a day and a time',
+    icon: CalendarPlus,
+    href: ROUTES.DASHBOARD.CALENDAR,
+  },
+];
 
 // Every human-facing create surface reads the registry's plain copy, never
 // the type name alone (entity-registry.ts, `plain`), and groups by intent
@@ -61,7 +92,6 @@ function optionFromEntity(entity: EntityMetadata): CreateOption {
     typeLabel: entity.name,
     href: entity.createPath,
     icon: entity.icon,
-    ...CREATE_OPTION_ICON_STYLE,
     category: entity.plain.intent,
   };
 }
@@ -73,21 +103,19 @@ function byIntent(entities: EntityMetadata[]): EntityMetadata[] {
 export function buildCreateOptions(): CreateOption[] {
   const post: CreateOption = {
     name: 'Post',
-    description: 'Share an update on your timeline',
+    description: 'A short update on your timeline',
     href: `${ROUTES.TIMELINE}?compose=true`,
     icon: MessageSquare,
-    ...CREATE_OPTION_ICON_STYLE,
     category: 'content',
   };
   const article: CreateOption = {
     name: 'Article',
-    description: 'Write a long-form article with drafts and preview',
+    description: 'Something longer, a draft until you publish it',
     href: ROUTES.ARTICLES_NEW,
     icon: FileText,
-    ...CREATE_OPTION_ICON_STYLE,
     category: 'content',
   };
-  return [article, post, ...byIntent(getEntitiesForCreateMenu()).map(optionFromEntity)];
+  return [post, article, ...byIntent(getEntitiesForCreateMenu()).map(optionFromEntity)];
 }
 
 export const CREATE_OPTIONS = buildCreateOptions();

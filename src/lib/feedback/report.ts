@@ -13,6 +13,9 @@
  * boolean and render a plain link to the feedback page when it is.
  */
 
+/** The words on every plain way in: the footer's link and the account menu. */
+export const REPORT_A_PROBLEM = 'Report a problem';
+
 /** Flat context; rendered as `key: value` lines into the report body. */
 export type ReportDiagnostics = Record<string, string | number | boolean | null | undefined>;
 

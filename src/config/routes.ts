@@ -229,10 +229,10 @@ export interface RouteChrome {
    */
   immersiveChat: boolean;
   /**
-   * The conversation fills the screen and its composer spans the width: the
-   * Loki feedback launcher is drawn as the slim edge tab (its host contract,
-   * `data-fc-place="tab"`), not a round button over the last message or a
-   * Confirm card (seen live 2026-11-01 at 390px).
+   * From md up the Loki feedback launcher is the slim edge tab (its host
+   * contract, `data-fc-place="tab"`), not a round button over the page. False
+   * beside a conversation, whose composer reaches the edge: there, and on
+   * every phone, it is "Report a problem" in the account menu (FeedbackInMenu).
    */
   feedbackTab: boolean;
   /**
@@ -321,10 +321,7 @@ export function getRouteChrome(pathname: string): RouteChrome {
       matchesPrefix(pathname, [ROUTES.MESSAGES]) ||
       (isEntityFormPath(pathname) && !isProfileEditorPath(pathname)),
     immersiveChat: isCatHubPath(pathname),
-    // Everywhere, not only in chats: at 390px the round launcher sat on profile
-    // headings, the Open Accounting card, My things, /pay and a project's
-    // "Hide the code" (QA 2026-11-10). The edge tab is the host's quiet shape.
-    feedbackTab: true,
+    feedbackTab: !isCompanionTalkPath(pathname) && !matchesPrefix(pathname, [ROUTES.MESSAGES]),
     // The claim page's one orange action is "Create an account & claim it".
     quietHeaderSignup: isPayPagePath(pathname) || pathname === '/' || isClaimPath(pathname),
     ownApp: ownAppIdFor(pathname),

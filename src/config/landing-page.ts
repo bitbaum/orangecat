@@ -18,6 +18,7 @@ import { BrandMarkIcon } from '@/components/shell/BrandMarkIcon';
 import { LucideIcon, Globe, Lock, Wallet, TrendingUp } from 'lucide-react';
 import { APP_NAME, APP_PROMISE, APP_PROMISE_HOW } from '@/config/brand';
 import { CAT_FREE_DAILY_LIMIT } from '@/config/cat-plans';
+import { OTHER_WAYS_IN_WORDS } from '@/config/payment-methods';
 
 // The "what you can do" grid used to be a hand-written list here, a second
 // copy of the entity registry that drifted from it. The capability map
@@ -54,8 +55,7 @@ export const HOW_IT_WORKS_STEPS: HowItWorksStep[] = [
     number: '3',
     icon: Wallet,
     title: 'Choose your currency',
-    description:
-      'Price your work in any display currency. Payments settle natively in Bitcoin and Lightning: global, non-custodial, and independently verifiable.',
+    description: `Set your price in the currency you think in. People pay you directly: in Bitcoin, or by ${OTHER_WAYS_IN_WORDS} if you list it.`,
   },
   {
     number: '4',
@@ -172,8 +172,7 @@ export const PLATFORM_BENEFITS: PlatformBenefit[] = [
   {
     icon: Wallet,
     title: 'Bitcoin First',
-    description:
-      'Lightning and on-chain Bitcoin are the live payment rails. Other rails remain roadmap research.',
+    description: `Bitcoin and Lightning are built in, and those payments are confirmed here. You can also list ${OTHER_WAYS_IN_WORDS}; those reach you outside ${APP_NAME}.`,
   },
   {
     icon: Lock,
@@ -203,7 +202,7 @@ export const EXAMPLE_USE_CASES: ExampleUseCase[] = [
     category: 'Creator',
     title: 'Fund Your Work',
     description:
-      'Artists, writers, and makers can raise funds, sell work, and accept Bitcoin support from anywhere, under any identity.',
+      'Artists, writers, and makers can raise funds, sell work, and be paid directly from anywhere, under any identity.',
     transparencyExample:
       'Share receipts and progress updates publicly, or keep it private. Your choice.',
     gradient: 'bg-surface-base',
@@ -222,8 +221,7 @@ export const EXAMPLE_USE_CASES: ExampleUseCase[] = [
     emoji: '🔬',
     category: 'Research',
     title: 'Decentralized Science',
-    description:
-      'Fund equipment, studies, and publications with direct Bitcoin and Lightning support.',
+    description: 'Fund equipment, studies, and publications with support paid straight to you.',
     transparencyExample: 'Publish findings, share lab updates, build scientific credibility.',
     gradient: 'bg-surface-base',
   },
@@ -246,7 +244,7 @@ export const EXAMPLE_USE_CASES: ExampleUseCase[] = [
  */
 export const TRUST_SIGNALS = [
   'Zero platform fees',
-  'Bitcoin and Lightning payments',
+  'Paid straight to you',
   'No account freezing',
   'Open source',
 ] as const;
@@ -327,7 +325,7 @@ export const SECTION_HEADERS = {
   whatCanYouDo: {
     title: 'What you can do here',
     subtitle:
-      'Everything below works today, for anyone, under any name, in any currency you like — settled in Bitcoin, paid to you directly.',
+      'Everything below works today, for anyone, under any name, priced in any currency you like and paid to you directly.',
   },
   howItWorks: {
     title: 'How it works',

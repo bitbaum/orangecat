@@ -200,10 +200,9 @@ export const profileGuidanceContent: Record<NonNullable<ProfileFieldType>, Field
     icon: React.createElement(Coins, { className: 'w-5 h-5 text-fg-primary' }),
     title: 'Currency Preference',
     description:
-      'Choose your preferred currency for viewing amounts. All transactions happen in Bitcoin, but you can see equivalent values in your local currency.',
+      'Choose your preferred currency for viewing amounts. It changes what you see, not what anybody pays.',
     tips: [
       "Defaults to your country's currency (e.g., CHF for Switzerland)",
-      'Does not affect actual transactions - everything settles in Bitcoin',
       'Helps you understand amounts in familiar terms',
       'You can switch currencies anytime when viewing or entering amounts',
       'Exchange rates are updated regularly',

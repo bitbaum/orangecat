@@ -14,7 +14,7 @@ import '@bitbaum/accountkit/styles.css';
 import Link from '@/components/ui/Link';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
-import { SlidersHorizontal } from 'lucide-react';
+import { MessageSquareWarning, SlidersHorizontal } from 'lucide-react';
 import { AccountMenu, type AccountGroup } from '@bitbaum/accountkit';
 import { IDENTITIES_COPY, isUnreachableEmail } from '@/config/identities';
 import { accountNavItems } from '@/config/navigation';
@@ -25,6 +25,7 @@ import { useManages } from '@/hooks/useManages';
 import { useOtherIdentities } from '@/hooks/useOtherIdentities';
 import { useThemeMode } from '@/hooks/useThemeMode';
 import { switchToIdentity } from '@/lib/identities/client';
+import { openLoki, REPORT_A_PROBLEM } from '@/lib/feedback/report';
 import { useAuthStore } from '@/stores/auth';
 import { logger } from '@/utils/logger';
 
@@ -74,6 +75,18 @@ export default function AccountMenuControl() {
               ]
             : [];
         }),
+        // The way in to feedback where nothing floats: every phone, and beside
+        // a conversation (FeedbackInMenu). The page when the panel cannot open.
+        {
+          id: 'report',
+          label: REPORT_A_PROBLEM,
+          onSelect: () => {
+            if (!openLoki()) {
+              router.push(ROUTES.FEEDBACK);
+            }
+          },
+          icon: <MessageSquareWarning className={ICON} />,
+        },
         // Only for the people who run OrangeCat (fleet AGENTS.md, "The back office").
         ...(manages
           ? [
