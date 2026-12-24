@@ -6,6 +6,7 @@ import { logger } from '@/utils/logger';
 import { parseErrorResponse } from '@/lib/wallets/errorHandling';
 import { toast } from 'sonner';
 import { API_ROUTES } from '@/config/api-routes';
+import { withoutBlankHandles } from '@/services/wallets/createProfileWallet';
 
 const WALLET_AUTH_REDIRECT = '/auth?mode=login&from=/dashboard/wallets';
 
@@ -75,8 +76,14 @@ export async function addWallet({
     toast.error('Wallet name is required');
     return;
   }
-  if (!data.address_or_xpub?.trim()) {
-    toast.error('Wallet address is required');
+  // Any one of the three is a wallet. Demanding the on-chain address refused
+  // the Lightning address the form itself recommends pasting.
+  if (
+    !data.address_or_xpub?.trim() &&
+    !data.lightning_address?.trim() &&
+    !data.nwc_connection_uri?.trim()
+  ) {
+    toast.error('Paste what your wallet shows when you tap Receive');
     return;
   }
   if (!data.category) {
@@ -90,7 +97,8 @@ export async function addWallet({
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' },
-        body: JSON.stringify({ ...data, profile_id: profileId }),
+        // Empty strings are not addresses; the create schema refuses them.
+        body: JSON.stringify({ ...withoutBlankHandles(data), profile_id: profileId }),
       },
       router,
       'wallet creation'
@@ -102,8 +110,7 @@ export async function addWallet({
 
     const inner = responseData?.data as Record<string, unknown> | undefined;
     const duplicateWarning = inner?.duplicateWarning as
-      | { existingWallets: Array<{ id: string; label: string; category: string }> }
-      | undefined;
+      { existingWallets: Array<{ id: string; label: string; category: string }> } | undefined;
     if (duplicateWarning) {
       setDuplicateDialog({
         isOpen: true,

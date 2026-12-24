@@ -150,7 +150,9 @@ export function useRaiseFlow() {
     if (!isAuthenticated) {
       // Keep the plan through sign-in; /raise restores it on return.
       sessionStorage.setItem(RAISE_DRAFT_STORAGE_KEY, JSON.stringify(final));
-      router.push(`${ROUTES.AUTH}?from=${encodeURIComponent(ROUTES.RAISE)}`);
+      // Register, not sign in: whoever writes a plan before having an account
+      // is new, and "Welcome back" told them they were in the wrong place.
+      router.push(`${ROUTES.AUTH}?mode=register&from=${encodeURIComponent(ROUTES.RAISE)}`);
       return;
     }
     setError(null);

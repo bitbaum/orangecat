@@ -75,7 +75,7 @@ export function DiscoverCardMedia({
           {initialOf(title)}
         </span>
       ) : (
-        <EntityCoverPlaceholder type={type} className="absolute inset-0" />
+        <EntityCoverPlaceholder type={type} seed={title} className="absolute inset-0" />
       )}
     </div>
   );

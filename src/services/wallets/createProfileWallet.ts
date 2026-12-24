@@ -1,9 +1,8 @@
 /**
  * Create a profile receive destination from the paste form.
  *
- * The dashboard helper refuses a Lightning-only paste (it demands an on-chain
- * address) and forwards empty strings that the create schema rejects. This
- * sends only the handle the user actually pasted.
+ * Sends only the handle the user actually pasted: a Lightning address, an
+ * on-chain address or a connection link, any one of which is a wallet.
  */
 
 import { API_ROUTES } from '@/config/api-routes';
@@ -14,16 +13,12 @@ interface CreatedWalletPayload {
   wallet?: Wallet;
 }
 
-export async function createProfileWallet(
-  profileId: string,
-  data: WalletFormData
-): Promise<Wallet> {
-  const body: Record<string, unknown> = {
-    ...data,
-    profile_id: profileId,
-    label: data.label?.trim() || 'Main',
-  };
-
+/**
+ * The form's data without the handles left blank. An empty string is not an
+ * address, and the create schema refuses one; both save paths send this.
+ */
+export function withoutBlankHandles(data: WalletFormData): Record<string, unknown> {
+  const body: Record<string, unknown> = { ...data };
   for (const key of [
     'address_or_xpub',
     'lightning_address',
@@ -35,6 +30,18 @@ export async function createProfileWallet(
       delete body[key];
     }
   }
+  return body;
+}
+
+export async function createProfileWallet(
+  profileId: string,
+  data: WalletFormData
+): Promise<Wallet> {
+  const body: Record<string, unknown> = {
+    ...withoutBlankHandles(data),
+    profile_id: profileId,
+    label: data.label?.trim() || 'Main',
+  };
 
   const res = await fetch(API_ROUTES.WALLETS.BASE, {
     method: 'POST',

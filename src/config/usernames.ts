@@ -102,3 +102,22 @@ export const MINTED_HANDLE_RE = /^user_[0-9a-f]{8,}$/i;
 export function isMintedHandle(username: string | null | undefined): boolean {
   return !!username && MINTED_HANDLE_RE.test(username);
 }
+
+/**
+ * The handle a name would make: "Lena Müller" → `lenamuller`. Used once, to
+ * replace a minted `user_<hex>` when the person first says their name, so the
+ * link they send reads as theirs. Null when the name gives nothing usable
+ * (too short, or a reserved word); the minted handle then stays.
+ */
+export function handleFromName(name: string): string | null {
+  const handle = name
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
+    .slice(0, USERNAME_MAX_LENGTH);
+  if (handle.length < USERNAME_MIN_LENGTH || isReservedUsername(handle) || isMintedHandle(handle)) {
+    return null;
+  }
+  return handle;
+}

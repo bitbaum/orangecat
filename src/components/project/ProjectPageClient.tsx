@@ -9,6 +9,7 @@ import { ROUTES } from '@/config/routes';
 import { useState, type ReactNode } from 'react';
 import { getStatusInfo } from '@/config/status-config';
 import { PublicEntityPaymentSection } from '@/components/payment';
+import type { PublicPaymentMethod } from '@/domain/payments/paymentMethodsService';
 import type { SellerReceiveInfo } from '@/domain/payments';
 import type { LokiProjectLink } from '@/services/loki/project-link';
 import type { FleetTile } from '@/components/ecosystem/studio-fleet';
@@ -71,6 +72,8 @@ interface Project {
 interface ProjectPageClientProps {
   project: Project;
   sellerReceive: SellerReceiveInfo | null;
+  /** The owner's other ways to be paid (Twint, PayPal…), as on their pay page. */
+  otherMethods?: PublicPaymentMethod[];
   /**
    * Resolved on the server: the OWNER (by actor, not by who created the row)
    * or the steward of a page set up for someone who has not claimed it yet
@@ -98,6 +101,7 @@ interface ProjectPageClientProps {
 export default function ProjectPageClient({
   project,
   sellerReceive,
+  otherMethods = [],
   canManage,
   lokiBuild,
   studio,
@@ -110,7 +114,9 @@ export default function ProjectPageClient({
   const isOwner = canManage ?? project.user_id === user?.id;
   const projectId = project.id;
 
-  const showMobileFundBar = useMobileFundBar(!isOwner && !!sellerReceive);
+  // Payable by Bitcoin, or by another way the owner listed.
+  const payable = !!sellerReceive || otherMethods.length > 0;
+  const showMobileFundBar = useMobileFundBar(!isOwner && payable);
 
   return (
     // While the Fund bar shows, the page needs the room under it too — nav
@@ -147,7 +153,7 @@ export default function ProjectPageClient({
                 getStatusInfo={getStatusInfo}
               />
 
-              {!sellerReceive && (
+              {!payable && (
                 <MissingWalletBanner projectId={projectId} isOwner={isOwner} className="mb-6" />
               )}
             </div>
@@ -194,6 +200,7 @@ export default function ProjectPageClient({
                 sellerProfileId={project.user_id}
                 sellerUserId={project.user_id}
                 sellerReceive={sellerReceive}
+                otherMethods={otherMethods}
                 signInRedirect={ROUTES.PROJECTS.VIEW(project.id)}
               />
             </div>
@@ -222,7 +229,7 @@ export default function ProjectPageClient({
                 }}
                 settledRaisedBtc={project.settled_raised_btc || 0}
                 isOwner={isOwner}
-                payable={!!sellerReceive}
+                payable={payable}
               />
 
               <ProjectEvidence

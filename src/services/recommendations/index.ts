@@ -182,6 +182,7 @@ export function buildUserContext(
   stats: {
     entityCounts: UserContext['entityCounts'];
     hasWallet: boolean;
+    hasOtherWay?: boolean;
     daysSinceLastActivity: number | null;
     hasPublishedEntities: boolean;
     wishlistItemCount: number;
@@ -191,6 +192,7 @@ export function buildUserContext(
     profile,
     entityCounts: stats.entityCounts,
     hasWallet: stats.hasWallet,
+    hasOtherWay: stats.hasOtherWay,
     profileCompletion: calculateProfileCompletion(profile),
     daysSinceLastActivity: stats.daysSinceLastActivity,
     hasPublishedEntities: stats.hasPublishedEntities,

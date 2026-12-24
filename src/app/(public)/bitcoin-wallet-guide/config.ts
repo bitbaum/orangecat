@@ -120,6 +120,10 @@ export const walletOptions: WalletOption[] = GUIDE_EDITORIAL.map(({ providerId, 
   };
 });
 
+/** The wallet the guide opens on: the first one it recommends, never a fixed name. */
+export const RECOMMENDED_WALLET_ID = (walletOptions.find(w => w.recommended) ?? walletOptions[0])
+  .id;
+
 export const setupSteps = [
   {
     title: 'Choose Your Wallet Type',

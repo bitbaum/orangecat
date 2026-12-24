@@ -15,23 +15,28 @@ import { API_ROUTES } from '@/config/api-routes';
 import { useState, useEffect } from 'react';
 
 interface SellerPaymentInfo {
+  /** A Bitcoin payment can reach them. */
   hasWallet: boolean;
+  /** How many other ways to be paid (Twint, PayPal…) their page shows. */
+  otherWays: number;
   loading: boolean;
 }
 
+const NONE = { hasWallet: false, otherWays: 0 };
+
 export function useSellerPaymentMethods(sellerProfileId: string | null): SellerPaymentInfo {
-  const [info, setInfo] = useState<SellerPaymentInfo>({ hasWallet: false, loading: true });
+  const [info, setInfo] = useState<SellerPaymentInfo>({ ...NONE, loading: true });
 
   useEffect(() => {
     if (!sellerProfileId) {
-      setInfo({ hasWallet: false, loading: false });
+      setInfo({ ...NONE, loading: false });
       return;
     }
 
     let cancelled = false;
     // A new profile is unknown until asked: never answer for it with the
     // previous one's verdict (or the "no wallet" given while there was none).
-    setInfo({ hasWallet: false, loading: true });
+    setInfo({ ...NONE, loading: true });
 
     async function check() {
       try {
@@ -40,13 +45,17 @@ export function useSellerPaymentMethods(sellerProfileId: string | null): SellerP
         );
         const body = res.ok ? await res.json() : null;
         if (!cancelled) {
-          setInfo({ hasWallet: !!body?.data?.canReceive, loading: false });
+          setInfo({
+            hasWallet: !!body?.data?.canReceive,
+            otherWays: Number(body?.data?.otherWays) || 0,
+            loading: false,
+          });
         }
       } catch {
         // Conservative default: claiming a working payment rail we could not
         // verify is the failure mode to avoid.
         if (!cancelled) {
-          setInfo({ hasWallet: false, loading: false });
+          setInfo({ ...NONE, loading: false });
         }
       }
     }

@@ -19,6 +19,7 @@ import { toast } from 'sonner';
 import Button from '@/components/ui/Button';
 import { Card, CardContent } from '@/components/ui/Card';
 import { SellerWalletBanner } from '@/components/payment/SellerWalletBanner';
+import { ShareLinkCard } from '@/components/share/ShareLinkCard';
 import { logger } from '@/utils/logger';
 import { entityEvents } from '@/lib/analytics';
 import { API_ROUTES } from '@/config/api-routes';
@@ -75,7 +76,10 @@ export function EntityCreationSuccess({
   record,
 }: EntityCreationSuccessProps) {
   const router = useRouter();
-  const isLive = isLiveOnCreate(entityType, record);
+  // Live from the start, or made live here: either way the next screen is the
+  // link to send, not a list to go back to.
+  const [published, setPublished] = useState(false);
+  const isLive = isLiveOnCreate(entityType, record) || published;
   const [isPublishing, setIsPublishing] = useState(false);
 
   // Soft-nudge (C-2): if this entity type receives payments and the owner has no
@@ -86,7 +90,9 @@ export function EntityCreationSuccess({
   const receivesPayments =
     !!ENTITY_REGISTRY[entityType as EntityType]?.paymentPattern &&
     ENTITY_REGISTRY[entityType as EntityType]?.paymentPattern !== 'none';
-  const { hasWallet } = useSellerPaymentMethods(receivesPayments ? (user?.id ?? null) : null);
+  const { hasWallet, otherWays } = useSellerPaymentMethods(
+    receivesPayments ? (user?.id ?? null) : null
+  );
 
   const handlePublish = async () => {
     setIsPublishing(true);
@@ -104,13 +110,9 @@ export function EntityCreationSuccess({
       }
 
       entityEvents.published(entityType, entityId);
-      toast.success(`${entityTypeName} published!`, {
-        description: `"${entityTitle}" is now live and visible to others.`,
-        duration: 4000,
-      });
-
-      // Navigate to detail page if available, otherwise dashboard
-      router.push(detailUrl || dashboardUrl);
+      // Stay here: the screen turns into "it is live, here is the link".
+      setPublished(true);
+      setIsPublishing(false);
     } catch (error) {
       logger.error(
         'Failed to publish entity',
@@ -139,10 +141,12 @@ export function EntityCreationSuccess({
 
           {/* Success message */}
           <div className="space-y-2">
-            <h2 className="text-xl font-semibold text-fg-primary">{entityTypeName} created!</h2>
+            <h2 className="text-xl font-semibold text-fg-primary">
+              {isLive ? 'It’s live.' : `${entityTypeName} created`}
+            </h2>
             <p className="text-sm text-fg-secondary">
               {isLive ? (
-                <>&ldquo;{entityTitle}&rdquo; is live.</>
+                <>&ldquo;{entityTitle}&rdquo; is ready. Send the link to the people it is for.</>
               ) : (
                 <>
                   &ldquo;{entityTitle}&rdquo; is saved as a{' '}
@@ -156,18 +160,23 @@ export function EntityCreationSuccess({
               Self-gates — renders nothing when the owner already has a wallet. */}
           {receivesPayments && (
             <div className="text-left">
-              <SellerWalletBanner isOwner hasWallet={hasWallet} />
+              <SellerWalletBanner isOwner hasWallet={hasWallet} otherWays={otherWays} />
             </div>
           )}
 
           {/* Actions */}
           {isLive ? (
             <div className="space-y-3">
-              <Button href={detailUrl || dashboardUrl} className="w-full">
+              {detailUrl && <ShareLinkCard path={detailUrl} title={entityTitle} />}
+              <Button
+                href={detailUrl || dashboardUrl}
+                variant={detailUrl ? 'outline' : 'primary'}
+                className="w-full"
+              >
                 <ExternalLink className="mr-2 h-4 w-4" />
                 View {entityTypeName.toLowerCase()}
               </Button>
-              <Button href={dashboardUrl} variant="outline" className="w-full">
+              <Button href={dashboardUrl} variant="ghost" className="w-full">
                 Back to dashboard
               </Button>
             </div>

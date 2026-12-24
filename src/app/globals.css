@@ -211,6 +211,15 @@
     overscroll-behavior: contain;
   }
   :root {
+    /* The tones a listing without a photo is drawn in (EntityCoverPlaceholder,
+       .oc-cover): HSL channels, so each can be laid down at its own strength.
+       A title picks one and keeps it. Six, so a shelf of four rarely repeats. */
+    --cover-orange: 32 93% 54%;
+    --cover-rose: 350 80% 60%;
+    --cover-violet: 265 70% 62%;
+    --cover-blue: 215 85% 58%;
+    --cover-teal: 178 90% 38%;
+    --cover-green: 145 60% 45%;
     --bitcoin-orange: #f7931a;
     --bitcoin-orange-dark: #e8830f;
     /* RGB channels for Tailwind opacity-modifier support (bg-tiffany-500/50 etc.) */
@@ -1177,6 +1186,59 @@
   }
   .oc-discover-grid {
     @apply grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 sm:gap-4 lg:grid-cols-4;
+  }
+  /* A cover drawn for a listing that has no photo: two soft lights in the
+     tone its title picked, a fine dot grid fading in from one corner, and the
+     kind's icon on a glass tile. Sits on the raised surface, so it follows
+     the theme. */
+  .oc-cover {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background:
+      radial-gradient(120% 95% at 12% 0%, hsl(var(--cover-a) / 0.5), transparent 62%),
+      radial-gradient(95% 85% at 100% 100%, hsl(var(--cover-b) / 0.34), transparent 66%),
+      hsl(var(--surface-raised));
+  }
+  .oc-cover::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background-image: radial-gradient(hsl(var(--text-primary) / 0.1) 1px, transparent 1.5px);
+    background-size: 14px 14px;
+    mask-image: linear-gradient(135deg, transparent 20%, black 100%);
+  }
+  .oc-cover-mark {
+    @apply flex h-13 w-13 items-center justify-center rounded-2xl text-fg-primary;
+    border: 1px solid hsl(var(--text-primary) / 0.14);
+    background: hsl(var(--surface-page) / 0.45);
+    backdrop-filter: blur(8px);
+    box-shadow: 0 8px 24px -12px hsl(var(--cover-a) / 0.9);
+  }
+  .oc-cover-1 {
+    --cover-a: var(--cover-orange);
+    --cover-b: var(--cover-rose);
+  }
+  .oc-cover-2 {
+    --cover-a: var(--cover-violet);
+    --cover-b: var(--cover-blue);
+  }
+  .oc-cover-3 {
+    --cover-a: var(--cover-teal);
+    --cover-b: var(--cover-blue);
+  }
+  .oc-cover-4 {
+    --cover-a: var(--cover-rose);
+    --cover-b: var(--cover-violet);
+  }
+  .oc-cover-5 {
+    --cover-a: var(--cover-green);
+    --cover-b: var(--cover-teal);
+  }
+  .oc-cover-6 {
+    --cover-a: var(--cover-blue);
+    --cover-b: var(--cover-orange);
   }
   .oc-discover-card {
     @apply flex h-full min-w-0 flex-col overflow-hidden rounded-md border border-border-subtle bg-surface-base transition-colors hover:border-border-strong;
