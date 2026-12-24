@@ -32,6 +32,7 @@ to the map, sub-bullets stay here for the human reader.
 - **What waits for your yes is in one place:** on the to-do, on the To-do and Cat pages, and in the bot's chat. A bot that goes quiet is stopped and you are told.
 - **Send a to-do to Loki.** Choose the project; the to-do then shows how the work stands, with a link.
 - **Programs you allow can use your to-dos, calendar and bots,** if you give them that permission by name. What they add says who added it. The [documentation](https://orangecat.ch/docs) lists what they can do.
+- **Fixed:** a research project can be started again. Saving one failed for everybody.
 - **The plus opens one short list on every device.** Post, article, to-do and calendar entry come first, then things to offer or raise money for, then a bot. A to-do and a calendar entry are saved right there. Or write what you want to make in the line on top, and the Cat takes it from there.
 - **Forms ask first for what they need.** A product needs a name and a price. Everything else is under "More details" and can wait. The currency is asked once, on the amount.
 - **The Feedback tab no longer covers the page on a phone.** It lay over buttons and text. "Report a problem" is in the menu under your picture now.
