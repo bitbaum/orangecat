@@ -80,3 +80,9 @@ it('what the person cannot fix stays with the caller', async () => {
     expect(await answer(error)).toBeNull();
   }
 });
+
+it('a rule about two values names the one to look at', async () => {
+  expect((await answer(refused('loans', 'loans_check')))?.message).toBe(
+    'This amount still owed is not accepted. Change it and save again.'
+  );
+});

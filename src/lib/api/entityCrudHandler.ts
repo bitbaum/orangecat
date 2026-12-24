@@ -44,6 +44,8 @@ import { type EntityType, getEntityMetadata } from '@/config/entity-registry';
 import { ENTITY_STATUS } from '@/config/database-constants';
 import { canDeleteInStatus } from '@/config/entity-status';
 import { checkOwnership } from '@/services/actors';
+import { rowForActor, updateRow } from '@/services/actors/actingRow';
+import { insertErrorResponse } from '@/lib/api/insertError';
 import { validateUUID } from '@/lib/api/validation';
 
 // ==================== TYPES ====================
@@ -132,6 +134,8 @@ async function routeId(params: EntityRouteParams['params']): Promise<string | un
 
 // ==================== HELPERS ====================
 
+const NO_ROW = { code: 'PGRST116' };
+
 async function defaultOwnershipCheck(
   existing: Record<string, unknown>,
   userId: string,
@@ -202,13 +206,16 @@ async function loadForWrite(
   }
 
   // Check if entity exists
-  const { data: existingData, error: fetchError } = await fromTable(supabase, table)
+  const { data: existingData } = await fromTable(supabase, table)
     .select('*')
     .eq('id', entityId)
     .single();
-  const existing = existingData as Record<string, unknown> | null;
+  // What the session cannot see may belong to an organization this person runs.
+  const existing =
+    (existingData as Record<string, unknown> | null) ??
+    (entityId ? (await rowForActor(table, entityId, user.id))?.row : null);
 
-  if (fetchError || !existing) {
+  if (!existing) {
     return { response: apiNotFound(`${meta.name} not found`) };
   }
 
@@ -302,9 +309,14 @@ function createGetHandler(config: EntityHandlerConfig) {
         query = query.eq('status', ENTITY_STATUS.ACTIVE);
       }
 
-      const { data: entity, error } = await query.single();
+      const { data, error } = await query.single();
+      const entity =
+        data ??
+        (error?.code === NO_ROW.code && userId && entityId
+          ? (await rowForActor(table, entityId, userId))?.row
+          : null);
 
-      if (error) {
+      if (error && !entity) {
         if (error.code === 'PGRST116') {
           return apiNotFound(`${meta.name} not found`);
         }
@@ -441,20 +453,25 @@ function createPutHandler(config: EntityHandlerConfig) {
         updated_at: new Date().toISOString(),
       };
 
-      const { data: entity, error } = await fromTable(supabase, table)
-        .update(updatePayload)
-        .eq('id', entityId)
-        .select('*')
-        .single();
+      const { data: entity, error } = await updateRow(
+        {
+          client: supabase as AnySupabaseClient,
+          table,
+          id: entityId as string,
+          userId: user.id,
+        },
+        updatePayload
+      );
 
-      if (error) {
+      if (error || !entity) {
         logger.error(`${meta.name} update failed`, {
           userId: user.id,
           entityId,
-          error: error.message,
-          code: error.code,
+          error: error?.message,
+          code: error?.code,
         });
-        return handleSupabaseError(error);
+        // Name the field when the person can fix it, as on create.
+        return insertErrorResponse(error) ?? handleSupabaseError(error ?? NO_ROW);
       }
 
       // Post-process (audit logging, etc.)

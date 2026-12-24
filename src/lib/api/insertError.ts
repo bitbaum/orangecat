@@ -25,6 +25,7 @@ const FIELD_WORDS: Record<string, string> = {
   term_months: 'length in months',
   investment_type: 'type of investment',
   risk_level: 'risk',
+  maturity_date: 'end date',
   original_amount: 'loan amount',
   remaining_balance: 'amount still owed',
   interest_rate: 'interest rate',
@@ -45,6 +46,14 @@ const FIELD_WORDS: Record<string, string> = {
   lightning_address: 'Lightning address',
 };
 
+/** Checks that compare two columns, or are named for the rule: the field to look at. */
+const NAMED_CHECKS: Record<string, string> = {
+  loans_check: 'remaining_balance',
+  loans_check1: 'maturity_date',
+  pricing_required: 'price',
+  check_investment_amounts: 'maximum_investment',
+};
+
 interface DatabaseError {
   code?: string;
   message?: string;
@@ -60,6 +69,9 @@ function columnOfConstraint(message: string): string | undefined {
     return undefined;
   }
   const [, table, constraint] = match;
+  if (Object.hasOwn(NAMED_CHECKS, constraint)) {
+    return NAMED_CHECKS[constraint];
+  }
   const rest = constraint.replace(`${table}_`, '');
   // The longest known name wins, so "hourly_rate" is not read as something shorter.
   return Object.keys(FIELD_WORDS)

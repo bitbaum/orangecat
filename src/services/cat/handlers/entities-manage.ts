@@ -7,12 +7,7 @@
  */
 
 import { ENTITY_STATUS } from '@/config/database-constants';
-import {
-  ENTITY_REGISTRY,
-  getTableName,
-  isValidEntityType,
-  type EntityType,
-} from '@/config/entity-registry';
+import { ENTITY_REGISTRY, isValidEntityType, type EntityType } from '@/config/entity-registry';
 import {
   CLIENT_STATUS_INTENTS,
   getAllowedStatusTransitions,
@@ -28,9 +23,7 @@ import {
   reachOf,
 } from '@/domain/entities/reach';
 import { changeEntityStatus } from '@/domain/entities/status';
-import { fieldWord, mayEditEntity, updateEntityFields } from '@/domain/entities/update';
-import { fromTable } from '@/lib/supabase/untyped';
-import type { AnySupabaseClient } from '@/lib/supabase/types';
+import { fieldWord, readEditableRow, updateEntityFields } from '@/domain/entities/update';
 import { namedThing, savedEntity, statusRefusal, storedNow } from '@/services/cat/entity-outcome';
 import type { ActionHandler } from './types';
 
@@ -50,21 +43,6 @@ const ARCHIVABLE: ReadonlySet<EntityType> = new Set<EntityType>([
 
 const isStatusIntent = (word: string): word is ClientStatusIntent =>
   (CLIENT_STATUS_INTENTS as readonly string[]).includes(word);
-
-/** The row when it is this person's. A public row of somebody else reads too. */
-async function ownRow(
-  supabase: AnySupabaseClient,
-  userId: string,
-  type: EntityType,
-  id: string
-): Promise<Row | null> {
-  const { data } = await fromTable(supabase, getTableName(type))
-    .select('*')
-    .eq('id', id)
-    .maybeSingle();
-  const row = data as Row | null;
-  return row && (await mayEditEntity(supabase, userId, type, row)) ? row : null;
-}
 
 /** An edit may carry the status too: "live", "published", or is_active on a list. */
 function statusIntent(type: EntityType, updates: Row): { given?: string; intent?: string } {
@@ -133,7 +111,7 @@ const updateEntity: ActionHandler = async (supabase, userId, _actorId, params) =
   }
 
   if (intent) {
-    const current = row ?? (await ownRow(supabase, userId, type, id));
+    const current = row ?? (await readEditableRow(supabase, userId, type, id));
     if (current && currentStatusOf(type, current) === resolvePublishStatus(type, intent)) {
       row = current;
     } else {
@@ -179,7 +157,7 @@ const publishEntity: ActionHandler = async (supabase, userId, _actorId, params) 
       `Nothing was published. A ${name} has nothing to publish. It is saved as it is.`
     );
   }
-  let row = await ownRow(supabase, userId, type, id);
+  let row = await readEditableRow(supabase, userId, type, id);
   if (row && isOpenToOthers(reachOf(type, row))) {
     return {
       success: true,
@@ -218,7 +196,7 @@ const archiveEntity: ActionHandler = async (supabase, userId, _actorId, params) 
   if (!isValidEntityType(type)) {
     return unknownType(params.entity_type);
   }
-  const row = await ownRow(supabase, userId, type, id);
+  const row = await readEditableRow(supabase, userId, type, id);
   if (!row) {
     return failure('Nothing was changed. There is nothing of yours with that id.');
   }

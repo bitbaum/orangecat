@@ -15,11 +15,13 @@ import { ownsEntityRow } from '@/domain/entities/status';
 import { ENTITY_UPDATES, isFormEdited } from '@/domain/entities/update-definitions';
 import { canManageEvent, type ManagedEvent } from '@/domain/events/managers';
 import { refineEventUpdate } from '@/domain/events/update-payload';
+import { refineLoanUpdate } from '@/domain/loans/update-payload';
 import { updateResearch } from '@/domain/research/researchEntity.server';
 import { fixableWriteError } from '@/lib/api/insertError';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { fromTable } from '@/lib/supabase/untyped';
 import { documentSchema } from '@/lib/validation/documents';
+import { rowForActor, updateRow } from '@/services/actors/actingRow';
 import { updateGroup } from '@/services/groups/mutations/groups';
 import { updateGroupSchema } from '@/services/groups/validation';
 import type { UpdateGroupInput } from '@/types/group';
@@ -159,7 +161,7 @@ function columnsForFields(type: EntityType, values: Row): { columns: Row; ignore
 }
 
 /** Whether this person may change the row. An event is also edited by its co-managers. */
-export function mayEditEntity(
+function mayEditEntity(
   supabase: AnySupabaseClient,
   userId: string,
   entityType: EntityType,
@@ -203,13 +205,30 @@ async function write(
       : failed(result.error);
   }
 
-  const payload = entityType === 'event' ? await refineEventUpdate(columns, existing) : columns;
-  const { data, error } = await fromTable(supabase, getTableName(entityType))
-    .update({ ...payload, updated_at: new Date().toISOString() })
-    .eq('id', id)
-    .select()
-    .single();
-  return error || !data ? failed(error) : { row: data as Row };
+  let payload = columns;
+  if (entityType === 'event') {
+    payload = await refineEventUpdate(columns, existing);
+  } else if (entityType === 'loan') {
+    payload = refineLoanUpdate(columns, existing);
+  }
+  const { data, error } = await updateRow(
+    { client: supabase, table: getTableName(entityType), id, userId },
+    { ...payload, updated_at: new Date().toISOString() }
+  );
+  return error || !data ? failed(error) : { row: data };
+}
+
+/** The row when this person may change it. A public row of somebody else reads too. */
+export async function readEditableRow(
+  supabase: AnySupabaseClient,
+  userId: string,
+  entityType: EntityType,
+  id: string
+): Promise<Row | null> {
+  const table = getTableName(entityType);
+  const { data } = await fromTable(supabase, table).select('*').eq('id', id).maybeSingle();
+  const row = (data as Row | null) ?? (await rowForActor(table, id, userId))?.row;
+  return row && (await mayEditEntity(supabase, userId, entityType, row)) ? row : null;
 }
 
 export async function updateEntityFields(change: FieldUpdate): Promise<FieldUpdateResult> {
@@ -224,12 +243,8 @@ export async function updateEntityFields(change: FieldUpdate): Promise<FieldUpda
     };
   }
 
-  const { data } = await fromTable(supabase, getTableName(entityType))
-    .select('*')
-    .eq('id', id)
-    .maybeSingle();
-  const existing = data as Row | null;
-  if (!existing || !(await mayEditEntity(supabase, userId, entityType, existing))) {
+  const existing = await readEditableRow(supabase, userId, entityType, id);
+  if (!existing) {
     return {
       ok: false,
       message: `Nothing was changed. There is no ${label} of yours with that id.`,

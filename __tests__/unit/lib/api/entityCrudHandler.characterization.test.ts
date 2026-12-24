@@ -557,7 +557,7 @@ describe('PUT', () => {
     ]);
   });
 
-  it('an update error goes through handleSupabaseError and skips postProcessPut', async () => {
+  it('an update error the person can fix is said in plain words and skips postProcessPut', async () => {
     respond = q =>
       q.ops.some(o => o[0] === 'update')
         ? { data: null, error: { code: '23505', message: 'dup' } }
@@ -571,7 +571,7 @@ describe('PUT', () => {
     });
     const { status, json } = await call(put, req('PUT', { title: 'N' }));
     expect(status).toBe(409);
-    expect(err(json).message).toBe('Resource already exists');
+    expect(err(json).message).toBe('You already have one like this. Nothing new was saved.');
     expect(postProcessPut).not.toHaveBeenCalled();
   });
 });

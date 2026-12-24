@@ -114,3 +114,11 @@ it('a move the status does not allow is refused', async () => {
   row = { ...row, status: 'active' };
   expect(await change('product', {})).toMatchObject({ ok: false, reason: 'refused' });
 });
+
+it('refuses a move in words a person would use, with the way there', async () => {
+  row = { ...row, status: 'cancelled' };
+  expect(await change('event', {})).toMatchObject({
+    reason: 'refused',
+    message: 'This event is cancelled. Make it a draft again first.',
+  });
+});

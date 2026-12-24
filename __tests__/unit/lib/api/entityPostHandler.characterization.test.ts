@@ -561,6 +561,21 @@ describe('createEntityPostHandler — acting actor', () => {
     expect(sessionDb.inserts[0].row).toEqual({ title: 'A', actor_id: GROUP_ACTOR });
   });
 
+  it('an organization row the policies refuse is written by the server, a personal one is not', async () => {
+    sessionDb = fakeDb('session', { data: null, error: { code: '42501', message: 'rls' } });
+    const handler = createEntityPostHandler({
+      entityType: ENTITY,
+      schema,
+      useActorOwnership: true,
+    });
+    expect((await run(handler, post({ title: 'A' }))).status).toBeGreaterThanOrEqual(400);
+    expect(adminDb.inserts).toEqual([]);
+
+    (resolveCreationActor as Mock).mockResolvedValue({ id: GROUP_ACTOR });
+    expect((await run(handler, post({ title: 'A', actor_id: GROUP_ACTOR }))).status).toBe(201);
+    expect(adminDb.inserts[0].row).toEqual({ title: 'A', actor_id: GROUP_ACTOR });
+  });
+
   it('rejects a malformed actor_id at validation (422)', async () => {
     const handler = createEntityPostHandler({ entityType: ENTITY, schema });
     const { status } = await run(handler, post({ title: 'A', actor_id: 'not-a-guid' }));

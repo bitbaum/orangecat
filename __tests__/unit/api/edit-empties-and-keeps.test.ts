@@ -53,9 +53,14 @@ import { PUT as putWishlist } from '@/app/api/wishlists/[id]/route';
 
 type Put = (r: NextRequest, c: { params: { id: string } }) => Promise<Response>;
 
-async function save(type: EntityType, put: unknown, body: Record<string, unknown>) {
+async function save(
+  type: EntityType,
+  put: unknown,
+  body: Record<string, unknown>,
+  before: Record<string, unknown> = {}
+) {
   written = null;
-  stored = { id: ID, user_id: 'me', actor_id: 'a', status: 'active' };
+  stored = { id: ID, user_id: 'me', actor_id: 'a', status: 'active', ...before };
   const response = await (put as Put)(
     new NextRequest(`http://x${ENTITY_REGISTRY[type].apiEndpoint}/${ID}`, {
       method: 'PUT',
@@ -153,4 +158,16 @@ it('an edit that does not mention who can see a wishlist does not open it', asyn
   expect(row).toMatchObject({ title: 'Birthday', event_date: null });
   expect(row).not.toHaveProperty('visibility');
   expect(row).not.toHaveProperty('is_active');
+});
+
+it('changing the amount of a loan nobody has repaid changes what is owed', async () => {
+  const loan = { title: 'Van', description: 'A van for the bakery', original_amount: 800 };
+  const untouched = { original_amount: 1000, remaining_balance: 1000 };
+  expect(await save('loan', putLoan, loan, untouched)).toMatchObject({
+    original_amount: 800,
+    remaining_balance: 800,
+  });
+  // Part of it is repaid already: the balance is the owner's to state.
+  const partPaid = { original_amount: 1000, remaining_balance: 400 };
+  expect((await save('loan', putLoan, loan, partPaid)).remaining_balance).not.toBe(800);
 });

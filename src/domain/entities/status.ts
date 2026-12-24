@@ -5,6 +5,7 @@
  * what the row says instead of what it hoped for.
  */
 
+import { ENTITY_STATUS } from '@/config/database-constants';
 import {
   ENTITY_REGISTRY,
   getTableName,
@@ -30,6 +31,7 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { fromTable } from '@/lib/supabase/untyped';
 import { checkOwnership } from '@/services/actors';
+import { rowForActor, updateRow } from '@/services/actors/actingRow';
 import { logger } from '@/utils/logger';
 
 type Row = Record<string, unknown>;
@@ -83,6 +85,17 @@ async function refusalFor(
   return (await ownsEntityRow(entityType, existing, userId, supabase)) ? null : 'not_found';
 }
 
+/** Why a move is not open, and the way there when it takes two steps. */
+function refusedMove(name: string, from: string, to: string, allowed: string[]): string {
+  const stands = from === ENTITY_STATUS.DRAFT ? 'a draft' : from.replace(/_/g, ' ');
+  if (from === to) {
+    return `This ${name} is already ${stands}.`;
+  }
+  return allowed.includes(ENTITY_STATUS.DRAFT)
+    ? `This ${name} is ${stands}. Make it a draft again first.`
+    : `This ${name} is ${stands}, so that is not possible right now.`;
+}
+
 /** The columns to write (none when it already stands there), or why not. */
 function columnsFor({ entityType, status, open }: StatusChange, existing: Row): Row | string {
   const name = ENTITY_REGISTRY[entityType].name.toLowerCase();
@@ -95,7 +108,7 @@ function columnsFor({ entityType, status, open }: StatusChange, existing: Row): 
     const to = resolvePublishStatus(entityType, status);
     const allowed = getAllowedStatusTransitions(from);
     if (!allowed.includes(to)) {
-      return `Cannot change status from '${from}' to '${to}'. Allowed: ${allowed.join(', ') || 'none'}`;
+      return refusedMove(name, from, to, allowed);
     }
     Object.assign(columns, publishPayload(entityType, existing, status));
   }
@@ -128,7 +141,9 @@ export async function changeEntityStatus(change: StatusChange): Promise<StatusCh
 
   const table = getTableName(entityType);
   const { data, error } = await fromTable(supabase, table).select('*').eq('id', id).maybeSingle();
-  if (error || !data) {
+  const existing =
+    (data as Row | null) ?? (error ? null : (await rowForActor(table, id, userId))?.row);
+  if (!existing) {
     // An unreadable row and a missing one look the same to the caller; the log
     // has to tell them apart.
     logger.warn('Entity status: row not readable', {
@@ -141,8 +156,6 @@ export async function changeEntityStatus(change: StatusChange): Promise<StatusCh
     });
     return notFound;
   }
-  const existing = data as Row;
-
   const refusal = await refusalFor(change, existing);
   if (refusal === 'forbidden') {
     return {
@@ -171,13 +184,12 @@ export async function changeEntityStatus(change: StatusChange): Promise<StatusCh
     entityType === 'event' && existing.user_id !== userId
       ? (getAdminClient() as unknown as AnySupabaseClient)
       : supabase;
-  const { data: updated, error: updateError } = await fromTable(writer, table)
-    .update({ ...columns, updated_at: new Date().toISOString() })
-    .eq('id', id)
-    .select()
-    .single();
-  if (updateError) {
-    return { ok: false, reason: 'database', error: updateError };
+  const { data: updated, error: updateError } = await updateRow(
+    { client: writer, table, id, userId },
+    { ...columns, updated_at: new Date().toISOString() }
+  );
+  if (updateError || !updated) {
+    return { ok: false, reason: 'database', error: updateError ?? { code: 'PGRST116' } };
   }
 
   logger.info(`Entity status changed: ${entityType} ${id}`, {
@@ -186,5 +198,5 @@ export async function changeEntityStatus(change: StatusChange): Promise<StatusCh
     to: status,
     opened: change.open === true,
   });
-  return { ok: true, row: updated as Row };
+  return { ok: true, row: updated };
 }
