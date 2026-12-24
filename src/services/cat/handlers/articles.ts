@@ -207,8 +207,12 @@ export const articleHandlers: Record<string, ActionHandler> = {
       return failed('The article has no title yet. Give it one, then publish it.');
     }
     const isDraft = stored.visibility === 'private';
-    const visibility = (audience || (isDraft ? 'public' : text.visibility)) as
-      'public' | 'followers';
+    const visibility = audience || (isDraft ? 'public' : text.visibility);
+    if (visibility !== 'public' && visibility !== 'followers') {
+      return failed(
+        'The waiting change would make this article a draft again. Do that in the editor, or say who should read it.'
+      );
+    }
     if (!isDraft && !waiting && visibility === stored.visibility) {
       return failed('This article is already published, and no change is waiting.');
     }

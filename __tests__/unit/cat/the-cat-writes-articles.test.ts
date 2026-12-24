@@ -166,6 +166,13 @@ describe('publish it', () => {
     expect(writes('article_pending_edits', 'delete')).toHaveLength(1);
   });
 
+  it('does not call it published when the waiting change takes it back', async () => {
+    rows = [article({ id: LIVE, visibility: 'public' })];
+    waiting = { title: 'T', body: 'B', excerpt: '', cover_image: '', visibility: 'private' };
+    expect((await act('publish_article', { article: LIVE })).error).toMatch(/a draft again/);
+    expect(written).toEqual([]);
+  });
+
   it('says so when there is nothing to publish, and when a title is missing', async () => {
     rows = [article({ id: LIVE, visibility: 'public' })];
     expect((await act('publish_article', { article: LIVE })).error).toMatch(/already published/);
