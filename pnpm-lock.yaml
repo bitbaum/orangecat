@@ -101,8 +101,8 @@ importers:
         specifier: ^0.3.4
         version: 0.3.4(react@19.3.1)
       '@bitbaum/writingkit':
-        specifier: ^0.6.0
-        version: 0.6.0(@bitbaum/chartkit@0.10.2(react@19.3.1))(@bitbaum/chatkit@0.50.0(react@19.3.1))(react@19.3.1)
+        specifier: ^0.6.1
+        version: 0.6.1(@bitbaum/chartkit@0.10.2(react@19.3.1))(@bitbaum/chatkit@0.50.0(react@19.3.1))(react@19.3.1)
       '@hono/node-server':
         specifier: ^2.1.6
         version: 2.1.13(hono@4.13.28)
@@ -801,8 +801,8 @@ packages:
     peerDependencies:
       react: '>=18'
 
-  '@bitbaum/writingkit@0.6.0':
-    resolution: {integrity: sha512-x0e3L3Sv4Pub1u7sI71MZTbUoF1BYOaiPsv9PLPTRA0T51uMQ1Y7f9i2forpanw/DQezHqIPJAoiHZ8h/Rjfzg==}
+  '@bitbaum/writingkit@0.6.1':
+    resolution: {integrity: sha512-pSETK/JC2vUeadKzB+yVX2xkuFy5kSqmEno41ezXEmClo84qK0JLKR+CrEswu+QzLGpzXavTJERuet4uhwBzaQ==}
     engines: {node: '>=20'}
     peerDependencies:
       '@bitbaum/chartkit': ^0.10.0
@@ -7414,7 +7414,7 @@ snapshots:
     dependencies:
       react: 19.3.1
 
-  '@bitbaum/writingkit@0.6.0(@bitbaum/chartkit@0.10.2(react@19.3.1))(@bitbaum/chatkit@0.50.0(react@19.3.1))(react@19.3.1)':
+  '@bitbaum/writingkit@0.6.1(@bitbaum/chartkit@0.10.2(react@19.3.1))(@bitbaum/chatkit@0.50.0(react@19.3.1))(react@19.3.1)':
     optionalDependencies:
       '@bitbaum/chartkit': 0.10.2(react@19.3.1)
       '@bitbaum/chatkit': 0.50.0(react@19.3.1)
