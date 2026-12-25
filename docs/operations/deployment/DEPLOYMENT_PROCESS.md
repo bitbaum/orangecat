@@ -19,6 +19,11 @@ migration (see git history of this file for the old process).
   (`orangecat-webhook-worker.timer`, `orangecat-cron@*.timer`), authenticated
   with `Authorization: Bearer $CRON_SECRET`.
 
+- Every deploy copies into a staging folder of its own (`app-next.<time>-<id>`)
+  and only the swap takes a lock. Until 2026-12-25 all deploys shared one
+  `app-next`; two at once deleted each other's files and took the site down.
+- By hand, the release before the live one is `/opt/orangecat/app-old`.
+
 ## What a merge to `main` does
 
 Nobody merges by hand: a green, non-draft PR is squash-merged by
