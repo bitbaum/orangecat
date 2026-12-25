@@ -24,13 +24,9 @@ type LoanOfferType = 'refinance' | 'payoff';
 
 export type PaymentStatus = 'pending' | 'completed' | 'failed' | 'refunded';
 
-export type PaymentType = 'monthly' | 'lump_sum' | 'refinance' | 'payoff';
-
 // Use CurrencyCode directly from @/config/currencies instead of creating an alias
 
 type ContactMethod = 'platform' | 'email' | 'phone';
-
-export type PaymentMethod = 'bitcoin' | 'lightning' | 'bank_transfer' | 'card' | 'other';
 
 // ==================== DATABASE TYPES ====================
 
@@ -75,23 +71,8 @@ export interface LoanOffer extends Omit<LoanOfferRow, 'offer_type' | 'status'> {
     status?: string | null;
     user_id?: string | null;
   } | null;
-}
-
-interface LoanPayment {
-  id: string;
-  loan_id: string;
-  offer_id?: string;
-  amount: number;
-  currency: CurrencyCode;
-  payment_type: PaymentType;
-  payer_id: string;
-  recipient_id: string;
-  transaction_id?: string;
-  payment_method?: PaymentMethod;
-  notes?: string;
-  status: PaymentStatus;
-  processed_at: string;
-  created_at: string;
+  /** The money of an accepted offer, once it was asked for. */
+  loan_payments?: Array<{ status: PaymentStatus }> | null;
 }
 
 // ==================== FORM TYPES ====================
@@ -123,19 +104,6 @@ export interface UpdateLoanOfferRequest {
   status?: LoanOfferStatus;
 }
 
-export interface CreateLoanPaymentRequest {
-  loan_id: string;
-  offer_id?: string;
-  amount: number;
-  currency: CurrencyCode;
-  payment_type: PaymentType;
-  payer_id?: string;
-  recipient_id: string;
-  transaction_id?: string;
-  payment_method?: PaymentMethod;
-  notes?: string;
-}
-
 // ==================== API RESPONSE TYPES ====================
 
 export interface LoanResponse {
@@ -162,12 +130,6 @@ export interface LoanOffersListResponse {
   success: boolean;
   offers?: LoanOffer[];
   total?: number;
-  error?: string;
-}
-
-export interface LoanPaymentResponse {
-  success: boolean;
-  payment?: LoanPayment;
   error?: string;
 }
 

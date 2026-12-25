@@ -57,15 +57,19 @@ describe('valueIncome', () => {
 });
 
 /** Supabase client recording which tables are read; payment_intents returns `rows`. */
-function client(rows: unknown[]) {
+function client(rows: unknown[], requests: unknown[] = []) {
   const tables: string[] = [];
   return {
     tables,
     from: vi.fn((table: string) => {
       tables.push(table);
       const b: Record<string, unknown> = {};
-      for (const m of ['select', 'eq', 'gte', 'in', 'is', 'gt', 'order']) {
+      for (const m of ['select', 'eq', 'gte', 'in', 'is', 'gt', 'neq', 'order']) {
         b[m] = vi.fn(() => b);
+      }
+      // The loan lookup ends on a filter, so the builder itself is awaited.
+      if (table === 'payment_requests') {
+        b.then = (done: (v: unknown) => unknown) => done({ data: requests, error: null });
       }
       b.limit = vi.fn(() =>
         Promise.resolve({ data: table === 'payment_intents' ? rows : [], error: null })
@@ -86,6 +90,21 @@ describe('getPersonalFinances income', () => {
     expect(db.tables).not.toContain('orders');
     expect(f.income).toMatchObject({ payments: 1, total: 500, valuedAtToday: 0 });
     expect(convertBtcToOrNull).not.toHaveBeenCalled();
+  });
+
+  it('leaves out money that was borrowed or paid back', async () => {
+    const db = client(
+      [
+        { id: 'sale', amount_btc: 0.01, rates_at_paid: { CHF: 50_000 } },
+        { id: 'loan', amount_btc: 0.1, rates_at_paid: { CHF: 50_000 } },
+      ],
+      [
+        { paid_intent_id: 'loan', loan_payment_id: 'lp1' },
+        { paid_intent_id: 'sale', loan_payment_id: null },
+      ]
+    );
+    const f = await getPersonalFinances(db as never, 'user-1', ['actor-1'], 'CHF');
+    expect(f.income).toMatchObject({ payments: 1, total: 500 });
   });
 
   it('values an unpriced payment at today’s rate and says how many it did', async () => {

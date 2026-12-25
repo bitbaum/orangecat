@@ -6,10 +6,15 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import { ROUTES } from '@/config/routes';
-import { Target, TrendingUp, Edit, MessageSquare } from 'lucide-react';
+import { Target } from 'lucide-react';
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { apiErrorMessage } from '@/lib/api/errorMessage';
+import loansService from '@/services/loans';
+import { LoanOfferMoney } from './LoanOfferMoney';
 import { STATUS } from '@/config/database-constants';
 import { formatRelativeTime } from '@/utils/dates';
-import { getLoanOfferStatusColor, getLoanOfferStatusIcon } from '@/config/loans';
+import { LOAN_MONEY_COPY, getLoanOfferStatusColor, getLoanOfferStatusIcon } from '@/config/loans';
 import { formatLoanAmount } from './useLoanList';
 
 interface LoanOffersListProps {
@@ -17,7 +22,21 @@ interface LoanOffersListProps {
   onOfferUpdated?: () => void;
 }
 
-export function LoanOffersList({ offers, onOfferUpdated: _onOfferUpdated }: LoanOffersListProps) {
+export function LoanOffersList({ offers, onOfferUpdated }: LoanOffersListProps) {
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const takeBack = async (offerId: string) => {
+    setBusyId(offerId);
+    const result = await loansService.updateLoanOffer(offerId, {
+      status: STATUS.LOAN_OFFERS.CANCELLED,
+    });
+    setBusyId(null);
+    if (!result.success) {
+      toast.error(apiErrorMessage(result, LOAN_MONEY_COPY.answerFailed));
+      return;
+    }
+    onOfferUpdated?.();
+  };
+
   if (offers.length === 0) {
     return (
       <EmptyState
@@ -54,13 +73,6 @@ export function LoanOffersList({ offers, onOfferUpdated: _onOfferUpdated }: Loan
                   </div>
                   <CardDescription>Made {formatRelativeTime(offer.created_at)}</CardDescription>
                 </div>
-                <div className="flex gap-1 self-start">
-                  {offer.status === STATUS.LOAN_OFFERS.PENDING && (
-                    <Button variant="ghost" size="sm">
-                      <Edit className="h-4 w-4" />
-                    </Button>
-                  )}
-                </div>
               </div>
             </CardHeader>
 
@@ -70,7 +82,7 @@ export function LoanOffersList({ offers, onOfferUpdated: _onOfferUpdated }: Loan
                 <div className="space-y-1">
                   <p className="text-sm text-fg-secondary">Offer Amount</p>
                   <p className="text-lg font-semibold text-status-positive">
-                    {formatLoanAmount(offer.offer_amount)}
+                    {formatLoanAmount(offer.offer_amount, offer.loans?.currency || undefined)}
                   </p>
                 </div>
 
@@ -92,7 +104,7 @@ export function LoanOffersList({ offers, onOfferUpdated: _onOfferUpdated }: Loan
                   <div className="space-y-1">
                     <p className="text-sm text-fg-secondary">Monthly Payment</p>
                     <p className="text-lg font-semibold">
-                      {formatLoanAmount(offer.monthly_payment)}
+                      {formatLoanAmount(offer.monthly_payment, offer.loans?.currency || undefined)}
                     </p>
                   </div>
                 )}
@@ -122,30 +134,19 @@ export function LoanOffersList({ offers, onOfferUpdated: _onOfferUpdated }: Loan
                   )}
                 </div>
 
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  {offer.status === STATUS.LOAN_OFFERS.PENDING && (
-                    <>
-                      <Button variant="outline" size="sm" className="w-full gap-1 sm:w-auto">
-                        <MessageSquare className="h-3 w-3" />
-                        Message
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="w-full text-status-negative hover:text-status-negative/80 sm:w-auto"
-                      >
-                        Cancel Offer
-                      </Button>
-                    </>
-                  )}
-                  {offer.status === STATUS.LOAN_OFFERS.ACCEPTED && (
-                    <Button variant="outline" size="sm" className="w-full gap-1 sm:w-auto">
-                      <TrendingUp className="h-3 w-3" />
-                      View Agreement
-                    </Button>
-                  )}
-                </div>
+                {offer.status === STATUS.LOAN_OFFERS.PENDING && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full text-status-negative hover:text-status-negative/80 sm:w-auto"
+                    isLoading={busyId === offer.id}
+                    onClick={() => void takeBack(offer.id)}
+                  >
+                    Take offer back
+                  </Button>
+                )}
               </div>
+              <LoanOfferMoney offer={offer} side="lender" />
             </CardContent>
           </Card>
         );
