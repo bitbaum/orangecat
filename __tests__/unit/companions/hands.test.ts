@@ -6,6 +6,7 @@ import {
   COMPANION_HANDS,
   HANDS_SECTION_HEADING,
   PROPOSAL_FENCE,
+  endsWithProposal,
   extractProposal,
   handsActions,
   handsSection,
@@ -17,7 +18,7 @@ import {
  * A bot's hands: it proposes, the person taps. The set is the person's own
  * entities and their own Loki, never money; the only high-risk hands are the
  * named act hands, which a tap can never grant. The fence is read only at
- * the very end of a reply.
+ * the very end of a reply, unless it is tagged `propose`.
  */
 describe('the launch set', () => {
   it('names real, enabled actions, never payments, high risk only for the act hands', () => {
@@ -93,9 +94,22 @@ describe('extractProposal', () => {
     expect(extractProposal(`Ready.\n${block}\n\n`).proposal?.action).toBe('create_event');
   });
 
-  it('leaves a fence quoted mid-answer, bad JSON, or no action alone', () => {
-    const mid = `${block}\n\nThat is the shape, by the way.`;
-    expect(extractProposal(mid)).toEqual({ text: mid, proposal: null });
+  it('asks about a tagged proposal with words after it, and never runs that one by itself', () => {
+    // As a bot wrote it on 2026-12-25; no card came, and it then said it was made.
+    const mid = `I will set it up.\n\n${block}\n\nTap approve to create it.`;
+    const out = extractProposal(mid);
+    expect(out.text).toBe('I will set it up.\n\nTap approve to create it.');
+    expect(out.proposal?.action).toBe('create_event');
+    expect(extractProposal(mid.replace('propose\n', 'propose ')).proposal?.action).toBe(
+      'create_event'
+    );
+    expect(endsWithProposal(mid)).toBe(false);
+    expect(endsWithProposal(`Ready.\n${block}`)).toBe(true);
+    const json = `Look:\n${block.replace('propose', 'json')}\nThat is the shape.`;
+    expect(extractProposal(json)).toEqual({ text: json, proposal: null });
+  });
+
+  it('leaves bad JSON or no action alone', () => {
     const noAction = 'Sure.\n```propose\n{"parameters": {}}\n```';
     expect(extractProposal(noAction).proposal).toBeNull();
     expect(extractProposal('Plain words.')).toEqual({ text: 'Plain words.', proposal: null });

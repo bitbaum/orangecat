@@ -25,7 +25,13 @@ import { CONNECTOR_HAND_PROVIDER } from '@/services/connectors/hands';
 import { connectedProviders } from '@/services/connectors/token-store';
 import { logger } from '@/utils/logger';
 import { canRunOnItsOwn, getHandGrants, handMode } from './hand-grants';
-import { extractProposal, handsActions, handsSection, type Proposal } from './hands';
+import {
+  endsWithProposal,
+  extractProposal,
+  handsActions,
+  handsSection,
+  type Proposal,
+} from './hands';
 import { nativeHandsSection } from './native-tools';
 
 export interface Hands {
@@ -182,7 +188,7 @@ export async function proposeFromReply(
       parameters.ref = todoRef(taskId);
     }
   }
-  if (offered.auto) {
+  if (offered.auto && endsWithProposal(reply)) {
     // The owner let this bot run this hand itself: no card is queued. The
     // work loop runs it and writes what happened into the thread.
     return {
