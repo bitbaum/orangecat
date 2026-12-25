@@ -9,8 +9,8 @@
  * - Logged in, IS the seller: SellerWalletBanner (prompt to connect wallet)
  * - Logged in, NOT the seller: PaymentButton (opens PaymentDialog)
  *
- * Under whichever of those it is, the owner's other ways to be paid (Twint,
- * PayPal, a bank account…) are listed, as on their pay page. A listing whose
+ * The owner's other ways to be paid (Twint, PayPal, a bank account…) are
+ * offered beside Bitcoin as equals, as on their pay page. A listing whose
  * owner has one of those and no Bitcoin wallet is payable, and shows them in
  * place of "hasn't connected a wallet yet": most people a link is sent to do
  * not own Bitcoin.
@@ -27,7 +27,7 @@ import { SellerWalletBanner } from './SellerWalletBanner';
 import { OwnerCollectPanel } from './OwnerCollectPanel';
 import { PublicSupportPanel } from './PublicSupportPanel';
 import {
-  ListingOtherWays,
+  ListingWaysToPay,
   ListingWithoutBitcoin,
   listingTakesOtherWays,
   type ListingWays,
@@ -103,7 +103,9 @@ export function PublicEntityPaymentSection({
   // What the listing's other ways to be paid need to know (ListingOtherWays).
   const ways: ListingWays = {
     entityType,
+    entityId,
     entityTitle,
+    bounds: contributionBounds,
     priceAmount,
     priceCurrency,
     recipientName,
@@ -111,7 +113,6 @@ export function PublicEntityPaymentSection({
     methods: otherMethods,
     askPath: signInRedirect,
   };
-  const otherWays = <ListingOtherWays ways={ways} afterBitcoin />;
   const noWalletNotice = <ListingWithoutBitcoin ways={ways} />;
 
   // Auth still hydrating — show skeleton to avoid flash
@@ -203,39 +204,46 @@ export function PublicEntityPaymentSection({
 
   if (meta.paymentPattern === 'none') {
     return meta.canReceiveSupport ? (
-      <div className="space-y-4">
-        <PublicSupportPanel
-          entityType={entityType}
-          entityId={entityId}
-          entityTitle={entityTitle}
-          recipientName={recipientName}
-          title={supportTitle}
-        />
-        {otherWays}
-      </div>
+      <ListingWaysToPay
+        ways={ways}
+        bitcoin={
+          <PublicSupportPanel
+            entityType={entityType}
+            entityId={entityId}
+            entityTitle={entityTitle}
+            recipientName={recipientName}
+            title={supportTitle}
+          />
+        }
+      />
     ) : null;
   }
 
   // Logged in, NOT the seller — show payment button + what the payment means.
   return (
     <div className="space-y-4">
-      <Card>
-        <CardContent className="pt-6 space-y-3">
-          <PaymentButton
-            entityType={entityType}
-            entityId={entityId}
-            entityTitle={entityTitle}
-            priceBtc={priceAmount}
-            priceCurrency={priceCurrency}
-            sellerProfileId={sellerProfileId ?? undefined}
-            recipientName={recipientName}
-            sellerHasWallet={hasWallet}
-            contributionBounds={contributionBounds}
-            className="w-full min-h-11"
-          />
-          <PaymentExpectationNote />
-        </CardContent>
-      </Card>
+      <ListingWaysToPay
+        ways={ways}
+        bitcoin={
+          <Card>
+            <CardContent className="pt-6 space-y-3">
+              <PaymentButton
+                entityType={entityType}
+                entityId={entityId}
+                entityTitle={entityTitle}
+                priceBtc={priceAmount}
+                priceCurrency={priceCurrency}
+                sellerProfileId={sellerProfileId ?? undefined}
+                recipientName={recipientName}
+                sellerHasWallet={hasWallet}
+                contributionBounds={contributionBounds}
+                className="w-full min-h-11"
+              />
+              <PaymentExpectationNote />
+            </CardContent>
+          </Card>
+        }
+      />
       {meta.canReceiveSupport && meta.paymentPattern === 'fixed_price' && (
         <OptionalSupportPanel
           entityType={entityType}
@@ -244,7 +252,6 @@ export function PublicEntityPaymentSection({
           recipientName={recipientName}
         />
       )}
-      {otherWays}
     </div>
   );
 }

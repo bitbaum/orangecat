@@ -27,4 +27,5 @@ export {
   buyerConfirmPayment,
   sellerConfirmPayment,
 } from './paymentStatusFlow';
+export { sellerDenyPayment } from './claimAnswers';
 export { settleVerifiedPayment } from './paymentSettlement';

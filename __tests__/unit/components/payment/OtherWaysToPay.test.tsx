@@ -18,7 +18,10 @@ vi.mock('@/hooks/useAuth', () => ({
 }));
 vi.mock('@/hooks/useUserCurrency', () => ({ useUserCurrency: () => 'CHF' }));
 vi.mock('@/hooks/useCurrencyConversion', () => ({
-  useCurrencyConversion: () => ({ convertFromBTC: (btc: number) => btc * 100_000 }),
+  useCurrencyConversion: () => ({
+    convertFromBTC: (btc: number) => btc * 100_000,
+    convertToBTC: (n: number) => n / 100_000,
+  }),
 }));
 
 afterEach(cleanup);

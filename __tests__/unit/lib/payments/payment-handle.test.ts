@@ -50,10 +50,20 @@ describe('normalizePaymentHandle', () => {
     expect(normalizePaymentHandle('mpesa', '0712 345 678')).toBe('0712345678');
     expect(normalizePaymentHandle('wechat', 'lena_wx')).toBe('lena_wx');
     expect(normalizePaymentHandle('wechat', 'lena wx')).toBeNull();
-    const zec = 't1' + 'A'.repeat(33);
-    expect(normalizePaymentHandle('zcash', `zcash:${zec}`)).toBe(zec);
-    expect(normalizePaymentHandle('zcash', 'u1' + 'q'.repeat(60))).toBe('u1' + 'q'.repeat(60));
-    expect(normalizePaymentHandle('zcash', 't1ABC')).toBeNull();
+  });
+
+  it('takes a whole Zcash address and refuses one with a typo', () => {
+    // 213 characters: transparent, Sapling and Orchard in one. It was refused as too long.
+    const unified =
+      'u1qurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qurswpc8qurswwklw7c';
+    const open = 't1JWm9xJLM9qcJyPgLfg1bHbZDUd4PKpqXb';
+    expect(unified).toHaveLength(213);
+    expect(normalizePaymentHandle('zcash', `zcash:${unified}`)).toBe(unified);
+    expect(normalizePaymentHandle('zcash', open)).toBe(open);
+    expect(normalizePaymentHandle('zcash', unified.replace('c8qu', 'c8qq'))).toBeNull();
+    expect(normalizePaymentHandle('zcash', open.replace('JWm', 'JWn'))).toBeNull();
+    // A Bitcoin address is a good address, for something else.
+    expect(normalizePaymentHandle('zcash', '1BoatSLRHtKNngkdXEeobR76b53LETtpyT')).toBeNull();
   });
 
   it('refuses a username the service would refuse', () => {

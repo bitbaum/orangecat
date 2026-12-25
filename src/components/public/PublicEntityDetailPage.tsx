@@ -190,8 +190,7 @@ export default async function PublicEntityDetailPage({
   }
   // Payable when a Bitcoin payment can reach the owner, or when this kind of
   // listing can be paid by another way they listed.
-  const payable =
-    !!sellerReceive || takesOtherWays(config.entityType, !!priceAmount, otherMethods.length);
+  const payable = !!sellerReceive || takesOtherWays(config.entityType, otherMethods.length);
   const showPayment = hasPaymentSurface && (isOwner || payable || !config.paymentNeedsWallet);
 
   const jsonLd = generateEntityJsonLd({

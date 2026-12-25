@@ -290,6 +290,8 @@ export const API_ROUTES = {
     RECEIVE_INFO: '/api/payments/receive-info',
     RECIPIENT_CONFIRMATIONS: '/api/payments/recipient-confirmations',
     CAN_RECEIVE: '/api/payments/can-receive',
+    /** "I've paid", in Twint, PayPal, a bank or another app. */
+    DIRECT: '/api/payments/direct',
     /** A fixed-price purchase without an account: the invoice and its order. */
     PUBLIC_PURCHASE: '/api/v1/payments/public/purchase',
   },

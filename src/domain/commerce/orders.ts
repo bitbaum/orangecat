@@ -41,6 +41,8 @@ export interface MyOrder {
   entityType: string;
   entityId: string;
   amountBtc: number;
+  /** Paid in another app: which one, and the figure paid there. Null for Bitcoin. */
+  paidIn: { method: string; amount: number; currency: string } | null;
   status: OrderStatus;
   /** The other side's name; for a buyer without an account, the name they gave. */
   counterpartyName: string | null;
@@ -92,12 +94,19 @@ export async function listMyOrders(
   }
 
   const { data: intents } = (await fromTable(supabase, DATABASE_TABLES.PAYMENT_INTENTS)
-    .select('id, guest_name, paid_at')
+    .select('id, guest_name, paid_at, direct_method, stated_amount, stated_currency')
     .in(
       'id',
       rows.map(r => r.payment_intent_id)
     )) as {
-    data: Array<{ id: string; guest_name: string | null; paid_at: string | null }> | null;
+    data: Array<{
+      id: string;
+      guest_name: string | null;
+      paid_at: string | null;
+      direct_method: string | null;
+      stated_amount: number | string | null;
+      stated_currency: string | null;
+    }> | null;
   };
   const intentById = new Map((intents ?? []).map(i => [i.id, i]));
 
@@ -132,6 +141,14 @@ export async function listMyOrders(
       entityType: row.entity_type,
       entityId: row.entity_id,
       amountBtc: Number(row.amount_btc),
+      paidIn:
+        intent?.direct_method && intent.stated_amount && intent.stated_currency
+          ? {
+              method: intent.direct_method,
+              amount: Number(intent.stated_amount),
+              currency: intent.stated_currency,
+            }
+          : null,
       status: row.status,
       counterpartyName: guest
         ? intent?.guest_name?.trim() || null

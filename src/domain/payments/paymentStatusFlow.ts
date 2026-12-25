@@ -11,7 +11,6 @@ import { DATABASE_TABLES } from '@/config/database-tables';
 import { STATUS } from '@/config/database-constants';
 import { getEntityMetadata, type EntityType } from '@/config/entity-registry';
 import { ROUTES } from '@/config/routes';
-import { formatBtcForUser } from '@/services/currency/format-for-user.server';
 import { logger } from '@/utils/logger';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { isBeyondClaimWindow } from './intentExpiry';
@@ -29,6 +28,9 @@ import type {
 import { NotificationDispatcher } from '@/services/notifications/dispatcher';
 import { hashPublicStatusToken, updatePaymentStatus } from './paymentFlowHelpers';
 import { handlePaymentConfirmed } from './paymentSettlement';
+import { paidAmountLabel, paidWith } from './amountLabel';
+import { payerLabel } from './payerLabel';
+import { tellPayer } from './claimAnswers';
 import { findTicketForPayment, guestTicketPath } from '@/domain/events/tickets';
 import { orderRef } from '@/domain/commerce/orders';
 
@@ -217,10 +219,10 @@ export async function acknowledgePublicPayment(
 /** Who is claiming to have paid, in the recipient's words. */
 export function claimant(pi: Pick<PaymentIntent, 'intent_kind' | 'guest_name'>): string {
   if (pi.intent_kind === 'tip') {
-    return 'Someone';
+    return pi.guest_name?.trim() || 'Someone';
   }
   if (pi.intent_kind !== 'purchase') {
-    return 'A supporter';
+    return pi.guest_name?.trim() || 'A supporter';
   }
   const name = pi.guest_name?.trim();
   return name ? `${name} (a buyer without an account)` : 'A buyer';
@@ -233,7 +235,7 @@ function whereClaimsAreAnswered(pi: PaymentIntent): string {
     : ROUTES.REQUESTS;
 }
 
-async function notifyRecipientOfClaim(pi: PaymentIntent): Promise<void> {
+export async function notifyRecipientOfClaim(pi: PaymentIntent): Promise<void> {
   try {
     await sendClaimNotice(pi);
   } catch (error) {
@@ -245,19 +247,29 @@ async function notifyRecipientOfClaim(pi: PaymentIntent): Promise<void> {
 async function sendClaimNotice(pi: PaymentIntent): Promise<void> {
   const about = pi.description?.split(': ')[1];
   const forWhat = about ? ` for ${about}` : pi.entity_type ? ' for your listing' : '';
-  const amount = await formatBtcForUser(getAdminClient(), pi.seller_id, Number(pi.amount_btc));
+  const amount = await paidAmountLabel(pi.seller_id, pi);
+  const app = paidWith(pi);
+  // In another app the name is how the recipient finds the payment, and a payer
+  // with an account has just told this person they paid them.
+  const known =
+    app && pi.buyer_id
+      ? await payerLabel(getAdminClient() as unknown as SupabaseClient, pi.buyer_id)
+      : null;
+  const who = known ?? claimant(pi);
   await NotificationDispatcher.dispatch({
     userId: pi.seller_id,
     type: 'payment',
     title: `Payment reported: ${amount}`,
     // A purchase is claimed by a buyer (named, when they bought without an
     // account); support by a supporter.
-    message: `${claimant(pi)} says they've paid ${amount}${forWhat}. Check your wallet, then confirm it arrived.`,
+    message: `${who} says they've paid ${amount}${forWhat}${app ? ` with ${app}` : ''}. Check ${app ?? 'your wallet'}, then confirm it arrived.`,
     // No amount_btc: the Receive screen reads that key as money that has landed.
     data: { paymentIntentId: pi.id, kind: 'buyer_claim' },
     sourceEntityType: (pi.entity_type as EntityType) ?? undefined,
     sourceEntityId: pi.entity_id ?? undefined,
-    actionUrl: whereClaimsAreAnswered(pi),
+    // One place answers every payment made in another app: the owner of a listing
+    // without a Bitcoin wallet has no confirm panel on its page.
+    actionUrl: app ? ROUTES.REQUESTS : whereClaimsAreAnswered(pi),
   });
 }
 
@@ -412,14 +424,14 @@ export async function sellerConfirmPayment(
   if (!pi) {
     throw new Error('Payment not found');
   }
-  if (
-    pi.status !== STATUS.PAYMENT_INTENTS.BUYER_CONFIRMED ||
-    pi.payment_method !== 'lightning_address' ||
-    pi.lnurl_verify_url
-  ) {
+  const undetectable =
+    pi.payment_method === 'direct' ||
+    (pi.payment_method === 'lightning_address' && !pi.lnurl_verify_url);
+  if (pi.status !== STATUS.PAYMENT_INTENTS.BUYER_CONFIRMED || !undetectable) {
     throw new Error('Payment is not awaiting recipient confirmation');
   }
 
   await handlePaymentConfirmed(pi as PaymentIntent);
+  await tellPayer(pi as PaymentIntent, true);
   return { status: STATUS.PAYMENT_INTENTS.PAID, paid_at: new Date().toISOString() };
 }

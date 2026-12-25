@@ -112,6 +112,8 @@ export interface PaymentMethodKind {
   /** What the owner types in — the service's own words, never ours. */
   handleLabel: string;
   handlePlaceholder: string;
+  /** Where to find it, in one line, when the label alone does not say. */
+  handleHint?: string;
   /** Prefixes people paste along with the handle; stripped before saving. */
   stripPrefixes: readonly string[];
   /** ISO codes this service moves, or 'any' when it depends on the account. */
@@ -128,6 +130,8 @@ export interface PaymentMethodKind {
 }
 
 const money = (amount: PayAmount) => amount.value.toFixed(2);
+/** A coin amount as wallets read it: up to eight decimals, no trailing zeros. */
+export const coinAmount = (value: number) => value.toFixed(8).replace(/\.?0+$/, '');
 const WEB = ['https://', 'http://', 'www.'] as const;
 
 export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
@@ -207,12 +211,16 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
     region: 'worldwide',
     handleKind: 'address',
     handleLabel: 'Zcash address',
-    handlePlaceholder: 'u1… or t1…',
+    handlePlaceholder: 'u1…',
+    handleHint:
+      'In your Zcash wallet, tap Receive and copy the address. One that starts with u keeps your payments private. One that starts with t shows them to everyone.',
     stripPrefixes: ['zcash:'],
     currencies: ['ZEC'],
     reveals: ['handle_only'],
     custody: 'self',
-    payUrl: handle => `zcash:${handle}`,
+    // ZIP 321: the amount in ZEC, at most eight decimals.
+    payUrl: (handle, amount) =>
+      `zcash:${handle}${amount ? `?amount=${coinAmount(amount.value)}` : ''}`,
   },
   other: {
     id: 'other',
@@ -510,7 +518,8 @@ export function paymentMethodsIn(region: PaymentRegion): PaymentMethodKind[] {
   return PAYMENT_METHOD_IDS.map(id => PAYMENT_METHODS[id]).filter(kind => kind.region === region);
 }
 
-export const PAYMENT_HANDLE_MAX_LENGTH = 160;
+/** A Zcash address that carries every kind of receiver is 213 characters. */
+export const PAYMENT_HANDLE_MAX_LENGTH = 300;
 export const PAYMENT_LABEL_MAX_LENGTH = 40;
 /** Enough for every service a person realistically uses, few enough to read. */
 export const PAYMENT_METHODS_MAX_PER_ACCOUNT = 12;
@@ -593,7 +602,8 @@ export const PAYMENT_METHODS_COPY = {
   remove: 'Remove',
   removed: 'Removed.',
   /** Under the list: why these rows differ from the Bitcoin one. */
-  outsideNote: 'These are paid in their own apps. OrangeCat shows them; it cannot see them arrive.',
+  outsideNote:
+    'These are paid in their own apps. OrangeCat cannot see them arrive, so you confirm each one.',
   /** Under the list on /receive: the catalogue of every way people pay. */
   catalogue: 'Every way to pay, explained',
   /** On the public pay page, above the owner's other methods. */
@@ -613,6 +623,9 @@ export const PAYMENT_METHODS_COPY = {
   sharedOnRequestSignedOut: (name: string) =>
     `${name} shares the details when asked. Asking needs a free account.`,
   open: 'Open',
+  scanHint: 'Scan it with your wallet, or copy the address.',
+  copyAddress: 'Copy address',
+  openWallet: 'Open wallet',
   copy: 'Copy',
   copied: 'Copied',
   ask: 'Ask',

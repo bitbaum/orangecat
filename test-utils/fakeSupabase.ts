@@ -237,7 +237,10 @@ export function createFakeSupabase(
       },
       maybeSingle: () => {
         if (pendingUpdate || insertFailed) {
-          return Promise.resolve(settle());
+          // One row or null, as Postgres answers. The bare array was truthy even
+          // when the update matched nobody, so a refused write read as done.
+          const { data, error } = settle();
+          return Promise.resolve({ data: Array.isArray(data) ? (data[0] ?? null) : data, error });
         }
         return Promise.resolve({ data: rows()[0] ?? null, error: null });
       },

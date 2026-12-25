@@ -58,13 +58,23 @@ function writeSaved(key: string | undefined, intent: PublicIntent | null) {
   }
 }
 
+/** A payment made in another app starts at the payer's claim: there is no code to show. */
+const openPhase = (intent: PublicIntent): PublicPaymentPhase =>
+  intent.payment_intent.status === 'buyer_confirmed' ? 'recipient_confirmation' : 'awaiting';
+
 interface UsePublicPaymentOptions {
   resumeKey?: string;
+  /** Said when the payment did not go through. */
+  failedMessage?: string;
   /** Called once when the payment settles, with whatever the poll returned. */
   onPaid?: (status: { guest_ticket_path?: string; order_ref?: string }) => void;
 }
 
-export function usePublicPayment({ resumeKey, onPaid }: UsePublicPaymentOptions = {}) {
+export function usePublicPayment({
+  resumeKey,
+  failedMessage = FAILED_MESSAGE,
+  onPaid,
+}: UsePublicPaymentOptions = {}) {
   const [phase, setPhase] = useState<PublicPaymentPhase>('choose');
   const [intent, setIntent] = useState<PublicIntent | null>(null);
   const [error, setError] = useState('');
@@ -75,7 +85,7 @@ export function usePublicPayment({ resumeKey, onPaid }: UsePublicPaymentOptions 
     const saved = readSaved(resumeKey);
     if (saved) {
       setIntent(saved);
-      setPhase('awaiting');
+      setPhase(openPhase(saved));
     }
   }, [resumeKey]);
 
@@ -121,7 +131,7 @@ export function usePublicPayment({ resumeKey, onPaid }: UsePublicPaymentOptions 
       } else if (body.data.status === 'failed') {
         // Not "expired": a failed payment is a different thing to be told.
         writeSaved(resumeKey, null);
-        setError(FAILED_MESSAGE);
+        setError(failedMessage);
         setPhase('error');
       } else if (body.data.requires_recipient_confirmation) {
         setPhase('recipient_confirmation');
@@ -134,7 +144,7 @@ export function usePublicPayment({ resumeKey, onPaid }: UsePublicPaymentOptions 
       stopped = true;
       window.clearInterval(timer);
     };
-  }, [intent, phase, resumeKey, onPaid]);
+  }, [intent, phase, resumeKey, failedMessage, onPaid]);
 
   /** Mint the intent: `create` performs the POST that returns `{ data: PublicIntent }`. */
   const start = useCallback(
@@ -150,7 +160,7 @@ export function usePublicPayment({ resumeKey, onPaid }: UsePublicPaymentOptions 
         const body = (await response.json()) as { data: PublicIntent };
         writeSaved(resumeKey, body.data);
         setIntent(body.data);
-        setPhase('awaiting');
+        setPhase(openPhase(body.data));
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : 'Could not create the payment request.');
         setNotStarted(true);

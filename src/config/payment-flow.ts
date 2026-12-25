@@ -55,6 +55,23 @@ export const PAYMENT_FLOW_COPY = {
   seeBooking: 'See your booking',
 } as const;
 
+/** A payment made in another app: what the payer is told around "I've paid". */
+export const DIRECT_COPY = {
+  nameLabel: 'Your name',
+  nameLabelOptional: 'Your name (optional)',
+  nameHint: (payee: string) => `So ${payee} can find your payment. No account needed.`,
+  noteLabel: 'A note for the seller (optional)',
+  noteHint: 'How to reach you, or where to send it. Only they see this.',
+  amountFirst: 'Enter the amount first.',
+  hint: (payee: string, app: string) =>
+    `Pay in ${app}, then tap this. ${payee} checks and confirms.`,
+  waiting: (payee: string, app: string) =>
+    `${payee} was told and checks ${app}. You do not need to pay again. This page shows the answer, also when you come back to it on this device.`,
+  confirmed: (payee: string) => `${payee} got your payment`,
+  notSeen: (payee: string, app: string) =>
+    `${payee} did not find it. Check the payment in ${app}. If it went through, report it again.`,
+} as const;
+
 /** "You pay Cato directly for Remise Rosa." — the payee, then what it is for. */
 export function payeeLine(payee: string | null | undefined, forWhat?: string | null): string {
   const name = payee?.trim() || 'the owner';
@@ -93,15 +110,11 @@ export const BOOK_FIRST_MESSAGE =
  * Whether a listing can be paid by the ways its owner listed besides Bitcoin
  * (Twint, PayPal, a bank account and the rest: src/config/payment-methods.ts).
  *
- * Two kinds cannot. A ticket has to reach a holder the door can scan, and a
- * payment made in another app is never seen here, so nobody would get
- * one. A booked service is paid on the accepted booking, not on the page.
- * Everything else can: a listing whose owner has Twint and no Bitcoin wallet
- * is payable, and says so.
+ * One kind cannot: a booked service is paid on the accepted booking, not on
+ * the page. Everything else can, a ticket included: it is issued when the
+ * organizer says the payment arrived. So a listing whose owner has Twint and
+ * no Bitcoin wallet is payable, and says so.
  */
-export function takesOtherWays(entityType: string, hasPrice: boolean, otherWays: number): boolean {
-  if (otherWays === 0 || isBookedBeforePaid(entityType)) {
-    return false;
-  }
-  return !(entityType === 'event' && hasPrice);
+export function takesOtherWays(entityType: string, otherWays: number): boolean {
+  return otherWays > 0 && !isBookedBeforePaid(entityType);
 }

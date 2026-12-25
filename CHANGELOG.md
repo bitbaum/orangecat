@@ -9,6 +9,13 @@ reads, and [orangecat.ch/changelog](https://orangecat.ch/changelog) renders
 it from there. One `## YYYY-MM-DD` heading per day; bullets under it travel
 to the map, sub-bullets stay here for the human reader.
 
+## 2026-12-26
+
+- **Buy, support or get a ticket with any app the seller takes.** Every page that takes money asks how you want to pay: Bitcoin, Twint, PayPal, a bank account and the rest, side by side. You pay there, tap "I've paid", and the other person checks and taps "It arrived". Then it counts like any payment: the order, the stock, the ticket, the project's total. No account needed. Before, a payment in another app left no trace here.
+- **"Not yet" for the person paid.** When a payment somebody reported is not there, you say so and they are told. Nothing is marked paid until you confirm it.
+- **Zcash works.** Full Zcash addresses, the ones starting with u1, were refused as too long. They are taken now, a mistyped address is caught, and whoever pays you gets a code to scan, the whole address to copy and the amount in ZEC.
+- **An investment shows what came in.** Its progress bar read a figure nothing ever updated.
+
 ## 2026-12-25
 
 - **You choose how to pay someone.** A pay page asks "How do you want to pay?" and offers Bitcoin, Twint, PayPal and every other way that person takes, side by side. Bitcoin used to come first with the rest listed under it.

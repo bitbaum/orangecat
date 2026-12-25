@@ -18,11 +18,34 @@ export const METHOD_LABELS: Record<string, string> = {
   nwc: 'Lightning',
   lightning_address: 'Lightning',
   onchain: 'On-chain Bitcoin',
+  direct: 'Paid in another app',
 };
 
 /** SSOT for public status-token hashing — also consumed by the L402 surface. */
 export function hashPublicStatusToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
+}
+
+/** A listing's price as it stands, in the currency it is stated in; null when it has none. */
+export async function statedPrice(
+  entityType: EntityType,
+  entityId: string
+): Promise<{ value: number; currency: string } | null> {
+  const meta = getEntityMetadata(entityType);
+  const admin = getAdminClient() as unknown as SupabaseClient;
+  // Price column is declared per entity in the registry (SSOT). Defaults to
+  // `price` for entities that don't override it (e.g. products).
+  const priceColumn = meta.priceColumn ?? 'price';
+  const { data: entity } = await admin
+    .from(meta.tableName)
+    .select(`${priceColumn}, currency`)
+    .eq('id', entityId)
+    .single();
+
+  // Dynamic select column widens the PostgREST result type — read via unknown.
+  const row = entity as unknown as Record<string, unknown> | null;
+  const value = Number(row?.[priceColumn]);
+  return value > 0 ? { value, currency: String(row?.currency || 'BTC').toUpperCase() } : null;
 }
 
 export async function resolveAmount(
@@ -47,25 +70,11 @@ export async function resolveAmount(
   // column differs by entity: products use `price`, services use `fixed_price`.
   // We convert via the same rate path the UI uses to DISPLAY prices, so the
   // amount charged matches what the buyer was shown.
-  const admin = getAdminClient() as unknown as SupabaseClient;
-  // Price column is declared per entity in the registry (SSOT). Defaults to
-  // `price` for entities that don't override it (e.g. products).
-  const priceColumn = meta.priceColumn ?? 'price';
-  const { data: entity } = await admin
-    .from(meta.tableName)
-    .select(`${priceColumn}, currency`)
-    .eq('id', entityId)
-    .single();
-
-  // Dynamic select column widens the PostgREST result type — read via unknown.
-  const row = entity as unknown as Record<string, unknown> | null;
-  const rawPrice = row ? row[priceColumn] : null;
-  const priceNum = typeof rawPrice === 'number' ? rawPrice : Number(rawPrice);
-  if (!priceNum || priceNum <= 0) {
+  const price = await statedPrice(entityType, entityId);
+  if (!price) {
     throw new Error('Entity has no price set');
   }
-
-  const currency = String(row?.currency || 'BTC').toUpperCase();
+  const { value: priceNum, currency } = price;
   if (currency === 'BTC') {
     return priceNum;
   }
