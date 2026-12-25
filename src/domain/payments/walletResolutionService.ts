@@ -248,7 +248,7 @@ function classifyOnchain(value?: string | null): { address?: string; xpub?: stri
   return detectWalletType(trimmed) === 'address' ? { address: trimmed } : { xpub: trimmed };
 }
 
-function onchainResolution(walletId: string, value?: string | null): ResolvedWallet | null {
+export function onchainResolution(walletId: string, value?: string | null): ResolvedWallet | null {
   const { address, xpub } = classifyOnchain(value);
   if (address) {
     return { method: 'onchain', wallet_id: walletId, onchain_address: address };

@@ -89,6 +89,11 @@ describe('paymentMethodUrl', () => {
     );
     const zec = 't1' + 'A'.repeat(33);
     expect(paymentMethodUrl('zcash', zec)).toBe(`zcash:${zec}`);
+    // ZEC only: francs in a Zcash link would be read as coins.
+    expect(paymentMethodUrl('zcash', zec, { value: 20, currency: 'CHF' })).toBe(`zcash:${zec}`);
+    expect(paymentMethodUrl('zcash', zec, { value: 0.05, currency: 'ZEC' })).toBe(
+      `zcash:${zec}?amount=0.05`
+    );
   });
 
   it('has no link for a handle that is copied into an app', () => {

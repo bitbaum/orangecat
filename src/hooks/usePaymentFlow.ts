@@ -22,6 +22,7 @@ const POLL_INTERVALS: Record<PaymentMethod, number> = {
   nwc: 3_000, // 3 seconds — NWC can detect quickly
   lightning_address: 5_000, // 5 seconds
   onchain: 30_000, // 30 seconds — blocks take time
+  direct: 30_000, // a person answers, not a network
 };
 
 const FAILED_MESSAGE = 'If your wallet shows it as sent, check its history before trying again.';

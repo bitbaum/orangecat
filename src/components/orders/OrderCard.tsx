@@ -3,10 +3,11 @@
 import Link from '@/components/ui/Link';
 import { Card, CardContent } from '@/components/ui/Card';
 import { ORDER_COPY, ORDER_STATUS_LABEL } from '@/config/orders';
+import { PAYMENT_METHODS, isPaymentMethodId } from '@/config/payment-methods';
 import { ROUTES } from '@/config/routes';
 import { useDisplayCurrency } from '@/hooks/useDisplayCurrency';
 import { useDisplayDate } from '@/hooks/useDisplayDate';
-import { displayBTC } from '@/services/currency';
+import { displayBTC, formatCurrency } from '@/services/currency';
 import type { MyOrder } from '@/domain/commerce/orders';
 
 /** One paid order, from the reader's side: what, who, how much, their note. */
@@ -40,9 +41,17 @@ export function OrderCard({ order }: { order: MyOrder }) {
             </p>
           </div>
           <p className="mb-0 shrink-0 text-sm text-fg-secondary">
-            <span className="font-medium text-fg-primary">{formatAmountBtc(order.amountBtc)}</span>
-            {displayCurrency !== 'BTC' && (
-              <span className="tabular-nums"> · {displayBTC(order.amountBtc)}</span>
+            <span className="font-medium text-fg-primary">
+              {order.paidIn
+                ? formatCurrency(order.paidIn.amount, order.paidIn.currency)
+                : formatAmountBtc(order.amountBtc)}
+            </span>
+            {order.paidIn && isPaymentMethodId(order.paidIn.method) ? (
+              <> · {PAYMENT_METHODS[order.paidIn.method].name}</>
+            ) : (
+              displayCurrency !== 'BTC' && (
+                <span className="tabular-nums"> · {displayBTC(order.amountBtc)}</span>
+              )
             )}{' '}
             · {ORDER_STATUS_LABEL[order.status]}
           </p>

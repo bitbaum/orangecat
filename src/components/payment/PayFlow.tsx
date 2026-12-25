@@ -26,6 +26,7 @@ import { isAmountInRange } from '@/components/money/amount-draft';
 import { usePayFlow } from '@/components/payment/usePayFlow';
 import { useSendCapability } from '@/hooks/useSendCapability';
 import { useDisplayCurrency } from '@/hooks/useDisplayCurrency';
+import { PAYMENT_FLOW_COPY } from '@/config/payment-flow';
 import { SEND_COPY } from '@/config/send';
 import { TIP_COPY, TIP_MAX_BTC, TIP_MIN_BTC } from '@/config/tips';
 
@@ -219,8 +220,17 @@ export function PayFlow({
         backLabel={words.again}
         onBack={reset}
         onClaimPaid={invoice.payerConfirms ? () => void flow.claimPaid() : undefined}
-        notice={flow.claimError}
+        notice={flow.claimError ?? flow.error}
       >
+        {invoice.onchainInstead && (
+          <Button
+            variant="outline"
+            onClick={() => void flow.generateOnchain()}
+            isLoading={flow.generating}
+          >
+            {PAYMENT_FLOW_COPY.onchainInstead}
+          </Button>
+        )}
         {renderDone?.(reset)}
       </PayCodeStep>
     );

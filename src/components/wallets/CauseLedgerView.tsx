@@ -102,6 +102,12 @@ function VerifyLink({ href, children }: { href: string; children: string }) {
   );
 }
 
+const RAIL_WORD: Record<CauseLedgerEntry['rail'], string> = {
+  onchain: 'Bitcoin',
+  lightning: 'Lightning',
+  direct: 'Another app',
+};
+
 function Entry({ entry }: { entry: CauseLedgerEntry }) {
   const { coin } = entry;
   return (
@@ -118,7 +124,7 @@ function Entry({ entry }: { entry: CauseLedgerEntry }) {
         </span>
         <span className="text-right text-xs text-fg-tertiary">
           {entry.paidAt && <FormattedDate value={entry.paidAt} mode="datetime" />}
-          <span className="block">{entry.rail === 'onchain' ? 'Bitcoin' : 'Lightning'}</span>
+          <span className="block">{RAIL_WORD[entry.rail]}</span>
         </span>
       </div>
 
@@ -149,9 +155,11 @@ function Entry({ entry }: { entry: CauseLedgerEntry }) {
       )}
       {coin.kind === 'untraceable' && (
         <p className="mt-2 text-sm text-fg-secondary">
-          {coin.reason === 'lightning'
-            ? 'Arrived in the owner’s Lightning wallet. Lightning spending is not on the blockchain, so where it went can’t be shown.'
-            : 'Arrived at an address other payments share, so which of those coins were spent can’t be told apart.'}
+          {coin.reason === 'direct'
+            ? 'Paid in another app, such as Twint or a bank, and confirmed by the owner. Where it went can’t be shown.'
+            : coin.reason === 'lightning'
+              ? 'Arrived in the owner’s Lightning wallet. Lightning spending is not on the blockchain, so where it went can’t be shown.'
+              : 'Arrived at an address other payments share, so which of those coins were spent can’t be told apart.'}
         </p>
       )}
       {coin.kind === 'unknown' && (

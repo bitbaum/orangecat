@@ -60,6 +60,23 @@ function sinceIso(days: number): string {
   return new Date(Date.now() - days * 86_400_000).toISOString();
 }
 
+/** Money borrowed, or lent and paid back, is not income: those payments, by id. */
+async function loanPaymentIntents(
+  supabase: AnySupabaseClient,
+  userId: string
+): Promise<Set<string>> {
+  const { data } = await supabase
+    .from(DATABASE_TABLES.PAYMENT_REQUESTS)
+    .select('paid_intent_id, loan_payment_id')
+    .eq('requester_id', userId)
+    .eq('status', 'paid');
+  const rows =
+    (data as Array<{ paid_intent_id: string | null; loan_payment_id: string | null }> | null) ?? [];
+  return new Set(
+    rows.flatMap(r => (r.loan_payment_id && r.paid_intent_id ? [r.paid_intent_id] : []))
+  );
+}
+
 async function incomeOf(
   supabase: AnySupabaseClient,
   userId: string,
@@ -70,14 +87,17 @@ async function incomeOf(
   // both an intent and an order and settlement marks both paid, so summing the
   // two counted every sale twice, and the tax estimate built on it with it.
   // Windowed on paid_at: income belongs to the day it arrived.
+  const loaned = await loanPaymentIntents(supabase, userId);
   const { data } = await supabase
     .from(DATABASE_TABLES.PAYMENT_INTENTS)
-    .select('amount_btc, rates_at_paid')
+    .select('id, amount_btc, rates_at_paid')
     .eq('seller_id', userId)
     .eq('status', STATUS.PAYMENT_INTENTS.PAID)
     .gte('paid_at', sinceIso(INCOME_WINDOW_DAYS))
     .limit(1000);
-  const rows = (data as IncomeRow[] | null) ?? [];
+  const rows = ((data as Array<IncomeRow & { id: string }> | null) ?? []).filter(
+    row => !loaned.has(row.id)
+  );
   const valued = valueIncome(rows, currency);
   const today = valued.unvaluedBtc > 0 ? await convertBtcToOrNull(valued.unvaluedBtc, currency) : 0;
   return {
@@ -142,7 +162,9 @@ async function debtsOf(supabase: AnySupabaseClient, actorIds: string[]): Promise
   const meta = ENTITY_REGISTRY.loan;
   const { data } = await supabase
     .from(meta.tableName)
-    .select('id, title, remaining_balance, currency, monthly_payment, current_lender, paid_off_at')
+    .select(
+      'id, title, remaining_balance, currency, monthly_payment, current_lender, lender_name, loan_type, paid_off_at'
+    )
     .in('actor_id', actorIds)
     .is('paid_off_at', null)
     .gt('remaining_balance', 0)
@@ -150,6 +172,8 @@ async function debtsOf(supabase: AnySupabaseClient, actorIds: string[]): Promise
     // Without this, two loans cancelled a year ago showed on the owner's money
     // page as "You owe CHF 2,906,977" (review 2026-12-07, M2).
     .in('status', OWED_LOAN_STATUSES)
+    // Asking for a loan is not owing one: what was lent is a loan of its own.
+    .neq('loan_type', 'new_request')
     .order('remaining_balance', { ascending: false })
     .limit(50);
   return (
@@ -160,6 +184,7 @@ async function debtsOf(supabase: AnySupabaseClient, actorIds: string[]): Promise
       currency: string | null;
       monthly_payment: number | null;
       current_lender: string | null;
+      lender_name: string | null;
     }> | null) ?? []
   ).map(row => ({
     id: row.id,
@@ -167,7 +192,7 @@ async function debtsOf(supabase: AnySupabaseClient, actorIds: string[]): Promise
     remaining: row.remaining_balance,
     currency: row.currency ?? 'CHF',
     monthlyPayment: row.monthly_payment,
-    lender: row.current_lender,
+    lender: row.current_lender ?? row.lender_name,
     href: meta.detailPath ? meta.detailPath(row.id) : meta.basePath,
   }));
 }

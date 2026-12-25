@@ -23,9 +23,9 @@ import {
 } from '@/services/loki/entitlement-notify';
 import { grantSupporterPlan } from '@/services/supporter/grant';
 import { enqueuePaymentSettledWebhook } from '@/services/webhooks/paymentSettledWebhook';
-import { formatBtcForUser } from '@/services/currency/format-for-user.server';
 import { settlePaymentRequest } from './paymentRequestService';
 import { payerLabel } from './payerLabel';
+import { paidAmountLabel, paidWith } from './amountLabel';
 import { settleOrderOfPayment } from './bookingSettlement';
 import { ROUTES } from '@/config/routes';
 import { ratesAtReceiptOrNull } from '@/services/currency/rates.server';
@@ -172,15 +172,18 @@ export async function handlePaymentConfirmed(paymentIntent: PaymentIntent): Prom
     // only a payment that did not gets the anonymous "you were paid".
     const answeredRequest = await settlePaymentRequest(paymentIntent);
     if (!answeredRequest) {
-      const amountLabel = await formatBtcForUser(admin, paymentIntent.seller_id, tipAmount);
+      const amountLabel = await paidAmountLabel(paymentIntent.seller_id, paymentIntent);
+      const app = paidWith(paymentIntent);
       // Known only when the payer paid from their own OrangeCat wallet (that is
       // the one path that records them); anyone else stays anonymous.
-      const who = paymentIntent.buyer_id ? await payerLabel(admin, paymentIntent.buyer_id) : null;
+      const who = paymentIntent.buyer_id
+        ? await payerLabel(admin, paymentIntent.buyer_id)
+        : paymentIntent.guest_name?.trim() || null;
       void NotificationDispatcher.dispatch({
         userId: paymentIntent.seller_id,
         type: 'payment',
         title: who ? `${who} paid you ${amountLabel}` : `You were paid ${amountLabel}`,
-        message: `${who ?? 'Someone'} paid you ${amountLabel} through your pay link — straight to your wallet.`,
+        message: `${who ?? 'Someone'} paid you ${amountLabel} through your pay link${app ? `, with ${app}` : ' — straight to your wallet'}.`,
         data: { paymentIntentId: piId, amount_btc: tipAmount, kind: 'tip', payerName: who },
         actionUrl: '/dashboard',
       });
@@ -256,10 +259,15 @@ export async function handlePaymentConfirmed(paymentIntent: PaymentIntent): Prom
       });
   }
 
-  // Notify seller — fire-and-forget, must not block payment confirmation
-  sendSellerPaymentNotification(paymentIntent, admin).catch(err =>
-    logger.warn('Seller payment notification failed', { err }, 'paymentFlowService')
-  );
+  // Notify seller — fire-and-forget, must not block payment confirmation. Not
+  // for a payment made in another app: the seller is the one who just said it
+  // arrived, and an email telling them so is noise.
+  const app = paidWith(paymentIntent);
+  if (!app) {
+    sendSellerPaymentNotification(paymentIntent, admin).catch(err =>
+      logger.warn('Seller payment notification failed', { err }, 'paymentFlowService')
+    );
+  }
 
   // Grant a Loki pass if this payment was for one — fire-and-forget,
   // never blocks settlement. No-op for normal sales / when unconfigured.
@@ -291,7 +299,9 @@ export async function handlePaymentConfirmed(paymentIntent: PaymentIntent): Prom
 
   // Also create in-app notification for the seller
   const entityTitle = paymentIntent.description?.split(': ')[1] || 'your listing';
-  const amount = paymentIntent.amount_btc;
+  const amount = app
+    ? await paidAmountLabel(paymentIntent.seller_id, paymentIntent)
+    : `${paymentIntent.amount_btc} BTC`;
   // A purchase leads the seller to its order: who bought, and their note. A
   // buyer without an account is named here, since there is no profile to open.
   const isOrder = paymentIntent.intent_kind === 'purchase' && entityType !== 'event';
@@ -302,9 +312,9 @@ export async function handlePaymentConfirmed(paymentIntent: PaymentIntent): Prom
   void NotificationDispatcher.dispatch({
     userId: paymentIntent.seller_id,
     type: 'payment',
-    title: `Payment received: ${amount} BTC`,
-    message: `You received ${amount} BTC for ${entityTitle}.${guestBuyer}`,
-    data: { paymentIntentId: piId, amount_btc: amount },
+    title: `Payment received: ${amount}`,
+    message: `You received ${amount}${app ? ` with ${app}` : ''} for ${entityTitle}.${guestBuyer}`,
+    data: { paymentIntentId: piId, amount_btc: paymentIntent.amount_btc },
     sourceEntityType: entityType,
     sourceEntityId: entityId,
     actionUrl: isOrder ? ROUTES.DASHBOARD.ORDERS : `/dashboard`,

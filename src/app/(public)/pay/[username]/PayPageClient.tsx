@@ -15,7 +15,7 @@
  * end when there is no way at all.
  */
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { AddWalletNudge } from '@/components/money/AddWalletNudge';
@@ -24,11 +24,13 @@ import { OtherWaysToPay } from '@/components/payment/OtherWaysToPay';
 import { PayClaimedStep } from '@/components/payment/PaySteps';
 import { BITCOIN_WAY, WayChooser } from '@/components/payment/WayChooser';
 import { ClaimButton } from '@/components/requests/ClaimButton';
+import { PaidInAnotherApp, waitingWay } from '@/components/payment/PaidInAnotherApp';
 import { PayFlow } from '@/components/payment/PayFlow';
 import { Button } from '@/components/ui/Button';
 import { parsePayPrefill, PAY_COPY, PAY_MAX_BTC, PAY_MIN_BTC } from '@/config/pay';
 import { ROUTES } from '@/config/routes';
 import { useAuth } from '@/hooks/useAuth';
+import { useTypedAmount } from '@/hooks/useTypedAmount';
 import type { PayerRequest } from '@/domain/payments/requestAnswers';
 import type { PublicPaymentMethod } from '@/domain/payments/paymentMethodsService';
 
@@ -71,6 +73,15 @@ export function PayPageClient({
   const [way, setWay] = useState<string | null>(
     wayCount === 1 ? (canReceive ? BITCOIN_WAY : methods[0].id) : null
   );
+
+  const typed = useTypedAmount(amountBtc);
+  // A payment reported here earlier is still waiting: open on it, not on the question.
+  useEffect(() => {
+    const waiting = waitingWay({ recipientId }, methods);
+    if (waiting && !payerRequest) {
+      setWay(waiting);
+    }
+  }, [recipientId, methods, payerRequest]);
 
   const noteSlot = prefill.note ? (
     <p className="rounded-md border border-subtle bg-surface-raised/40 px-3 py-2 text-center text-sm text-fg-secondary">
@@ -175,12 +186,20 @@ export function PayPageClient({
             amountBtc={amountBtc}
             afterBitcoin={false}
           />
-          {payerRequest && method.handle && (
+          {payerRequest && method.handle ? (
             <ClaimButton
               key={method.id}
               requestId={payerRequest.id}
               method={method.method}
               askerName={recipientName}
+            />
+          ) : (
+            <PaidInAnotherApp
+              key={method.id}
+              to={{ recipientId }}
+              way={method}
+              recipientName={recipientName}
+              amount={typed}
             />
           )}
         </>

@@ -339,7 +339,7 @@ export const paymentCreateSchema = z.object({
  * Schema for POST /api/payments/[id] — action on a payment.
  */
 export const paymentActionSchema = z.object({
-  action: z.enum(['buyer_confirm', 'seller_confirm'], {
+  action: z.enum(['buyer_confirm', 'seller_confirm', 'seller_deny'], {
     error: () => 'Invalid payment action',
   }),
 });
@@ -375,6 +375,31 @@ export const publicPurchaseCreateSchema = z.object({
     .max(GUEST_ORDER_NOTE_MAX, `Keep the note under ${GUEST_ORDER_NOTE_MAX} characters`)
     .nullish(),
 });
+
+/** "I've paid", in another app: to a person, or for a listing. */
+export const directPaymentSchema = z
+  .object({
+    recipient_id: z.string().guid('recipient_id must be a valid UUID').optional(),
+    entity_type: z.enum(ENTITY_TYPES, { error: () => 'Invalid entity type' }).optional(),
+    entity_id: z.string().guid('entity_id must be a valid UUID').optional(),
+    way_id: z.string().guid('way_id must be a valid UUID'),
+    amount: z.number().positive().finite().max(100_000_000).optional(),
+    currency: z.enum(CURRENCY_CODES).optional(),
+    name: z
+      .string()
+      .trim()
+      .max(GUEST_NAME_MAX, `Keep the name under ${GUEST_NAME_MAX} characters`)
+      .optional(),
+    note: z
+      .string()
+      .trim()
+      .max(GUEST_ORDER_NOTE_MAX, `Keep the note under ${GUEST_ORDER_NOTE_MAX} characters`)
+      .optional(),
+  })
+  .refine(d => !!d.recipient_id !== !!(d.entity_type && d.entity_id), {
+    message: 'Name one person or one listing',
+  })
+  .refine(d => !d.amount === !d.currency, { message: 'An amount needs its currency' });
 
 export const publicPaymentActionSchema = z.object({
   action: z.literal('acknowledge'),

@@ -2,6 +2,8 @@
  * Loan offer schema + domain
  */
 
+import { DATABASE_TABLES } from '@/config/database-tables';
+import { createFakeSupabase } from '../../../../test-utils/fakeSupabase';
 import { createLoanOfferSchema } from '@/config/loan-offers';
 import { STATUS } from '@/config/database-constants';
 import { createLoanOffer, respondToLoanOffer, updateLoanOffer } from '@/domain/loans/offers';
@@ -93,25 +95,15 @@ describe('createLoanOffer domain', () => {
 
 describe('updateLoanOffer domain', () => {
   it('returns not_found when the offer does not belong to the caller', async () => {
-    const supabase = {
-      from: vi.fn().mockReturnValue({
-        update: vi.fn().mockReturnValue({
-          eq: vi.fn().mockReturnValue({
-            eq: vi.fn().mockReturnValue({
-              select: vi.fn().mockReturnValue({
-                maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
-              }),
-            }),
-          }),
-        }),
-      }),
-    };
+    const supabase = createFakeSupabase({
+      [DATABASE_TABLES.LOAN_OFFERS]: [{ id: 'offer-1', offerer_id: 'user-2', status: 'pending' }],
+    }).client;
 
     const result = await updateLoanOffer(
       'user-1',
       'offer-1',
       { status: STATUS.LOAN_OFFERS.CANCELLED },
-      supabase as never
+      supabase
     );
 
     expect(result).toEqual({

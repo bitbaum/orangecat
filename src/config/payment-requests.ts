@@ -56,7 +56,10 @@ export const REQUEST_COPY = {
   arrivedDone: 'Marked paid.',
   notArrivedDone: 'We told them. The request is open again.',
   claimsTitle: 'Did this arrive?',
-  claimsHint: 'Someone says they paid you. Check your Bitcoin wallet.',
+  /** "Ben says they paid with Twint · Test pizza" */
+  claimLine: (name: string, app: string, what: string | null) =>
+    `${name} says they paid with ${app}${what ? ` · ${what}` : ''}`,
+  claimDenied: 'We told them. They can report it again.',
 
   pay: 'Pay',
   decline: 'Decline',

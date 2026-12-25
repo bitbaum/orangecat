@@ -44,6 +44,8 @@ const RAIL_HAS_DEADLINE: Record<PaymentMethod, boolean> = {
   // A Bitcoin address is valid forever — there is no moment after which paying
   // it stops working, so there is no honest expiry to record.
   onchain: false,
+  // Paid before it was reported; it waits for the recipient's answer.
+  direct: false,
 };
 
 /**

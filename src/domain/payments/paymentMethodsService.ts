@@ -195,6 +195,14 @@ export async function listSharedPaymentMethods(profileId: string): Promise<Publi
   }));
 }
 
+/** One active row of this account, by id: which app a payer says they used. */
+export async function findActivePaymentMethod(
+  profileId: string,
+  id: string
+): Promise<PaymentMethodRow | null> {
+  return (await listActiveRows(profileId)).find(row => row.id === id) ?? null;
+}
+
 async function listActiveRows(profileId: string): Promise<PaymentMethodRow[]> {
   const admin = getAdminClient() as unknown as SupabaseClient;
   const { data, error } = await fromTable(admin, DATABASE_TABLES.PAYMENT_METHODS)
