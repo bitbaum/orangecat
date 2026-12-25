@@ -6,6 +6,7 @@ import { formatRelativeTime } from '@/utils/dates';
 import { ViewerAmount } from '@/components/ui/ViewerAmount';
 import { PLATFORM_DEFAULT_CURRENCY } from '@/config/currencies';
 import PublicEntityCTA from '@/components/public/PublicEntityCTA';
+import { LoanTermCard } from '@/components/loans/LoanTermCard';
 import { RepayLoan } from '@/components/loans/RepayLoan';
 import { ROUTES } from '@/config/routes';
 import { PUBLIC_VISIBILITY } from '@/config/public-visibility';
@@ -213,33 +214,7 @@ export const loanDetailConfig: EntityDetailConfig = {
         {/* When the loan starts, when it comes due, and the lender's reference
             for it — collected on existing-loan listings and rendered nowhere, so
             a listing could not answer "how long is left on this?". */}
-        {(originationDate || maturityDate || loanNumber) && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Loan Term</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {originationDate && (
-                <div className="flex flex-col gap-1 text-sm sm:flex-row sm:items-center sm:justify-between">
-                  <span className="text-fg-secondary">Originated</span>
-                  <span className="font-medium sm:text-right">{originationDate}</span>
-                </div>
-              )}
-              {maturityDate && (
-                <div className="flex flex-col gap-1 text-sm sm:flex-row sm:items-center sm:justify-between">
-                  <span className="text-fg-secondary">Matures</span>
-                  <span className="font-medium sm:text-right">{maturityDate}</span>
-                </div>
-              )}
-              {loanNumber && (
-                <div className="flex flex-col gap-1 text-sm sm:flex-row sm:items-center sm:justify-between">
-                  <span className="text-fg-secondary">Loan number</span>
-                  <span className="break-all font-medium sm:text-right">{loanNumber}</span>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        )}
+        <LoanTermCard originated={originationDate} matures={maturityDate} loanNumber={loanNumber} />
       </>
     );
   },
