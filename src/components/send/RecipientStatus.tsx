@@ -59,6 +59,21 @@ export function RecipientStatus({ check, handle }: { check: RecipientCheck; hand
       );
     }
 
+    case 'other_ways': {
+      const who = check.name ?? `@${cleanHandle}`;
+      return (
+        <StatusNote tone="positive">
+          {SEND_COPY.recipientOtherWays(who)}
+          <Link
+            href={ROUTES.PAY(cleanHandle)}
+            className="mt-1 flex min-h-11 items-center text-fg-primary underline underline-offset-2"
+          >
+            {SEND_COPY.recipientOnchainLink(who)}
+          </Link>
+        </StatusNote>
+      );
+    }
+
     case 'self':
       return <StatusNote tone="warning">{SEND_COPY.recipientSelf}</StatusNote>;
 

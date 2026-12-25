@@ -20,6 +20,7 @@ import { DATABASE_TABLES } from '@/config/database-tables';
 import { NotificationDispatcher } from '@/services/notifications/dispatcher';
 import { resolveLnurlRecipient } from '@/domain/lightning-address/lnurl-service';
 import { resolveUserWallet } from '@/domain/payments/walletResolutionService';
+import { listPublicPaymentMethods } from '@/domain/payments/paymentMethodsService';
 import { buildPayUrl } from '@/config/pay';
 import { SITE_URL } from '@/config/brand';
 import { PAY_MAX_BTC, PAY_MIN_BTC } from '@/config/pay';
@@ -49,6 +50,9 @@ export interface PaymentRequestRow {
   status: PaymentRequestStatus;
   created_at: string;
   paid_at: string | null;
+  /** The payer says they paid in another app; the asker has not answered yet. */
+  claimed_at: string | null;
+  claimed_method: string | null;
   /**
    * The OTHER party, from the caller's point of view — who asked you, or who
    * you asked. A list of amounts without names is unreadable: "0.0005 BTC,
@@ -106,6 +110,8 @@ export async function createPaymentRequest(
     amountBtc?: number;
     ask?: { amount: number; currency: string };
     note?: string;
+    /** The asker was told the payer will see their on-request details. */
+    sharesDetails?: boolean;
   }
 ): Promise<{ ok: true; request: PaymentRequestRow } | RequestFailure> {
   const { payerUsername, note } = input;
@@ -134,16 +140,16 @@ export async function createPaymentRequest(
     return fail('invalid_amount', 'Enter an amount we can actually request.');
   }
 
-  // The same resolution a payment to the requester runs: a wallet that the
-  // pay page could not pay into does not count.
+  // Somewhere to be paid, in any app. For Bitcoin that is the same resolution a
+  // payment runs: a wallet that the pay page could not pay into does not count.
   const requesterWallet = await resolveUserWallet(
     getAdminClient() as unknown as SupabaseClient,
     requesterId
   ).catch(() => null);
-  if (!requesterWallet) {
+  if (!requesterWallet && (await listPublicPaymentMethods(requesterId)).length === 0) {
     return fail(
       'requester_cannot_receive',
-      'Add a wallet to get paid first. A request is paid into it, so without one there is nowhere for the money to land.'
+      'Add a way to be paid first, like Twint or a Bitcoin wallet. Without one there is nowhere for the money to land.'
     );
   }
 
@@ -166,9 +172,10 @@ export async function createPaymentRequest(
       ask_amount: ask?.amount ?? null,
       ask_currency: ask?.currency ?? null,
       note: note?.trim() || null,
+      shares_details: input.sharesDetails === true,
     })
     .select(
-      'id, requester_id, payer_id, amount_btc, ask_amount, ask_currency, note, status, created_at, paid_at'
+      'id, requester_id, payer_id, amount_btc, ask_amount, ask_currency, note, status, created_at, paid_at, claimed_at, claimed_method'
     )
     .single();
 
@@ -244,6 +251,7 @@ export async function listPaymentRequests(
   const { data } = await fromTable(supabase, DATABASE_TABLES.PAYMENT_REQUESTS)
     .select(
       `id, requester_id, payer_id, amount_btc, ask_amount, ask_currency, note, status, created_at, paid_at,
+       claimed_at, claimed_method,
        requester:profiles!payment_requests_requester_id_fkey(username, name),
        payer:profiles!payment_requests_payer_id_fkey(username, name)`
     )

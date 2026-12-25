@@ -17,6 +17,7 @@ import { MoneyFigure } from '@/components/money/MoneyFigure';
 import { useDisplayCurrency } from '@/hooks/useDisplayCurrency';
 import type { PaymentRequestRow } from '@/services/payment-requests/request-client';
 import { requestAmountLabel } from '@/components/requests/request-amount';
+import { PAYMENT_METHODS, isPaymentMethodId } from '@/config/payment-methods';
 import { REQUEST_COPY } from '@/config/payment-requests';
 import { buildPayUrl, payLinkOrigin } from '@/config/pay';
 
@@ -34,6 +35,7 @@ export function RequestList({
   rows,
   direction,
   onClose,
+  onAnswer,
 }: {
   title: string;
   emptyText: string;
@@ -41,6 +43,8 @@ export function RequestList({
   rows: PaymentRequestRow[];
   direction: 'incoming' | 'outgoing';
   onClose: (id: string) => void;
+  /** The asker's answer to "I've paid": it arrived, or not yet. */
+  onAnswer?: (id: string, arrived: boolean) => void;
 }) {
   const { formatAmountBtc } = useDisplayCurrency();
 
@@ -60,10 +64,15 @@ export function RequestList({
           {rows.map(row => {
             const name = row.counterparty_name ?? REQUEST_COPY.unknownParty;
             const pending = row.status === 'pending';
+            const claimed = pending && !!row.claimed_at;
+            const claimedWith =
+              row.claimed_method && isPaymentMethodId(row.claimed_method)
+                ? PAYMENT_METHODS[row.claimed_method].name
+                : REQUEST_COPY.unknownMethod;
             // The ask is a suggestion: the pay page opens prefilled and stays
             // editable, exactly like a shared pay link.
             const payHref =
-              pending && direction === 'incoming' && row.counterparty_username
+              pending && !claimed && direction === 'incoming' && row.counterparty_username
                 ? buildPayUrl(payLinkOrigin(), row.counterparty_username, {
                     amountBtc: row.amount_btc,
                     note: row.note ?? undefined,
@@ -94,12 +103,32 @@ export function RequestList({
                       {row.note ? ` · ${row.note}` : ''}
                     </p>
                     <p className={`mb-0 text-xs ${STATUS_STYLES[row.status]}`}>
-                      {REQUEST_COPY.statusLabels[row.status]}
+                      {!claimed
+                        ? REQUEST_COPY.statusLabels[row.status]
+                        : direction === 'incoming'
+                          ? REQUEST_COPY.claimedIncoming
+                          : REQUEST_COPY.claimedOutgoing(name, claimedWith)}
                     </p>
                   </div>
                   {/* One action sits beside the row. */}
-                  {pending && !payHref && <div className="shrink-0">{close}</div>}
+                  {pending && !claimed && !payHref && <div className="shrink-0">{close}</div>}
                 </div>
+
+                {claimed && direction === 'outgoing' && onAnswer && (
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <Button size="sm" className="w-full" onClick={() => onAnswer(row.id, true)}>
+                      {REQUEST_COPY.arrived}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
+                      onClick={() => onAnswer(row.id, false)}
+                    >
+                      {REQUEST_COPY.notArrived}
+                    </Button>
+                  </div>
+                )}
 
                 {/* Two actions are two equal cells under the text, so the note
                     keeps the row's full width instead of reading "Dinn…". */}

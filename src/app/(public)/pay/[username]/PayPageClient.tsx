@@ -9,10 +9,10 @@
  * its amount and renders a blank form is the failure mode that makes people
  * distrust payment links.
  *
- * Bitcoin is the first way when the recipient has it (the invoice is minted
- * from their own wallet). The other ways they listed follow, carrying the same
- * amount. A recipient with no Bitcoin wallet but a Twint number is still
- * payable — the page is only a dead end when there is no way at all.
+ * Every way the recipient takes is offered as an equal: the payer picks Bitcoin
+ * (the invoice is minted from the recipient's own wallet), Twint, PayPal or
+ * another, and the amount follows them between ways. The page is only a dead
+ * end when there is no way at all.
  */
 
 import { useMemo, useState } from 'react';
@@ -21,11 +21,15 @@ import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { AddWalletNudge } from '@/components/money/AddWalletNudge';
 import { AmountField } from '@/components/money/AmountField';
 import { OtherWaysToPay } from '@/components/payment/OtherWaysToPay';
+import { PayClaimedStep } from '@/components/payment/PaySteps';
+import { BITCOIN_WAY, WayChooser } from '@/components/payment/WayChooser';
+import { ClaimButton } from '@/components/requests/ClaimButton';
 import { PayFlow } from '@/components/payment/PayFlow';
 import { Button } from '@/components/ui/Button';
 import { parsePayPrefill, PAY_COPY, PAY_MAX_BTC, PAY_MIN_BTC } from '@/config/pay';
 import { ROUTES } from '@/config/routes';
 import { useAuth } from '@/hooks/useAuth';
+import type { PayerRequest } from '@/domain/payments/requestAnswers';
 import type { PublicPaymentMethod } from '@/domain/payments/paymentMethodsService';
 
 interface PayPageClientProps {
@@ -41,6 +45,8 @@ interface PayPageClientProps {
   requestPaid?: boolean;
   /** An open request asked in a currency, worth this much Bitcoin today. Beats the link's number. */
   requestAmountBtc?: number | null;
+  /** The open request this link answers, when the viewer is the person it was sent to. */
+  payerRequest?: PayerRequest | null;
 }
 
 export function PayPageClient({
@@ -51,11 +57,20 @@ export function PayPageClient({
   methods,
   requestPaid = false,
   requestAmountBtc = null,
+  payerRequest = null,
 }: PayPageClientProps) {
   const searchParams = useSearchParams();
   const { user } = useAuth();
   const prefill = useMemo(() => parsePayPrefill(searchParams), [searchParams]);
   const [amountBtc, setAmountBtc] = useState(requestAmountBtc ?? prefill.amountBtc ?? 0);
+  // PayFlow starts over when its first amount changes, so it is given the figure
+  // from the moment Bitcoin was picked, never the one being typed.
+  const [bitcoinStartBtc, setBitcoinStartBtc] = useState(amountBtc);
+  // One way needs no question. With several, the payer chooses; nothing is chosen for them.
+  const wayCount = methods.length + (canReceive ? 1 : 0);
+  const [way, setWay] = useState<string | null>(
+    wayCount === 1 ? (canReceive ? BITCOIN_WAY : methods[0].id) : null
+  );
 
   const noteSlot = prefill.note ? (
     <p className="rounded-md border border-subtle bg-surface-raised/40 px-3 py-2 text-center text-sm text-fg-secondary">
@@ -108,50 +123,68 @@ export function PayPageClient({
     );
   }
 
-  const otherWays = (
-    <OtherWaysToPay
-      recipientName={recipientName}
-      recipientId={recipientId}
-      methods={methods}
-      amountBtc={amountBtc}
-      afterBitcoin={canReceive}
-    />
-  );
-
-  if (!canReceive && methods.length > 0) {
+  if (payerRequest?.claimedWith) {
     return (
-      <div className="space-y-6">
-        {noteSlot}
-        <AmountField
-          value={amountBtc}
-          onChange={setAmountBtc}
-          minBtc={PAY_MIN_BTC}
-          maxBtc={PAY_MAX_BTC}
-        />
-        {amountErrorSlot}
-        {otherWays}
-      </div>
+      <PayClaimedStep body={PAY_COPY.requestClaimedBody(recipientName, payerRequest.claimedWith)} />
     );
   }
 
+  const choose = (next: string) => {
+    setBitcoinStartBtc(amountBtc);
+    setWay(next);
+  };
+  const method = methods.find(row => row.id === way);
+
   return (
-    <div className="space-y-8">
-      <PayFlow
-        username={username}
-        recipientName={recipientName}
-        initialCanReceive={canReceive}
-        // The same number as the rest of the page: an open ask made in a
-        // currency is worth today's Bitcoin, not the Bitcoin frozen into a link
-        // that may be days old. Paying the old figure left the request unpaid.
-        initialAmountBtc={requestAmountBtc ?? prefill.amountBtc ?? 0}
-        requestId={prefill.requestId}
-        onAmountChange={setAmountBtc}
-        words={PAY_COPY}
-        noteSlot={noteSlot}
-        receiptNote={prefill.note}
-        beforeActionSlot={amountErrorSlot}
-      />
-      {otherWays}
+    <div className="space-y-6">
+      {noteSlot}
+      {wayCount > 1 && (
+        <WayChooser bitcoin={canReceive} methods={methods} chosen={way} onChoose={choose} />
+      )}
+
+      {way === BITCOIN_WAY && (
+        <PayFlow
+          username={username}
+          recipientName={recipientName}
+          initialCanReceive={canReceive}
+          // What the page holds: an ask made in a currency is worth today's
+          // Bitcoin, not the Bitcoin frozen into a link that may be days old,
+          // and an amount typed for another way comes along.
+          initialAmountBtc={bitcoinStartBtc}
+          requestId={prefill.requestId}
+          onAmountChange={setAmountBtc}
+          words={PAY_COPY}
+          receiptNote={prefill.note}
+          beforeActionSlot={amountErrorSlot}
+        />
+      )}
+
+      {method && (
+        <>
+          <AmountField
+            value={amountBtc}
+            onChange={setAmountBtc}
+            minBtc={PAY_MIN_BTC}
+            maxBtc={PAY_MAX_BTC}
+          />
+          {amountErrorSlot}
+          <OtherWaysToPay
+            recipientName={recipientName}
+            recipientId={recipientId}
+            methods={[method]}
+            amountBtc={amountBtc}
+            afterBitcoin={false}
+          />
+          {payerRequest && method.handle && (
+            <ClaimButton
+              key={method.id}
+              requestId={payerRequest.id}
+              method={method.method}
+              askerName={recipientName}
+            />
+          )}
+        </>
+      )}
     </div>
   );
 }

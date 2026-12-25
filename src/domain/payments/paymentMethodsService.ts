@@ -177,6 +177,25 @@ export async function removePaymentMethod(
  * Admin client, one profile per call — see the module note.
  */
 export async function listPublicPaymentMethods(profileId: string): Promise<PublicPaymentMethod[]> {
+  return (await listActiveRows(profileId)).map(toPublicPaymentMethod);
+}
+
+/**
+ * The same list with every handle, for the ONE person the owner sent a request
+ * to, after telling the owner so. The caller proves who is looking
+ * (waysToAnswer in requestAnswers.ts); nothing else may call this.
+ */
+export async function listSharedPaymentMethods(profileId: string): Promise<PublicPaymentMethod[]> {
+  return (await listActiveRows(profileId)).map(row => ({
+    id: row.id,
+    method: row.method,
+    handle: row.handle,
+    label: row.label,
+    visibility: row.visibility,
+  }));
+}
+
+async function listActiveRows(profileId: string): Promise<PaymentMethodRow[]> {
   const admin = getAdminClient() as unknown as SupabaseClient;
   const { data, error } = await fromTable(admin, DATABASE_TABLES.PAYMENT_METHODS)
     .select(COLUMNS)
@@ -189,5 +208,5 @@ export async function listPublicPaymentMethods(profileId: string): Promise<Publi
     logger.warn('public payment methods lookup failed', { error, profileId }, 'PaymentMethods');
     return [];
   }
-  return knownRows(data).map(toPublicPaymentMethod);
+  return knownRows(data);
 }

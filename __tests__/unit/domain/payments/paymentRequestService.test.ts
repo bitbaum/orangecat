@@ -35,6 +35,11 @@ vi.mock('@/domain/payments/walletResolutionService', () => ({
   resolveUserWallet: () => requesterWalletMock(),
 }));
 
+const otherWaysMock = vi.fn(async (): Promise<unknown[]> => []);
+vi.mock('@/domain/payments/paymentMethodsService', () => ({
+  listPublicPaymentMethods: () => otherWaysMock(),
+}));
+
 // 1 CHF = 0.00001 BTC; a test can say there is no rate.
 const priceMock = vi.fn(async (amount: number): Promise<number | null> => amount * 0.00001);
 vi.mock('@/services/currency/rates.server', () => ({
@@ -99,6 +104,24 @@ describe('createPaymentRequest — a requester with nowhere to be paid', () => {
     expect(result).toMatchObject({ ok: false, reason: 'requester_cannot_receive' });
     expect(inserted).toHaveLength(0);
     expect(dispatchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('createPaymentRequest — a requester who takes Twint and no Bitcoin', () => {
+  it('can ask, and shares the details only when their form said so', async () => {
+    mockAdmin({ id: PAYER, username: 'marco' });
+    requesterWalletMock.mockResolvedValue(null);
+    for (const sharesDetails of [true, undefined]) {
+      otherWaysMock.mockResolvedValueOnce([{ id: 'm1' }]);
+      const inserted: Record<string, unknown>[] = [];
+      const result = await createPaymentRequest(makeCallerClient(inserted), REQUESTER, {
+        payerUsername: 'marco',
+        amountBtc: 0.0005,
+        sharesDetails,
+      });
+      expect(result.ok).toBe(true);
+      expect(inserted[0].shares_details).toBe(sharesDetails === true);
+    }
   });
 });
 

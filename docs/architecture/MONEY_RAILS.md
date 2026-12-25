@@ -80,7 +80,9 @@ three axes or a form need.
 
 ## What this is not
 
-- Not a settlement engine for fiat. Nothing marks a Twint payment paid. If a
+- Not a settlement engine for fiat. OrangeCat never says it saw a Twint payment.
+  On a request the payer says "I've paid" and the asker says "It arrived"; the
+  asker's word is what marks it paid (`src/domain/payments/requestAnswers.ts`). If a
   rail ever reports settlement to us, that is a new property on the entry
   (`settles: 'observed' | 'claimed'`), not a new list.
 - Not a wallet. "Wallet" is the subset of ways to be paid that OrangeCat can

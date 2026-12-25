@@ -30,6 +30,8 @@ export const SEND_COPY = {
   /** Why: OrangeCat pays into the recipient's own wallet, and they have not connected one. */
   recipientCannotReceive: (name: string) =>
     `${name} hasn't added a Bitcoin wallet yet, so a payment has nowhere to land.`,
+  /** No Bitcoin wallet, but Twint, PayPal or another way: their page takes the payment. */
+  recipientOtherWays: (name: string) => `${name} can be paid in another app, like Twint or PayPal.`,
   recipientSelf: "That's you. Pick someone else to pay.",
   recipientOnchainOnly: (name: string) =>
     `${name} receives on-chain only, which Send can't pay yet. Their pay page can.`,
@@ -61,6 +63,12 @@ export const SEND_COPY = {
   sentTitle: 'Sent',
   sentFallback: 'The payment went through.',
   again: 'Send another',
+
+  /** Without a wallet connected: the person's own page offers every way they take. */
+  chooseHow: 'Choose how to pay',
+  addressNeedsWallet:
+    'An address or an invoice is paid from a Bitcoin wallet. Paste it in your wallet app, or connect the wallet here.',
+  connectHint: 'Want to pay from here in one tap?',
 
   noWalletTitle: 'Connect a wallet to send',
   /** Same words as the wallets page it leads to: "wallet connection". */

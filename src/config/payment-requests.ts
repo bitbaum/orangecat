@@ -27,10 +27,13 @@ export const REQUEST_COPY = {
   noteAdd: 'Add a note',
   notePlaceholder: 'Dinner, rent, tickets…',
 
-  /** Asking without a wallet would leave the payer nowhere to pay into. */
-  noWalletTitle: 'Add a wallet to get paid',
-  noWalletBody: 'A request is paid straight into your own wallet. Add one first, then ask.',
-  noWalletCta: 'Add a wallet',
+  /** Asking with no way to be paid would leave the payer nowhere to pay into. */
+  noWalletTitle: 'How should they pay you?',
+  noWalletBody: 'Add Twint, PayPal, a bank account or a Bitcoin wallet. One is enough. Then ask.',
+  noWalletCta: 'Add a way to be paid',
+  /** Said above the button: sending a request shares the details kept on request. */
+  shares:
+    'They choose how to pay, and see the details of every way you take, your Twint number included if you added it.',
 
   submit: 'Send request',
   submitting: 'Sending…',
@@ -42,6 +45,19 @@ export const REQUEST_COPY = {
   incomingEmpty: 'Nobody has asked you for anything.',
   outgoingEmpty: "You haven't asked anyone yet.",
 
+  /** A payment made where OrangeCat cannot look: the payer says so, the asker confirms. */
+  claimHint: (name: string) => `Tap this after you paid. ${name} checks and confirms.`,
+  claimSent: (name: string) =>
+    `${name} was told and confirms once it has arrived. You do not need to pay again.`,
+  claimedOutgoing: (name: string, method: string) => `${name} says they paid with ${method}`,
+  claimedIncoming: 'You said you paid. Waiting for them to confirm.',
+  arrived: 'It arrived',
+  notArrived: 'Not yet',
+  arrivedDone: 'Marked paid.',
+  notArrivedDone: 'We told them. The request is open again.',
+  claimsTitle: 'Did this arrive?',
+  claimsHint: 'Someone says they paid you. Check your Bitcoin wallet.',
+
   pay: 'Pay',
   decline: 'Decline',
   cancel: 'Cancel',
@@ -51,6 +67,7 @@ export const REQUEST_COPY = {
   cancelled: 'Request withdrawn.',
   /** Neither side is named on a row until we know who they are. */
   unknownParty: 'Someone',
+  unknownMethod: 'another app',
   from: (name: string) => `From ${name}`,
   to: (name: string) => `To ${name}`,
 
@@ -62,5 +79,5 @@ export const REQUEST_COPY = {
   },
 
   /** Honesty: a request is an ask, not a charge. Nothing moves without them. */
-  disclaimer: 'A request is just an ask — no Bitcoin moves until they choose to pay.',
+  disclaimer: 'A request is just an ask — nothing moves until they choose to pay.',
 } as const;
