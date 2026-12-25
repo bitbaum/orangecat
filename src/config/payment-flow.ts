@@ -30,6 +30,8 @@ export const PAYMENT_FLOW_COPY = {
   /** The same button before an amount is entered. */
   enterAmount: PAY_COPY.enterAmount,
   preparing: PAY_COPY.generating,
+  /** Under a Lightning code, for a payer whose coins are on-chain. */
+  onchainInstead: 'Pay on-chain instead',
   /** Under every code, in secondary ink. */
   waiting: PAY_COPY.scan,
   /** The way back from a code whose amount the payer chose. */

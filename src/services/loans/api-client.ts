@@ -84,26 +84,6 @@ async function readEnvelope<T>(
   return { ok: true, data: json.data };
 }
 
-async function parsePaymentEnvelope(
-  res: Response
-): Promise<LoanPaymentResponse & { obligationLoan?: Loan }> {
-  const env = await readEnvelope<{
-    payment?: LoanPaymentResponse['payment'];
-    obligationLoan?: Loan;
-  }>(res);
-  if (!env.ok) {
-    return { success: false, error: env.error };
-  }
-  if (!env.data.payment) {
-    return { success: false, error: 'Empty response from server' };
-  }
-  return {
-    success: true,
-    payment: env.data.payment,
-    ...(env.data.obligationLoan ? { obligationLoan: env.data.obligationLoan } : {}),
-  };
-}
-
 async function parseLoanEnvelope(res: Response): Promise<LoanResponse> {
   const env = await readEnvelope<Loan>(res);
   return env.ok ? { success: true, loan: env.data } : { success: false, error: env.error };

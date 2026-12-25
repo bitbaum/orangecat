@@ -148,18 +148,24 @@ export function usePayFlow({
     [onAmountChange]
   );
 
-  const generate = useCallback(async () => {
-    setGenerating(true);
-    setError(null);
-    try {
-      setInvoice(await fetchTipInvoice(username, amount, requestId));
-      setSettleState('pending');
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not create a payment request.');
-    } finally {
-      setGenerating(false);
-    }
-  }, [username, amount, requestId]);
+  const mint = useCallback(
+    async (onchain: boolean) => {
+      setGenerating(true);
+      setError(null);
+      try {
+        setInvoice(await fetchTipInvoice(username, amount, requestId, onchain));
+        setSettleState('pending');
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Could not create a payment request.');
+      } finally {
+        setGenerating(false);
+      }
+    },
+    [username, amount, requestId]
+  );
+  const generate = useCallback(() => mint(false), [mint]);
+  /** The same amount as an address, for a payer whose coins are on-chain. */
+  const generateOnchain = useCallback(() => mint(true), [mint]);
 
   const payFromWallet = useCallback(async () => {
     setError(null);
@@ -227,6 +233,7 @@ export function usePayFlow({
     unconfirmed,
     reset,
     generate,
+    generateOnchain,
     payFromWallet,
   };
 }
