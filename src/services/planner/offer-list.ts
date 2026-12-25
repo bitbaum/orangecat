@@ -57,6 +57,7 @@ export function offerPrompt(list: readonly Listed[], abilities: readonly string[
     abilities.length
       ? `When you work on one you may use: ${abilities.join('; ')}. You can also write, think and research from what you know.`
       : 'When you work on one you can write, think and research from what you know. You have nothing else to use.',
+    'All of this is on my list already, so adding a to-do, a reminder or a calendar entry for it is not doing it. Say no to what takes hands, legs or a phone call.',
     'Answer with one line for each number and nothing else, like this:\n1 yes: what you would do, in a few words\n2 no: why not, in a few words',
   ].join('\n\n');
 }

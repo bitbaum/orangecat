@@ -9,6 +9,11 @@ reads, and [orangecat.ch/changelog](https://orangecat.ch/changelog) renders
 it from there. One `## YYYY-MM-DD` heading per day; bullets under it travel
 to the map, sub-bullets stay here for the human reader.
 
+## 2026-12-25
+
+- **A bot asks before it acts, and does not say something is done when it is not.** When a bot added a closing line under what it proposed, the question never reached you, and it could then report the thing as made. You now get the question every time.
+- **"Give my list" is honest about what a bot can do.** It no longer offers to buy milk by adding "buy milk" to the list it is already on.
+
 ## 2026-12-24
 
 - **A form says what is missing in plain words.** An empty amount read "Invalid input: expected number, received null". It now says "This is needed."

@@ -35,7 +35,7 @@ import {
 import { passOnEarlyAnswer } from './hand-over-answers';
 import { endForeignQueue } from './hand-over-sweep';
 import { HAND_OVER_TURNS, readTurnEnd } from './hand-over-shape';
-import { GO_ON, HOW_TO_END, HOW_TO_WORK, LAST_TURN } from './hand-over-words';
+import { GO_ON, HOW_TO_END, HOW_TO_WORK, LAST_TURN, NOT_DONE_YET } from './hand-over-words';
 import { NEWS_BY_OTHERS_NOTE, TASK_BY_OTHERS_NOTE } from './others-words';
 import { readWordsFrom } from './result';
 import { withdrawQuestion } from './withdraw-question';
@@ -64,6 +64,7 @@ export function delegatePrompt(
     task.due_date ? `It is due ${task.due_date.slice(0, 10)}.` : null,
     HOW_TO_WORK,
     HOW_TO_END,
+    NOT_DONE_YET,
     `[task_id: ${task.id}]`,
   ]
     .filter(Boolean)
@@ -82,7 +83,7 @@ export function turnPrompt(task: HandOverTask): string {
           ...(ownWords(task) ? [] : [TASK_BY_OTHERS_NOTE]),
           task.delegate_next,
           NEWS_BY_OTHERS_NOTE,
-          `Go on with the task from here. ${HOW_TO_END}`,
+          `Go on with the task from here. ${HOW_TO_END} ${NOT_DONE_YET}`,
         ].join('\n\n');
   return task.delegate_turns >= HAND_OVER_TURNS && !first ? `${asked}\n\n${LAST_TURN}` : asked;
 }
