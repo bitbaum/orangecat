@@ -111,11 +111,20 @@ DEPLOY_REF="${GITHUB_REF_NAME:-$(git -C "$REPO_ROOT" rev-parse --abbrev-ref HEAD
 } > "$ST/.release"
 echo "→ deploy: .release sha=$DEPLOY_SHA ref=$DEPLOY_REF"
 
-echo "=== rsync → $OC_BOX:$OC_APP_BASE/app-next ==="
+# A staging folder of its own for every deploy. It used to be one shared
+# `app-next`, and the swap lock below does not cover the copy: on 2026-12-25
+# GitHub and the forge shipped the same merge at once, each `rsync --delete`
+# removed what the other had put there, `.env` among it, and the site went down.
+# A folder nobody else knows is safe even from a deployer that takes no lock.
+STAGE_DIR="app-next.$(date -u +%Y%m%d%H%M%S)-$$-$RANDOM"
+# After a good deploy the folder has become `app` and there is nothing to remove.
+trap 'ssh "${SSH_OPTS[@]}" "$OC_BOX" "rm -rf -- \"$OC_APP_BASE/$STAGE_DIR\"" </dev/null >/dev/null 2>&1 || true' EXIT
+
+echo "=== rsync → $OC_BOX:$OC_APP_BASE/$STAGE_DIR ==="
 for attempt in 1 2 3; do
   rsync -a --delete --no-perms --no-owner --no-group --omit-dir-times \
     -e "ssh ${SSH_OPTS[*]}" \
-    "$ST"/ "$OC_BOX:$OC_APP_BASE/app-next/" && break
+    "$ST"/ "$OC_BOX:$OC_APP_BASE/$STAGE_DIR/" && break
   echo "rsync attempt $attempt failed; retrying…" >&2
   [ "$attempt" = 3 ] && { echo "ERROR: rsync failed after 3 attempts" >&2; exit 1; }
 done
@@ -185,25 +194,34 @@ rm -f "$LIVE_SCHEMA_TMP"
 
 echo "=== boot-test + atomic swap + health-check (with rollback) ==="
 ssh "${SSH_OPTS[@]}" "$OC_BOX" \
-  "BASE='$OC_APP_BASE' SVC='$OC_SERVICE' PORT='$OC_PORT' BOOT='$OC_BOOT_PORT' HEALTH='$OC_HEALTH' bash -s" <<'REMOTE'
+  "BASE='$OC_APP_BASE' STAGE='$STAGE_DIR' SVC='$OC_SERVICE' PORT='$OC_PORT' BOOT='$OC_BOOT_PORT' HEALTH='$OC_HEALTH' bash -s" <<'REMOTE'
 set -euo pipefail
-: "${BASE:?}" "${SVC:?}" "${PORT:?}" "${BOOT:?}" "${HEALTH:?}"
+: "${BASE:?}" "${STAGE:?}" "${SVC:?}" "${PORT:?}" "${BOOT:?}" "${HEALTH:?}"
+NEXT="$BASE/$STAGE"
 
-# One swap at a time. Two deploys that overlap here take each other's folders:
-# the second finds app-next already moved, after it has moved the live app away.
+# One swap at a time: two deploys that overlap here take each other's folders.
 exec 9> "$BASE/.deploy-swap.lock"
 flock -w 600 9 || { echo "another deploy has held the swap for 10 minutes; live release untouched" >&2; exit 1; }
-[ -f "$BASE/app-next/server.js" ] || { echo "no staged build in app-next; live release untouched" >&2; exit 1; }
+[ -f "$NEXT/server.js" ] || { echo "no staged build in $STAGE; live release untouched" >&2; exit 1; }
+# Staging folders whose deploy died before it could remove its own.
+find "$BASE" -maxdepth 1 -type d -name 'app-next*' ! -name "$STAGE" -mmin +720 -exec rm -rf {} + || true
 
-# carry over runtime config the staging tree intentionally excludes
-cp "$BASE/app/.env" "$BASE/app-next/.env"
-[ -f "$BASE/app/launch.sh" ] && cp "$BASE/app/launch.sh" "$BASE/app-next/launch.sh"
+# Carry over the runtime config the build does not contain. The previous release
+# holds the same two files, so a live folder that lost one can still be replaced.
+for f in .env launch.sh; do
+  for from in app app-old; do
+    [ -s "$BASE/$from/$f" ] || continue
+    cp "$BASE/$from/$f" "$NEXT/$f"
+    [ "$from" = app ] || echo "WARN: app/$f is missing; took it from $from" >&2
+    break
+  done
+done
 
 # Ensure Node accepts large request headers. Default cap is 16KB; a browser with
 # many accumulated sb-* auth cookies sends a Cookie header past that and gets a
 # hard 431 (Request Header Fields Too Large) — "won't open in Brave". Raise to
 # 64KB. Idempotent, so re-running / a freshly-regenerated launch.sh self-heals.
-LSN="$BASE/app-next/launch.sh"
+LSN="$NEXT/launch.sh"
 if [ -f "$LSN" ] && ! grep -q "max-http-header-size" "$LSN"; then
   sed -i 's#/usr/bin/node "#/usr/bin/node --max-http-header-size=65536 "#' "$LSN"
 fi
@@ -220,7 +238,7 @@ if [ -f "$LSN" ] && ! grep -q "max-old-space-size" "$LSN"; then
   sed -i 's#/usr/bin/node #/usr/bin/node --max-old-space-size=512 #' "$LSN"
 fi
 
-chown -R ubuntu:ubuntu "$BASE/app-next"
+chown -R ubuntu:ubuntu "$NEXT"
 
 # A 200 from the health route says the process runs, not that it can serve the
 # site. On 2026-12-23 every page but the cached home page, and every static
@@ -241,7 +259,7 @@ serves_site() {
 
 # boot-test the staged build on a scratch port before touching the live tree
 LOG="$(sudo -u ubuntu mktemp /tmp/oc-boottest.XXXX.log)"
-( cd "$BASE/app-next" && sudo -u ubuntu env PORT="$BOOT" sh -c 'node server.js > '"$LOG"' 2>&1 9>&- &' )
+( cd "$NEXT" && sudo -u ubuntu env PORT="$BOOT" sh -c 'node server.js > '"$LOG"' 2>&1 9>&- &' )
 ok=000
 for _ in $(seq 1 20); do
   code="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$BOOT$HEALTH" || echo 000)"
@@ -285,19 +303,40 @@ fuser -k "$BOOT/tcp" 2>/dev/null || true
 }
 echo "boot-test: OK"
 
-# atomic swap: live → app-old, staging → live (keep app-old for rollback)
-rm -rf "$BASE/app-old"
-mv "$BASE/app" "$BASE/app-old"
+# The unit cannot start without these. Looked at here, after the boot test, so
+# that nothing slow stands between the check and the swap.
+for f in .env launch.sh server.js; do
+  [ -s "$NEXT/$f" ] || { echo "$STAGE/$f is missing; live release untouched" >&2; exit 1; }
+done
+
+# atomic swap: live → app-old, staging → live (keep app-old for rollback).
+# A live folder that could not start is no release to go back to: it is set
+# aside as app-broken, and the app-old that did work stays.
+if [ -s "$BASE/app/.env" ] && [ -s "$BASE/app/launch.sh" ] && [ -s "$BASE/app/server.js" ]; then
+  rm -rf "$BASE/app-old"
+  mv "$BASE/app" "$BASE/app-old"
+elif [ -e "$BASE/app" ]; then
+  rm -rf "$BASE/app-broken"
+  mv "$BASE/app" "$BASE/app-broken"
+fi
 # With no app folder the running process keeps answering its health route while
 # every page and file it reads from disk is a 500, so a half-done swap is undone.
-mv "$BASE/app-next" "$BASE/app" || {
+mv "$NEXT" "$BASE/app" || {
   mv "$BASE/app-old" "$BASE/app"
   echo "SWAP FAILED: the previous release is back in place" >&2
   exit 1
 }
 chown -R ubuntu:ubuntu "$BASE/app"
 
-systemctl restart "$SVC"
+# A restart that fails must reach the rollback below. Bare, it ended this script
+# under `set -e` and left the site down on the release that would not start
+# (2026-12-25). reset-failed, because a unit that has been failing in a loop can
+# be refused a start.
+restart_app() {
+  systemctl reset-failed "$SVC" 2>/dev/null || true
+  systemctl restart "$SVC" || { echo "systemctl restart $SVC failed" >&2; return 1; }
+}
+restart_app || true
 live=000
 for _ in $(seq 1 20); do
   code="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT$HEALTH" || echo 000)"
@@ -309,9 +348,11 @@ done
 
 if [ "$live" != "200" ]; then
   echo "HEALTH FAILED ($live) — ROLLING BACK"
+  [ -d "$BASE/app-old" ] || { echo "there is no app-old to go back to" >&2; exit 1; }
+  rm -rf "$BASE/app-broken"
   mv "$BASE/app" "$BASE/app-broken"
   mv "$BASE/app-old" "$BASE/app"
-  systemctl restart "$SVC"
+  restart_app
   exit 1
 fi
 
