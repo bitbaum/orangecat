@@ -14,7 +14,12 @@ import loansService from '@/services/loans';
 import { LoanOfferMoney } from './LoanOfferMoney';
 import { STATUS } from '@/config/database-constants';
 import { formatRelativeTime } from '@/utils/dates';
-import { LOAN_MONEY_COPY, getLoanOfferStatusColor, getLoanOfferStatusIcon } from '@/config/loans';
+import {
+  LOAN_MONEY_COPY,
+  LOAN_OFFER_TITLES,
+  getLoanOfferStatusColor,
+  getLoanOfferStatusIcon,
+} from '@/config/loans';
 import { formatLoanAmount } from './useLoanList';
 
 interface LoanOffersListProps {
@@ -63,9 +68,7 @@ export function LoanOffersList({ offers, onOfferUpdated }: LoanOffersListProps) 
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="flex-1">
                   <div className="mb-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
-                    <CardTitle className="text-lg">
-                      {offer.offer_type === 'refinance' ? 'Refinance Offer' : 'Payoff Offer'}
-                    </CardTitle>
+                    <CardTitle className="text-lg">{LOAN_OFFER_TITLES[offer.offer_type]}</CardTitle>
                     <Badge className={`${getLoanOfferStatusColor(offer.status)} gap-1`}>
                       <StatusIcon className="h-4 w-4" />
                       {offer.status}
@@ -86,7 +89,7 @@ export function LoanOffersList({ offers, onOfferUpdated }: LoanOffersListProps) 
                   </p>
                 </div>
 
-                {offer.interest_rate && (
+                {typeof offer.interest_rate === 'number' && (
                   <div className="space-y-1">
                     <p className="text-sm text-fg-secondary">Interest Rate</p>
                     <p className="text-lg font-semibold">{offer.interest_rate}%</p>

@@ -97,7 +97,13 @@ export function ListingWaysToPay({
       )}
       {way === BITCOIN_WAY && bitcoin}
       {method && (
-        <>
+        <PaidInAnotherApp
+          key={method.id}
+          to={target}
+          way={method}
+          recipientName={payee}
+          amount={typed}
+        >
           {!priceAmount && (
             <AmountField
               value={amountBtc}
@@ -115,14 +121,7 @@ export function ListingWaysToPay({
             price={stated}
             afterBitcoin={false}
           />
-          <PaidInAnotherApp
-            key={method.id}
-            to={target}
-            way={method}
-            recipientName={payee}
-            amount={typed}
-          />
-        </>
+        </PaidInAnotherApp>
       )}
     </div>
   );

@@ -17,6 +17,8 @@ to the map, sub-bullets stay here for the human reader.
 - **Pay on-chain instead of Lightning.** When you pay someone who takes both, the code has a button for their Bitcoin address. Useful for larger amounts.
 - **Lending money really moves money.** Accepting a loan offer used to record it as paid on the spot, though nobody had sent anything. Now the lender is asked for the amount and sends it any way the borrower takes. The loan starts when the borrower says it arrived.
 - **Pay a loan back on its page.** Enter an amount and choose how to pay. What you owe goes down once the lender has it, and at zero the loan is closed. Lenders see what is still open under My offers.
+- **A debt stays until it is paid.** The person who owes a loan cannot delete it or change what is left. Only a confirmed payment does that.
+- **The code disappears once you said you paid.** It used to stay on the page, where somebody could pay a second time.
 - **Borrowed money is not income.** It no longer counts towards the income on your money page, and asking for a loan is no longer shown as a debt.
 - **An investment shows what came in.** Its progress bar read a figure nothing ever updated.
 

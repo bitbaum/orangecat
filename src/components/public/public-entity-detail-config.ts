@@ -109,6 +109,8 @@ export interface EntityDetailConfig {
    * published offering (publishing sets `open`).
    */
   visibilityFilter?: VisibilityFilter;
+  /** True for a row its owner may not change or delete (a debt still open): no owner bar. */
+  isFixed?: (entity: EntityData) => boolean;
   /** Whether to show the payment section in the sidebar (default: true) */
   showPaymentSection?: boolean;
   /**

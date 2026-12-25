@@ -145,6 +145,24 @@ export function PayPageClient({
     setWay(next);
   };
   const method = methods.find(row => row.id === way);
+  const whereToPay = (row: PublicPaymentMethod) => (
+    <>
+      <AmountField
+        value={amountBtc}
+        onChange={setAmountBtc}
+        minBtc={PAY_MIN_BTC}
+        maxBtc={PAY_MAX_BTC}
+      />
+      {amountErrorSlot}
+      <OtherWaysToPay
+        recipientName={recipientName}
+        recipientId={recipientId}
+        methods={[row]}
+        amountBtc={amountBtc}
+        afterBitcoin={false}
+      />
+    </>
+  );
 
   return (
     <div className="space-y-6">
@@ -170,40 +188,27 @@ export function PayPageClient({
         />
       )}
 
-      {method && (
-        <>
-          <AmountField
-            value={amountBtc}
-            onChange={setAmountBtc}
-            minBtc={PAY_MIN_BTC}
-            maxBtc={PAY_MAX_BTC}
-          />
-          {amountErrorSlot}
-          <OtherWaysToPay
+      {method &&
+        (payerRequest && method.handle ? (
+          <ClaimButton
+            key={method.id}
+            requestId={payerRequest.id}
+            method={method.method}
+            askerName={recipientName}
+          >
+            {whereToPay(method)}
+          </ClaimButton>
+        ) : (
+          <PaidInAnotherApp
+            key={method.id}
+            to={{ recipientId }}
+            way={method}
             recipientName={recipientName}
-            recipientId={recipientId}
-            methods={[method]}
-            amountBtc={amountBtc}
-            afterBitcoin={false}
-          />
-          {payerRequest && method.handle ? (
-            <ClaimButton
-              key={method.id}
-              requestId={payerRequest.id}
-              method={method.method}
-              askerName={recipientName}
-            />
-          ) : (
-            <PaidInAnotherApp
-              key={method.id}
-              to={{ recipientId }}
-              way={method}
-              recipientName={recipientName}
-              amount={typed}
-            />
-          )}
-        </>
-      )}
+            amount={typed}
+          >
+            {whereToPay(method)}
+          </PaidInAnotherApp>
+        ))}
     </div>
   );
 }

@@ -10,13 +10,18 @@
 
 import { createEntityCrudHandlers } from '@/lib/api/entityCrudHandler';
 import { ENTITY_UPDATES } from '@/domain/entities/update-definitions';
+import { refuseOpenDebt } from '@/lib/loans/open-debt';
 import { refineLoanUpdate } from '@/domain/loans/update-payload';
 
 // Create handlers using generic factory
 const { GET, PUT, DELETE } = createEntityCrudHandlers({
   entityType: 'loan',
   ...ENTITY_UPDATES.loan,
-  refineUpdatePayload: async (payload, existing) => refineLoanUpdate(payload, existing),
+  refineUpdatePayload: async (payload, existing) => {
+    refuseOpenDebt(existing);
+    return refineLoanUpdate(payload, existing);
+  },
+  preDelete: async existing => refuseOpenDebt(existing),
   ownershipField: 'actor_id',
   useActorOwnership: true,
   requireAuthForGet: true, // Loans require auth to view
