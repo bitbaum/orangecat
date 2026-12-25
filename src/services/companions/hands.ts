@@ -180,10 +180,20 @@ function exampleBlock(action: CatAction): string {
 // A fence at the very end, tagged propose, json, or nothing: the models on
 // the free tier tag it any of the three ways, and the tag is not the point.
 const FENCE = /```[ \t]*(propose|json)?[ \t]*\n([\s\S]*?)\n?```\s*$/i;
+// One tagged propose says what it is, wherever it stands. Read only at the end,
+// a closing line under it lost the question: live on 2026-12-25 a bot proposed a
+// product, wrote "tap approve" under the block, no card came, and it then
+// reported the product as made.
+const TAGGED = /```[ \t]*propose\b[ \t]*\n?([\s\S]*?)```/gi;
+
+/** Did the reply end with its proposal? One with words after it may be a quoted
+ *  example, so it is always asked about, never run on its own. */
+export const endsWithProposal = (text: string): boolean => FENCE.test(text);
 
 /**
- * The proposal a reply ended with, taken out of the words. Only a fence at
- * the very end counts; a fence quoted mid-answer is text. Malformed JSON,
+ * The proposal in a reply, taken out of the words. A fence tagged `propose`
+ * counts anywhere; any other counts only at the very end, since one quoted
+ * mid-answer is text. Malformed JSON,
  * or parameters that are not an object, leave the reply as it is, with no
  * proposal; a `propose` fence that said nothing usable still comes off, so
  * the person is never shown it as code.
@@ -198,7 +208,17 @@ export function extractProposal(
 ): { text: string; proposal: Proposal | null } {
   const m = FENCE.exec(text);
   if (!m) {
-    return { text, proposal: null };
+    const tagged = [...text.matchAll(TAGGED)];
+    if (tagged.length === 0) {
+      return { text, proposal: null };
+    }
+    const around = text
+      .replace(TAGGED, '')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+    // One card per reply, so the first block is the one asked about.
+    const first = `\`\`\`${PROPOSAL_FENCE}\n${tagged[0][1].trim()}\n\`\`\``;
+    return { text: around, proposal: extractProposal(first, candidates).proposal };
   }
   const tagged = (m[1] ?? '').toLowerCase() === PROPOSAL_FENCE;
   const words = text.slice(0, m.index).replace(/\s+$/, '');
