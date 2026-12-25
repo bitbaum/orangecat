@@ -53,7 +53,7 @@ describe('the deploy records which commit is serving', () => {
     expect(SCRIPT).toContain('> "$ST/.release"');
 
     const markerAt = SCRIPT.indexOf('> "$ST/.release"');
-    const swapAt = SCRIPT.indexOf('mv "$BASE/app-next" "$BASE/app"');
+    const swapAt = SCRIPT.indexOf('mv "$NEXT" "$BASE/app"');
     expect(markerAt, 'marker write not found').toBeGreaterThan(-1);
     expect(swapAt, 'atomic swap not found').toBeGreaterThan(-1);
     expect(markerAt, 'the marker must be written BEFORE the swap').toBeLessThan(swapAt);
