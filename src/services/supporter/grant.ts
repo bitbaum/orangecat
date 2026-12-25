@@ -73,7 +73,12 @@ export async function grantSupporterPlan(pi: PaymentIntent): Promise<void> {
         : now;
     const expiresAt = new Date(base.getTime() + pass.days * DAY_MS);
     // user_plans.payment_method CHECK allows only lightning | onchain | manual.
-    const paymentMethod = pi.payment_method === 'onchain' ? 'onchain' : 'lightning';
+    const paymentMethod =
+      pi.payment_method === 'onchain'
+        ? 'onchain'
+        : pi.payment_method === 'direct'
+          ? 'manual'
+          : 'lightning';
 
     const { error } = await admin.from(DATABASE_TABLES.USER_PLANS).upsert(
       {

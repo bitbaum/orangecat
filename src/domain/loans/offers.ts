@@ -103,6 +103,8 @@ export async function updateLoanOffer(
     .update(input)
     .eq('id', offerId)
     .eq('offerer_id', userId)
+    // An answered offer is not the lender's to change any more.
+    .eq('status', STATUS.LOAN_OFFERS.PENDING)
     .select('*')
     .maybeSingle();
 
@@ -161,6 +163,8 @@ export async function respondToLoanOffer(
     .from(DATABASE_TABLES.LOAN_OFFERS)
     .update(updateData)
     .eq('id', offerId)
+    // Two taps, or a lender taking it back meanwhile: only one of them wins.
+    .eq('status', STATUS.LOAN_OFFERS.PENDING)
     .select('*')
     .single();
 

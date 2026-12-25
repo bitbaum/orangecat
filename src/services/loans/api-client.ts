@@ -15,8 +15,6 @@ import type {
   UpdateLoanRequest,
   UpdateLoanOfferRequest,
   LoanResponse,
-  CreateLoanPaymentRequest,
-  LoanPaymentResponse,
 } from '@/types/loans';
 import type { ServiceResult } from '@/types/common';
 import { apiErrorMessage } from '@/lib/api/errorMessage';
@@ -36,7 +34,8 @@ export function loanToApiPayload(
     fulfillment === 'manual' || fulfillment === 'automatic' ? fulfillment : 'manual';
 
   return {
-    loan_type: 'new_request',
+    // An edit must not turn a loan somebody owes back into a request for one.
+    loan_type: loan.loan_type ?? 'new_request',
     title: loan.title,
     description: loan.description ?? '',
     loan_category_id: loan.loan_category_id ?? null,
@@ -83,26 +82,6 @@ async function readEnvelope<T>(
     return { ok: false, error: 'Empty response from server' };
   }
   return { ok: true, data: json.data };
-}
-
-async function parsePaymentEnvelope(
-  res: Response
-): Promise<LoanPaymentResponse & { obligationLoan?: Loan }> {
-  const env = await readEnvelope<{
-    payment?: LoanPaymentResponse['payment'];
-    obligationLoan?: Loan;
-  }>(res);
-  if (!env.ok) {
-    return { success: false, error: env.error };
-  }
-  if (!env.data.payment) {
-    return { success: false, error: 'Empty response from server' };
-  }
-  return {
-    success: true,
-    payment: env.data.payment,
-    ...(env.data.obligationLoan ? { obligationLoan: env.data.obligationLoan } : {}),
-  };
 }
 
 async function parseLoanEnvelope(res: Response): Promise<LoanResponse> {
@@ -190,35 +169,6 @@ export async function updateLoanViaApi(
   }
 }
 
-export async function createObligationLoanViaApi(params: {
-  borrowerId: string;
-  lenderProfileName: string;
-  offer: {
-    loan_id: string;
-    offer_amount: number;
-    interest_rate?: number;
-    term_months?: number;
-    currency?: string;
-  };
-}): Promise<LoanResponse> {
-  try {
-    const res = await fetch(API_ROUTES.LOANS.OBLIGATION, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify(params),
-    });
-    const result = await parseLoanEnvelope(res);
-    if (result.success) {
-      logger.info('Obligation loan created via API', { loanId: result.loan?.id }, 'Loans');
-    }
-    return result;
-  } catch (error) {
-    logger.error('createObligationLoanViaApi failed', error, 'Loans');
-    return { success: false, error: 'Failed to create obligation loan' };
-  }
-}
-
 export async function createLoanOfferViaApi(
   request: CreateLoanOfferRequest
 ): Promise<LoanOfferResponse> {
@@ -282,50 +232,6 @@ export async function respondToOfferViaApi(
   } catch (error) {
     logger.error('respondToOfferViaApi failed', error, 'Loans');
     return { success: false, error: 'Failed to respond to offer' };
-  }
-}
-
-export async function createPaymentViaApi(
-  request: CreateLoanPaymentRequest
-): Promise<LoanPaymentResponse> {
-  try {
-    const res = await fetch(API_ROUTES.LOANS.PAYMENTS, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify(request),
-    });
-    const env = await readEnvelope<NonNullable<LoanPaymentResponse['payment']>>(res);
-    if (!env.ok) {
-      return { success: false, error: env.error };
-    }
-    logger.info('Loan payment created via API', { paymentId: env.data.id }, 'Loans');
-    return { success: true, payment: env.data };
-  } catch (error) {
-    logger.error('createPaymentViaApi failed', error, 'Loans');
-    return { success: false, error: 'Failed to create payment' };
-  }
-}
-
-export async function completePaymentViaApi(
-  paymentId: string,
-  options?: { createObligation?: { lenderProfileName: string } }
-): Promise<LoanPaymentResponse & { obligationLoan?: Loan }> {
-  try {
-    const res = await fetch(API_ROUTES.LOANS.PAYMENT_COMPLETE(paymentId), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify(options ?? {}),
-    });
-    const result = await parsePaymentEnvelope(res);
-    if (result.success) {
-      logger.info('Loan payment completed via API', { paymentId }, 'Loans');
-    }
-    return result;
-  } catch (error) {
-    logger.error('completePaymentViaApi failed', error, 'Loans');
-    return { success: false, error: 'Failed to complete payment' };
   }
 }
 

@@ -6,12 +6,7 @@
 
 import type { CreateLoanRequest, UpdateLoanRequest, LoanResponse } from '@/types/loans';
 import type { ServiceResult } from '@/types/common';
-import {
-  createLoanViaApi,
-  updateLoanViaApi,
-  deleteLoanViaApi,
-  createObligationLoanViaApi,
-} from '@/services/loans/api-client';
+import { createLoanViaApi, updateLoanViaApi, deleteLoanViaApi } from '@/services/loans/api-client';
 
 /**
  * Create a new loan listing (via POST /api/loans).
@@ -35,21 +30,4 @@ export async function updateLoan(
  */
 export async function deleteLoan(loanId: string): Promise<ServiceResult> {
   return deleteLoanViaApi(loanId);
-}
-
-/**
- * Create a new obligation loan after payoff/refinance (via POST /api/loans/obligation).
- */
-export async function createObligationLoan(params: {
-  borrowerId: string;
-  lenderProfileName: string;
-  offer: {
-    loan_id: string;
-    offer_amount: number;
-    interest_rate?: number;
-    term_months?: number;
-    currency?: string;
-  };
-}): Promise<LoanResponse> {
-  return createObligationLoanViaApi(params);
 }

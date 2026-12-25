@@ -225,10 +225,18 @@ export function createFakeSupabase(
         if (inserted) {
           return Promise.resolve({ data: inserted[0] ?? null, error: null });
         }
-        const found = rows();
         if (pendingUpdate) {
-          return Promise.resolve(settle());
+          const { data, error } = settle();
+          if (error || !Array.isArray(data)) {
+            return Promise.resolve({ data, error });
+          }
+          return Promise.resolve(
+            data.length === 1
+              ? { data: data[0], error: null }
+              : { data: null, error: { code: 'PGRST116', message: 'No rows found' } }
+          );
         }
+        const found = rows();
         return Promise.resolve(
           found.length === 1
             ? { data: found[0], error: null }
@@ -237,7 +245,10 @@ export function createFakeSupabase(
       },
       maybeSingle: () => {
         if (pendingUpdate || insertFailed) {
-          return Promise.resolve(settle());
+          // One row or null, as Postgres answers. The bare array was truthy even
+          // when the update matched nobody, so a refused write read as done.
+          const { data, error } = settle();
+          return Promise.resolve({ data: Array.isArray(data) ? (data[0] ?? null) : data, error });
         }
         return Promise.resolve({ data: rows()[0] ?? null, error: null });
       },

@@ -290,6 +290,8 @@ export const API_ROUTES = {
     RECEIVE_INFO: '/api/payments/receive-info',
     RECIPIENT_CONFIRMATIONS: '/api/payments/recipient-confirmations',
     CAN_RECEIVE: '/api/payments/can-receive',
+    /** "I've paid", in Twint, PayPal, a bank or another app. */
+    DIRECT: '/api/payments/direct',
     /** A fixed-price purchase without an account: the invoice and its order. */
     PUBLIC_PURCHASE: '/api/v1/payments/public/purchase',
   },
@@ -344,13 +346,10 @@ export const API_ROUTES = {
   LOANS: {
     BASE: ENTITY_REGISTRY['loan'].apiEndpoint,
     BY_ID: (id: string) => `${ENTITY_REGISTRY['loan'].apiEndpoint}/${id}`,
-    OBLIGATION: `${ENTITY_REGISTRY['loan'].apiEndpoint}/obligation`,
     OFFERS: `${ENTITY_REGISTRY['loan'].apiEndpoint}/offers`,
     OFFER_BY_ID: (id: string) => `${ENTITY_REGISTRY['loan'].apiEndpoint}/offers/${id}`,
     OFFER_RESPOND: (id: string) => `${ENTITY_REGISTRY['loan'].apiEndpoint}/offers/${id}/respond`,
-    PAYMENTS: `${ENTITY_REGISTRY['loan'].apiEndpoint}/payments`,
-    PAYMENT_COMPLETE: (id: string) =>
-      `${ENTITY_REGISTRY['loan'].apiEndpoint}/payments/${id}/complete`,
+    REPAY: (id: string) => `${ENTITY_REGISTRY['loan'].apiEndpoint}/${id}/repay`,
     COLLATERAL: '/api/loan-collateral',
   },
   PROFILE: '/api/profile',

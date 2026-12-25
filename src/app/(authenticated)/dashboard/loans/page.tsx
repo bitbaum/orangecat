@@ -14,6 +14,7 @@ import { Coins, DollarSign, Target, TrendingUp } from 'lucide-react';
 import EmptyState from '@/components/ui/EmptyState';
 import { AvailableLoans } from '@/components/loans/AvailableLoans';
 import { IncomingLoanOffersList } from '@/components/loans/IncomingLoanOffersList';
+import { LoansGiven } from '@/components/loans/LoansGiven';
 import { LoanOffersList } from '@/components/loans/LoanOffersList';
 import { useLoanList } from './useLoanList';
 
@@ -161,7 +162,6 @@ export default function LoansPage() {
                 <CommercePagination page={page} limit={12} total={total} onPageChange={setPage} />
                 <IncomingLoanOffersList
                   offers={incomingOffers}
-                  borrowerId={user.id}
                   onOfferUpdated={() => {
                     loadIncomingOffers();
                     refresh?.();
@@ -199,6 +199,7 @@ export default function LoansPage() {
           </TabsContent>
 
           <TabsContent value="offers" className="space-y-6">
+            <LoansGiven userId={user.id} />
             {myOffers.length > 0 ? (
               <LoanOffersList offers={myOffers} onOfferUpdated={loadOffers} />
             ) : (

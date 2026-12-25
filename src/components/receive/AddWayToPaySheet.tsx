@@ -177,6 +177,7 @@ export function AddWayToPaySheet({
             spellCheck={false}
             inputMode={kind.handleKind === 'phone' ? 'tel' : 'text'}
             className="min-h-11"
+            description={kind.handleHint}
             autoFocus
           />
           <Input

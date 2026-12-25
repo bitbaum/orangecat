@@ -46,14 +46,14 @@ export type CoinState =
       note: string | null;
     }
   /** Lightning, or an address other causes share: spending cannot be told apart. */
-  | { kind: 'untraceable'; reason: 'lightning' | 'shared_address' }
+  | { kind: 'untraceable'; reason: 'lightning' | 'shared_address' | 'direct' }
   /** The chain could not be read just now. */
   | { kind: 'unknown' };
 
 export interface CauseLedgerEntry {
   amountBtc: number;
   paidAt: string | null;
-  rail: 'onchain' | 'lightning';
+  rail: 'onchain' | 'lightning' | 'direct';
   /** Where it arrived, for on-chain payments: checkable on any explorer. */
   addressUrl: string | null;
   coin: CoinState;
@@ -299,9 +299,12 @@ export async function readCauseLedger(
     const intent = row.payment_intents;
     const amountBtc = Number(row.amount_btc);
     const address = intent?.onchain_address ?? null;
-    const rail = intent?.payment_method === 'onchain' ? 'onchain' : 'lightning';
+    const method = intent?.payment_method;
+    const rail = method === 'onchain' || method === 'direct' ? method : 'lightning';
     let coin: CoinState;
-    if (rail === 'lightning' || !address) {
+    if (rail === 'direct') {
+      coin = { kind: 'untraceable', reason: 'direct' };
+    } else if (rail === 'lightning' || !address) {
       coin = { kind: 'untraceable', reason: 'lightning' };
     } else if (addressIsShared && address === link.staticAddress) {
       coin = { kind: 'untraceable', reason: 'shared_address' };

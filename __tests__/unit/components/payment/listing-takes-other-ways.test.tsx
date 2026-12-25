@@ -7,11 +7,11 @@
  * "hasn't connected a wallet yet". Most people a link is sent to do not own
  * Bitcoin, so a fundraiser shared with friends could not be paid by them.
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { PublicEntityPaymentSection } from '@/components/payment/PublicEntityPaymentSection';
 import { SellerWalletBanner } from '@/components/payment/SellerWalletBanner';
 import { PAYMENT_METHODS_COPY } from '@/config/payment-methods';
-import { takesOtherWays } from '@/config/payment-flow';
+import { PAYMENT_FLOW_COPY, takesOtherWays } from '@/config/payment-flow';
 import type { PublicPaymentMethod } from '@/domain/payments/paymentMethodsService';
 
 let viewer: string | null = null;
@@ -27,9 +27,14 @@ vi.mock('@/hooks/useAuth', () => ({
 vi.mock('@/hooks/useSellerPaymentMethods', () => ({
   useSellerPaymentMethods: () => ({ hasWallet: ownerHasWallet, loading: false }),
 }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('@/components/money/AmountField', () => ({ AmountField: () => <div>amount</div> }));
 vi.mock('@/hooks/useUserCurrency', () => ({ useUserCurrency: () => 'CHF' }));
 vi.mock('@/hooks/useCurrencyConversion', () => ({
-  useCurrencyConversion: () => ({ convertFromBTC: (btc: number) => btc * 100_000 }),
+  useCurrencyConversion: () => ({
+    convertFromBTC: (btc: number) => btc * 100_000,
+    convertToBTC: (n: number) => n / 100_000,
+  }),
 }));
 vi.mock('@/components/payment/PublicSupportPanel', () => ({
   PublicSupportPanel: () => <div data-testid="bitcoin" />,
@@ -99,18 +104,25 @@ describe('a listing whose owner has PayPal and no Bitcoin wallet', () => {
 });
 
 describe('a listing whose owner has both', () => {
-  it('shows Bitcoin first and the other ways under it', () => {
+  it('asks how to pay and chooses nothing itself', () => {
     render(
       section('project', { sellerReceive: { method: 'lightning_address', address: 'a@b.c' } })
     );
+    const ways = screen.getAllByRole('radio') as HTMLInputElement[];
+    expect(ways).toHaveLength(2);
+    expect(ways.some(w => w.checked)).toBe(false);
+    expect(screen.queryByTestId('bitcoin')).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: /Bitcoin/ }));
     expect(screen.getByTestId('bitcoin')).toBeTruthy();
-    expect(screen.getByText(PAYMENT_METHODS_COPY.publicHeading('Lena'))).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: /PayPal/ }));
+    expect(screen.queryByTestId('bitcoin')).toBeNull();
+    expect(screen.getByRole('button', { name: PAYMENT_FLOW_COPY.iPaid })).toBeTruthy();
   });
 });
 
-describe('what cannot be paid another way', () => {
-  it('a ticket: a payment in another app reaches no holder the door can scan', () => {
-    expect(takesOtherWays('event', true, 1)).toBe(false);
+describe('which listings can be paid another way', () => {
+  it('a ticket can: it is issued when the organizer says the payment arrived', () => {
+    expect(takesOtherWays('event', 1)).toBe(true);
     render(
       section('event', {
         priceAmount: 30,
@@ -118,23 +130,27 @@ describe('what cannot be paid another way', () => {
         sellerReceive: { method: 'lightning_address', address: 'a@b.c' },
       })
     );
-    expect(screen.getByTestId('ticket')).toBeTruthy();
-    expect(screen.queryByRole('link', { name: PAYMENT_METHODS_COPY.open })).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: /PayPal/ }));
+    // The door needs a name to scan, so a guest gives one before saying they paid.
+    const paid = screen.getByRole('button', { name: PAYMENT_FLOW_COPY.iPaid });
+    expect((paid as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText(/Your name/), { target: { value: 'Ben' } });
+    expect((paid as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('a booked service: it is paid on the accepted booking', () => {
-    expect(takesOtherWays('service', true, 1)).toBe(false);
+    expect(takesOtherWays('service', 1)).toBe(false);
   });
 
   it('anything, when the owner listed none', () => {
-    expect(takesOtherWays('project', false, 0)).toBe(false);
+    expect(takesOtherWays('project', 0)).toBe(false);
     render(section('project', { otherMethods: [] }));
     expect(screen.getByText(/hasn.t connected a wallet/)).toBeTruthy();
   });
 
   it('a free event and a project can', () => {
-    expect(takesOtherWays('event', false, 1)).toBe(true);
-    expect(takesOtherWays('project', false, 2)).toBe(true);
+    expect(takesOtherWays('event', 1)).toBe(true);
+    expect(takesOtherWays('project', 2)).toBe(true);
   });
 });
 

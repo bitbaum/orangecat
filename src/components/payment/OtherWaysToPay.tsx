@@ -14,6 +14,7 @@
 
 import { useState } from 'react';
 import { Check, Copy, ExternalLink, MessageSquare } from 'lucide-react';
+import { CoinToScan } from '@/components/payment/CoinToScan';
 import { RailGlyph } from '@/components/payment/RailGlyph';
 import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/hooks/useAuth';
@@ -48,6 +49,7 @@ interface OtherWaysToPayProps {
 }
 
 const ACTION = 'shrink-0';
+const isCoin = (row: PublicPaymentMethod) => PAYMENT_METHODS[row.method].handleKind === 'address';
 
 export function OtherWaysToPay({
   recipientName,
@@ -59,7 +61,7 @@ export function OtherWaysToPay({
 }: OtherWaysToPayProps) {
   const { copied, copy } = useCopyToClipboard();
   const currency = useUserCurrency();
-  const { convertFromBTC } = useCurrencyConversion();
+  const { convertFromBTC, convertToBTC } = useCurrencyConversion();
   // Which row was copied last; `copied` from the hook says whether it still shows.
   const [lastCopiedId, setLastCopiedId] = useState<string | null>(null);
   const copiedId = copied ? lastCopiedId : null;
@@ -98,50 +100,62 @@ export function OtherWaysToPay({
             ? paymentMethodUrl(row.method, row.handle, amount, recipientName)
             : '';
           return (
-            <li key={row.id} className="flex items-center gap-3 px-4 py-4">
-              <RailGlyph kind={kind.handleKind} className="self-start" />
-              <div className="min-w-0 flex-1">
-                <p className="mb-0 font-medium text-fg-primary">
-                  {kind.name}
-                  {row.label && <span className="text-fg-secondary"> · {row.label}</span>}
-                </p>
-                {shown ? (
-                  <p className="mb-0 truncate font-mono text-sm text-fg-secondary">{shown}</p>
-                ) : (
-                  <p className="mb-0 text-sm text-fg-secondary">
-                    {signedOut
-                      ? PAYMENT_METHODS_COPY.sharedOnRequestSignedOut(recipientName)
-                      : PAYMENT_METHODS_COPY.sharedOnRequest(recipientName)}
+            <li key={row.id}>
+              <div className="flex items-center gap-3 px-4 py-4">
+                <RailGlyph kind={kind.handleKind} className="self-start" />
+                <div className="min-w-0 flex-1">
+                  <p className="mb-0 font-medium text-fg-primary">
+                    {kind.name}
+                    {row.label && <span className="text-fg-secondary"> · {row.label}</span>}
                   </p>
+                  {shown ? (
+                    <p className="mb-0 truncate font-mono text-sm text-fg-secondary">{shown}</p>
+                  ) : (
+                    <p className="mb-0 text-sm text-fg-secondary">
+                      {signedOut
+                        ? PAYMENT_METHODS_COPY.sharedOnRequestSignedOut(recipientName)
+                        : PAYMENT_METHODS_COPY.sharedOnRequest(recipientName)}
+                    </p>
+                  )}
+                </div>
+                {!row.handle ? (
+                  <Button variant="outline" size="sm" href={askTarget} className={ACTION}>
+                    <MessageSquare className="h-4 w-4" aria-hidden="true" />
+                    {PAYMENT_METHODS_COPY.ask}
+                  </Button>
+                ) : isCoin(row) ? null : url ? (
+                  <Button variant="outline" size="sm" href={url} target="_blank" className={ACTION}>
+                    <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                    {PAYMENT_METHODS_COPY.open}
+                  </Button>
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className={ACTION}
+                    onClick={() => {
+                      setLastCopiedId(row.id);
+                      void copy(shown ?? '');
+                    }}
+                  >
+                    {copiedId === row.id ? (
+                      <Check className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Copy className="h-4 w-4" aria-hidden="true" />
+                    )}
+                    {copiedId === row.id ? PAYMENT_METHODS_COPY.copied : PAYMENT_METHODS_COPY.copy}
+                  </Button>
                 )}
               </div>
-              {!row.handle ? (
-                <Button variant="outline" size="sm" href={askTarget} className={ACTION}>
-                  <MessageSquare className="h-4 w-4" aria-hidden="true" />
-                  {PAYMENT_METHODS_COPY.ask}
-                </Button>
-              ) : url ? (
-                <Button variant="outline" size="sm" href={url} target="_blank" className={ACTION}>
-                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                  {PAYMENT_METHODS_COPY.open}
-                </Button>
-              ) : (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className={ACTION}
-                  onClick={() => {
-                    setLastCopiedId(row.id);
-                    void copy(shown ?? '');
-                  }}
-                >
-                  {copiedId === row.id ? (
-                    <Check className="h-4 w-4" aria-hidden="true" />
-                  ) : (
-                    <Copy className="h-4 w-4" aria-hidden="true" />
+              {isCoin(row) && row.handle && (
+                <CoinToScan
+                  method={row.method}
+                  address={row.handle}
+                  coins={convertFromBTC(
+                    price ? convertToBTC(price.value, price.currency) : amountBtc,
+                    kind.currencies[0]
                   )}
-                  {copiedId === row.id ? PAYMENT_METHODS_COPY.copied : PAYMENT_METHODS_COPY.copy}
-                </Button>
+                />
               )}
             </li>
           );

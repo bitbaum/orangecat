@@ -20,6 +20,7 @@ import {
   initiateTip as initiateTipPayment,
   checkPublicPaymentStatus,
 } from '@/domain/payments/paymentFlowService';
+import { resolveOnchainInstead } from '@/domain/payments/onchainChoice';
 import { METHOD_LABELS } from '@/domain/payments/paymentFlowHelpers';
 import type { ResolvedWallet } from '@/domain/payments/types';
 import { listPublicPaymentMethods } from '@/domain/payments/paymentMethodsService';
@@ -161,6 +162,8 @@ export interface TipInvoice {
   expiresInSeconds: number | null;
   /** Their wallet cannot prove payment, so the payer says so and they confirm. */
   payerConfirms: boolean;
+  /** This is a Lightning code and they can be paid on-chain as well. */
+  onchainInstead: boolean;
 }
 
 type TipInvoiceResult = { ok: true; invoice: TipInvoice } | { ok: false; error: string };
@@ -174,14 +177,23 @@ export async function initiateTip(
   supabase: AnySupabaseClient,
   username: string,
   amountBtc: number,
-  requestId?: string
+  requestId?: string,
+  { onchain = false }: { onchain?: boolean } = {}
 ): Promise<TipInvoiceResult> {
   const recipient = await resolveRecipient(supabase, username);
   if (!recipient) {
     return { ok: false, error: 'That person could not be found.' };
   }
 
-  const wallet = await resolveRecipientWallet(recipient.userId);
+  const [preferred, address] = await Promise.all([
+    resolveRecipientWallet(recipient.userId),
+    resolveOnchainInstead(
+      getAdminClient() as unknown as SupabaseClient,
+      recipient.userId,
+      amountBtc
+    ),
+  ]);
+  const wallet = onchain && preferred ? (address ?? preferred) : preferred;
   if (!wallet) {
     return {
       ok: false,
@@ -213,6 +225,7 @@ export async function initiateTip(
         amountBtc,
         expiresInSeconds: res.expires_in_seconds,
         payerConfirms: res.payment_intent.can_acknowledge,
+        onchainInstead: wallet.method !== 'onchain' && address !== null,
       },
     };
   } catch (err) {

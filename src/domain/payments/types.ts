@@ -6,12 +6,16 @@
 
 import type { EntityType } from '@/config/entity-registry';
 import { STATUS } from '@/config/database-constants';
+import type { PaymentMethodId } from '@/config/payment-methods';
 
 // =====================================================================
 // PAYMENT METHOD
 // =====================================================================
 
-export type PaymentMethod = 'nwc' | 'lightning_address' | 'onchain';
+/** 'direct' was paid in another app (Twint, a bank): no invoice, no wallet, two people's word. */
+export type PaymentMethod = 'nwc' | 'lightning_address' | 'onchain' | 'direct';
+/** The rails a Bitcoin wallet can be paid on. */
+export type WalletPaymentMethod = Exclude<PaymentMethod, 'direct'>;
 export type PaymentIntentKind = 'purchase' | 'support' | 'tip';
 
 // =====================================================================
@@ -51,6 +55,10 @@ export interface PaymentIntent {
   public_status_token_hash: string | null;
   /** The name a guest bought an event ticket for, without an account. */
   guest_name?: string | null;
+  /** The app a 'direct' payment was made in, and the figure it was made in there. */
+  direct_method?: PaymentMethodId | null;
+  stated_amount?: number | null;
+  stated_currency?: string | null;
   /** The person-to-person request this payment answers, when it came from one. */
   payment_request_id?: string | null;
 }
@@ -178,7 +186,7 @@ export interface InitiateTipInput {
 
 /** Resolved wallet info for a seller */
 export interface ResolvedWallet {
-  method: PaymentMethod;
+  method: WalletPaymentMethod;
   wallet_id: string;
   /** NWC URI (decrypted) — only present for method=nwc */
   nwc_uri?: string;

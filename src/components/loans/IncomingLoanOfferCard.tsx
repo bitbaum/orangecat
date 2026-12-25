@@ -8,7 +8,8 @@
 import type { LoanOffer } from '@/types/loans';
 import { STATUS } from '@/config/database-constants';
 import { formatRelativeTime } from '@/utils/dates';
-import { getLoanOfferStatusColor, getLoanOfferStatusIcon } from '@/config/loans';
+import { LOAN_MONEY_COPY, getLoanOfferStatusColor, getLoanOfferStatusIcon } from '@/config/loans';
+import { LoanOfferMoney } from './LoanOfferMoney';
 import { formatLoanAmount } from './useLoanList';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/badge';
@@ -94,6 +95,8 @@ export function IncomingLoanOfferCard({
           </div>
         )}
 
+        <LoanOfferMoney offer={offer} side="borrower" />
+
         {offer.status === STATUS.LOAN_OFFERS.PENDING && (
           <div className="flex flex-col gap-2 border-t border-default pt-3 sm:flex-row sm:justify-end">
             <Button
@@ -109,7 +112,7 @@ export function IncomingLoanOfferCard({
               onClick={() => onAccept(offer)}
               disabled={submitting}
             >
-              Accept and Record Payment
+              {LOAN_MONEY_COPY.accept}
             </Button>
           </div>
         )}

@@ -40,8 +40,11 @@ export interface RateSnapshot {
 /** Fiat we ask upstream for. Must stay a subset of CURRENCY_CODES. */
 const UPSTREAM_CURRENCIES = ['chf', 'usd', 'eur', 'gbp'] as const;
 
+/** Other coins a person can be paid in, by their id upstream. Quoted as "how many buy one BTC". */
+const UPSTREAM_COINS = { ZEC: 'zcash' } as const;
+
 const SOURCE_URL =
-  'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=' +
+  `https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,${Object.values(UPSTREAM_COINS).join(',')}&vs_currencies=` +
   UPSTREAM_CURRENCIES.join(',');
 
 /** Serve without touching the network. */
@@ -140,7 +143,7 @@ async function fetchUpstream(): Promise<RateSnapshot | null> {
       throw new Error(`upstream responded ${response.status}`);
     }
 
-    const body = (await response.json()) as { bitcoin?: Record<string, unknown> };
+    const body = (await response.json()) as Record<string, Record<string, unknown> | undefined>;
     const quoted = body.bitcoin ?? {};
 
     const rates: Record<string, number> = {};
@@ -148,6 +151,15 @@ async function fetchUpstream(): Promise<RateSnapshot | null> {
       const value = quoted[code];
       if (isSaneRate(value)) {
         rates[code.toUpperCase()] = value;
+      }
+    }
+
+    // A coin's rate comes from the two prices in one response, so both are of the
+    // same moment. Missing, it is simply absent: Bitcoin's own rates still stand.
+    for (const [code, id] of Object.entries(UPSTREAM_COINS)) {
+      const price = body[id]?.usd;
+      if (rates.USD && isSaneRate(price) && isSaneRate(rates.USD / price)) {
+        rates[code] = rates.USD / price;
       }
     }
 
