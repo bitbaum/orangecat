@@ -13,6 +13,7 @@ import { PUBLIC_VISIBILITY } from '@/config/public-visibility';
 import type { EntityDetailConfig, EntityData } from '@/components/public/PublicEntityDetailPage';
 import { calculateProgress } from '@/lib/loans/progress';
 import { LOAN_TYPES, LOAN_CATEGORIES } from '@/config/loans';
+import { isOpenDebt } from '@/lib/loans/open-debt';
 import { formatLoanDate } from '@/lib/loans/format-date';
 
 const labelFor = (
@@ -40,6 +41,7 @@ export const loanDetailConfig: EntityDetailConfig = {
   ownerLabel: 'Listed By',
   visibilityFilter: PUBLIC_VISIBILITY.loan,
   getViewRoute: id => ROUTES.LOANS.VIEW(id),
+  isFixed: isOpenDebt,
   showPaymentSection: false,
   mobileStickyCTA: (_entity, isSignedIn, contactHref) =>
     contactHref
@@ -69,8 +71,10 @@ export const loanDetailConfig: EntityDetailConfig = {
     const desiredRate = entity.desired_rate;
     // Show the refinance terms whenever they exist, not only when loan_type says
     // so — a listing with the numbers filled in must never render as if empty.
+    const owedHere = !!entity.lender_id;
     const showRefinance =
-      entity.loan_type === 'existing_refinance' || isNumber(currentRate) || isNumber(desiredRate);
+      !owedHere &&
+      (entity.loan_type === 'existing_refinance' || isNumber(currentRate) || isNumber(desiredRate));
     const originationDate = formatLoanDate(entity.origination_date);
     const maturityDate = formatLoanDate(entity.maturity_date);
     const loanNumber =
@@ -84,7 +88,7 @@ export const loanDetailConfig: EntityDetailConfig = {
     const currency = (entity.currency as string | null) ?? PLATFORM_DEFAULT_CURRENCY;
     // A new request is asked, not owed: "Remaining balance … Original" read
     // like a refinance on a loan nobody had taken yet (create#14).
-    const isNewRequest = !showRefinance;
+    const isNewRequest = !showRefinance && !owedHere;
     const owed = Number(entity.remaining_balance);
     return (
       <>

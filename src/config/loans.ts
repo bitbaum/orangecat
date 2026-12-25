@@ -62,6 +62,12 @@ export const LOAN_OFFER_TYPE_LABELS: Record<LoanOfferType, string> = {
   payoff: 'Payoff - Pay off the loan completely',
 };
 
+/** The offer as it is called on its card. Most are simply a loan. */
+export const LOAN_OFFER_TITLES: Record<LoanOfferType, string> = {
+  refinance: 'Loan offer',
+  payoff: 'Offer to pay it off',
+};
+
 export const LOAN_OFFER_TYPE_OPTIONS: ReadonlyArray<{ value: LoanOfferType; label: string }> =
   LOAN_OFFER_TYPE_VALUES.map(value => ({ value, label: LOAN_OFFER_TYPE_LABELS[value] }));
 

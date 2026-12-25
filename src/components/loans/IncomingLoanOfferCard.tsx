@@ -8,7 +8,12 @@
 import type { LoanOffer } from '@/types/loans';
 import { STATUS } from '@/config/database-constants';
 import { formatRelativeTime } from '@/utils/dates';
-import { LOAN_MONEY_COPY, getLoanOfferStatusColor, getLoanOfferStatusIcon } from '@/config/loans';
+import {
+  LOAN_MONEY_COPY,
+  LOAN_OFFER_TITLES,
+  getLoanOfferStatusColor,
+  getLoanOfferStatusIcon,
+} from '@/config/loans';
 import { LoanOfferMoney } from './LoanOfferMoney';
 import { formatLoanAmount } from './useLoanList';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
@@ -37,7 +42,7 @@ export function IncomingLoanOfferCard({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <CardTitle className="text-base sm:text-lg">
-              {offer.offer_type === 'refinance' ? 'Refinance Offer' : 'Payoff Offer'}
+              {LOAN_OFFER_TITLES[offer.offer_type]}
             </CardTitle>
             <CardDescription className="mt-1">
               {offererLabel} on {loanTitle} • {formatRelativeTime(offer.created_at)}

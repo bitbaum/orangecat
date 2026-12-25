@@ -13,6 +13,7 @@ import type { Mock } from 'vitest';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { getTableName } from '@/config/entity-registry';
 import { acceptLoanOffer, startLoanRepayment } from '@/domain/loans/money';
+import { refuseOpenDebt } from '@/lib/loans/open-debt';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { createFakeSupabase } from '../../../../test-utils/fakeSupabase';
 
@@ -116,5 +117,13 @@ describe('paying back', () => {
     const claimed = world({ claimed_at: '2026-12-26' });
     expect((await startLoanRepayment('anna', 'l1', 100, claimed.client)).ok).toBe(false);
     expect(claimed.tables[DATABASE_TABLES.PAYMENT_REQUESTS][0].status).toBe('pending');
+  });
+});
+
+describe('a debt that is still open', () => {
+  it('cannot be edited or deleted; a paid one, or a listing, can', () => {
+    expect(() => refuseOpenDebt(loan)).toThrow(/not paid back/);
+    expect(() => refuseOpenDebt({ ...loan, remaining_balance: 0 })).not.toThrow();
+    expect(() => refuseOpenDebt({ ...loan, lender_id: null })).not.toThrow();
   });
 });

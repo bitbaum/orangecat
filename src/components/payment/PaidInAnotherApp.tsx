@@ -9,7 +9,7 @@
  * reference or their ticket after closing the page.
  */
 
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
@@ -48,9 +48,17 @@ interface PaidInAnotherAppProps {
   recipientName: string;
   /** What the payer says they paid; null until there is an amount, ignored on a price. */
   amount: PayAmount | null;
+  /** Where to pay. Gone once it is paid: a code left standing gets paid twice. */
+  children?: ReactNode;
 }
 
-export function PaidInAnotherApp({ to, way, recipientName, amount }: PaidInAnotherAppProps) {
+export function PaidInAnotherApp({
+  to,
+  way,
+  recipientName,
+  amount,
+  children,
+}: PaidInAnotherAppProps) {
   const router = useRouter();
   const { user } = useAuth();
   const [name, setName] = useState('');
@@ -85,7 +93,7 @@ export function PaidInAnotherApp({ to, way, recipientName, amount }: PaidInAnoth
     return (
       <MoneyReceipt
         title={DIRECT_COPY.confirmed(recipientName)}
-        note={orderRef ? ORDER_COPY.ref(orderRef) : null}
+        footnote={orderRef ? ORDER_COPY.ref(orderRef) : null}
       />
     );
   }
@@ -125,6 +133,7 @@ export function PaidInAnotherApp({ to, way, recipientName, amount }: PaidInAnoth
         void report();
       }}
     >
+      {children}
       {!user && (
         <Input
           label={buying ? DIRECT_COPY.nameLabel : DIRECT_COPY.nameLabelOptional}

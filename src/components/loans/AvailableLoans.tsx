@@ -79,7 +79,7 @@ export function AvailableLoans({ loans, onOfferMade }: AvailableLoansProps) {
                 </div>
 
                 {/* Interest Rate */}
-                {loan.interest_rate && (
+                {typeof loan.interest_rate === 'number' && (
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-fg-secondary">Rate</span>
                     <Badge variant="secondary" className="gap-1">
@@ -90,7 +90,7 @@ export function AvailableLoans({ loans, onOfferMade }: AvailableLoansProps) {
                 )}
 
                 {/* Monthly Payment */}
-                {loan.monthly_payment && (
+                {!!loan.monthly_payment && (
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-fg-secondary">Monthly</span>
                     <span className="font-medium">
