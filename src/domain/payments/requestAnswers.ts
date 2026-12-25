@@ -43,8 +43,6 @@ interface AnsweredRow {
 const ANSWERED =
   'id, requester_id, payer_id, amount_btc, ask_amount, ask_currency, note, claimed_method';
 
-const requests = () => fromTable(getAdminClient(), DATABASE_TABLES.PAYMENT_REQUESTS);
-
 /** Tell one side what the other said. Never fails the answer itself. */
 async function tell(
   row: AnsweredRow,
@@ -83,7 +81,7 @@ export async function claimRequestPaid(
   requestId: string,
   method: PaymentMethodId
 ): Promise<AnswerResult> {
-  const { data, error } = await requests()
+  const { data, error } = await fromTable(getAdminClient(), DATABASE_TABLES.PAYMENT_REQUESTS)
     .update({
       claimed_at: new Date().toISOString(),
       claimed_method: method,
@@ -113,7 +111,7 @@ export async function answerRequestClaim(
   arrived: boolean
 ): Promise<AnswerResult> {
   const now = new Date().toISOString();
-  const { data, error } = await requests()
+  const { data, error } = await fromTable(getAdminClient(), DATABASE_TABLES.PAYMENT_REQUESTS)
     .update(
       arrived
         ? { status: 'paid', paid_at: now, updated_at: now }
@@ -157,7 +155,7 @@ export async function waysToAnswer(
   viewerId: string | null
 ): Promise<{ request: PayerRequest | null; methods: PublicPaymentMethod[] }> {
   if (requestId && viewerId) {
-    const { data } = await requests()
+    const { data } = await fromTable(getAdminClient(), DATABASE_TABLES.PAYMENT_REQUESTS)
       .select('id, claimed_at, claimed_method, shares_details')
       .eq('id', requestId)
       .eq('requester_id', recipientId)
