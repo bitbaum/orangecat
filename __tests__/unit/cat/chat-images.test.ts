@@ -53,14 +53,16 @@ describe('servingChain vision', () => {
     process.env = { ...env };
   });
 
-  it('marks the platform Groq link blind and builds no Google link, from ai-kit', () => {
-    // ai-kit 1.26: Google bills, so it is out of the free chain; the free
-    // vision left is OpenRouter's :free Gemma id.
+  it('knows which platform Groq links read a photo and builds no Google link, from ai-kit', () => {
+    // ai-kit 1.26: Google bills, so it is out of the free chain. By 1.43
+    // Groq has one model that reads photos (qwen3.8); its others stay blind.
     process.env.GROQ_API_KEY = 'k';
     process.env.GEMINI_API_KEY = 'k';
     const links = usableChain(servingChain('What is in this photo?'));
-    const verdict = (id: string) => links.filter(l => l.provider.id === id).map(linkSeesImages);
-    expect(verdict('groq').every(v => v === 'no')).toBe(true);
-    expect(verdict('google')).toEqual([]);
+    const groq = links.filter(l => l.provider.id === 'groq');
+    const sighted = 'qwen/qwen3.8-27b';
+    expect(groq.filter(l => l.model !== sighted).every(l => linkSeesImages(l) === 'no')).toBe(true);
+    expect(groq.filter(l => l.model === sighted).every(l => linkSeesImages(l) === 'yes')).toBe(true);
+    expect(links.filter(l => l.provider.id === 'google')).toEqual([]);
   });
 });
