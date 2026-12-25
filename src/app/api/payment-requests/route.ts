@@ -32,6 +32,8 @@ const createSchema = z
       .object({ amount: z.number().positive().max(1_000_000_000), currency: z.string().length(3) })
       .optional(),
     note: z.string().max(REQUEST_NOTE_MAX_LENGTH).optional(),
+    /** Sent by a form that said so: the payer sees the asker's on-request details. */
+    shares_details: z.boolean().optional(),
   })
   .refine(body => body.amount_btc !== undefined || body.ask !== undefined, {
     message: 'Enter an amount.',
@@ -66,6 +68,7 @@ export const POST = withAuth(async (request: AuthenticatedRequest) => {
       amountBtc: parsed.data.amount_btc,
       ask: parsed.data.ask,
       note: parsed.data.note,
+      sharesDetails: parsed.data.shares_details,
     });
 
     if (!result.ok) {

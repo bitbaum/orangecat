@@ -20,7 +20,7 @@
 import { Clock, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { MoneyReceipt } from '@/components/money/MoneyReceipt';
-import { PayCodeStep, PayExpiredStep } from '@/components/payment/PaySteps';
+import { PayClaimedStep, PayCodeStep, PayExpiredStep } from '@/components/payment/PaySteps';
 import { AmountField } from '@/components/money/AmountField';
 import { isAmountInRange } from '@/components/money/amount-draft';
 import { usePayFlow } from '@/components/payment/usePayFlow';
@@ -152,6 +152,10 @@ export function PayFlow({
     );
   }
 
+  if (invoice && settleState === 'claimed') {
+    return <PayClaimedStep>{renderDone?.(reset)}</PayClaimedStep>;
+  }
+
   if (invoice && settleState === 'expired') {
     return (
       <PayExpiredStep
@@ -214,6 +218,8 @@ export function PayFlow({
         custodyLine={words.disclaimer}
         backLabel={words.again}
         onBack={reset}
+        onClaimPaid={invoice.payerConfirms ? () => void flow.claimPaid() : undefined}
+        notice={flow.claimError}
       >
         {renderDone?.(reset)}
       </PayCodeStep>

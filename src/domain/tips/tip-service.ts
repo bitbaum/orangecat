@@ -22,6 +22,7 @@ import {
 } from '@/domain/payments/paymentFlowService';
 import { METHOD_LABELS } from '@/domain/payments/paymentFlowHelpers';
 import type { ResolvedWallet } from '@/domain/payments/types';
+import { listPublicPaymentMethods } from '@/domain/payments/paymentMethodsService';
 import { findOpenRequestFor } from '@/domain/payments/paymentRequestService';
 import { logger } from '@/utils/logger';
 
@@ -64,6 +65,8 @@ export interface TipReceiveInfo {
   /** The profile's id — public already (search, follow lists) — so a screen can open a message to them. */
   recipientId: string;
   methodLabel?: string;
+  /** How many other ways (Twint, PayPal…) their pay page shows. */
+  otherWays: number;
   /**
    * The rail a payment would settle on. Send pays only Lightning, so it needs
    * this before the payer has typed an amount, not after they confirm one.
@@ -126,14 +129,19 @@ export async function getTipReceiveInfo(
   if (!recipient) {
     return null;
   }
-  const wallet = await resolveRecipientWallet(recipient.userId);
-  if (!wallet && notifyDeadEnd) {
+  const [wallet, methods] = await Promise.all([
+    resolveRecipientWallet(recipient.userId),
+    listPublicPaymentMethods(recipient.userId),
+  ]);
+  // Twint and no wallet is not a dead end: the page takes the payment.
+  if (!wallet && methods.length === 0 && notifyDeadEnd) {
     // Someone is looking at this person's tip dialog and hitting a dead end —
     // notify them (deduped) so a lost tip becomes an activation nudge.
     void notifyTipDeadEnd(recipient.userId);
   }
   return {
     canReceive: !!wallet,
+    otherWays: methods.length,
     recipientName: recipient.displayName,
     recipientId: recipient.userId,
     methodLabel: wallet ? METHOD_LABELS[wallet.method] : undefined,
@@ -151,6 +159,8 @@ export interface TipInvoice {
   recipientName: string;
   amountBtc: number;
   expiresInSeconds: number | null;
+  /** Their wallet cannot prove payment, so the payer says so and they confirm. */
+  payerConfirms: boolean;
 }
 
 type TipInvoiceResult = { ok: true; invoice: TipInvoice } | { ok: false; error: string };
@@ -202,6 +212,7 @@ export async function initiateTip(
         recipientName: recipient.displayName,
         amountBtc,
         expiresInSeconds: res.expires_in_seconds,
+        payerConfirms: res.payment_intent.can_acknowledge,
       },
     };
   } catch (err) {
@@ -210,7 +221,7 @@ export async function initiateTip(
   }
 }
 
-export type TipStatus = 'pending' | 'paid' | 'expired' | 'failed';
+export type TipStatus = 'pending' | 'claimed' | 'paid' | 'expired' | 'failed';
 
 export interface TipStatusResult {
   status: TipStatus;
@@ -231,6 +242,8 @@ export async function getTipStatus(intentId: string, token: string): Promise<Tip
         ? 'expired'
         : res.status === 'failed'
           ? 'failed'
-          : 'pending';
+          : res.requires_recipient_confirmation
+            ? 'claimed'
+            : 'pending';
   return { status, paidAt: res.paid_at ?? null };
 }

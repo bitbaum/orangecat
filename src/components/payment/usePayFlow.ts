@@ -18,6 +18,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  claimTipPaid,
   fetchTipInvoice,
   fetchTipReceiveInfo,
   fetchTipStatus,
@@ -26,7 +27,7 @@ import {
 import { payIntentFromWallet, SendError } from '@/services/send/send-client';
 import { DEFAULT_TIP_BTC, TIP_POLL_INTERVAL_MS } from '@/config/tips';
 
-export type PayFlowState = 'pending' | 'paid' | 'expired';
+export type PayFlowState = 'pending' | 'claimed' | 'paid' | 'expired';
 
 interface Options {
   username: string;
@@ -53,6 +54,7 @@ export function usePayFlow({
   const [settleState, setSettleState] = useState<PayFlowState>('pending');
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [claimError, setClaimError] = useState<string | null>(null);
   // The wallet path.
   const [paying, setPaying] = useState(false);
   const [paidFromWallet, setPaidFromWallet] = useState(false);
@@ -101,7 +103,7 @@ export function usePayFlow({
   const invoiceRef = useRef(invoice);
   invoiceRef.current = invoice;
   useEffect(() => {
-    if (!invoice || settleState !== 'pending') {
+    if (!invoice || (settleState !== 'pending' && settleState !== 'claimed')) {
       return;
     }
     let live = true;
@@ -117,6 +119,8 @@ export function usePayFlow({
         }
         if (status === 'paid') {
           setSettleState('paid');
+        } else if (status === 'claimed') {
+          setSettleState('claimed');
         } else if (status === 'expired' || status === 'failed') {
           setSettleState('expired');
         }
@@ -192,7 +196,23 @@ export function usePayFlow({
     }
   }, [username, amount, requestId, clearWalletState]);
 
+  // A wallet that cannot prove payment: the payer says so, the recipient confirms.
+  const claimPaid = useCallback(async () => {
+    if (!invoice) {
+      return;
+    }
+    setClaimError(null);
+    try {
+      await claimTipPaid(invoice.intentId, invoice.statusToken);
+      setSettleState('claimed');
+    } catch (e) {
+      setClaimError(e instanceof Error ? e.message : 'Could not record that you paid.');
+    }
+  }, [invoice]);
+
   return {
+    claimPaid,
+    claimError,
     amount,
     changeAmount,
     checkingWallet,

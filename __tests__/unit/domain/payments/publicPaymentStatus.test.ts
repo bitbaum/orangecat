@@ -40,6 +40,9 @@ vi.mock('@/domain/payments/paymentStatusService', () => ({
   checkOnchainPaymentStatus: vi.fn().mockResolvedValue('none'),
   checkLnurlVerifyPaymentStatus: vi.fn().mockResolvedValue(false),
 }));
+vi.mock('@/services/currency/format-for-user.server', () => ({
+  formatBtcForUser: async () => 'CHF 5.00',
+}));
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: vi.fn() }));
 
 import { getAdminClient } from '@/lib/supabase/admin';
@@ -206,7 +209,7 @@ describe('the recipient hears about a claim exactly once', () => {
     expect(dispatchMock).toHaveBeenCalledTimes(1);
     const notification = dispatchMock.mock.calls[0][0];
     expect(notification.userId).toBe(SELLER);
-    expect(notification.title).toContain('0.0005');
+    expect(notification.title).toContain('CHF 5.00');
     // The listing the money was for, pulled out of "Payment for: <title>".
     expect(notification.message).toContain('Roasted beans');
     expect(notification.sourceEntityId).toBe('prod-1');

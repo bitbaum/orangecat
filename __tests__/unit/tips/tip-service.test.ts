@@ -14,6 +14,10 @@ import {
 vi.mock('@/domain/payments/walletResolutionService', () => ({
   resolveUserWallet: vi.fn(),
 }));
+const otherWays = vi.fn(async (): Promise<unknown[]> => []);
+vi.mock('@/domain/payments/paymentMethodsService', () => ({
+  listPublicPaymentMethods: () => otherWays(),
+}));
 vi.mock('@/lib/supabase/admin', () => ({
   getAdminClient: vi.fn(() => ({})),
 }));
@@ -79,6 +83,7 @@ describe('getTipReceiveInfo', () => {
     );
     expect(info).toEqual({
       canReceive: false,
+      otherWays: 0,
       recipientName: 'Alice',
       recipientId: 'u1',
       methodLabel: undefined,
@@ -120,6 +125,18 @@ describe('getTipReceiveInfo', () => {
     expect(NotificationDispatcher.dispatch).not.toHaveBeenCalled();
   });
 
+  it('does not call someone who takes Twint a dead end', async () => {
+    mockResolveWallet.mockResolvedValue(null);
+    otherWays.mockResolvedValueOnce([{ id: 'm1' }]);
+    const info = await getTipReceiveInfo(
+      supabaseWith({ id: 'u1', username: 'alice', display_name: 'Alice' }),
+      'alice'
+    );
+    await flush();
+    expect(info).toMatchObject({ canReceive: false, otherWays: 1 });
+    expect(NotificationDispatcher.dispatch).not.toHaveBeenCalled();
+  });
+
   it('does not notify when the person CAN receive', async () => {
     mockResolveWallet.mockResolvedValue({
       method: 'lightning_address',
@@ -146,6 +163,7 @@ describe('getTipReceiveInfo', () => {
     );
     expect(info).toEqual({
       canReceive: true,
+      otherWays: 0,
       recipientName: 'Bob',
       recipientId: 'u1',
       methodLabel: 'On-chain Bitcoin',

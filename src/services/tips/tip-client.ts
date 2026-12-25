@@ -4,6 +4,7 @@
  */
 
 import { API_ROUTES } from '@/config/api-routes';
+import { PUBLIC_API_BASE } from '@/config/public-api';
 import { unwrapApiResponse } from '@/lib/api/client-response';
 import type { TipInvoice, TipReceiveInfo, TipStatusResult } from '@/domain/tips/tip-service';
 
@@ -41,4 +42,14 @@ export async function fetchTipStatus(intentId: string, token: string): Promise<T
     body: JSON.stringify({ intentId, token }),
   });
   return unwrapApiResponse<TipStatusResult>(res, 'Could not check tip status.');
+}
+
+/** "I've paid", for a wallet that cannot prove it. The recipient confirms. */
+export async function claimTipPaid(intentId: string, token: string): Promise<void> {
+  const res = await fetch(`${PUBLIC_API_BASE}/payments/public/${intentId}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-payment-token': token },
+    body: JSON.stringify({ action: 'acknowledge' }),
+  });
+  await unwrapApiResponse<unknown>(res, 'Could not record that you paid.');
 }

@@ -373,10 +373,10 @@ export async function initiateTip(input: InitiateTipInput): Promise<InitiatePubl
       payment_method: paymentIntent.payment_method,
       status: paymentIntent.status,
       expires_at: paymentIntent.expires_at,
-      // Tips v1 confirm only on auto-detected rails (NWC / LUD-21 verify /
-      // on-chain). A bare Lightning address with no verify URL simply shows the
-      // QR without live confirmation — no manual "I paid" override.
-      can_acknowledge: false,
+      // A Lightning address that cannot prove payment: the payer says "I've
+      // paid" and the recipient confirms, as everywhere else. Without it the
+      // page waited an hour and then said "expired" to someone who had paid.
+      can_acknowledge: invoice.method === 'lightning_address' && !invoice.lnurl_verify_url,
     },
     status_token: token,
     qr_data: invoice.qr_data,

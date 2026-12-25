@@ -5,7 +5,7 @@
  * action keeps it beside the text.
  */
 
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { RequestList } from '@/components/requests/RequestList';
 import { REQUEST_COPY } from '@/config/payment-requests';
 import type { PaymentRequestRow } from '@/services/payment-requests/request-client';
@@ -28,6 +28,8 @@ const ROW: PaymentRequestRow = {
   status: 'pending',
   created_at: '2026-11-01T00:00:00Z',
   paid_at: null,
+  claimed_at: null,
+  claimed_method: null,
   counterparty_username: 'mao',
   counterparty_name: 'Mao',
 };
@@ -63,5 +65,30 @@ describe('RequestList rows', () => {
   it('gives the status line no stray paragraph margin', () => {
     renderList('incoming');
     expect(screen.getByText(REQUEST_COPY.statusLabels.pending).className).toContain('mb-0');
+  });
+
+  it('a claimed request asks the asker whether it arrived, and never the payer', () => {
+    const claimed = { ...ROW, claimed_at: '2026-12-25T00:00:00Z', claimed_method: 'twint' };
+    const onAnswer = vi.fn();
+    const list = (direction: 'incoming' | 'outgoing') => (
+      <RequestList
+        title="t"
+        emptyText="none"
+        emptyIcon={Inbox}
+        rows={[claimed]}
+        direction={direction}
+        onClose={() => undefined}
+        onAnswer={onAnswer}
+      />
+    );
+    const { rerender } = render(list('outgoing'));
+    expect(screen.getByText(REQUEST_COPY.claimedOutgoing('Mao', 'Twint'))).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: REQUEST_COPY.arrived }));
+    expect(onAnswer).toHaveBeenCalledWith('r1', true);
+
+    rerender(list('incoming'));
+    expect(screen.getByText(REQUEST_COPY.claimedIncoming)).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('link', { name: REQUEST_COPY.pay })).toBeNull();
   });
 });

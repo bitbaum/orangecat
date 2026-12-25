@@ -1,7 +1,7 @@
 /**
  * `orangecat.ch/pay/<username>` — the link you send someone so they can pay you.
  *
- * Public and account-free by design: the payer needs a Bitcoin wallet, not an
+ * Public and account-free by design: the payer needs a way to pay, not an
  * OrangeCat login. It is alias-backed rather than invoice-backed, so the page
  * mints a fresh invoice when the payer arrives — which is the only way a link
  * survives sitting in a chat thread overnight.
@@ -22,8 +22,9 @@ import { PAY_COPY, renamedPayHref } from '@/config/pay';
 import { ROUTES } from '@/config/routes';
 import { pageMetadata } from '@/lib/seo/metadata';
 import { resolveLnurlRecipient } from '@/domain/lightning-address/lnurl-service';
-import { listPublicPaymentMethods } from '@/domain/payments/paymentMethodsService';
 import { getOpenAskBtcNow, getRequestStatusFor } from '@/domain/payments/paymentRequestService';
+import { waysToAnswer } from '@/domain/payments/requestAnswers';
+import { createServerClient } from '@/lib/supabase/server';
 import { parsePayPrefill } from '@/config/pay';
 import { getTipReceiveInfo } from '@/domain/tips/tip-service';
 import { PayPageClient } from './PayPageClient';
@@ -91,9 +92,14 @@ export default async function PayPage({ params, searchParams }: PageProps) {
   // the one thing standing between arriving and being able to type an amount,
   // and asking for it client-side meant a pay link opened on a spinner — on the
   // one surface whose entire job is to be handed to someone else.
-  const [receiveInfo, methods] = await Promise.all([
+  // Who is looking matters only for a request: the person it was sent to sees
+  // the details behind "on request" and can say they paid.
+  const viewerId = requestId
+    ? ((await (await createServerClient()).auth.getUser()).data.user?.id ?? null)
+    : null;
+  const [receiveInfo, answer] = await Promise.all([
     getTipReceiveInfo(getAdminClient(), recipient.username),
-    listPublicPaymentMethods(recipient.userId),
+    waysToAnswer(recipient.userId, requestId, viewerId),
   ]);
 
   return (
@@ -125,7 +131,8 @@ export default async function PayPage({ params, searchParams }: PageProps) {
           canReceive={!!receiveInfo?.canReceive}
           requestPaid={requestStatus === 'paid'}
           requestAmountBtc={requestAmountBtc}
-          methods={methods}
+          methods={answer.methods}
+          payerRequest={answer.request}
         />
       </Suspense>
     </div>

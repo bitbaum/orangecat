@@ -29,6 +29,8 @@ export type RecipientState =
   | 'ok'
   | 'external'
   | 'cannot_receive'
+  /** No Bitcoin wallet, but another way (Twint, PayPal…) on their pay page. */
+  | 'other_ways'
   /** They can be paid, but only on-chain — which Send cannot do yet. Their pay page can. */
   | 'onchain_only'
   /** The name typed is your own. */
@@ -100,7 +102,13 @@ export function useRecipientCheck(recipient: string): RecipientCheck {
           // preview that disagrees with the payment is worse than none.
           const onchainOnly = info.canReceive && info.method === 'onchain';
           setCheck({
-            state: onchainOnly ? 'onchain_only' : info.canReceive ? 'ok' : 'cannot_receive',
+            state: onchainOnly
+              ? 'onchain_only'
+              : info.canReceive
+                ? 'ok'
+                : info.otherWays > 0
+                  ? 'other_ways'
+                  : 'cannot_receive',
             name: info.recipientName || `@${trimmed}`,
             payable: info.canReceive && !onchainOnly,
             recipientId: info.recipientId ?? null,

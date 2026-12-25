@@ -37,6 +37,9 @@ vi.mock('@/lib/email/send-seller-notification', () => ({
 vi.mock('@/services/notifications/dispatcher', () => ({
   NotificationDispatcher: { dispatch: vi.fn().mockResolvedValue(undefined) },
 }));
+vi.mock('@/services/currency/format-for-user.server', () => ({
+  formatBtcForUser: async () => 'CHF 5.00',
+}));
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: vi.fn() }));
 vi.mock('@/services/webhooks/paymentSettledWebhook', () => ({
   enqueuePaymentSettledWebhook: vi.fn().mockResolvedValue(undefined),
@@ -148,7 +151,12 @@ describe('buyerConfirmPayment', () => {
   });
 
   it('notifies the recipient of the claim — once, on the actual transition', async () => {
-    const intent = { ...fixedPriceIntent, seller_id: 'seller-1', amount_btc: 0.0001 };
+    const intent = {
+      ...fixedPriceIntent,
+      seller_id: 'seller-1',
+      amount_btc: 0.0001,
+      entity_id: 'e1',
+    };
     const { supabase } = makeCallerSupabase(intent);
     await buyerConfirmPayment(supabase, PI_ID, BUYER);
     expect(dispatchMock).toHaveBeenCalledTimes(1);
@@ -159,6 +167,12 @@ describe('buyerConfirmPayment', () => {
         data: expect.objectContaining({ kind: 'buyer_claim' }),
       })
     );
+
+    // It opens where the claim is answered, and does not carry the key that
+    // makes the Receive screen show a receipt: nothing has arrived yet.
+    const note = dispatchMock.mock.calls[0][0];
+    expect(note.actionUrl).toBe('/products/e1');
+    expect(note.data).not.toHaveProperty('amount_btc');
 
     // Re-claim is idempotent: no state write, no second notification.
     dispatchMock.mockClear();
