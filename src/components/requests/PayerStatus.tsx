@@ -22,7 +22,7 @@ import { REQUEST_COPY } from '@/config/payment-requests';
 /** Whether this input names someone a request can actually be sent to. */
 export function isRequestablePayer(check: RecipientCheck): boolean {
   // 'cannot_receive' still means we found the account — see above.
-  return check.state === 'ok' || check.state === 'cannot_receive' || check.state === 'onchain_only';
+  return ['ok', 'cannot_receive', 'other_ways', 'onchain_only'].includes(check.state);
 }
 
 export function PayerStatus({ check, handle }: { check: RecipientCheck; handle: string }) {
@@ -45,6 +45,7 @@ export function PayerStatus({ check, handle }: { check: RecipientCheck; handle: 
 
     case 'ok':
     case 'cannot_receive':
+    case 'other_ways':
     case 'onchain_only':
       return (
         <StatusNote tone="positive">

@@ -27,6 +27,7 @@ import { MoneyReceipt } from '@/components/money/MoneyReceipt';
 import { AmountField } from '@/components/money/AmountField';
 import { PeoplePicker } from '@/components/money/PeoplePicker';
 import { OptionalNoteField } from '@/components/money/OptionalNoteField';
+import { ClaimsToConfirm } from '@/components/requests/ClaimsToConfirm';
 import { RequestList } from '@/components/requests/RequestList';
 import { PayerStatus, isRequestablePayer } from '@/components/requests/PayerStatus';
 import { useRecipientCheck } from '@/components/send/useRecipientCheck';
@@ -36,6 +37,7 @@ import { useDisplayCurrency } from '@/hooks/useDisplayCurrency';
 import { usePeopleFinder } from '@/hooks/usePeopleFinder';
 import { useSellerPaymentMethods } from '@/hooks/useSellerPaymentMethods';
 import {
+  answerClaim,
   createRequest,
   closeRequest,
   fetchPaymentRequests,
@@ -146,6 +148,20 @@ export function RequestsScreen() {
     [incoming, outgoing]
   );
 
+  const handleAnswer = useCallback(
+    async (id: string, arrived: boolean) => {
+      try {
+        await answerClaim(id, arrived);
+        toast.success(arrived ? REQUEST_COPY.arrivedDone : REQUEST_COPY.notArrivedDone);
+      } catch (e) {
+        haptic('error');
+        toast.error(e instanceof Error ? e.message : 'Could not update that request.');
+      }
+      load();
+    },
+    [load]
+  );
+
   if (authLoading || loading || receive.loading) {
     return (
       <MoneyPage title={REQUEST_COPY.title} subtitle={REQUEST_COPY.subtitle}>
@@ -175,7 +191,7 @@ export function RequestsScreen() {
 
   return (
     <MoneyPage title={REQUEST_COPY.title} subtitle={REQUEST_COPY.subtitle}>
-      {!receive.hasWallet ? (
+      {!receive.hasWallet && receive.otherWays === 0 ? (
         <MoneyPrompt heading={REQUEST_COPY.noWalletTitle} body={REQUEST_COPY.noWalletBody}>
           <Button variant="primary" className="w-full" href={ROUTES.RECEIVE}>
             {REQUEST_COPY.noWalletCta}
@@ -230,7 +246,9 @@ export function RequestsScreen() {
           )}
 
           {error && <p className="text-sm text-status-negative">{error}</p>}
-          <p className="text-center text-xs text-fg-tertiary">{REQUEST_COPY.disclaimer}</p>
+          <p className="text-center text-xs text-fg-tertiary">
+            {REQUEST_COPY.disclaimer} {REQUEST_COPY.shares}
+          </p>
 
           {/* Where Send's button is: kept reachable above the tab bar on a phone. */}
           <MoneyActionBar>
@@ -251,6 +269,7 @@ export function RequestsScreen() {
         </div>
       )}
 
+      <ClaimsToConfirm onConfirmed={load} />
       <RequestList
         title={REQUEST_COPY.incomingTitle}
         emptyText={REQUEST_COPY.incomingEmpty}
@@ -266,6 +285,7 @@ export function RequestsScreen() {
         rows={outgoing}
         direction="outgoing"
         onClose={id => handleClose(id, 'cancelled')}
+        onAnswer={handleAnswer}
       />
     </MoneyPage>
   );

@@ -11,6 +11,14 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-25
 
+- **You choose how to pay someone.** A pay page asks "How do you want to pay?" and offers Bitcoin, Twint, PayPal and every other way that person takes, side by side. Bitcoin used to come first with the rest listed under it.
+- **"I've paid" works for any app.** When you answer a request with Twint, PayPal or a bank transfer you say so, the other person checks and taps "It arrived", and the request is marked paid. It used to stay open for ever.
+- **A Bitcoin payment is not called expired when it was made.** Some wallets cannot tell us a payment came in. The pay page then waited an hour and said the code had expired. It now has "I've paid", and the person paid confirms it under Money, Request.
+- **Ask for money without a Bitcoin wallet.** Twint, PayPal or a bank account is enough. The person you ask sees the details on the request, so they do not have to write to you first.
+- **Send works without a wallet.** Find the person and choose how to pay them. It used to stop at "Connect a wallet".
+- **"Payment reported" opens the place where you confirm it.** It used to open the home screen. A payment somebody only says they made is also no longer shown on Receive as money that has arrived.
+- **A phone number is never on your page.** Adding Twint offered to show the number to everyone and then quietly did not. The choice is gone and the form says what happens.
+
 - **A bot asks before it acts, and does not say something is done when it is not.** When a bot added a closing line under what it proposed, the question never reached you, and it could then report the thing as made. You now get the question every time.
 - **"Give my list" is honest about what a bot can do.** It no longer offers to buy milk by adding "buy milk" to the list it is already on.
 

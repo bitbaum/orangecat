@@ -30,6 +30,7 @@ import { MoneyActionBar } from '@/components/money/MoneyActionBar';
 import { OptionalNoteField } from '@/components/money/OptionalNoteField';
 import { RecipientStatus } from '@/components/send/RecipientStatus';
 import { SendDestinationField } from '@/components/send/SendDestinationField';
+import { PayWithoutWallet } from '@/components/send/PayWithoutWallet';
 import { SendReviewStep } from '@/components/send/SendReviewStep';
 import { SendUnavailablePrompt } from '@/components/send/SendUnavailablePrompt';
 import { SendUnconfirmedNotice } from '@/components/send/SendUnconfirmedNotice';
@@ -168,11 +169,15 @@ export function SendScreen() {
     );
   }
 
-  // Without a wallet to spend from, no form — see SendUnavailablePrompt.
+  // No wallet to spend from: a person's own page still takes the payment.
   if (!capability.canSend) {
     return (
       <MoneyPage title={SEND_COPY.title} subtitle={SEND_COPY.subtitle}>
-        <SendUnavailablePrompt capability={capability} />
+        {capability.reason === 'no_sender_wallet' ? (
+          <PayWithoutWallet />
+        ) : (
+          <SendUnavailablePrompt capability={capability} />
+        )}
       </MoneyPage>
     );
   }

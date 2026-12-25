@@ -187,20 +187,25 @@ export function AddWayToPaySheet({
             className="min-h-11"
           />
 
-          <div className="space-y-2">
-            <span className="block text-sm font-medium text-fg-primary">
-              {PAYMENT_METHODS_COPY.visibilityLabel}
-            </span>
-            <SegmentedControl
-              label={PAYMENT_METHODS_COPY.visibilityLabel}
-              items={VISIBILITY_ITEMS}
-              value={visibility}
-              onChange={setVisibility}
-            />
-            <p className="text-sm text-fg-secondary">
-              {PAYMENT_METHODS_COPY.visibility[visibility].consequence}
-            </p>
-          </div>
+          {/* The server keeps a phone number on request whatever is sent, so no choice is offered. */}
+          {kind.reveals.includes('phone') ? (
+            <p className="text-sm text-fg-secondary">{PAYMENT_METHODS_COPY.phoneVisibility}</p>
+          ) : (
+            <div className="space-y-2">
+              <span className="block text-sm font-medium text-fg-primary">
+                {PAYMENT_METHODS_COPY.visibilityLabel}
+              </span>
+              <SegmentedControl
+                label={PAYMENT_METHODS_COPY.visibilityLabel}
+                items={VISIBILITY_ITEMS}
+                value={visibility}
+                onChange={setVisibility}
+              />
+              <p className="text-sm text-fg-secondary">
+                {PAYMENT_METHODS_COPY.visibility[visibility].consequence}
+              </p>
+            </div>
+          )}
 
           <p className="text-sm text-fg-secondary">{payerLearns(kind.reveals)}</p>
 

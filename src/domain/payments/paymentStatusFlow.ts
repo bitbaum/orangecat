@@ -9,7 +9,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { STATUS } from '@/config/database-constants';
-import type { EntityType } from '@/config/entity-registry';
+import { getEntityMetadata, type EntityType } from '@/config/entity-registry';
+import { ROUTES } from '@/config/routes';
+import { formatBtcForUser } from '@/services/currency/format-for-user.server';
+import { logger } from '@/utils/logger';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { isBeyondClaimWindow } from './intentExpiry';
 import {
@@ -184,9 +187,10 @@ export async function acknowledgePublicPayment(
   // idempotent re-claim paths above return before here, cost an attacker
   // nothing, and so must not consume a genuine payer's allowance either.
   if (claimGuard) {
+    // A payment to a person has no listing: the person is the recipient to bound.
     const allowed = await claimGuard(
-      (pi.entity_type as string) ?? 'unknown',
-      (pi.entity_id as string) ?? paymentIntentId
+      (pi.entity_type as string) ?? 'profile',
+      (pi.entity_id as string) ?? (pi.seller_id as string)
     );
     if (!allowed) {
       throw new Error('Too many payment claims for this recipient');
@@ -194,7 +198,7 @@ export async function acknowledgePublicPayment(
   }
 
   await updatePaymentStatus(paymentIntentId, STATUS.PAYMENT_INTENTS.BUYER_CONFIRMED);
-  notifyRecipientOfClaim(pi as PaymentIntent);
+  await notifyRecipientOfClaim(pi as PaymentIntent);
   return {
     status: STATUS.PAYMENT_INTENTS.BUYER_CONFIRMED,
     paid_at: null,
@@ -203,7 +207,7 @@ export async function acknowledgePublicPayment(
 }
 
 /**
- * Tell the recipient a payer claims to have paid — fire-and-forget.
+ * Tell the recipient a payer claims to have paid. Never fails the claim.
  *
  * A claim needs the recipient's action to settle (they confirm receipt in
  * their wallet); a claim nobody sees rots in buyer_confirmed forever. Called
@@ -212,6 +216,9 @@ export async function acknowledgePublicPayment(
  */
 /** Who is claiming to have paid, in the recipient's words. */
 export function claimant(pi: Pick<PaymentIntent, 'intent_kind' | 'guest_name'>): string {
+  if (pi.intent_kind === 'tip') {
+    return 'Someone';
+  }
   if (pi.intent_kind !== 'purchase') {
     return 'A supporter';
   }
@@ -219,19 +226,38 @@ export function claimant(pi: Pick<PaymentIntent, 'intent_kind' | 'guest_name'>):
   return name ? `${name} (a buyer without an account)` : 'A buyer';
 }
 
-function notifyRecipientOfClaim(pi: PaymentIntent): void {
-  const entityTitle = pi.description?.split(': ')[1] || 'your listing';
-  void NotificationDispatcher.dispatch({
+/** The screen with the "Received" button on it: the listing, or Requests for a payment to a person. */
+function whereClaimsAreAnswered(pi: PaymentIntent): string {
+  return pi.entity_type && pi.entity_id
+    ? `${getEntityMetadata(pi.entity_type as EntityType).publicBasePath}/${pi.entity_id}`
+    : ROUTES.REQUESTS;
+}
+
+async function notifyRecipientOfClaim(pi: PaymentIntent): Promise<void> {
+  try {
+    await sendClaimNotice(pi);
+  } catch (error) {
+    // The claim is recorded and shown where it is answered; a lost note must not undo it.
+    logger.warn('payment claim notification failed', { error: String(error) }, 'Payments');
+  }
+}
+
+async function sendClaimNotice(pi: PaymentIntent): Promise<void> {
+  const about = pi.description?.split(': ')[1];
+  const forWhat = about ? ` for ${about}` : pi.entity_type ? ' for your listing' : '';
+  const amount = await formatBtcForUser(getAdminClient(), pi.seller_id, Number(pi.amount_btc));
+  await NotificationDispatcher.dispatch({
     userId: pi.seller_id,
     type: 'payment',
-    title: `Payment reported: ${pi.amount_btc} BTC`,
+    title: `Payment reported: ${amount}`,
     // A purchase is claimed by a buyer (named, when they bought without an
     // account); support by a supporter.
-    message: `${claimant(pi)} says they've paid ${pi.amount_btc} BTC for ${entityTitle}. Check your wallet and confirm receipt.`,
-    data: { paymentIntentId: pi.id, amount_btc: pi.amount_btc, kind: 'buyer_claim' },
+    message: `${claimant(pi)} says they've paid ${amount}${forWhat}. Check your wallet, then confirm it arrived.`,
+    // No amount_btc: the Receive screen reads that key as money that has landed.
+    data: { paymentIntentId: pi.id, kind: 'buyer_claim' },
     sourceEntityType: (pi.entity_type as EntityType) ?? undefined,
     sourceEntityId: pi.entity_id ?? undefined,
-    actionUrl: '/dashboard',
+    actionUrl: whereClaimsAreAnswered(pi),
   });
 }
 
@@ -365,7 +391,7 @@ export async function buyerConfirmPayment(
 
   // Mark as buyer_confirmed — seller verifies in their wallet
   await updatePaymentStatus(paymentIntentId, STATUS.PAYMENT_INTENTS.BUYER_CONFIRMED);
-  notifyRecipientOfClaim(pi as PaymentIntent);
+  await notifyRecipientOfClaim(pi as PaymentIntent);
 
   return { status: STATUS.PAYMENT_INTENTS.BUYER_CONFIRMED, paid_at: null };
 }

@@ -597,6 +597,14 @@ export const PAYMENT_METHODS_COPY = {
   /** Under the list on /receive: the catalogue of every way people pay. */
   catalogue: 'Every way to pay, explained',
   /** On the public pay page, above the owner's other methods. */
+  /** The pay page's question, and the native way beside the others. */
+  chooseHeading: 'How do you want to pay?',
+  bitcoinWay: 'Bitcoin',
+  bitcoinWayHint: 'From any Bitcoin or Lightning wallet',
+  inThatApp: 'You pay in that app',
+  askFirst: 'You ask for the details first',
+  phoneVisibility:
+    'Your page shows the name only, never the number. A payer taps Ask and you answer in a message. Someone you send a request to sees it on that request.',
   publicHeading: (name: string) => `Other ways to pay ${name}`,
   publicOnlyHeading: (name: string) => `Pay ${name} with`,
   publicNote: (name: string) => `Paid in that app, straight to ${name}. OrangeCat never holds it.`,

@@ -40,6 +40,9 @@ vi.mock('@/domain/payments/paymentStatusService', () => ({
   checkOnchainPaymentStatus: vi.fn().mockResolvedValue('none'),
   checkLnurlVerifyPaymentStatus: vi.fn().mockResolvedValue(false),
 }));
+vi.mock('@/services/currency/format-for-user.server', () => ({
+  formatBtcForUser: async () => 'CHF 5.00',
+}));
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: vi.fn() }));
 
 import { getAdminClient } from '@/lib/supabase/admin';

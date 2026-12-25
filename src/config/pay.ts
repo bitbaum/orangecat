@@ -118,25 +118,28 @@ export function payLinkDisplay(name: string): string {
 
 export const PAY_COPY = {
   title: (name: string) => `Pay ${name}`,
-  subtitle: 'Bitcoin, straight to their wallet.',
+  subtitle: 'Straight to them, the way you choose.',
   requestedFor: (note: string) => `For: ${note}`,
   noWallet: (name: string) =>
-    `${name} hasn't added a Bitcoin wallet yet, so a payment has nowhere to land. Nothing was charged.`,
+    `${name} hasn't added a way to be paid yet, so a payment has nowhere to land. Nothing was charged.`,
   /** The same page, opened by its owner: where they add the wallet (/receive), not a message to themselves. */
   ownerNoWallet:
-    'This is your pay page. Nobody can pay you here yet. Add a wallet and payments land in it.',
-  ownerAddWallet: 'Add a wallet',
+    'This is your pay page. Nobody can pay you here yet. Add Twint, PayPal, a bank account or a Bitcoin wallet.',
+  ownerAddWallet: 'Add a way to be paid',
   notFound: "We couldn't find that OrangeCat account.",
   /** The states' words (honesty line, waiting, paid, expired, wallet): src/config/pay-words.ts. */
   ...PAY_STATE_WORDS,
   openInWallet: 'Open in wallet',
   shareTitle: 'Get paid',
-  shareHint: 'Send this link and they can pay you from any Bitcoin wallet.',
+  shareHint: 'Send this link and they choose how to pay you.',
   copyLink: 'Copy link',
   copiedLink: 'Link copied',
   /** The one action when no wallet is in hand: the verb and the figure. */
   payAmount: (amount: string) => `Pay ${amount}`,
   /** A request that already has its payment: say so instead of offering to pay it again. */
+  /** They already said they paid, in another app. */
+  requestClaimedBody: (name: string, method: string) =>
+    `You said you paid with ${method}. ${name} confirms once it has arrived. You do not need to pay again.`,
   requestPaidTitle: 'This request is already paid',
   requestPaidBody: (name: string) => `${name} has been paid for it. Nothing more to send.`,
 } as const;
@@ -171,23 +174,24 @@ export function renamedPayHref(
 /** Copy for /pay — one explanation, not a second product. */
 export const PAY_LANDING_COPY = {
   title: 'Get paid',
-  subtitle: `Your page is ${payLinkDisplay(PAY_LINK_PLACEHOLDER)}. The money goes to the wallet you connected. OrangeCat does not hold it.`,
+  subtitle: `Your page is ${payLinkDisplay(PAY_LINK_PLACEHOLDER)}. The money goes straight to you, the way they choose. OrangeCat does not hold it.`,
   points: [
     {
       // The address needs a wallet that takes Lightning; the link does not
       // (/.well-known/lnurlp refuses an on-chain-only wallet).
       title: 'Two ways in',
       description:
-        'A chat gets the link, and it pays whichever wallet you connect. A wallet app gets your-name@orangecat.ch, which works once that wallet takes Lightning.',
+        'A chat gets the link, and it offers every way you take. A Bitcoin wallet app gets your-name@orangecat.ch, which works once that wallet takes Lightning.',
     },
     {
-      title: 'The payer needs a Bitcoin wallet',
-      description: 'They do not need an OrangeCat account. They do need their own wallet.',
-    },
-    {
-      title: 'The page can receive once a wallet is connected',
+      title: 'The payer chooses how',
       description:
-        'Creating an account makes the page. Until a wallet is connected, the page says it cannot receive.',
+        'Bitcoin, Twint, PayPal, a bank transfer: whichever of the ways you take they already use. They do not need an OrangeCat account.',
+    },
+    {
+      title: 'The page works once you add one way to be paid',
+      description:
+        'Creating an account makes the page. Until you add a way to be paid, the page says it cannot receive.',
     },
   ],
   ctaFind: 'Find people to pay',
