@@ -213,7 +213,7 @@ export default async function PublicEntityDetailPage({
     <>
       <JsonLdScript data={jsonLd} />
       <div className={`min-h-screen oc-mobile-action-stack-padding ${pageSurface}`}>
-        {manages && (
+        {manages && !config.isFixed?.(entity) && (
           <PublicEntityOwnerBar
             canDelete={isOwner}
             canPublish={canPublish}

@@ -629,7 +629,8 @@ export const PAYMENT_METHODS_COPY = {
   copy: 'Copy',
   copied: 'Copied',
   ask: 'Ask',
-  invalidHandle: (label: string) => `That does not look like a ${label.toLowerCase()}.`,
+  invalidHandle: (label: string) =>
+    `That does not look like a ${label.startsWith('Zcash') ? label : label.toLowerCase()}. Check it, or copy it again.`,
   tooMany: `You can list up to ${PAYMENT_METHODS_MAX_PER_ACCOUNT} ways to be paid.`,
 } as const;
 

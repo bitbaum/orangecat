@@ -5,7 +5,7 @@
  * no money and marks nothing paid: the person who asked is told, and confirms.
  */
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/Button';
 import { PayClaimedStep } from '@/components/payment/PaySteps';
 import { PAYMENT_FLOW_COPY } from '@/config/payment-flow';
@@ -17,10 +17,13 @@ export function ClaimButton({
   requestId,
   method,
   askerName,
+  children,
 }: {
   requestId: string;
   method: PaymentMethodId;
   askerName: string;
+  /** Where to pay. Gone once it is paid: a code left standing gets paid twice. */
+  children?: ReactNode;
 }) {
   const [state, setState] = useState<'idle' | 'saving' | 'claimed'>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -42,7 +45,8 @@ export function ClaimButton({
   };
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-4">
+      {children}
       <Button
         variant="primary"
         className="w-full"
