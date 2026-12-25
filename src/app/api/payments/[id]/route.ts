@@ -1,6 +1,6 @@
 /**
  * GET /api/payments/[id] — Check payment status
- * POST /api/payments/[id] — Perform action on payment (buyer_confirm, cancel, expire)
+ * POST /api/payments/[id] — Perform action on payment (buyer_confirm, seller_confirm, seller_deny)
  */
 
 import { withAuth, type AuthenticatedRequest } from '@/lib/api/withAuth';
@@ -16,6 +16,7 @@ import {
   checkPaymentStatus,
   buyerConfirmPayment,
   sellerConfirmPayment,
+  sellerDenyPayment,
 } from '@/domain/payments';
 import { paymentActionSchema } from '@/lib/validation/finance';
 import { rateLimitWriteAsync, retryAfterSeconds } from '@/lib/rate-limit';
@@ -51,7 +52,7 @@ export const GET = withAuth(
   }
 );
 
-// POST /api/payments/[id] with body { action: 'buyer_confirm' | 'cancel' | 'expire' }
+// POST /api/payments/[id] with body { action: 'buyer_confirm' | 'seller_confirm' | 'seller_deny' }
 export const POST = withAuth(
   async (request: AuthenticatedRequest, context: { params: Promise<{ id: string }> }) => {
     const { id } = await context.params;
@@ -80,7 +81,9 @@ export const POST = withAuth(
       const result =
         parsed.data.action === 'seller_confirm'
           ? await sellerConfirmPayment(supabase, id, user.id)
-          : await buyerConfirmPayment(supabase, id, user.id);
+          : parsed.data.action === 'seller_deny'
+            ? await sellerDenyPayment(id, user.id)
+            : await buyerConfirmPayment(supabase, id, user.id);
       return apiSuccess(result);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Confirmation failed';

@@ -10,9 +10,6 @@ import type {
   LoanOfferResponse,
   LoanOffersListResponse,
   LoanOffersQuery,
-  CreateLoanPaymentRequest,
-  LoanPaymentResponse,
-  Loan,
   Pagination,
   LoanCategory,
 } from '@/types/loans';
@@ -20,14 +17,8 @@ import type {
 // Import modular functions
 import { getLoan, getUserLoans, getAvailableLoans, getLoanCategories } from './queries/loans';
 import { getIncomingOffers, getLoanOffers, getUserOffers } from './queries/offers';
-import { createLoan, updateLoan, deleteLoan, createObligationLoan } from './mutations/loans';
+import { createLoan, updateLoan, deleteLoan } from './mutations/loans';
 import { createLoanOffer, updateLoanOffer, respondToOffer } from './mutations/offers';
-import { createPayment, completePayment } from './mutations/payments';
-import {
-  acceptOfferAndSettle,
-  type AcceptOfferSettlementParams,
-  type AcceptOfferSettlementResult,
-} from './mutations/settlement';
 import type { ServiceResult } from '@/types/common';
 
 /**
@@ -62,20 +53,6 @@ class LoansService {
 
   async deleteLoan(loanId: string): Promise<ServiceResult> {
     return deleteLoan(loanId);
-  }
-
-  async createObligationLoan(params: {
-    borrowerId: string;
-    lenderProfileName: string;
-    offer: {
-      loan_id: string;
-      offer_amount: number;
-      interest_rate?: number;
-      term_months?: number;
-      currency?: string;
-    };
-  }): Promise<LoanResponse> {
-    return createObligationLoan(params);
   }
 
   // ==================== LOAN OFFER MANAGEMENT ====================
@@ -119,30 +96,6 @@ class LoansService {
     notes?: string
   ): Promise<LoanOfferResponse> {
     return respondToOffer(offerId, accept, notes);
-  }
-
-  // ==================== PAYMENT MANAGEMENT ====================
-
-  async createPayment(request: CreateLoanPaymentRequest): Promise<LoanPaymentResponse> {
-    return createPayment(request);
-  }
-
-  async completePayment(
-    paymentId: string,
-    options?: { createObligation?: { lenderProfileName: string } }
-  ): Promise<LoanPaymentResponse & { obligationLoan?: Loan }> {
-    return completePayment(paymentId, options);
-  }
-
-  /**
-   * Accept an incoming offer and run the full settlement handoff
-   * (respond → record payment → complete + obligation). Orchestration lives in
-   * the service layer so components stay presentational.
-   */
-  async acceptOfferAndSettle(
-    params: AcceptOfferSettlementParams
-  ): Promise<AcceptOfferSettlementResult> {
-    return acceptOfferAndSettle(params);
   }
 
   // ==================== LOAN CATEGORIES ====================

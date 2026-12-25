@@ -97,7 +97,8 @@ export async function getUserOffers(
           currency,
           status,
           user_id
-        )
+        ),
+        loan_payments(status)
       `,
         { count: 'exact' }
       )
@@ -162,7 +163,8 @@ export async function getIncomingOffers(
           currency,
           status,
           user_id
-        )
+        ),
+        loan_payments(status)
       `,
         { count: 'exact' }
       )

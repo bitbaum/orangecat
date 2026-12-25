@@ -112,6 +112,8 @@ export async function createPaymentRequest(
     note?: string;
     /** The asker was told the payer will see their on-request details. */
     sharesDetails?: boolean;
+    /** The money of a loan (domain/loans/money.ts), which follows this request. */
+    loan?: { paymentId: string; notifyPayer: boolean };
   }
 ): Promise<{ ok: true; request: PaymentRequestRow } | RequestFailure> {
   const { payerUsername, note } = input;
@@ -164,7 +166,9 @@ export async function createPaymentRequest(
 
   // Written through the CALLER's client, so the insert policy (you may only ask
   // on your own behalf) is what actually enforces authorship.
-  const { data, error } = await fromTable(supabase, DATABASE_TABLES.PAYMENT_REQUESTS)
+  // A loan's request is ours to write: the policy refuses one from a caller.
+  const writer = input.loan ? getAdminClient() : supabase;
+  const { data, error } = await fromTable(writer, DATABASE_TABLES.PAYMENT_REQUESTS)
     .insert({
       requester_id: requesterId,
       payer_id: payer.userId,
@@ -173,6 +177,7 @@ export async function createPaymentRequest(
       ask_currency: ask?.currency ?? null,
       note: note?.trim() || null,
       shares_details: input.sharesDetails === true,
+      ...(input.loan ? { loan_payment_id: input.loan.paymentId } : {}),
     })
     .select(
       'id, requester_id, payer_id, amount_btc, ask_amount, ask_currency, note, status, created_at, paid_at, claimed_at, claimed_method'
@@ -193,7 +198,9 @@ export async function createPaymentRequest(
     counterparty_name: payer.displayName,
   };
 
-  await notifyPayer(request, requesterId);
+  if (input.loan?.notifyPayer !== false) {
+    await notifyPayer(request, requesterId);
+  }
   return { ok: true, request };
 }
 

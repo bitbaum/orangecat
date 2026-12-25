@@ -135,7 +135,8 @@ async function fetchPaymentStats(
     .from(DATABASE_TABLES.PAYMENT_INTENTS)
     .select('amount_btc')
     .eq('seller_id', userId)
-    .in('status', [STATUS.PAYMENT_INTENTS.PAID, STATUS.PAYMENT_INTENTS.BUYER_CONFIRMED])
+    // Paid only: anybody can say they paid, and a week's income is not a claim.
+    .eq('status', STATUS.PAYMENT_INTENTS.PAID)
     .gte('created_at', since.toISOString());
 
   if (!currentPayments || currentPayments.length === 0) {

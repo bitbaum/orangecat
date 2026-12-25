@@ -21,6 +21,8 @@ const bodySchema = z.object({
   amountBtc: z.number().positive().min(TIP_MIN_BTC).max(TIP_MAX_BTC),
   /** The payment request a pay link came from, when it came from one. */
   requestId: z.string().uuid().optional(),
+  /** The payer asked for an address instead of a Lightning code. */
+  onchain: z.boolean().optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -47,7 +49,8 @@ export async function POST(request: NextRequest) {
       supabase,
       parsed.data.username,
       parsed.data.amountBtc,
-      parsed.data.requestId
+      parsed.data.requestId,
+      { onchain: parsed.data.onchain }
     );
     if (!result.ok) {
       return apiError(result.error, 'TIP_UNAVAILABLE', 400);

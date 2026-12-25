@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * A listing's ways to be paid besides Bitcoin.
+ * How a listing is paid: Bitcoin and every other way its owner takes.
  *
  * The owner's Twint, PayPal, bank account and the rest are listed on every
  * listing as they are on the owner's pay page, so a link sent to someone who
@@ -9,16 +9,25 @@
  * (takesOtherWays, src/config/payment-flow.ts).
  */
 
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { AmountField } from '@/components/money/AmountField';
 import { Button } from '@/components/ui/Button';
+import type { ContributionBoundsBtc } from '@/config/contribution-terms';
+import type { EntityType } from '@/config/entity-registry';
+import { PAY_MAX_BTC, PAY_MIN_BTC } from '@/config/pay';
 import { takesOtherWays } from '@/config/payment-flow';
+import { useTypedAmount } from '@/hooks/useTypedAmount';
 import { inquiryHref } from '@/features/messaging/lib/draft';
 import type { PublicPaymentMethod } from '@/domain/payments/paymentMethodsService';
 import { NoWalletYetNotice } from './NoWalletYetNotice';
 import { OtherWaysToPay } from './OtherWaysToPay';
+import { PaidInAnotherApp, waitingWay, type DirectTarget } from './PaidInAnotherApp';
+import { BITCOIN_WAY, WayChooser } from './WayChooser';
 
 /** What the two components below need to know about the listing. */
 export interface ListingWays {
-  entityType: string;
+  entityType: EntityType;
+  entityId: string;
   entityTitle: string;
   priceAmount?: number;
   /** Currency the price is in; 'BTC' or omitted means BTC. */
@@ -27,44 +36,95 @@ export interface ListingWays {
   /** The owner's auth user id: where an Ask lands. Null when no owner was found. */
   sellerUserId: string | null;
   methods: PublicPaymentMethod[];
+  /** What an investment states as its smallest and largest amount. */
+  bounds?: ContributionBoundsBtc | null;
   /** The listing's own path, for the message an Ask opens. */
   askPath: string;
 }
 
 export function listingTakesOtherWays(ways: ListingWays): boolean {
-  return (
-    !!ways.sellerUserId && takesOtherWays(ways.entityType, !!ways.priceAmount, ways.methods.length)
-  );
+  return !!ways.sellerUserId && takesOtherWays(ways.entityType, ways.methods.length);
 }
 
-/** The other ways, or nothing when this listing cannot be paid by them. */
-export function ListingOtherWays({
+/**
+ * Every way to pay this listing, as equals: the payer picks Bitcoin (the form
+ * passed in) or one of the owner's own ways, pays there and says so. With
+ * nothing but Bitcoin the form stands alone and no question is asked.
+ */
+export function ListingWaysToPay({
   ways,
-  afterBitcoin,
+  bitcoin = null,
 }: {
   ways: ListingWays;
-  /** True under a Bitcoin way, so the heading says "other". */
-  afterBitcoin: boolean;
+  bitcoin?: ReactNode;
 }) {
-  if (!listingTakesOtherWays(ways) || !ways.sellerUserId) {
-    return null;
+  const { priceAmount, priceCurrency, sellerUserId, bounds } = ways;
+  const [amountBtc, setAmountBtc] = useState(0);
+  const typed = useTypedAmount(amountBtc);
+  const target: DirectTarget = useMemo(
+    () => ({
+      entityType: ways.entityType,
+      entityId: ways.entityId,
+      hasPrice: !!priceAmount,
+    }),
+    [ways.entityType, ways.entityId, priceAmount]
+  );
+  const only = !bitcoin && ways.methods.length === 1 ? ways.methods[0].id : null;
+  const [way, setWay] = useState<string | null>(only);
+  // A payment reported here earlier is still waiting: open on it, not on the question.
+  useEffect(() => {
+    const waiting = waitingWay(target, ways.methods);
+    if (waiting) {
+      setWay(waiting);
+    }
+  }, [target, ways.methods]);
+
+  if (!listingTakesOtherWays(ways) || !sellerUserId) {
+    return <>{bitcoin}</>;
   }
-  const { priceAmount, priceCurrency } = ways;
+  const payee = ways.recipientName || 'the owner';
   // A price stated in a currency of its own, as opposed to one in BTC.
   const stated =
     priceAmount && priceCurrency && priceCurrency !== 'BTC'
       ? { value: priceAmount, currency: priceCurrency }
       : undefined;
+  const method = ways.methods.find(row => row.id === way);
+
   return (
-    <OtherWaysToPay
-      recipientName={ways.recipientName || 'the owner'}
-      recipientId={ways.sellerUserId}
-      methods={ways.methods}
-      amountBtc={priceAmount && !stated ? priceAmount : 0}
-      // A stated price in a currency goes into a pay link as it stands.
-      price={stated}
-      afterBitcoin={afterBitcoin}
-    />
+    <div className="space-y-4">
+      {!only && (
+        <WayChooser bitcoin={!!bitcoin} methods={ways.methods} chosen={way} onChoose={setWay} />
+      )}
+      {way === BITCOIN_WAY && bitcoin}
+      {method && (
+        <>
+          {!priceAmount && (
+            <AmountField
+              value={amountBtc}
+              onChange={setAmountBtc}
+              minBtc={bounds?.minBtc ?? PAY_MIN_BTC}
+              maxBtc={bounds?.maxBtc ?? PAY_MAX_BTC}
+            />
+          )}
+          <OtherWaysToPay
+            recipientName={payee}
+            recipientId={sellerUserId}
+            methods={[method]}
+            amountBtc={priceAmount && !stated ? priceAmount : amountBtc}
+            // A stated price in a currency goes into a pay link as it stands.
+            price={stated}
+            afterBitcoin={false}
+          />
+          <PaidInAnotherApp
+            key={method.id}
+            to={target}
+            way={method}
+            recipientName={payee}
+            amount={typed}
+          />
+        </>
+      )}
+    </div>
   );
 }
 
@@ -77,7 +137,7 @@ export function ListingOtherWays({
  */
 export function ListingWithoutBitcoin({ ways }: { ways: ListingWays }) {
   if (listingTakesOtherWays(ways)) {
-    return <ListingOtherWays ways={ways} afterBitcoin={false} />;
+    return <ListingWaysToPay ways={ways} />;
   }
   return (
     <NoWalletYetNotice payee={ways.recipientName || undefined}>

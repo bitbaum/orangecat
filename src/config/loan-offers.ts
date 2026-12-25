@@ -32,12 +32,13 @@ export const createLoanOfferSchema = z
 
 export const updateLoanOfferSchema = z.object({
   status: z.enum([
-    STATUS.LOAN_OFFERS.PENDING,
-    STATUS.LOAN_OFFERS.ACCEPTED,
-    STATUS.LOAN_OFFERS.REJECTED,
-    STATUS.LOAN_OFFERS.EXPIRED,
+    // The lender's one move is to take the offer back; the answer is the borrower's.
     STATUS.LOAN_OFFERS.CANCELLED,
   ]),
+});
+
+export const repayLoanSchema = z.object({
+  amount: z.number().positive('Enter an amount'),
 });
 
 export const respondToLoanOfferSchema = z.object({

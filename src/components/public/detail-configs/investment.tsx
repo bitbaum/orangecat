@@ -1,6 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/badge';
-import FundingProgress from '@/components/public/FundingProgress';
+import EntityFunding from '@/components/public/EntityFunding';
 import type { EntityDetailConfig } from '@/components/public/PublicEntityDetailPage';
 import { ROUTES } from '@/config/routes';
 import { INVESTMENT_PUBLIC_STATUSES } from '@/config/investments';
@@ -44,8 +44,10 @@ export const investmentDetailConfig: EntityDetailConfig = {
   renderDetails: entity => {
     return (
       <div className="space-y-4">
-        <FundingProgress
-          raised={Number(entity.total_raised ?? 0)}
+        <EntityFunding
+          entityType="investment"
+          entityId={entity.id}
+          storedRaised={Number(entity.total_raised ?? 0)}
           goal={Number(entity.target_amount ?? 0)}
           currency={(entity.currency as string) || 'BTC'}
         />

@@ -6,6 +6,8 @@ import { formatRelativeTime } from '@/utils/dates';
 import { ViewerAmount } from '@/components/ui/ViewerAmount';
 import { PLATFORM_DEFAULT_CURRENCY } from '@/config/currencies';
 import PublicEntityCTA from '@/components/public/PublicEntityCTA';
+import { LoanTermCard } from '@/components/loans/LoanTermCard';
+import { RepayLoan } from '@/components/loans/RepayLoan';
 import { ROUTES } from '@/config/routes';
 import { PUBLIC_VISIBILITY } from '@/config/public-visibility';
 import type { EntityDetailConfig, EntityData } from '@/components/public/PublicEntityDetailPage';
@@ -57,7 +59,7 @@ export const loanDetailConfig: EntityDetailConfig = {
       Listed {formatRelativeTime(entity.created_at)}
     </span>
   ),
-  renderDetails: (entity: EntityData) => {
+  renderDetails: (entity: EntityData, _payable, isOwner) => {
     const progress = calculateProgress(entity.original_amount, entity.remaining_balance);
     // `current_lender` is what the create form writes; `lender_name` is what a
     // lender-created obligation writes (src/domain/loans/obligation.ts). Both are
@@ -83,8 +85,17 @@ export const loanDetailConfig: EntityDetailConfig = {
     // A new request is asked, not owed: "Remaining balance … Original" read
     // like a refinance on a loan nobody had taken yet (create#14).
     const isNewRequest = !showRefinance;
+    const owed = Number(entity.remaining_balance);
     return (
       <>
+        {isOwner && entity.lender_id && owed > 0 && (
+          <RepayLoan
+            loanId={String(entity.id)}
+            remaining={owed}
+            currency={currency}
+            lender={currentLender ?? 'the lender'}
+          />
+        )}
         <Card>
           <CardHeader>
             <CardTitle className="text-lg">Financial Details</CardTitle>
@@ -102,9 +113,15 @@ export const loanDetailConfig: EntityDetailConfig = {
                   className="break-words text-xl font-bold text-fg-primary sm:text-right"
                 />
               </div>
-              <Progress value={progress} aria-label="Funding progress" className="h-2" />
+              <Progress
+                value={progress}
+                aria-label={isNewRequest ? 'Funding progress' : 'Paid back'}
+                className="h-2"
+              />
               <div className="flex flex-col gap-1 text-xs text-fg-secondary sm:flex-row sm:justify-between">
-                <span>{progress.toFixed(1)}% funded</span>
+                <span>
+                  {progress.toFixed(1)}% {isNewRequest ? 'funded' : 'paid back'}
+                </span>
                 {!isNewRequest && (
                   <span className="break-words sm:text-right">
                     Original: <ViewerAmount amount={entity.original_amount} currency={currency} />
@@ -197,33 +214,7 @@ export const loanDetailConfig: EntityDetailConfig = {
         {/* When the loan starts, when it comes due, and the lender's reference
             for it — collected on existing-loan listings and rendered nowhere, so
             a listing could not answer "how long is left on this?". */}
-        {(originationDate || maturityDate || loanNumber) && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">Loan Term</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {originationDate && (
-                <div className="flex flex-col gap-1 text-sm sm:flex-row sm:items-center sm:justify-between">
-                  <span className="text-fg-secondary">Originated</span>
-                  <span className="font-medium sm:text-right">{originationDate}</span>
-                </div>
-              )}
-              {maturityDate && (
-                <div className="flex flex-col gap-1 text-sm sm:flex-row sm:items-center sm:justify-between">
-                  <span className="text-fg-secondary">Matures</span>
-                  <span className="font-medium sm:text-right">{maturityDate}</span>
-                </div>
-              )}
-              {loanNumber && (
-                <div className="flex flex-col gap-1 text-sm sm:flex-row sm:items-center sm:justify-between">
-                  <span className="text-fg-secondary">Loan number</span>
-                  <span className="break-all font-medium sm:text-right">{loanNumber}</span>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        )}
+        <LoanTermCard originated={originationDate} matures={maturityDate} loanNumber={loanNumber} />
       </>
     );
   },

@@ -6,6 +6,7 @@ import { withAuth, type AuthenticatedRequest } from '@/lib/api/withAuth';
 import { apiSuccess, apiInternalError } from '@/lib/api/standardResponse';
 import { loanDomainFailureResponse, loanWriteRateLimit, parseLoanBody } from '@/lib/api/loanRoutes';
 import { respondToLoanOfferSchema } from '@/config/loan-offers';
+import { acceptLoanOffer } from '@/domain/loans/money';
 import { respondToLoanOffer } from '@/domain/loans/offers';
 import { logger } from '@/utils/logger';
 
@@ -28,7 +29,9 @@ export const POST = withAuth(async (request: AuthenticatedRequest, { params }: R
       return parsed.response;
     }
 
-    const result = await respondToLoanOffer(user.id, offerId, parsed.data.accept, supabase);
+    const result = parsed.data.accept
+      ? await acceptLoanOffer(user.id, offerId, supabase)
+      : await respondToLoanOffer(user.id, offerId, false, supabase);
     if (!result.ok) {
       return loanDomainFailureResponse(result, 'Loan offer response');
     }

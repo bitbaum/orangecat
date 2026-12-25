@@ -99,3 +99,34 @@ export const LOAN_OFFER_STATUS_ICONS: Record<string, LucideIcon> = {
 
 export const getLoanOfferStatusIcon = (status: string): LucideIcon =>
   LOAN_OFFER_STATUS_ICONS[status] ?? Clock;
+
+/** The money of a loan, in words: who sends, who confirms, what is still owed. */
+export const LOAN_MONEY_COPY = {
+  incoming: 'Offers for you',
+  accept: 'Accept offer',
+  acceptTitle: 'Accept this offer?',
+  acceptBody: (lender: string, amount: string) =>
+    `${lender} is asked to send you ${amount}, any way you take. The loan starts once you say the money arrived.`,
+  asked: 'Accepted. The lender was asked to send the money.',
+  rejected: 'Offer rejected',
+  answerFailed: 'That did not work. Try again.',
+  borrower: {
+    waiting: 'Waiting for the money. When it is there, confirm it under Requests.',
+    arrived: 'The money arrived.',
+    action: 'Open requests',
+  },
+  lender: {
+    waiting: 'Your offer was accepted. Now send the money.',
+    arrived: 'You sent the money and they have it.',
+    action: 'Send the money',
+  },
+  given: 'Loans you gave',
+  stillOwed: (left: string, of: string) => `${left} of ${of} open`,
+  paidBack: 'Paid back',
+  repayTitle: 'Pay back',
+  repay: 'Choose how to pay',
+  repayAmount: (currency: string) => `Amount in ${currency}`,
+  repayHint: (lender: string, left: string) =>
+    `You owe ${lender} ${left}. It goes down once they say the payment arrived.`,
+  repayFailed: 'That did not work. Try again.',
+} as const;

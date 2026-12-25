@@ -20,7 +20,10 @@ vi.mock('@/components/money/AmountField', () => ({ AmountField: () => <div>amoun
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'ben' }, hydrated: true }) }));
 vi.mock('@/hooks/useUserCurrency', () => ({ useUserCurrency: () => 'CHF' }));
 vi.mock('@/hooks/useCurrencyConversion', () => ({
-  useCurrencyConversion: () => ({ convertFromBTC: (btc: number) => btc }),
+  useCurrencyConversion: () => ({
+    convertFromBTC: (btc: number) => btc * 100_000,
+    convertToBTC: (n: number) => n / 100_000,
+  }),
 }));
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams('amount=0.0001&request=r1'),
@@ -58,14 +61,16 @@ describe('paying someone who takes several ways', () => {
     expect(new Set(flowAmounts)).toEqual(new Set([0.0001]));
   });
 
-  it('the person asked can say they paid with Twint; anyone else with the link cannot', () => {
+  it('anyone can say they paid, once there is an amount', () => {
     const { unmount } = render(<PayPageClient {...base} canReceive payerRequest={asked} />);
     fireEvent.click(screen.getByRole('radio', { name: /Twint/ }));
     expect(screen.getByRole('button', { name: PAYMENT_FLOW_COPY.iPaid })).toBeTruthy();
     unmount();
     render(<PayPageClient {...base} canReceive />);
     fireEvent.click(screen.getByRole('radio', { name: /Twint/ }));
-    expect(screen.queryByRole('button', { name: PAYMENT_FLOW_COPY.iPaid })).toBeNull();
+    const paid = screen.getByRole('button', { name: PAYMENT_FLOW_COPY.iPaid });
+    // The link carries an amount, so there is one.
+    expect((paid as HTMLButtonElement).disabled).toBe(false);
   });
 });
 

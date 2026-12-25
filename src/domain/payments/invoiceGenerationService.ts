@@ -23,7 +23,7 @@ function nwcLud16(uri: string | null | undefined): string | null {
   }
 }
 import { materializeOnchainAddress } from './onchainAddressMaterialization';
-import type { PaymentMethod, ResolvedWallet } from './types';
+import type { ResolvedWallet, WalletPaymentMethod } from './types';
 import { logger } from '@/utils/logger';
 import { bitcoinToSats } from '@/services/currency';
 
@@ -53,7 +53,7 @@ const LIGHTNING_INVOICE_EXPIRY_SECS = 3600; // 1 hour
  * written EXPIRED an hour later. Store `invoice.method`, never `wallet.method`.
  */
 export interface GeneratedInvoice extends RailInvoice {
-  method: PaymentMethod;
+  method: WalletPaymentMethod;
 }
 
 /**

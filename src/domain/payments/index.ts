@@ -30,6 +30,7 @@ export {
   acknowledgePublicPayment,
   buyerConfirmPayment,
   sellerConfirmPayment,
+  sellerDenyPayment,
 } from './paymentFlowService';
 export {
   resolveSellerWallet,

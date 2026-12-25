@@ -1,103 +1,41 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import type { LoanOffer } from '@/types/loans';
-import loansService from '@/services/loans';
+import { useState } from 'react';
 import { toast } from 'sonner';
-import { logger } from '@/utils/logger';
-import { STATUS } from '@/config/database-constants';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { IncomingLoanOfferCard } from './IncomingLoanOfferCard';
-import {
-  AcceptLoanOfferDialog,
-  acceptOfferSchema,
-  type AcceptOfferForm,
-} from './AcceptLoanOfferDialog';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { LOAN_MONEY_COPY } from '@/config/loans';
 import { apiErrorMessage } from '@/lib/api/errorMessage';
+import loansService from '@/services/loans';
+import type { LoanOffer } from '@/types/loans';
+import { logger } from '@/utils/logger';
+import { IncomingLoanOfferCard } from './IncomingLoanOfferCard';
+import { formatLoanAmount } from './useLoanList';
 
 interface IncomingLoanOffersListProps {
   offers: LoanOffer[];
-  borrowerId: string;
   onOfferUpdated?: () => void;
 }
 
-export function IncomingLoanOffersList({
-  offers,
-  borrowerId,
-  onOfferUpdated,
-}: IncomingLoanOffersListProps) {
-  const [activeOffer, setActiveOffer] = useState<LoanOffer | null>(null);
+export function IncomingLoanOffersList({ offers, onOfferUpdated }: IncomingLoanOffersListProps) {
+  const [accepting, setAccepting] = useState<LoanOffer | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const pendingOffers = useMemo(
-    () => offers.filter(offer => offer.status === STATUS.LOAN_OFFERS.PENDING),
-    [offers]
-  );
-
-  const form = useForm<AcceptOfferForm>({
-    resolver: zodResolver(acceptOfferSchema),
-    defaultValues: {
-      payment_method: 'bank_transfer',
-      transaction_id: '',
-      notes: '',
-    },
-  });
-
-  const handleReject = async (offer: LoanOffer) => {
+  const answer = async (offer: LoanOffer, accept: boolean) => {
     setSubmitting(true);
     try {
-      const result = await loansService.respondToOffer(offer.id, false);
+      const result = await loansService.respondToOffer(offer.id, accept);
       if (!result.success) {
-        toast.error(apiErrorMessage(result, 'Failed to reject offer'));
+        toast.error(apiErrorMessage(result, LOAN_MONEY_COPY.answerFailed));
         return;
       }
-      toast.success('Offer rejected');
+      toast.success(accept ? LOAN_MONEY_COPY.asked : LOAN_MONEY_COPY.rejected);
       onOfferUpdated?.();
     } catch (error) {
-      logger.error('Failed to reject loan offer', error, 'IncomingLoanOffers');
-      toast.error('Failed to reject offer');
+      logger.error('Failed to answer loan offer', error, 'IncomingLoanOffers');
+      toast.error(LOAN_MONEY_COPY.answerFailed);
     } finally {
       setSubmitting(false);
-    }
-  };
-
-  const handleAccept = async (values: AcceptOfferForm) => {
-    if (!activeOffer) {
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const result = await loansService.acceptOfferAndSettle({
-        offer: activeOffer,
-        borrowerId,
-        paymentMethod: values.payment_method,
-        transactionId: values.transaction_id || undefined,
-        notes: values.notes || undefined,
-      });
-
-      if (!result.success) {
-        toast.error(apiErrorMessage(result, 'Failed to accept offer'));
-        if (result.mutated) {
-          onOfferUpdated?.();
-        }
-        return;
-      }
-
-      toast.success(
-        result.refinanced
-          ? 'Offer accepted and refinance handoff completed'
-          : 'Offer accepted and payoff recorded'
-      );
-      form.reset();
-      setActiveOffer(null);
-      onOfferUpdated?.();
-    } catch (error) {
-      logger.error('Failed to accept loan offer', error, 'IncomingLoanOffers');
-      toast.error('Failed to accept offer');
-    } finally {
-      setSubmitting(false);
+      setAccepting(null);
     }
   };
 
@@ -106,39 +44,29 @@ export function IncomingLoanOffersList({
   }
 
   return (
-    <>
-      <div className="space-y-4">
-        <div className="space-y-1">
-          <h3 className="text-lg font-semibold text-fg-primary">Incoming Offers</h3>
-          <p className="text-sm text-fg-secondary">
-            Review lender proposals on your loans and complete the payoff/refinance handoff.
-          </p>
-        </div>
-
-        <div className="space-y-4">
-          {offers.map(offer => (
-            <IncomingLoanOfferCard
-              key={offer.id}
-              offer={offer}
-              submitting={submitting}
-              onReject={handleReject}
-              onAccept={setActiveOffer}
-            />
-          ))}
-        </div>
-
-        {pendingOffers.length === 0 && (
-          <p className="text-sm text-fg-secondary">All current offers have been processed.</p>
+    <div className="space-y-4">
+      <h3 className="mb-0 text-lg font-semibold text-fg-primary">{LOAN_MONEY_COPY.incoming}</h3>
+      {offers.map(offer => (
+        <IncomingLoanOfferCard
+          key={offer.id}
+          offer={offer}
+          submitting={submitting}
+          onReject={o => void answer(o, false)}
+          onAccept={setAccepting}
+        />
+      ))}
+      <ConfirmDialog
+        isOpen={!!accepting}
+        onClose={() => setAccepting(null)}
+        onConfirm={() => (accepting ? answer(accepting, true) : undefined)}
+        title={LOAN_MONEY_COPY.acceptTitle}
+        description={LOAN_MONEY_COPY.acceptBody(
+          accepting?.profiles?.display_name || accepting?.profiles?.username || 'The lender',
+          formatLoanAmount(accepting?.offer_amount ?? 0, accepting?.loans?.currency || undefined)
         )}
-      </div>
-
-      <AcceptLoanOfferDialog
-        open={Boolean(activeOffer)}
-        onClose={() => setActiveOffer(null)}
-        form={form}
-        onSubmit={handleAccept}
-        submitting={submitting}
+        confirmLabel={LOAN_MONEY_COPY.accept}
+        isLoading={submitting}
       />
-    </>
+    </div>
   );
 }

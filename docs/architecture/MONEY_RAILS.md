@@ -81,8 +81,11 @@ three axes or a form need.
 ## What this is not
 
 - Not a settlement engine for fiat. OrangeCat never says it saw a Twint payment.
-  On a request the payer says "I've paid" and the asker says "It arrived"; the
-  asker's word is what marks it paid (`src/domain/payments/requestAnswers.ts`). If a
+  The payer says "I've paid" and the person paid says "It arrived"; only the
+  second marks it paid. On a request that is `requestAnswers.ts`; for a listing or
+  a person it is a payment intent with `payment_method = 'direct'`
+  (`directPayments.ts`, `claimAnswers.ts`), which then settles exactly like a
+  Bitcoin one: order, stock, ticket, total. All in `src/domain/payments/`. If a
   rail ever reports settlement to us, that is a new property on the entry
   (`settles: 'observed' | 'claimed'`), not a new list.
 - Not a wallet. "Wallet" is the subset of ways to be paid that OrangeCat can

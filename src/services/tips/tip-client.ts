@@ -20,12 +20,18 @@ export async function fetchTipReceiveInfo(username: string): Promise<TipReceiveI
 export async function fetchTipInvoice(
   username: string,
   amountBtc: number,
-  requestId?: string
+  requestId?: string,
+  onchain = false
 ): Promise<TipInvoice> {
   const res = await fetch(API_ROUTES.TIPS.INVOICE, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, amountBtc, ...(requestId ? { requestId } : {}) }),
+    body: JSON.stringify({
+      username,
+      amountBtc,
+      ...(requestId ? { requestId } : {}),
+      ...(onchain ? { onchain } : {}),
+    }),
   });
   const { invoice } = await unwrapApiResponse<{ invoice: TipInvoice }>(
     res,

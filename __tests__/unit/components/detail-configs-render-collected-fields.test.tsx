@@ -24,6 +24,9 @@ import { investmentDetailConfig } from '@/components/public/detail-configs/inves
 
 // The crew and ticket cards are async server components reading their own rows; this file is
 // about the fields the event form collects, so it is stubbed out here.
+// Async server components read the database; the total is not what is tested here.
+vi.mock('@/components/public/EntityFunding', () => ({ default: () => null }));
+vi.mock('@/components/loans/RepayLoan', () => ({ RepayLoan: () => null }));
 vi.mock('@/components/events/EventCrewCard', () => ({ default: () => null }));
 vi.mock('@/components/events/EventTicketCard', () => ({ default: () => null }));
 // Same for the "organized by … co-managed by …" line and the co-managers card.
