@@ -22,9 +22,11 @@ interface Memory {
 interface MemoryListProps {
   companionId: string;
   name: string;
+  /** Inside the bot's page: no heading and no page margins of its own. */
+  embedded?: boolean;
 }
 
-export function MemoryList({ companionId, name }: MemoryListProps) {
+export function MemoryList({ companionId, name, embedded = false }: MemoryListProps) {
   const [memories, setMemories] = useState<Memory[] | null>(null);
   const [confirmAll, setConfirmAll] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -89,8 +91,8 @@ export function MemoryList({ companionId, name }: MemoryListProps) {
   };
 
   return (
-    <section className="mx-auto w-full max-w-2xl px-4 py-8">
-      <h1 className="text-lg font-semibold text-fg-primary">{copy.title(name)}</h1>
+    <section className={embedded ? 'w-full' : 'mx-auto w-full max-w-2xl px-4 py-8'}>
+      {!embedded && <h1 className="text-lg font-semibold text-fg-primary">{copy.title(name)}</h1>}
       <p className="mt-1 text-sm text-fg-tertiary">{COMPANION_COPY.memoryPrivacy(name)}</p>
 
       <form

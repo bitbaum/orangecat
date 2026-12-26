@@ -10,7 +10,6 @@
 import { useState } from 'react';
 import type { ChatMessageData } from '@bitbaum/chatkit/react';
 import { COMPANION_COPY } from '@/config/companions';
-import { ENTITY_REGISTRY } from '@/config/entity-registry';
 import { ROUTES } from '@/config/routes';
 import Button from '@/components/ui/Button';
 import { useDisplayCurrency } from '@/hooks/useDisplayCurrency';
@@ -21,14 +20,11 @@ import type { CompanionRow } from '@/services/companions/talk-home';
 import { useCompanionTalk } from '../useCompanionTalk';
 import { DoItCard } from './DoItCard';
 import { useSuggestionChips } from './SuggestionChips';
-import { RoutineRow } from './RoutineRow';
-import { AbilitiesRow } from './AbilitiesRow';
 import { ModelRow } from './ModelRow';
-import { RulesRow } from './RulesRow';
 import { outgoing, shownUserTurn } from './attachments';
 import { ChatFrame } from './ChatFrame';
 import { Face } from './CompanionFace';
-import { BotPictureRow } from './BotPictureRow';
+import { BotPage } from './BotPage';
 import { DetailRow, TalkDetailsSheet } from './TalkDetailsSheet';
 import { whenLabel } from './format';
 
@@ -65,6 +61,27 @@ export function CompanionChat({
   // Still waiting for its job: the starters ask it. A shelf bot has a job
   // from the start, so it never asks.
   const fresh = Boolean(row?.mine && !row.description);
+
+  // The person's own bot has a page; somebody else's has the short sheet.
+  if (details && row?.mine) {
+    return (
+      <BotPage
+        row={row}
+        threads={talk.threads}
+        activeThreadId={talk.activeId}
+        onBack={() => setDetails(false)}
+        onSaved={onActivity}
+        onNewThread={() => {
+          talk.startNewThread();
+          setDetails(false);
+        }}
+        onThread={threadId => {
+          void talk.loadThread(threadId);
+          setDetails(false);
+        }}
+      />
+    );
+  }
 
   return (
     <>
@@ -151,7 +168,7 @@ export function CompanionChat({
         onTurn={async said => visibleReply(await talk.ask(said))}
       />
       <TalkDetailsSheet
-        open={details}
+        open={details && !row?.mine}
         onClose={() => setDetails(false)}
         title={name}
         face={<Face name={name} avatarUrl={row?.avatarUrl} size={96} />}
@@ -165,24 +182,7 @@ export function CompanionChat({
           <DetailRow href={`${ROUTES.AI_ASSISTANTS.VIEW(id)}/library`}>
             {COMPANION_COPY.library.row}
           </DetailRow>
-          {row?.mine && (
-            <DetailRow href={`${ENTITY_REGISTRY['ai_assistant'].createPath}?edit=${id}`}>
-              {copy.companion.edit}
-            </DetailRow>
-          )}
-          {row?.mine && (
-            <BotPictureRow
-              key={row.avatarUrl ?? 'own'}
-              id={id}
-              name={name}
-              avatarUrl={row.avatarUrl}
-              onSaved={onActivity}
-            />
-          )}
-          {row?.mine && <RoutineRow assistantId={id} />}
-          {row?.mine && <AbilitiesRow assistantId={id} />}
           <ModelRow assistantId={id} />
-          {row?.mine && <RulesRow />}
           <DetailRow
             onClick={() => {
               talk.startNewThread();
