@@ -16,6 +16,8 @@ to the map, sub-bullets stay here for the human reader.
   yourself, for a sign-in for example. While a bot's browser is open, its
   chat now says so and links there ("Watch it live"). Until now you had to
   know that the view exists and find it in Loki.
+  - On a phone, a bot's chat header no longer shows one clipped letter of
+    the chat's title beside the bot's name.
 
 - **A bot's chat says whose it is again.** After today's move to the shared
   chat frame, a bot's chat on a phone showed only its face in the header. The

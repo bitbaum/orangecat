@@ -184,7 +184,7 @@ export function CompanionChat({
       {/* The chat stays where it is behind the bot's page: an answer still
           being written arrives, and the words in the box are kept. */}
       <div
-        className={`oc-chat-app min-h-0 min-w-0 flex-1 ${page ? '!hidden' : ''}`}
+        className={`oc-chat-app oc-chat-named min-h-0 min-w-0 flex-1 ${page ? '!hidden' : ''}`}
         data-fc-place="hidden"
       >
         <ChatApp
