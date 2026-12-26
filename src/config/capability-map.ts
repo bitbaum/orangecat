@@ -19,9 +19,11 @@ import {
   ArrowUpFromLine,
   HandCoins,
   HandHeart,
+  Gift,
   Landmark,
   Repeat,
   Route,
+  UsersRound,
   type LucideIcon,
 } from 'lucide-react';
 import { ENTITY_REGISTRY, ENTITY_TYPES, type EntityType } from '@/config/entity-registry';
@@ -68,6 +70,26 @@ export const FEATURE_CAPABILITIES: readonly Capability[] = [
       'Pay from your wallet — it lands in theirs',
     ],
     startHref: ROUTES.DISCOVER,
+  },
+  {
+    id: 'give_away',
+    intent: 'fund',
+    icon: Gift,
+    verb: 'Give something away',
+    what: 'A thing you no longer need, or an hour of your help. No price and nothing owed: you choose who gets it.',
+    example: 'A child’s bike, a sofa, help with a tax form.',
+    steps: ['Say what you give', 'Choose from those who would like it', 'They say thank you'],
+    startHref: ROUTES.GIFTS,
+  },
+  {
+    id: 'matching',
+    intent: 'fund',
+    icon: UsersRound,
+    verb: 'Add to what others give',
+    what: 'Promise a sum on top for a few projects. It is divided by how many people gave to each, more than by how much, and you pay the projects yourself.',
+    example: 'CHF 1,000 on top for three local projects until the end of March.',
+    steps: ['Choose the projects and the sum', 'People give', 'See each project’s part and pay it'],
+    startHref: ROUTES.MATCHING,
   },
   {
     // Exchange beside gift, loan and investment: no money at all. Not an

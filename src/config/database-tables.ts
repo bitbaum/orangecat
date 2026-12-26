@@ -168,6 +168,12 @@ export const DATABASE_TABLES = {
   SAVINGS_PAYMENTS: 'savings_payments',
   SAVINGS_TOLD: 'savings_told',
 
+  // Gifts (src/domain/gifts) and matching money (src/domain/matching)
+  GIFTS: 'gifts',
+  GIFT_ASKS: 'gift_asks',
+  MATCHING_POTS: 'matching_pots',
+  MATCHING_PROJECTS: 'matching_projects',
+
   // Wishlists
   WISHLISTS: 'wishlists',
   WISHLIST_ITEMS: 'wishlist_items',

@@ -13,7 +13,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { fromTable } from '@/lib/supabase/untyped';
 import { promiseState, roundState } from '@/lib/together';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
-import { convertBtcToOrNull } from '@/services/currency/rates.server';
+import { valueIn, type PaidRow } from '@/domain/payments/valueIn';
 import { logger } from '@/utils/logger';
 
 export interface RoundRow {
@@ -53,11 +53,8 @@ export interface Received {
   reported: number;
 }
 
-interface IntentRow {
+interface IntentRow extends PaidRow {
   buyer_id: string;
-  amount_btc: number | string;
-  stated_amount: number | string | null;
-  stated_currency: string | null;
   status: string;
 }
 
@@ -83,8 +80,7 @@ export async function receivedSince(
     throw error;
   }
   for (const row of data ?? []) {
-    const stated = row.stated_currency === round.currency ? Number(row.stated_amount) : null;
-    const value = stated ?? (await convertBtcToOrNull(Number(row.amount_btc), round.currency)) ?? 0;
+    const value = await valueIn(row, round.currency);
     const total = totals.get(row.buyer_id) ?? { paid: 0, reported: 0 };
     total[row.status === PAID ? 'paid' : 'reported'] += value;
     totals.set(row.buyer_id, total);

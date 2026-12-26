@@ -144,6 +144,15 @@ export const API_ROUTES = {
     REQUEST: '/api/receive/request',
   },
   SEND: '/api/send',
+  GIFTS: {
+    BASE: '/api/gifts',
+    BY_ID: (id: string) => `/api/gifts/${id}`,
+  },
+  MATCHING: {
+    BASE: '/api/matching',
+    /** What is being added on top for one project; readable by anybody. */
+    FOR_PROJECT: (projectId: string) => `/api/projects/${projectId}/matching`,
+  },
   BARTER: {
     BASE: '/api/barter',
     BY_ID: (id: string) => `/api/barter/${id}`,

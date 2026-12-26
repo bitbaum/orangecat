@@ -9,8 +9,7 @@
 --    each other directly. Whose turn is when is drawn here, by chance, when the
 --    circle starts, so nobody can pick the first turn for themselves.
 --
--- migration-safety: contract-ok: new tables and functions, and a widen-only
--- CHECK swap (a strict superset of the old list).
+-- migration-safety: contract-ok: new tables and functions only.
 --
 -- Rollback: DROP FUNCTION savings_start(uuid, uuid, date), savings_join(uuid, uuid);
 --   DROP TABLE savings_told, savings_payments, savings_seats, savings_circles, deal_problems;
@@ -150,13 +149,3 @@ REVOKE ALL ON FUNCTION public.savings_join(UUID, UUID) FROM PUBLIC, anon, authen
 REVOKE ALL ON FUNCTION public.savings_start(UUID, UUID, DATE) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.savings_join(UUID, UUID) TO service_role;
 GRANT EXECUTE ON FUNCTION public.savings_start(UUID, UUID, DATE) TO service_role;
-
-ALTER TABLE public.notifications DROP CONSTRAINT IF EXISTS notifications_type_check;
-ALTER TABLE public.notifications ADD CONSTRAINT notifications_type_check CHECK (
-  type = ANY (ARRAY[
-    'follow','payment','project_funded','message','comment','like','mention',
-    'system','task_attention','task_request','task_completed','task_broadcast',
-    'match','tip_dead_end','booking_request','booking_update','deal_review',
-    'ticket','crew','group_invite','room_opened','deal_problem','savings_turn'
-  ]::text[])
-);

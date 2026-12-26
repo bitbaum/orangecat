@@ -9,6 +9,7 @@
  */
 
 import { z } from 'zod';
+import type { ShownPerson } from '@/domain/profile/shownPeople';
 import { CURRENCY_CODES } from './currencies';
 
 export const SAVINGS = {
@@ -48,11 +49,7 @@ export type SavingsState = 'gathering' | 'running' | 'done' | 'stopped';
 /** `said`: they say they paid, and the one who received it has not confirmed. */
 export type SavingsPaymentState = 'waiting' | 'late' | 'said' | 'received';
 
-export interface SavingsPerson {
-  userId: string;
-  name: string;
-  username: string | null;
-}
+export type SavingsPerson = ShownPerson;
 
 export interface SavingsTurn {
   turn: number;

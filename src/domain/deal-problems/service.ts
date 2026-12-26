@@ -10,6 +10,7 @@ import { DEAL_PROBLEM, type DealProblemStep, type DealProblemView } from '@/conf
 import { ROUTES } from '@/config/routes';
 import type { ReviewerRole } from '@/config/reputation';
 import { findActorByHandle, getUserActorIds, userOfActor } from '@/domain/actors';
+import { shownPeople } from '@/domain/profile/shownPeople';
 import { DONE, refuse, type ActResult } from '@/lib/act-result';
 import { fromTable } from '@/lib/supabase/untyped';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
@@ -308,17 +309,10 @@ export async function dealProblemView(
     return null;
   }
   const { problem, deal, users, me } = seen;
-  const ids = [users.customer, users.provider, problem.helper_user_id].filter(
-    (u): u is string => !!u
-  );
-  const { data } = (await fromTable(admin, DATABASE_TABLES.PROFILES)
-    .select('id, name, username')
-    .in('id', ids)) as {
-    data: Array<{ id: string; name: string | null; username: string | null }> | null;
-  };
+  const shown = await shownPeople(admin, [users.customer, users.provider, problem.helper_user_id]);
   const person = (userIdOf: string | null) => {
-    const found = data?.find(p => p.id === userIdOf);
-    return { name: found?.name || found?.username || 'Someone', username: found?.username ?? null };
+    const { name, username } = shown(userIdOf ?? '');
+    return { name, username };
   };
   return {
     id: problem.id,

@@ -1,7 +1,8 @@
 /** Reading savings circles: the rows, and what a member of the group may see. */
 
 import { DATABASE_TABLES } from '@/config/database-tables';
-import type { SavingsPerson, SavingsView } from '@/config/savings';
+import type { SavingsView } from '@/config/savings';
+import { shownPeople } from '@/domain/profile/shownPeople';
 import {
   currentTurn,
   savingsState,
@@ -37,19 +38,6 @@ export async function circleById(admin: AnySupabaseClient, id: string): Promise<
   return data;
 }
 
-async function peopleBy(admin: AnySupabaseClient, ids: string[]) {
-  const { data } = (await fromTable(admin, DATABASE_TABLES.PROFILES)
-    .select('id, name, username')
-    .in('id', [...new Set(ids)])) as {
-    data: Array<{ id: string; name: string | null; username: string | null }> | null;
-  };
-  const found = new Map((data ?? []).map(p => [p.id, p]));
-  return (id: string): SavingsPerson => {
-    const p = found.get(id);
-    return { userId: id, name: p?.name || p?.username || 'Someone', username: p?.username ?? null };
-  };
-}
-
 /** These circles as one reader sees them. The caller has checked they may. */
 export async function viewsOf(
   admin: AnySupabaseClient,
@@ -72,7 +60,7 @@ export async function viewsOf(
       .in('circle_id', ids),
   ])) as [{ data: SeatRow[] | null }, { data: PaymentRow[] | null }];
   const seats = seatRows ?? [];
-  const person = await peopleBy(
+  const person = await shownPeople(
     admin,
     seats.map(s => s.user_id)
   );

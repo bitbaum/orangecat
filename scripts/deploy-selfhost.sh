@@ -455,6 +455,7 @@ echo "=== ship ops scripts + nightly gate timers ==="
     "orangecat-cron@review-nudges.timer"
     "orangecat-cron@together.timer"
     "orangecat-cron@savings.timer"
+    "orangecat-cron@matching.timer"
     "orangecat-cron@companion-routines.timer"
     "orangecat-cron@task-reminders.timer"
   )
