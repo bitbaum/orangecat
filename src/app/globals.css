@@ -2493,6 +2493,14 @@ body:has(.oc-messages) {
 .oc-chat-app .ck-screen-header {
   background: var(--ck-page);
 }
+/* A bot's chat names the bot in its header (face and name). On a phone that
+   leaves the chat's own title no room: it showed as one clipped letter. The
+   title is in the Chats list; its place stays as the gap before the buttons. */
+@media (max-width: 63.999rem) {
+  .oc-chat-app.oc-chat-named .ck-app-title-text {
+    display: none;
+  }
+}
 .oc-chat-app .ck-glass {
   background: var(--ck-bg);
   -webkit-backdrop-filter: none;

@@ -190,6 +190,12 @@ export const COMPANION_COPY = {
       members: 'In this chat',
       open: 'Open',
     },
+    /** Under a thread in which the bot's own browser is open (BrowserWatch). */
+    browser: {
+      open: (name: string) => `${name}'s browser is open.`,
+      where: 'It runs in Loki: there you see what it does and can click and type yourself.',
+      watch: 'Watch it live',
+    },
     attach: {
       only: 'Sent with an attachment',
       noPhotos: (name: string) =>
@@ -342,7 +348,7 @@ export const COMPANION_COPY = {
     connections: {
       title: 'Connections',
       intro:
-        'Add a server that speaks MCP, and your bots can use its tools. Every call asks you first, with what it will send.',
+        'Add a server that speaks MCP, and the Cat and your bots can use its tools. Every call asks you first, with what it will send. A tool that only reads can be set to "On its own": your bots then call it without asking, and the chat shows what they sent.',
       none: 'No connection yet.',
       add: 'Add a connection',
       name: 'Name',
@@ -357,6 +363,7 @@ export const COMPANION_COPY = {
       removeConfirm: (name: string) => `Remove ${name} and its access token?`,
       keep: 'Keep it',
       ask: 'Ask me',
+      alone: 'On its own',
       off: 'Off',
       reads: 'reads only',
       noTools: 'This server offers no tools.',

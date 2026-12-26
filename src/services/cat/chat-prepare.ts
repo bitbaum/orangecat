@@ -39,6 +39,9 @@ import { buildPlatformNavigationContext } from './platform-navigation';
 import { MISSING_EVIDENCE_GUIDANCE, UNVERIFIED_ACCOUNT_DETAIL } from './missing-evidence';
 import { NO_BASIS, buildAssistantRules } from '@bitbaum/ai-kit/grounding';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
+import { getAdminClient } from '@/lib/supabase/admin';
+import { connectionsSection } from '@/services/connections/prompt';
+import { listConnections } from '@/services/connections/store';
 
 export interface CatChatPrepareOpts {
   message: string;
@@ -141,6 +144,22 @@ function collectSubjects(ctx: unknown): string[] {
   return [...names];
 }
 
+/**
+ * The servers the person connected themselves, as the Cat is told of them:
+ * which there are and the tools left switched on (the same section a bot
+ * gets). The Cat could always propose `use_connection`, but was never told
+ * which connections exist, so only the bots could use one. Best effort: a
+ * turn is never lost over this list.
+ */
+async function ownConnectionsSection(userId: string): Promise<string | undefined> {
+  try {
+    const own = await listConnections(getAdminClient() as unknown as AnySupabaseClient, userId);
+    return connectionsSection(own);
+  } catch {
+    return undefined;
+  }
+}
+
 export async function prepareCatChat(
   supabase: AnySupabaseClient,
   userId: string,
@@ -152,17 +171,19 @@ export async function prepareCatChat(
   // of the context fetch, so run all three concurrently — recall just has to
   // beat the (already parallel) context fetchers. Recall is best-effort: []
   // if memory is unavailable.
-  const [userContext, memories, customInstructions, proactivity, zone] = await Promise.all([
-    fetchFullContextForCat(supabase, userId, hints),
-    recallMemories(supabase, userId, message),
-    getCustomInstructions(supabase, userId),
-    // One indexed lookup on a row we are already reading for this user. It
-    // rides the same Promise.all rather than adding a round-trip to the turn.
-    proactivityEnabled(supabase, userId),
-    // The same clock its hands write in: told the day in UTC, a person in
-    // Zurich who saved no zone was a day behind from midnight on.
-    handZone(supabase, userId, timeZone),
-  ]);
+  const [userContext, memories, customInstructions, proactivity, zone, connections] =
+    await Promise.all([
+      fetchFullContextForCat(supabase, userId, hints),
+      recallMemories(supabase, userId, message),
+      getCustomInstructions(supabase, userId),
+      // One indexed lookup on a row we are already reading for this user. It
+      // rides the same Promise.all rather than adding a round-trip to the turn.
+      proactivityEnabled(supabase, userId),
+      // The same clock its hands write in: told the day in UTC, a person in
+      // Zurich who saved no zone was a day behind from midnight on.
+      handZone(supabase, userId, timeZone),
+      ownConnectionsSection(userId),
+    ]);
   userContext.memories = memories;
   const contextString = buildFullContextString(userContext);
 
@@ -224,7 +245,7 @@ export async function prepareCatChat(
     // writes 2–4 of them, best first, in the same turn. In the base, not the
     // few-shot block, so a tight budget never drops the thing that makes the
     // chat usable with a thumb.
-    base: `${todayLine(new Date(), zone)}\n\n${buildCatSystemPrompt({ actionsVia: opts.actionsVia, turnDescriptor, proactivity })}\n\n${RICH_ANSWERS_INSTRUCTION}\n\nCreative work: /studio turns a feeling into an instrumental sketch, lyrics, poetry, fiction, visual direction or a film treatment. Images use the person's own provider key. It does not yet generate vocal recordings or rendered films. Offer this link when relevant; never invent playable song URLs.\n\n${MISSING_EVIDENCE_GUIDANCE}\n\n${REPLIES_INSTRUCTION}`,
+    base: `${todayLine(new Date(), zone)}\n\n${buildCatSystemPrompt({ actionsVia: opts.actionsVia, turnDescriptor, proactivity })}\n\n${RICH_ANSWERS_INSTRUCTION}\n\nCreative work: /studio turns a feeling into an instrumental sketch, lyrics, poetry, fiction, visual direction or a film treatment. Images use the person's own provider key. It does not yet generate vocal recordings or rendered films. Offer this link when relevant; never invent playable song URLs.\n\n${MISSING_EVIDENCE_GUIDANCE}\n\n${REPLIES_INSTRUCTION}${connections ? `\n\n${connections}` : ''}`,
     standingInstructions: buildStandingInstructionsBlock(customInstructions),
     userContext: contextString,
     groundingRules,

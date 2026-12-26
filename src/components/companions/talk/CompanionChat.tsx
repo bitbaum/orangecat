@@ -15,7 +15,6 @@ import type { ConversationSummary } from '@bitbaum/chatkit';
 import { ChatApp, type ChatAppHandle, type ChatListState } from '@bitbaum/chatkit/react';
 import '@bitbaum/chatkit/styles.css';
 import { COMPANION_COPY } from '@/config/companions';
-import { ROUTES } from '@/config/routes';
 import { useDisplayCurrency } from '@/hooks/useDisplayCurrency';
 import { useDisplayDate } from '@/hooks/useDisplayDate';
 import { CHAT_VOICE } from '@/hooks/useDictation';
@@ -27,13 +26,13 @@ import { waitingActions } from '@/stores/waiting';
 import { COMPANION_ATTACH } from './attachments';
 import { botConversationStore, botTransport } from './bot-chat';
 import { BotPage } from './BotPage';
+import { browserOpenIn } from './browser-open';
+import { BrowserWatch } from './BrowserWatch';
 import { readChosenModel } from './chosen-model';
 import { Face } from './CompanionFace';
 import { DoItCard } from './DoItCard';
-import { ModelRow } from './ModelRow';
+import { OtherBotSheet } from './OtherBotSheet';
 import { SuggestionChips, useSuggestionChips } from './SuggestionChips';
-import { DetailRow, TalkDetailsSheet } from './TalkDetailsSheet';
-import { whenLabel } from './format';
 
 /**
  * Hidden where the list stands beside the chat. Forced: the chat package's
@@ -185,7 +184,7 @@ export function CompanionChat({
       {/* The chat stays where it is behind the bot's page: an answer still
           being written arrives, and the words in the box are kept. */}
       <div
-        className={`oc-chat-app min-h-0 min-w-0 flex-1 ${page ? '!hidden' : ''}`}
+        className={`oc-chat-app oc-chat-named min-h-0 min-w-0 flex-1 ${page ? '!hidden' : ''}`}
         data-fc-place="hidden"
       >
         <ChatApp
@@ -255,43 +254,21 @@ export function CompanionChat({
             speaker,
             share: false,
             labels: { working: copy.companion.working(name) },
+            // While its browser is open: the way to watch it and take over.
+            after: messages => (browserOpenIn(messages) ? <BrowserWatch name={name} /> : null),
           }}
         />
       </div>
-      <TalkDetailsSheet
+      <OtherBotSheet
         open={details && !row?.mine}
         onClose={() => setDetails(false)}
-        title={name}
-        face={<Face name={name} avatarUrl={row?.avatarUrl} size={96} />}
-        lines={[row?.description, COMPANION_COPY.disclosure(name)]}
-      >
-        <div className="flex flex-col">
-          <DetailRow href={ROUTES.AI_ASSISTANTS.VIEW(id)}>{copy.companion.profile}</DetailRow>
-          <DetailRow href={`${ROUTES.AI_ASSISTANTS.VIEW(id)}/memory`}>
-            {copy.companion.memory(name)}
-          </DetailRow>
-          <DetailRow href={`${ROUTES.AI_ASSISTANTS.VIEW(id)}/library`}>
-            {COMPANION_COPY.library.row}
-          </DetailRow>
-          <ModelRow assistantId={id} />
-          <DetailRow onClick={() => openThread(null)}>
-            {COMPANION_COPY.room.newConversation}
-          </DetailRow>
-          {threads.length > 0 && (
-            <p className="mb-0 mt-3 px-4 text-xs uppercase tracking-wide text-fg-tertiary">
-              {COMPANION_COPY.room.pastConversations}
-            </p>
-          )}
-          {threads.map(t => (
-            <DetailRow key={t.id} onClick={() => openThread(t.id)}>
-              <span className={t.id === open ? 'text-fg-primary' : 'text-fg-secondary'}>
-                {whenLabel(t.last_message_at)}
-                {t.title ? ` · ${t.title}` : ''}
-              </span>
-            </DetailRow>
-          ))}
-        </div>
-      </TalkDetailsSheet>
+        id={id}
+        name={name}
+        row={row}
+        threads={threads}
+        activeThreadId={open}
+        onThread={openThread}
+      />
     </>
   );
 }
