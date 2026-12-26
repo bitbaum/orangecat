@@ -19,6 +19,7 @@ import { LibraryList } from '../LibraryList';
 import { MemoryList } from '../MemoryList';
 import { AbilitiesRow } from './AbilitiesRow';
 import { BotPictureRow } from './BotPictureRow';
+import { ConnectionsPart } from './ConnectionsPart';
 import { Face } from './CompanionFace';
 import { ModelRow } from './ModelRow';
 import { RoutineRow } from './RoutineRow';
@@ -103,6 +104,10 @@ export function BotPage({
 
           <Part title={copy.may}>
             <AbilitiesRow assistantId={row.id} startOpen />
+          </Part>
+
+          <Part title={COMPANION_COPY.talk.connections.title}>
+            <ConnectionsPart />
           </Part>
 
           <Part title={copy.routines}>

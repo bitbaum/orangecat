@@ -337,6 +337,7 @@ export const COMPANION_COPY = {
       remembers: 'What it remembers',
       answers: 'How it answers',
       conversations: 'Conversations',
+    },
     /** Servers a person adds themselves (MCP): a part of a bot's page. */
     connections: {
       title: 'Connections',
