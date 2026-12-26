@@ -32,11 +32,7 @@ export function LegalDocumentPage({ document }: { document: LegalDocument }) {
   return (
     <div className="min-h-screen bg-surface-page">
       <article className={cn(PUBLIC_PAGE_WIDTH.reading, 'pb-16')}>
-        <PublicPageHeader
-          align="start"
-          title={document.title}
-          meta={`Last updated: ${document.lastUpdated}`}
-        />
+        <PublicPageHeader title={document.title} meta={`Last updated: ${document.lastUpdated}`} />
         <div className="border-b border-default pb-8">
           {document.draft && (
             <div className="flex items-start gap-3 rounded-lg border border-default bg-surface-raised/40 p-4">

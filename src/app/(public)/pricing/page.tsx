@@ -1,6 +1,7 @@
 import React from 'react';
-import { Check, Sparkles } from 'lucide-react';
+import { Check } from 'lucide-react';
 import Button from '@/components/ui/Button';
+import { PublicChapter } from '@/components/layout/PublicChapter';
 import { PUBLIC_PAGE_WIDTH, PublicPageHeader } from '@/components/layout/PublicPageHeader';
 import {
   CAT_PLANS,
@@ -51,32 +52,25 @@ export default function PricingPage() {
       <div className={cn(PUBLIC_PAGE_WIDTH.wide, 'pb-12')}>
         <PublicPageHeader title={PRICING_COPY.title} lede={PRICING_COPY.lede} />
 
-        <header className="mx-auto mb-10 max-w-3xl text-center">
-          <h2 className="font-heading text-2xl font-bold tracking-display text-fg-primary sm:text-3xl">
-            {PRICING_COPY.moreCat}
-          </h2>
-          <p className="mb-0 mt-3 text-fg-secondary">
-            Cat works any way you want. Free out of the box, or bring your own key from{' '}
-            {CAT_WIRED_PROVIDERS.length} wired providers: {CAT_WIRED_PROVIDERS.join(', ')}.
-            OrangeCat doesn&apos;t mark up inference.
-          </p>
-        </header>
+        <PublicChapter
+          id="more-cat"
+          title={PRICING_COPY.moreCat}
+          lede={`Your Cat works from the first minute, for free. For more of it, bring your own key from ${CAT_WIRED_PROVIDERS.length} providers (${CAT_WIRED_PROVIDERS.join(', ')}). OrangeCat adds nothing to their price.`}
+          className="pb-0 sm:pb-0"
+        />
 
         {/* Plan cards */}
         {/* From lg the cards are one row, and each card is a subgrid of four
             rows, so name, price, bullets and button line up across plans. */}
-        <div className="mb-16 grid gap-6 sm:grid-cols-2 lg:grid-cols-4 lg:gap-y-0">
+        <div className="mb-16 mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4 lg:gap-y-0">
           {CAT_PLANS.map(plan => (
             <PlanCard key={plan.id} plan={plan} />
           ))}
         </div>
 
         {/* Where this is going — honest about the fiat gap */}
-        <section className="mb-16 rounded-lg border border-default bg-surface-base p-8">
-          <h2 className="mb-4 font-heading text-2xl font-bold tracking-display text-fg-primary">
-            Where this is going
-          </h2>
-          <div className="space-y-4 text-fg-primary">
+        <PublicChapter id="where-this-is-going" title="Where this is going">
+          <div className="mt-8 max-w-3xl space-y-4 text-lg text-fg-secondary">
             <p>
               {PRO_DESTINATION_COPY.before}
               <strong>{PRO_DESTINATION_COPY.emphasis}</strong>
@@ -107,33 +101,26 @@ export default function PricingPage() {
               </li>
             </ul>
           </div>
-        </section>
+        </PublicChapter>
 
-        {/* Founding supporter CTA band */}
-        <section id="founding" className="oc-surface mb-12 p-8">
-          <div className="text-center">
-            <Sparkles className="mx-auto mb-4 h-10 w-10 text-fg-secondary" aria-hidden="true" />
-            <h2 className="mb-3 text-balance font-heading text-2xl font-bold tracking-display">
-              Help found the permissionless economy
-            </h2>
-            <p className="mx-auto mb-6 max-w-2xl text-fg-secondary">
-              We&apos;re building toward a world where anyone can earn, fund, and govern without
-              gatekeepers. Fiat billing is coming — until then, back OrangeCat in Bitcoin and get
-              first access to Pro the day it&apos;s live.
-            </p>
-            <div className="flex flex-col justify-center gap-4 sm:flex-row">
-              <Button href={ROUTES.SUPPORT} variant="primary" size="lg">
-                Become a founding supporter
-              </Button>
-              <Button href={ROUTES.DASHBOARD.CAT} variant="outline" size="lg">
-                Try Cat free
-              </Button>
-            </div>
+        <PublicChapter
+          id="founding"
+          title="Help it get there"
+          lede="Anyone should be able to earn, fund and decide without asking a gatekeeper. Until we can bill in francs, you can back OrangeCat in Bitcoin and get Pro first."
+          className="pb-10 sm:pb-12"
+        >
+          <div className="mt-8 flex flex-col gap-4 sm:flex-row">
+            <Button href={ROUTES.SUPPORT} variant="primary" size="lg">
+              Become a founding supporter
+            </Button>
+            <Button href={ROUTES.DASHBOARD.CAT} variant="outline" size="lg">
+              Try Cat free
+            </Button>
           </div>
-        </section>
+        </PublicChapter>
 
         {/* Footer note */}
-        <div className="text-center text-sm text-fg-secondary">
+        <div className="text-sm text-fg-secondary">
           <p>
             Payments are Bitcoin/Lightning-native — no card-on-file, ever. When fiat billing lands,
             Pro will price honestly and founding supporters come first.

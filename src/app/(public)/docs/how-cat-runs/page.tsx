@@ -99,7 +99,6 @@ export default function HowCatRunsPage() {
     <div className="min-h-screen bg-surface-page">
       <div className={cn(PUBLIC_PAGE_WIDTH.reading, 'pb-16')}>
         <PublicPageHeader
-          align="start"
           title="How Cat runs"
           lede="Cat is an AI agent, and something has to pay for the thinking. There are four ways, you can mix them, and none of them is hidden from you."
         />

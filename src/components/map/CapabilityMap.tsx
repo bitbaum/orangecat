@@ -1,45 +1,60 @@
 /**
- * The map, rendered: one section per intent, one card per capability. Reads
+ * The map, rendered: one chapter per intent, one row per capability. Reads
  * buildCapabilityMap() and nothing else, so a new registry type appears here
  * by declaring `plain` and an intent.
  */
 import Link from '@/components/ui/Link';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ChevronDown } from 'lucide-react';
 import { buildCapabilityMap, type Capability } from '@/config/capability-map';
-import { cn } from '@/lib/utils';
 import { SeeYoursLink } from './SeeYoursLink';
 
-function CapabilityCard({ capability }: { capability: Capability }) {
+/**
+ * One thing a person can do: its name, one line, and Start. The example and
+ * the three steps open on a tap, so the page is a list you can take in and not
+ * twenty-two cards of small print (13,000px on a phone before).
+ */
+function CapabilityRow({ capability }: { capability: Capability }) {
   const Icon = capability.icon;
   return (
-    <li className="flex flex-col rounded-lg border border-default bg-surface-base p-5">
-      <div className="flex items-start gap-3">
-        <span className="oc-icon-tile h-10 w-10 shrink-0">
-          <Icon className="h-5 w-5 text-fg-secondary" aria-hidden="true" />
-        </span>
-        <div className="min-w-0">
-          <h3 className="font-heading text-lg text-fg-primary">{capability.verb}</h3>
-          <p className="mt-1 text-sm leading-relaxed text-fg-secondary">{capability.what}</p>
+    <li className="flex gap-4 py-6 sm:py-7">
+      <Icon className="mt-1 h-5 w-5 shrink-0 text-fg-tertiary" aria-hidden="true" />
+      <div className="min-w-0 flex-1">
+        <h3 className="oc-ruled-title">{capability.verb}</h3>
+        <p className="mb-0 mt-1.5 max-w-2xl text-base leading-relaxed text-fg-secondary">
+          {capability.what}
+        </p>
+        <div className="mt-2 flex items-start justify-between gap-4">
+          <details className="group min-w-0">
+            <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-sm text-fg-secondary underline decoration-current/40 underline-offset-4 hover:text-fg-primary [&::-webkit-details-marker]:hidden">
+              How it goes
+              <ChevronDown
+                className="h-4 w-4 transition-transform group-open:rotate-180 motion-reduce:transition-none"
+                aria-hidden="true"
+              />
+            </summary>
+            <p className="mb-0 text-sm text-fg-secondary">For example: {capability.example}</p>
+            <ol className="mb-0 mt-3 list-none space-y-1.5 p-0 text-sm text-fg-secondary">
+              {capability.steps.map((step, i) => (
+                <li key={step} className="flex gap-3">
+                  <span className="w-4 shrink-0 font-mono tabular-nums text-fg-tertiary">
+                    {i + 1}
+                  </span>
+                  <span>{step}</span>
+                </li>
+              ))}
+            </ol>
+          </details>
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-2">
+            {capability.mineHref && <SeeYoursLink href={capability.mineHref} />}
+            <Link
+              href={capability.startHref}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-strong px-4 text-sm font-semibold text-fg-primary hover:bg-surface-raised"
+            >
+              Start
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
         </div>
-      </div>
-      <p className="mt-3 text-sm text-fg-tertiary">For example: {capability.example}</p>
-      <ol className="mt-3 space-y-1 text-sm text-fg-secondary">
-        {capability.steps.map((step, i) => (
-          <li key={step} className="flex gap-2">
-            <span className="w-4 shrink-0 font-heading tabular-nums text-fg-tertiary">{i + 1}</span>
-            <span>{step}</span>
-          </li>
-        ))}
-      </ol>
-      <div className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-2 pt-5">
-        <Link
-          href={capability.startHref}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-strong px-4 text-sm font-semibold text-fg-primary hover:bg-surface-raised"
-        >
-          Start
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-        </Link>
-        {capability.mineHref && <SeeYoursLink href={capability.mineHref} />}
       </div>
     </li>
   );
@@ -47,25 +62,21 @@ function CapabilityCard({ capability }: { capability: Capability }) {
 
 export function CapabilityMap({ className }: { className?: string }) {
   return (
-    <div className={cn('space-y-12', className)}>
+    <div className={className}>
       {buildCapabilityMap().map(section => (
         <section
           key={section.intent.id}
           id={`do-${section.intent.id}`}
           aria-labelledby={`do-${section.intent.id}-title`}
+          className="oc-chapter scroll-mt-20"
         >
-          <div className="mb-5 max-w-3xl">
-            <h2
-              id={`do-${section.intent.id}-title`}
-              className="font-heading text-2xl text-fg-primary"
-            >
-              {section.intent.title}
-            </h2>
-            <p className="mt-1 text-base leading-relaxed text-fg-secondary">{section.intent.how}</p>
-          </div>
-          <ul className="grid gap-4 md:grid-cols-2">
+          <h2 id={`do-${section.intent.id}-title`} className="oc-chapter-title">
+            {section.intent.title}
+          </h2>
+          <p className="oc-chapter-lede">{section.intent.how}</p>
+          <ul className="oc-ruled">
             {section.capabilities.map(capability => (
-              <CapabilityCard key={capability.id} capability={capability} />
+              <CapabilityRow key={capability.id} capability={capability} />
             ))}
           </ul>
         </section>

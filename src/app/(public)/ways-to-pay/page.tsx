@@ -17,11 +17,7 @@ export default function WaysToPayPage() {
   return (
     <div className="min-h-screen bg-surface-page pb-16">
       <div className={PUBLIC_PAGE_WIDTH.reading}>
-        <PublicPageHeader
-          align="start"
-          title={WAYS_TO_PAY_COPY.title}
-          lede={WAYS_TO_PAY_COPY.lede}
-        />
+        <PublicPageHeader title={WAYS_TO_PAY_COPY.title} lede={WAYS_TO_PAY_COPY.lede} />
         <WaysToPayCatalogue />
       </div>
     </div>

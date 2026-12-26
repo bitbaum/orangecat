@@ -16,7 +16,6 @@ export default function WhitepaperPage() {
     <div className="min-h-screen bg-surface-page">
       <article className={cn(PUBLIC_PAGE_WIDTH.reading, 'pb-16')}>
         <PublicPageHeader
-          align="start"
           eyebrow="Whitepaper · v0.1 · July 2026"
           title="Fund what people build. Build what people fund."
           lede="A focused architecture for connecting public economic coordination on OrangeCat with supervised agent execution on Loki."

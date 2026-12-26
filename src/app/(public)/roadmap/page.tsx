@@ -1,5 +1,6 @@
 import { sourceFileUrl } from '@/config/brand';
 import type { Metadata } from 'next';
+import { connection } from 'next/server';
 import { PUBLIC_PAGE_WIDTH, PublicPageHeader } from '@/components/layout/PublicPageHeader';
 import { cn } from '@/lib/utils';
 import { FLEET_PROFILE_URL, loadOrangeCatProfile } from '@/lib/development/records';
@@ -9,9 +10,6 @@ import { BackTheRoad } from '@/components/capital/BackTheRoad';
 import { loadOpenCapital } from '@/services/capital/open-capital';
 import { withinDbBudget } from '@/lib/supabase/within-budget';
 import { logger } from '@/utils/logger';
-
-/** The capital figures are live; the fleet map is itself cached five minutes. */
-export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: 'Roadmap',
@@ -25,6 +23,10 @@ export const metadata: Metadata = {
  * the markup only.
  */
 export default async function RoadmapPage() {
+  // Per request, never prerendered: a build that ran while the map was slow
+  // stored "temporarily unavailable" for five minutes. The map itself stays
+  // cached (records.ts), so this costs a visitor nothing.
+  await connection();
   const [profile, capital] = await Promise.all([
     loadOrangeCatProfile(),
     // Prerendered: a database that does not answer drops the capital card
@@ -43,7 +45,6 @@ export default async function RoadmapPage() {
     <div className="min-h-screen bg-surface-page">
       <div className={cn(PUBLIC_PAGE_WIDTH.reading, 'pb-16')}>
         <PublicPageHeader
-          align="start"
           eyebrow="Product direction"
           title="Roadmap"
           lede="First make public entities effortless to share, fund in Bitcoin, and turn into supervised Loki projects. Broaden the rails only after that loop is dependable."

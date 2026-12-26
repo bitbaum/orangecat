@@ -19,7 +19,7 @@ export default function DownloadPage() {
   return (
     <div className="min-h-screen bg-surface-page pb-16">
       <div className={PUBLIC_PAGE_WIDTH.reading}>
-        <PublicPageHeader align="start" title={copy.title} lede={copy.lede} />
+        <PublicPageHeader title={copy.title} lede={copy.lede} />
         <ul className="m-0 list-none divide-y divide-border-subtle p-0">
           {CATBOT_DOWNLOADS.map(d => (
             <li key={d.id} className="py-6">

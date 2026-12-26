@@ -44,7 +44,6 @@ export default function SignInWithOrangeCatPage() {
     <div className="min-h-screen bg-surface-page">
       <div className={cn(PUBLIC_PAGE_WIDTH.reading, 'pb-16')}>
         <PublicPageHeader
-          align="start"
           title="Sign in with OrangeCat"
           lede="One account for every door. Standard OpenID Connect, self-service registration, and the same identity across OrangeCat, Solon, Loki, Heidi and your site."
         />
