@@ -10,7 +10,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, SlidersHorizontal } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import type { ConversationSummary } from '@bitbaum/chatkit';
 import { ChatApp, type ChatAppHandle, type ChatListState } from '@bitbaum/chatkit/react';
 import '@bitbaum/chatkit/styles.css';
@@ -34,6 +34,12 @@ import { ModelRow } from './ModelRow';
 import { SuggestionChips, useSuggestionChips } from './SuggestionChips';
 import { DetailRow, TalkDetailsSheet } from './TalkDetailsSheet';
 import { whenLabel } from './format';
+
+/**
+ * Hidden where the list stands beside the chat. Forced: the chat package's
+ * styles are not in a layer, so a plain `lg:hidden` loses to `.ck-glass`.
+ */
+const PHONE_ONLY = 'lg:!hidden';
 
 const at = (c: ConversationSummary) =>
   typeof c.updatedAt === 'number' ? new Date(c.updatedAt).toISOString() : c.updatedAt;
@@ -131,19 +137,7 @@ export function CompanionChat({
   };
 
   // The person's own bot has a page; somebody else's has the short sheet.
-  if (details && row?.mine) {
-    return (
-      <BotPage
-        row={row}
-        threads={threads}
-        activeThreadId={open ?? null}
-        onBack={() => setDetails(false)}
-        onSaved={onActivity}
-        onNewThread={() => openThread(null)}
-        onThread={openThread}
-      />
-    );
-  }
+  const page = details && row?.mine;
   if (open === undefined) {
     return <div className="min-h-0 flex-1" aria-busy="true" />;
   }
@@ -177,7 +171,23 @@ export function CompanionChat({
 
   return (
     <>
-      <div className="oc-chat-app min-h-0 min-w-0 flex-1" data-fc-place="hidden">
+      {page && row && (
+        <BotPage
+          row={row}
+          threads={threads}
+          activeThreadId={open}
+          onBack={() => setDetails(false)}
+          onSaved={onActivity}
+          onNewThread={() => openThread(null)}
+          onThread={openThread}
+        />
+      )}
+      {/* The chat stays where it is behind the bot's page: an answer still
+          being written arrives, and the words in the box are kept. */}
+      <div
+        className={`oc-chat-app min-h-0 min-w-0 flex-1 ${page ? '!hidden' : ''}`}
+        data-fc-place="hidden"
+      >
         <ChatApp
           key={`${id}:${reread}`}
           ref={setChat}
@@ -213,32 +223,26 @@ export function CompanionChat({
             <>
               <button
                 type="button"
-                className="ck-glass lg:hidden"
+                className={`ck-glass ${PHONE_ONLY}`}
                 aria-label={copy.back}
                 onClick={onBack}
               >
                 <ChevronLeft className="h-5 w-5" aria-hidden="true" />
               </button>
+              {/* Who this is, always in sight: the frame's own title is the
+                  chat's, and on a phone there is no list beside the chat. */}
               <button
                 type="button"
-                className="ck-glass"
+                className="ck-glass flex min-w-0 items-center gap-2 pl-1 pr-3"
                 onClick={() => setDetails(true)}
                 aria-label={`${name} · ${copy.details}`}
               >
                 <Face name={name} avatarUrl={row?.avatarUrl} size={32} />
+                <span className="max-w-[28vw] truncate text-base font-medium lg:max-w-48">
+                  {name}
+                </span>
               </button>
             </>
-          }
-          headerEnd={
-            <button
-              type="button"
-              className="ck-glass"
-              aria-label={copy.details}
-              title={copy.details}
-              onClick={() => setDetails(true)}
-            >
-              <SlidersHorizontal className="h-5 w-5" aria-hidden="true" />
-            </button>
           }
           composer={{
             attach: COMPANION_ATTACH,
