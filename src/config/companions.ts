@@ -344,6 +344,41 @@ export const COMPANION_COPY = {
       answers: 'How it answers',
       conversations: 'Conversations',
     },
+    /** A private bot given to other people by an invite link: a part of a bot's page. */
+    share: {
+      title: 'Who can use it',
+      onlyYou: 'Only you.',
+      intro:
+        'Make an invite link and send it to the people you choose. Whoever opens it gets this bot in their own list. They talk to it in chats of their own, which you cannot read, and they may make a copy of it. They cannot change it, and it never acts for you when they talk to it.',
+      make: 'Make an invite link',
+      link: 'Invite link',
+      copy: 'Copy',
+      copied: 'Copied',
+      renew: 'Make a new link',
+      renewConfirm: 'The link you sent stops working. The people who already have the bot keep it.',
+      stop: 'Stop the link',
+      stopped: 'The link is stopped: nobody new can take it.',
+      people: (n: number) => (n === 1 ? '1 person has it' : `${n} people have it`),
+      remove: 'Remove',
+      removeConfirm: (who: string) => `Take this bot away from ${who}?`,
+      keep: 'Keep',
+      someone: 'Someone',
+      failed: 'That did not work. Try again.',
+      /** For the person who opened an invite link. */
+      join: {
+        title: (bot: string) => `Add ${bot}?`,
+        from: (owner: string) => `A bot by ${owner}.`,
+        what: 'It goes on your list. Your chats with it are yours: its owner cannot read them.',
+        take: 'Add to my bots',
+        no: 'Not now',
+        gone: 'This invitation no longer works. Ask for a new link.',
+        yours: 'This is your own bot.',
+      },
+      /** On a bot shared with you. */
+      leave: 'Remove from my list',
+      leaveConfirm: (bot: string) =>
+        `Remove ${bot} from your list? You need a new invitation to get it back.`,
+    },
     /** Servers a person adds themselves (MCP): a part of a bot's page. */
     connections: {
       title: 'Connections',

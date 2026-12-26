@@ -20,6 +20,7 @@ import { MemoryList } from '../MemoryList';
 import { AbilitiesRow } from './AbilitiesRow';
 import { BotPictureRow } from './BotPictureRow';
 import { ConnectionsPart } from './ConnectionsPart';
+import { SharePart } from './SharePart';
 import { Face } from './CompanionFace';
 import { ModelRow } from './ModelRow';
 import { RoutineRow } from './RoutineRow';
@@ -108,6 +109,10 @@ export function BotPage({
 
           <Part title={COMPANION_COPY.talk.connections.title}>
             <ConnectionsPart />
+          </Part>
+
+          <Part title={COMPANION_COPY.talk.share.title}>
+            <SharePart id={row.id} />
           </Part>
 
           <Part title={copy.routines}>

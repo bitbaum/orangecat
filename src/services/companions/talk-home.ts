@@ -13,6 +13,7 @@ import { deriveTitle } from '@bitbaum/chatkit';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { fromTable } from '@/lib/supabase/untyped';
 import { ownersGreeting } from '@/config/companions';
+import { sharedWith } from './shares';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { logger } from '@/utils/logger';
 import { botsThatPlanAlone } from './hand-grants';
@@ -29,6 +30,8 @@ export interface CompanionRow {
   welcomeMessage: string | null;
   /** The person made this one. */
   mine: boolean;
+  /** Not theirs: they took its owner's invitation, and can leave it. */
+  shared?: boolean;
   lastAt: string | null;
   preview: string | null;
 }
@@ -72,7 +75,7 @@ export function previewOf(content: string | null | undefined, role?: string): st
 }
 
 export async function loadTalkHome(supabase: AnySupabaseClient, userId: string): Promise<TalkHome> {
-  const [mine, talked, rooms, fleet, alone] = await Promise.all([
+  const [mine, talked, rooms, fleet, alone, shared] = await Promise.all([
     fromTable(supabase, DATABASE_TABLES.AI_ASSISTANTS)
       .select('id, title, description, avatar_url, welcome_message, user_id, updated_at')
       .eq('user_id', userId)
@@ -89,6 +92,7 @@ export async function loadTalkHome(supabase: AnySupabaseClient, userId: string):
     listRooms(supabase),
     fleetBots(),
     botsThatPlanAlone(supabase, userId),
+    sharedWith(supabase, userId).catch(() => [] as string[]),
   ]);
   if (mine.error) {
     logger.error('talk home: companions failed', mine.error, 'TalkHome');
@@ -138,6 +142,26 @@ export async function loadTalkHome(supabase: AnySupabaseClient, userId: string):
         preview,
       });
     }
+  }
+  // A bot shared with the person is on their list before the first word.
+  for (const id of shared) {
+    const row = byId.get(id);
+    if (row) {
+      row.shared = !row.mine;
+      continue;
+    }
+    strangers.push(id);
+    byId.set(id, {
+      id,
+      title: '',
+      description: null,
+      avatarUrl: null,
+      welcomeMessage: null,
+      mine: false,
+      shared: true,
+      lastAt: null,
+      preview: null,
+    });
   }
   // Companions the person talks to but did not make: their names, under RLS
   // (a companion gone private since reads as nothing and is dropped).
