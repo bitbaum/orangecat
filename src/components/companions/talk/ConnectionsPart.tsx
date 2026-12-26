@@ -3,7 +3,9 @@
 /**
  * The servers a person added themselves, on a bot's page: what there is, the
  * switch for each tool (asked every time, or off), a form to add one and a
- * way to remove one. The token goes in once and never comes back out.
+ * way to remove one. The token goes in once and never comes back out; a
+ * server that wants a sign-in instead says so, and the person is sent there
+ * only by their own tap.
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -15,14 +17,14 @@ import { logger } from '@/utils/logger';
 import { DetailRow } from './TalkDetailsSheet';
 
 interface Envelope {
-  data?: { connections: Connection[] };
+  data?: { connections?: Connection[]; signIn?: { url: string; host: string } };
   error?: { message?: string };
 }
 
 const FIELD =
   'min-h-[44px] w-full rounded-xl border border-subtle bg-surface-base px-3 text-base text-fg-primary';
 
-export function ConnectionsPart() {
+export function ConnectionsPart({ from }: { from?: string }) {
   const copy = COMPANION_COPY.talk.connections;
   const [connections, setConnections] = useState<Connection[] | null>(null);
   const [adding, setAdding] = useState(false);
@@ -31,6 +33,8 @@ export function ConnectionsPart() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({ name: '', url: '', token: '' });
+  // The server wants the person to sign in there: where, until they go.
+  const [signIn, setSignIn] = useState<{ url: string; host: string } | null>(null);
 
   /** Every change answers with the whole list, so the page shows what was stored. */
   const send = useCallback(
@@ -46,7 +50,14 @@ export function ConnectionsPart() {
         if (!res.ok || !json.data) {
           throw new Error(json.error?.message || copy.failed);
         }
-        setConnections(json.data.connections);
+        if (json.data.signIn) {
+          setSignIn(json.data.signIn);
+          return false;
+        }
+        setSignIn(null);
+        if (json.data.connections) {
+          setConnections(json.data.connections);
+        }
         return true;
       } catch (err) {
         logger.error('connections did not change', err, 'ConnectionsPart');
@@ -70,6 +81,7 @@ export function ConnectionsPart() {
         name: form.name,
         url: form.url,
         ...(form.token.trim() ? { token: form.token.trim() } : {}),
+        ...(from ? { from } : {}),
       }),
     });
     if (ok) {
@@ -211,6 +223,16 @@ export function ConnectionsPart() {
             />
             <span className="text-sm text-fg-tertiary">{copy.tokenHint}</span>
           </label>
+          {signIn && (
+            <div className="flex flex-col gap-2">
+              <p className="mb-0 text-sm text-fg-primary">{copy.signInNeeded(signIn.host)}</p>
+              <div>
+                <Button type="button" size="sm" onClick={() => window.location.assign(signIn.url)}>
+                  {copy.signIn(signIn.host)}
+                </Button>
+              </div>
+            </div>
+          )}
           <div className="flex items-center gap-3">
             <Button type="submit" size="sm" isLoading={busy} disabled={busy}>
               {copy.save}

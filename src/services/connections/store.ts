@@ -1,8 +1,9 @@
 /**
  * A person's own connections: MCP servers their bots may use.
  *
- * A connection is an address, the access token the person has for it, and
- * the tools the server listed. The token is sealed with the cipher the
+ * A connection is an address, the access token the person has for it (pasted,
+ * or handed over by the server after the person signed in there, sign-in.ts),
+ * and the tools the server listed. The token is sealed with the cipher the
  * built-in connections use and never leaves this module opened, except in
  * the request to that server. Every function takes the service-role client
  * and the person's id: the table has no client grants.
@@ -15,7 +16,9 @@ import { DATABASE_TABLES } from '@/config/database-tables';
 import { decryptWebhookSecret, encryptWebhookSecret } from '@/lib/crypto/webhookSecretCipher';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { fromTable } from '@/lib/supabase/untyped';
+import { logger } from '@/utils/logger';
 import { addressProblem, pinnedFetch } from './pinned-fetch';
+import { refreshAccess, type SignInClient, type SignInTokens } from './sign-in';
 
 export const CONNECTIONS_MAX = 10;
 export const TOOLS_MAX = 40;
@@ -65,11 +68,33 @@ interface Row {
   name: string;
   url: string;
   token_encrypted: string | null;
+  /** For a connection the person signed in to: what a new access token needs, sealed. */
+  oauth_encrypted: string | null;
   tools: unknown;
   checked_at: string | null;
 }
 
-const COLUMNS = 'id, name, url, token_encrypted, tools, checked_at';
+const COLUMNS = 'id, name, url, token_encrypted, oauth_encrypted, tools, checked_at';
+
+/** What is kept, sealed, of a sign-in at the server: enough to ask for a new access token. */
+export interface KeptSignIn {
+  client: SignInClient;
+  tokenEndpoint: string;
+  resource: string;
+  refreshToken?: string;
+  expiresAt: number;
+}
+
+/** A sign-in the person just completed, handed to `addConnection`. */
+export interface SignedIn {
+  tokens: SignInTokens;
+  client: SignInClient;
+  tokenEndpoint: string;
+  resource: string;
+}
+
+/** How long before its end an access token is renewed. */
+const RENEW_BEFORE_MS = 60_000;
 
 const seal = (v: string) => encryptWebhookSecret(v).toString('base64');
 const open = (v: string) => decryptWebhookSecret(Buffer.from(v, 'base64'));
@@ -172,13 +197,62 @@ export async function listConnections(
   return ((data ?? []) as Row[]).map(shown);
 }
 
-export type Added = { ok: true; connection: Connection } | { ok: false; error: string };
+/**
+ * The access token to call with. For a connection the person signed in to, a
+ * token about to run out is renewed first and the new one kept; when the
+ * server will not renew, the old one is tried and the server's own refusal is
+ * what the bot hears.
+ */
+export async function tokenOf(
+  admin: AnySupabaseClient,
+  row: Pick<Row, 'id' | 'token_encrypted' | 'oauth_encrypted'>,
+  fetcher: typeof fetch = pinnedFetch,
+  now: number = Date.now()
+): Promise<string | null> {
+  const token = row.token_encrypted ? open(row.token_encrypted) : null;
+  if (!row.oauth_encrypted) {
+    return token;
+  }
+  let kept: KeptSignIn;
+  try {
+    kept = JSON.parse(open(row.oauth_encrypted)) as KeptSignIn;
+  } catch {
+    return token;
+  }
+  if (!kept.refreshToken || kept.expiresAt - RENEW_BEFORE_MS > now) {
+    return token;
+  }
+  const fresh = await refreshAccess(kept, kept.client, kept.refreshToken, fetcher);
+  if (!fresh) {
+    return token;
+  }
+  const next: KeptSignIn = {
+    ...kept,
+    refreshToken: fresh.refreshToken ?? kept.refreshToken,
+    expiresAt: fresh.expiresAt,
+  };
+  const { error } = await fromTable(admin, DATABASE_TABLES.BOT_CONNECTIONS)
+    .update({
+      token_encrypted: seal(fresh.accessToken),
+      oauth_encrypted: seal(JSON.stringify(next)),
+    })
+    .eq('id', row.id);
+  if (error) {
+    logger.error('a renewed connection token was not kept', error, 'connections');
+  }
+  return fresh.accessToken;
+}
+
+export type Added =
+  | { ok: true; connection: Connection }
+  /** `unanswered`: the address is fine, the server did not list its tools (it may want a sign-in). */
+  | { ok: false; error: string; unanswered?: boolean };
 
 /** Asks the server for its tools first: a connection that does not answer is not kept. */
 export async function addConnection(
   admin: AnySupabaseClient,
   userId: string,
-  input: { name: string; url: string; token?: string | null }
+  input: { name: string; url: string; token?: string | null; signedIn?: SignedIn }
 ): Promise<Added> {
   const name = oneLine(input.name, NAME_MAX);
   if (!name) {
@@ -195,7 +269,16 @@ export async function addConnection(
   if (have.some(c => c.name.toLowerCase() === name.toLowerCase())) {
     return { ok: false, error: 'You have a connection with that name already.' };
   }
-  const token = input.token?.trim() || null;
+  const token = input.signedIn?.tokens.accessToken ?? (input.token?.trim() || null);
+  const kept: KeptSignIn | null = input.signedIn
+    ? {
+        client: input.signedIn.client,
+        tokenEndpoint: input.signedIn.tokenEndpoint,
+        resource: input.signedIn.resource,
+        refreshToken: input.signedIn.tokens.refreshToken,
+        expiresAt: input.signedIn.tokens.expiresAt,
+      }
+    : null;
   let listed: McpTool[];
   try {
     listed = await client(input.url, token).listTools();
@@ -204,6 +287,7 @@ export async function addConnection(
       ok: false,
       error:
         'That server did not answer with its tools. Check the address and the access token, then try again.',
+      unanswered: true,
     };
   }
   const { data, error } = await fromTable(admin, DATABASE_TABLES.BOT_CONNECTIONS)
@@ -212,6 +296,7 @@ export async function addConnection(
       name,
       url: input.url,
       token_encrypted: token ? seal(token) : null,
+      oauth_encrypted: kept ? seal(JSON.stringify(kept)) : null,
       tools: keptTools(listed, []),
       checked_at: new Date().toISOString(),
     })
@@ -341,10 +426,7 @@ export async function callConnection(
     return { ok: false, error: 'The arguments are not JSON.' };
   }
   try {
-    const result = await client(
-      row.url,
-      row.token_encrypted ? open(row.token_encrypted) : null
-    ).callTool(tool.name, args);
+    const result = await client(row.url, await tokenOf(admin, row)).callTool(tool.name, args);
     const text = (result.text || JSON.stringify(result.structured ?? '')).slice(0, RESULT_MAX);
     return result.isError
       ? { ok: false, error: `${row.name} said no: ${oneLine(text, 500) || 'no reason given'}` }

@@ -356,7 +356,8 @@ export const COMPANION_COPY = {
       url: 'Address',
       urlPlaceholder: 'https://example.com/mcp',
       token: 'Access token, if it needs one',
-      tokenHint: 'Kept sealed. It is never shown again, and it is sent only to this address.',
+      tokenHint:
+        'Kept sealed. It is never shown again, and it is sent only to this address. Leave it empty for a server you sign in at.',
       save: 'Connect',
       cancel: 'Cancel',
       remove: 'Remove',
@@ -364,6 +365,13 @@ export const COMPANION_COPY = {
       keep: 'Keep it',
       ask: 'Ask me',
       alone: 'On its own',
+      /** A server that wants the person to sign in there instead of a pasted token. */
+      signInNeeded: (host: string) =>
+        `This server asks you to sign in. You go to ${host}, say yes there, and come back here.`,
+      signIn: (host: string) => `Sign in at ${host}`,
+      signedIn: 'Connected. Its tools are on your bot\u2019s page.',
+      signInDenied: 'Not connected: the sign-in was not completed.',
+      signInFailed: 'Not connected: the sign-in did not work. Try again from your bot\u2019s page.',
       off: 'Off',
       reads: 'reads only',
       noTools: 'This server offers no tools.',

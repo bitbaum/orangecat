@@ -68,3 +68,43 @@ describe('the switch of one tool', () => {
     expect(copy.intro).toContain('the chat shows what they sent');
   });
 });
+
+describe('a server that wants a sign-in', () => {
+  it('says where the person will go, and sends them only by their own tap', async () => {
+    const go = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign: go });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+        sent.push({
+          url: String(url),
+          method: init?.method ?? 'GET',
+          body: init?.body ? JSON.parse(String(init.body)) : undefined,
+        });
+        const data =
+          init?.method === 'POST'
+            ? { signIn: { url: 'https://login.example/authorize?x=1', host: 'login.example' } }
+            : { connections: [] };
+        return new Response(JSON.stringify({ success: true, data }));
+      })
+    );
+    render(<ConnectionsPart from="9ab72dc0-9ad8-4f1e-a496-cfa4ccbfafea" />);
+    fireEvent.click(await screen.findByRole('button', { name: copy.add }));
+    fireEvent.change(screen.getByPlaceholderText(copy.namePlaceholder), {
+      target: { value: 'Notes' },
+    });
+    fireEvent.change(screen.getByPlaceholderText(copy.urlPlaceholder), {
+      target: { value: 'https://notes.example/mcp' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: copy.save }));
+    expect(await screen.findByText(copy.signInNeeded('login.example'))).toBeTruthy();
+    // The bot's page is where the person comes back to.
+    expect(sent.at(-1)).toMatchObject({
+      method: 'POST',
+      body: { name: 'Notes', from: '9ab72dc0-9ad8-4f1e-a496-cfa4ccbfafea' },
+    });
+    expect(go).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: copy.signIn('login.example') }));
+    expect(go).toHaveBeenCalledWith('https://login.example/authorize?x=1');
+  });
+});

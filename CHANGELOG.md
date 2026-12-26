@@ -11,6 +11,16 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-26
 
+- **Connect a server by signing in there.** Until now a connection (a
+  server you add on a bot's page) needed an access token you paste in. Most
+  hosted servers give out none: they ask you to sign in. Leave the token
+  empty, and if the server works that way the page says where you will go.
+  You sign in there, say yes, and come back to your bot with the server's
+  tools listed. The keys from that sign-in are kept sealed, and renewed by
+  themselves when they run out.
+  - You are sent there only by your own tap, and the page names the server
+    first. A sign-in you do not finish leaves nothing behind.
+
 - **The specialists' chats are the same chat as the Cat's too.** The ready
   bots from our other products (the list under "Specialists") had the last
   chat built by hand. They now sit on the same frame: several chats side by

@@ -20,6 +20,7 @@ import type { CompanionRow } from '@/services/companions/talk-home';
 import { logger } from '@/utils/logger';
 import { CatChat } from './CatChat';
 import { CompanionChat } from './CompanionChat';
+import { ConnectionNotice } from './ConnectionNotice';
 import { FleetChat } from './FleetChat';
 import { NewCompanionSheet } from './NewCompanionSheet';
 import { NewPeopleSheet } from './NewPeopleSheet';
@@ -271,6 +272,7 @@ export function TalkHome({ userId }: { userId: string }) {
           </div>
         )}
       </section>
+      <ConnectionNotice />
       <NewCompanionSheet
         open={sheet === 'companion'}
         onClose={() => setSheet(null)}
