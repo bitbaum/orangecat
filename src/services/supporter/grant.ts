@@ -21,6 +21,7 @@ import { CAT_SUPPORTER_DAILY_LIMIT } from '@/config/cat-plans';
 import { logger } from '@/utils/logger';
 import type { PaymentIntent } from '@/domain/payments/types';
 import { parseSupporterPass } from '@/config/account-bound-products';
+import { PLAN_SELLER_USER_ID } from '@/config/plan-products';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -29,9 +30,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export { parseSupporterPass };
 
 export async function grantSupporterPlan(pi: PaymentIntent): Promise<void> {
-  if (pi.entity_type !== 'product') {
+  if (pi.entity_type !== 'product' || pi.seller_id !== PLAN_SELLER_USER_ID) {
     return;
-  } // only product passes carry a plan
+  } // only products of our own account carry a plan
 
   try {
     const admin = getAdminClient();

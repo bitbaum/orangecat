@@ -37,8 +37,11 @@ vi.mock('@/domain/payments/paymentRequestService', () => ({
 vi.mock('@/services/webhooks/paymentSettledWebhook', () => ({
   enqueuePaymentSettledWebhook: vi.fn().mockResolvedValue(undefined),
 }));
+vi.mock('@/services/plans/deliveries', () => ({
+  startPaidPlan: vi.fn(),
+  boughtPlan: async () => null,
+}));
 vi.mock('@/services/loki/entitlement-notify', () => ({
-  notifyLokiEntitlement: vi.fn().mockResolvedValue(undefined),
   notifyLokiProjectFunding: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('@/services/supporter/grant', () => ({

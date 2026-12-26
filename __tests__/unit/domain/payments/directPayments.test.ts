@@ -14,8 +14,11 @@ vi.mock('@/utils/logger', () => ({
 }));
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: vi.fn() }));
 vi.mock('@/lib/email/send-seller-notification', () => ({ sendSellerPaymentNotification: vi.fn() }));
+vi.mock('@/services/plans/deliveries', () => ({
+  startPaidPlan: vi.fn(),
+  boughtPlan: async () => null,
+}));
 vi.mock('@/services/loki/entitlement-notify', () => ({
-  notifyLokiEntitlement: async () => undefined,
   notifyLokiProjectFunding: async () => undefined,
 }));
 vi.mock('@/services/supporter/grant', () => ({ grantSupporterPlan: async () => undefined }));

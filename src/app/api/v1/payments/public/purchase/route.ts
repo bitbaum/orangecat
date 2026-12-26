@@ -62,6 +62,7 @@ export async function POST(request: Request) {
       entityId,
       name,
       note,
+      cookies: request.headers.get('cookie'),
     });
     return apiSuccess(result, { status: 201, cache: 'NONE' });
   } catch (error) {
