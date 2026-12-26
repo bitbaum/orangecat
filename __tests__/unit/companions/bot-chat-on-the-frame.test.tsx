@@ -139,7 +139,12 @@ describe("a bot's chat on the shared frame", () => {
   it('hands the bot’s page the same chats the frame lists', async () => {
     render(<CompanionChat id={BOT} row={row} onBack={() => {}} onActivity={() => {}} />);
     await screen.findByText('Forty francs.');
-    fireEvent.click(screen.getByRole('button', { name: COMPANION_COPY.talk.details }));
+    // The bot's face and name in the header: who this is, and the way to its page.
+    const who = screen.getByRole('button', {
+      name: `Funes · ${COMPANION_COPY.talk.details}`,
+    });
+    expect(who.textContent).toContain('Funes');
+    fireEvent.click(who);
     expect((await screen.findByTestId('bot-page')).textContent).toBe('1 chats');
   });
 });

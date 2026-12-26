@@ -84,7 +84,7 @@ export function ChatFrame({
         <>
           <button
             type="button"
-            className="ck-glass lg:hidden"
+            className="ck-glass lg:!hidden"
             aria-label={copy.back}
             onClick={onBack}
           >
