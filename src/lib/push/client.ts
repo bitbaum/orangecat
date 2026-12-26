@@ -83,6 +83,21 @@ async function tellServer(method: 'POST' | 'DELETE', body: unknown): Promise<voi
   }
 }
 
+/**
+ * The person said yes and the browser still gave no address to send to: its
+ * push service is switched off. Brave ships that way, and so does a Chromium
+ * built without Google's services.
+ */
+export class PushServiceOff extends Error {
+  /** Brave has a switch for it, so the person can be told where it is. */
+  readonly brave: boolean;
+  constructor(cause: unknown) {
+    super('The browser has no push service', { cause });
+    this.name = 'PushServiceOff';
+    this.brave = 'brave' in navigator;
+  }
+}
+
 export async function turnPushOn(): Promise<PushState> {
   if (!supported()) {
     return pushState();
@@ -105,10 +120,11 @@ export async function turnPushOn(): Promise<PushState> {
   }
   const subscription =
     (await registration.pushManager.getSubscription()) ??
-    (await registration.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: keyBytes(key),
-    }));
+    (await registration.pushManager
+      .subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) })
+      .catch((error: unknown) => {
+        throw new PushServiceOff(error);
+      }));
   const json = subscription.toJSON();
   await tellServer('POST', { endpoint: json.endpoint, keys: json.keys });
   return 'on';
