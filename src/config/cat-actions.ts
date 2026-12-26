@@ -52,6 +52,7 @@ import { GROUP_LABEL_IDS } from '@/config/group-labels';
 import { PROPOSAL_TYPES } from '@/config/proposal-constants';
 import { ARTICLE_ACTIONS } from './cat-actions-articles';
 import { INVESTOR_ROOM_ACTIONS } from './cat-actions-room';
+import { TOGETHER_ACTIONS } from './cat-actions-together';
 
 // ==================== ACTION TYPES ====================
 
@@ -108,6 +109,7 @@ const CURRENCY_PARAMETER: ActionParameter = {
 
 export const CAT_ACTIONS: Record<string, CatAction> = {
   ...INVESTOR_ROOM_ACTIONS,
+  ...TOGETHER_ACTIONS,
   ...ARTICLE_ACTIONS,
   // ---------- ENTITY ACTIONS ----------
 

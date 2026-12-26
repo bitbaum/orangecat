@@ -11,9 +11,9 @@ import { validateUUID } from '@/lib/api/validation';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { togetherPromiseSchema } from '@/config/together';
 import { joinTogether, leaveTogether } from '@/domain/together/service';
-import { rateLimitedAnswer, type ProjectRouteContext } from '../respond';
+import { rateLimitedAnswer, type IdRouteContext } from '@/lib/api/rateLimitedAnswer';
 
-export const PUT = withAuth((request: AuthenticatedRequest, context: ProjectRouteContext) =>
+export const PUT = withAuth((request: AuthenticatedRequest, context: IdRouteContext) =>
   rateLimitedAnswer(request, context, async projectId => {
     const input = togetherPromiseSchema.safeParse(await request.json().catch(() => null));
     if (!input.success) {
@@ -27,7 +27,7 @@ export const PUT = withAuth((request: AuthenticatedRequest, context: ProjectRout
   })
 );
 
-export const DELETE = withAuth((request: AuthenticatedRequest, context: ProjectRouteContext) =>
+export const DELETE = withAuth((request: AuthenticatedRequest, context: IdRouteContext) =>
   rateLimitedAnswer(request, context, async projectId => {
     const promiseId = new URL(request.url).searchParams.get('promise');
     if (promiseId && !validateUUID(promiseId, 'promise').valid) {

@@ -1,0 +1,14 @@
+# SSOT: repo scripts/systemd/ — installed by deploy-selfhost.sh.
+# Instance of the generic orangecat-cron@.service template (curls
+# /api/cron/savings with CRON_SECRET). Asks people in a savings
+# circle to pay on the day of a turn, and once more when late. Deterministic; spends no AI key.
+[Unit]
+Description=OrangeCat savings circles (hourly)
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=300
+Persistent=true
+
+[Install]
+WantedBy=timers.target

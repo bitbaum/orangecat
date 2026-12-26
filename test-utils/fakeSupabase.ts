@@ -232,6 +232,19 @@ export function createFakeSupabase(
         state[table] = [...(state[table] ?? []), ...inserted];
         return builder;
       },
+      // One row by its conflict columns: added, or changed unless duplicates are ignored.
+      upsert: (value: Row, opts: { onConflict: string; ignoreDuplicates?: boolean }) => {
+        const keys = opts.onConflict.split(',');
+        const there = (state[table] ?? []).find(r => keys.every(k => r[k] === value[k]));
+        if (!there) {
+          return (builder.insert as (v: Row) => unknown)(value);
+        }
+        if (!opts.ignoreDuplicates) {
+          Object.assign(there, value);
+        }
+        inserted = [there];
+        return builder;
+      },
       single: () => {
         if (insertFailed) {
           return Promise.resolve(settle());

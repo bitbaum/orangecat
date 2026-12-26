@@ -14,6 +14,7 @@ import { ProposalsList } from './proposals/ProposalsList';
 import { EventsList } from './events/EventsList';
 import { GroupActivityFeed } from './GroupActivityFeed';
 import { GroupAiPoolCard } from './GroupAiPoolCard';
+import { SavingsTab } from '@/components/savings/SavingsTab';
 
 interface GroupDetailTabsProps {
   /** Anchor for the tab strip (GroupDetail scrolls to it). */
@@ -28,6 +29,8 @@ interface GroupDetailTabsProps {
   onTabChange: (tab: string) => void;
   hasGovernanceFeatures: boolean;
   isOwner: boolean;
+  /** From the viewer's own membership row; `members` is one page of them. */
+  isMember: boolean;
   user: User | null;
   canCreateProposal: boolean;
   onUpdate: () => void;
@@ -44,6 +47,7 @@ export function GroupDetailTabs({
   onTabChange,
   hasGovernanceFeatures,
   isOwner,
+  isMember,
   user,
   canCreateProposal,
   onUpdate,
@@ -58,6 +62,7 @@ export function GroupDetailTabs({
         <TabsTrigger value="wallets">
           {wallets ? `Wallets (${wallets.length})` : 'Wallets'}
         </TabsTrigger>
+        {isMember && <TabsTrigger value="savings">Savings</TabsTrigger>}
         <TabsTrigger value="events">Events</TabsTrigger>
         {hasGovernanceFeatures && <TabsTrigger value="proposals">Proposals</TabsTrigger>}
         <TabsTrigger value="activity">Activity</TabsTrigger>
@@ -75,7 +80,7 @@ export function GroupDetailTabs({
           </CardContent>
         </Card>
 
-        {user && members.some(m => m.user_id === user.id) && (
+        {isMember && (
           <GroupAiPoolCard
             groupSlug={group.slug}
             canManage={
@@ -126,6 +131,12 @@ export function GroupDetailTabs({
           onUpdate={onUpdate}
         />
       </TabsContent>
+
+      {isMember && (
+        <TabsContent value="savings">
+          <SavingsTab groupSlug={group.slug} />
+        </TabsContent>
+      )}
 
       <TabsContent value="events">
         <EventsList

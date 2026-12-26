@@ -686,6 +686,8 @@ export const ROUTES = {
     FINANCES: '/dashboard/finances',
     /** Every deal you were part of, and reviewing the other side (ADR-0010). */
     DEALS: '/dashboard/deals',
+    /** One deal that went wrong: its two sides and the person they chose. */
+    DEAL_PROBLEM: (id: string) => `/dashboard/deals/problems/${id}`,
     /** Every paid order you are a side of: who, what, their note, the reference. */
     ORDERS: '/dashboard/orders',
     /** Where a person declares how they would split their public money. */

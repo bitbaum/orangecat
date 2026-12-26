@@ -224,6 +224,12 @@ export function generateActionDescription(action: CatAction, parameters: Params)
       const amount = parameters.amount_btc;
       return `Fund project with ${amount} BTC`;
     }
+    case 'start_together':
+      return `Ask people to promise ${parameters.currency} ${parameters.amount} together by ${parameters.closes_on}, or nobody pays`;
+    case 'join_together':
+      return `Promise ${parameters.currency} ${parameters.amount}, paid only if enough people join`;
+    case 'leave_together':
+      return 'Take back your promise to this project';
     case 'add_context':
       return `Add context document: "${parameters.title}"`;
     case 'save_economic_profile':

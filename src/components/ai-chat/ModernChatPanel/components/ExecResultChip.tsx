@@ -31,6 +31,9 @@ const ACTION_LABELS: Record<string, string> = {
   // Payments & wallets
   send_payment: 'Payment',
   fund_project: 'Contribution',
+  start_together: 'Group funding',
+  join_together: 'Promise',
+  leave_together: 'Promise taken back',
   connect_wallet: 'Wallet connected',
   note_transaction: 'Transaction explained',
   add_wallet: 'Wallet',

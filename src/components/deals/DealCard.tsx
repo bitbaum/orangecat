@@ -11,9 +11,10 @@ import { useDisplayCurrency } from '@/hooks/useDisplayCurrency';
 import { useDisplayDate } from '@/hooks/useDisplayDate';
 import type { MyDeal } from '@/domain/reputation/service';
 import { DealReviewForm } from './DealReviewForm';
+import { DealWentWrong } from './DealWentWrong';
 
 /** One deal, and where its two reviews stand. */
-export function DealCard({ deal }: { deal: MyDeal }) {
+export function DealCard({ deal, problemId }: { deal: MyDeal; problemId: string | null }) {
   const { formatPrice } = useDisplayCurrency();
   const { formatDate } = useDisplayDate();
   const [reviewing, setReviewing] = useState(false);
@@ -99,6 +100,10 @@ export function DealCard({ deal }: { deal: MyDeal }) {
           <p className="text-sm text-fg-tertiary">
             The review window closed on {formatDate(deal.review_closes_at)}.
           </p>
+        )}
+
+        {(problemId || deal.status !== 'cancelled') && (
+          <DealWentWrong dealId={deal.id} problemId={problemId} who={who} />
         )}
       </CardContent>
     </Card>
