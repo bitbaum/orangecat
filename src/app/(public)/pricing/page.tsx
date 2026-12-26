@@ -5,6 +5,7 @@ import { PUBLIC_PAGE_WIDTH, PublicPageHeader } from '@/components/layout/PublicP
 import {
   CAT_PLANS,
   CAT_WIRED_PROVIDERS,
+  CAT_CREDITS_MARKUP_LABEL,
   CAT_FREE_DAILY_LIMIT,
   CAT_SUPPORTER_DAILY_LIMIT,
   CAT_FRONTIER_MODELS_OR,
@@ -57,8 +58,10 @@ export default function PricingPage() {
           </h2>
           <p className="mb-0 mt-3 text-fg-secondary">
             Cat works any way you want. Free out of the box, or bring your own key from{' '}
-            {CAT_WIRED_PROVIDERS.length} wired providers: {CAT_WIRED_PROVIDERS.join(', ')}.
-            OrangeCat doesn&apos;t mark up inference.
+            {CAT_WIRED_PROVIDERS.length} wired providers: {CAT_WIRED_PROVIDERS.join(', ')}. With
+            your own key you pay the provider directly and OrangeCat adds nothing. Cat Credits, the
+            managed route, are priced at {CAT_CREDITS_MARKUP_LABEL}.
+            <NotOpenYet plan="credits" />
           </p>
         </header>
 
@@ -118,8 +121,16 @@ export default function PricingPage() {
             </h2>
             <p className="mx-auto mb-6 max-w-2xl text-fg-secondary">
               We&apos;re building toward a world where anyone can earn, fund, and govern without
-              gatekeepers. Fiat billing is coming — until then, back OrangeCat in Bitcoin and get
-              first access to Pro the day it&apos;s live.
+              gatekeepers. OrangeCat takes no money for itself yet:{' '}
+              <a className="underline" href={`${ROUTES.ROADMAP}#step-checkout-opens`}>
+                the checkout opens
+              </a>{' '}
+              once it may legally do so.{' '}
+              <a className="underline" href={`${ROUTES.ROADMAP}#step-pro`}>
+                Pro
+              </a>
+              , the managed tier, is planned and has no date. Until then you can back OrangeCat in
+              Bitcoin.
             </p>
             <div className="flex flex-col justify-center gap-4 sm:flex-row">
               <Button href={ROUTES.SUPPORT} variant="primary" size="lg">
@@ -135,8 +146,8 @@ export default function PricingPage() {
         {/* Footer note */}
         <div className="text-center text-sm text-fg-secondary">
           <p>
-            Payments are Bitcoin/Lightning-native — no card-on-file, ever. When fiat billing lands,
-            Pro will price honestly and founding supporters come first.
+            Payments to OrangeCat are Bitcoin/Lightning-native — no card-on-file. Paying OrangeCat
+            in francs or euros is not planned yet; if Pro ships, founding supporters come first.
           </p>
         </div>
       </div>

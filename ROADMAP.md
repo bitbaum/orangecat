@@ -127,7 +127,8 @@ Loki's builders bring their own model key first; the paid pool behind "meter it"
 - [x] Cat Credits priced on every route, from one source.
 - [x] One server-side switch decides whether OrangeCat may charge at all, off by default.
 - [ ] Token use from a Loki run recorded against the builder's credit balance.
-- [ ] The checkout opens, once OrangeCat may legally take money.
+- [ ] The checkout opens, once OrangeCat may legally take money. {#checkout-opens}
+- [ ] Pro: frontier models fully managed by OrangeCat, with no keys and no setup. No date, and no price yet. {#pro}
 
 ## Later
 
@@ -142,9 +143,9 @@ A partner paid for a café site, and a café owner funding the work, both settle
 
 Broaden only after the Bitcoin fund-to-build loop works reliably for ordinary users.
 
-- [ ] Fiat rails such as Twint require bank, identity, reconciliation, and custody decisions. They are not available now.
-- [ ] Privacy coins improve confidentiality but cannot provide the same public funding audit trail. They are not available now.
-- [ ] Smart contracts may support escrow and milestone releases after disputes and oracle boundaries are designed.
+- [ ] Fiat rails such as Twint, watched and marked paid by OrangeCat: this needs bank, identity, reconciliation, and custody decisions and is not available now. Today a page can list Twint, PayPal or a bank account as a handle; such a payment happens outside OrangeCat and is never marked paid here. {#fiat-rails}
+- [ ] Privacy coins, watched and marked paid by OrangeCat: they improve confidentiality but cannot provide the same public funding audit trail, and this is not available now. Today a page can list a Zcash or Monero address as a handle, settled outside OrangeCat. {#privacy-coins}
+- [ ] Smart contracts may support escrow and milestone releases after disputes and oracle boundaries are designed. {#milestone-releases}
 - [ ] Full Nostr identity, relay federation, and automatic funding-driven dispatch remain research, not current product claims.
 
 ## Shipped

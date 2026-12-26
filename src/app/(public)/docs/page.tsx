@@ -60,8 +60,14 @@ export default function DocsPage() {
             </p>
             <p className="text-fg-secondary leading-relaxed">
               The Cat reads your authorized data — your own entities, public profiles you interact
-              with, and conversations you start. It proposes actions and waits for your confirmation
-              before executing them. You stay in control; the Cat handles complexity.
+              with, and conversations you start. Each thing it can do is set to off, ask first, or
+              automatic. Small things, such as adding a to-do or reading your calendar, it does at
+              once; the rest it prepares and waits for your confirmation, and anything that moves
+              money can never be set to automatic. The{' '}
+              <a className="underline" href={ROUTES.FAQ}>
+                FAQ
+              </a>{' '}
+              lists what it does without asking.
             </p>
             <div className="bg-surface-raised/40 border border-subtle rounded-lg p-4">
               <p className="text-sm text-fg-primary font-medium mb-2">Example Cat commands:</p>

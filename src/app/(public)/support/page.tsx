@@ -184,8 +184,8 @@ export default function SupportPage() {
         {/* Footer note */}
         <p className="mx-auto mt-10 max-w-2xl text-center text-sm text-fg-secondary">
           Founding support is a voluntary Bitcoin donation to OrangeCat — non-refundable, and not a
-          purchase of services. When fiat billing and managed Pro go live, founding supporters come
-          first.
+          purchase of services. If the managed Pro tier ships, founding supporters come first; it is
+          planned and has no date.
         </p>
       </div>
     </div>
