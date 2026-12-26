@@ -24,7 +24,18 @@ const ABOUT_MAX = 200;
 const ARGS_MAX = 240;
 const RESULT_MAX = 8000;
 
-export type ToolMode = 'ask' | 'off';
+/**
+ * The person's switch for one tool. "auto" is "on its own": a bot may call it
+ * without a yes for each call. Only a tool the server marks as reading only
+ * can be switched to it (`mayRunAlone`), and it is the person's decision per
+ * tool: the mark is the server's word, and a call still sends that server
+ * whatever the bot puts in its arguments.
+ */
+export type ToolMode = 'ask' | 'off' | 'auto';
+
+/** May this tool be called without a yes for each call? Pure. */
+export const mayRunAlone = (tool: Pick<ConnectionTool, 'reads' | 'mode'>): boolean =>
+  tool.mode === 'auto' && tool.reads;
 
 export interface ConnectionTool {
   name: string;
@@ -121,14 +132,20 @@ export function keptTools(
   return listed
     .filter(t => /^[\w.-]{1,80}$/.test(t.name))
     .slice(0, TOOLS_MAX)
-    .map(t => ({
-      name: t.name,
-      title: oneLine(t.title || t.name, 80),
-      about: oneLine(t.description, ABOUT_MAX),
-      reads: t.annotations?.readOnlyHint === true,
-      args: argsLine(t.inputSchema),
-      mode: was.get(t.name) ?? 'ask',
-    }));
+    .map(t => {
+      const reads = t.annotations?.readOnlyHint === true;
+      const mode = was.get(t.name) ?? 'ask';
+      return {
+        name: t.name,
+        title: oneLine(t.title || t.name, 80),
+        about: oneLine(t.description, ABOUT_MAX),
+        reads,
+        args: argsLine(t.inputSchema),
+        // A tool that no longer says it only reads asks again: a server
+        // cannot keep a standing yes for something it has since changed.
+        mode: mode === 'auto' && !reads ? 'ask' : mode,
+      };
+    });
 }
 
 const client = (url: string, token: string | null) =>
@@ -220,7 +237,11 @@ export async function removeConnection(
   }
 }
 
-/** The person's switch for one tool. Null when there is no such connection or tool. */
+/**
+ * The person's switch for one tool. Null when there is no such connection or
+ * tool, or when "on its own" is asked for a tool that does not say it only
+ * reads.
+ */
 export async function setToolMode(
   admin: AnySupabaseClient,
   userId: string,
@@ -235,7 +256,8 @@ export async function setToolMode(
     .maybeSingle();
   const row = data as Row | null;
   const tools = toolsOf(row?.tools);
-  if (!row || !tools.some(t => t.name === tool)) {
+  const target = tools.find(t => t.name === tool);
+  if (!row || !target || (mode === 'auto' && !target.reads)) {
     return null;
   }
   const next = tools.map(t => (t.name === tool ? { ...t, mode } : t));
@@ -255,11 +277,16 @@ export type Called = { ok: true; text: string } | { ok: false; error: string };
  * One call of one tool, after the person's yes. The connection is named as
  * the person named it; a tool that is not listed, or that they switched off,
  * is not called.
+ *
+ * With `alone` there was no yes for this call: it goes through only for a
+ * tool the person switched to "on its own", read at this moment, never from
+ * what an earlier step of the turn believed.
  */
 export async function callConnection(
   admin: AnySupabaseClient,
   userId: string,
-  ask: { connection: string; tool: string; arguments?: unknown }
+  ask: { connection: string; tool: string; arguments?: unknown },
+  how: { alone?: boolean } = {}
 ): Promise<Called> {
   const { data, error } = await fromTable(admin, DATABASE_TABLES.BOT_CONNECTIONS)
     .select(COLUMNS)
@@ -293,6 +320,12 @@ export async function callConnection(
     return {
       ok: false,
       error: `${tool.title} is switched off for ${row.name}. Its owner can switch it on.`,
+    };
+  }
+  if (how.alone && !mayRunAlone(tool)) {
+    return {
+      ok: false,
+      error: `${tool.title} of ${row.name} needs its owner's yes. It was not called.`,
     };
   }
   let args: Record<string, unknown> = {};

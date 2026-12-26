@@ -25,7 +25,7 @@ interface RouteContext {
 
 const modeSchema = z.object({
   tool: z.string().min(1).max(80),
-  mode: z.enum(['ask', 'off']),
+  mode: z.enum(['ask', 'off', 'auto']),
 });
 
 const admin = () => createAdminClient() as unknown as AnySupabaseClient;
@@ -47,7 +47,8 @@ export const PATCH = withAuth(async (req: AuthenticatedRequest, context: RouteCo
     }
     const changed = await setToolMode(admin(), req.user.id, id, parsed.data.tool, parsed.data.mode);
     if (!changed) {
-      return apiNotFound('No such connection or tool');
+      // Also the answer for "on its own" on a tool that does not say it only reads.
+      return apiNotFound('No such connection or tool, or that tool cannot run on its own');
     }
     return apiSuccess({ connections: await listConnections(admin(), req.user.id) });
   } catch (error) {

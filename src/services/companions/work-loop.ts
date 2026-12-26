@@ -31,6 +31,7 @@ import {
   OUTSIDE_CONTENT_NOTE,
   isConnectorHand,
 } from '@/services/connectors/hands';
+import { useConnectionAlone } from '@/services/connections/alone';
 import { followLokiRun, runMoves, runToFollow } from '@/services/loki/follow-run';
 import { LOKI_HANDS, isLokiHand } from '@/services/loki/hands';
 import { PLANNER_HANDS, isPlannerHand } from '@/services/planner/hands';
@@ -82,8 +83,11 @@ export async function runAutoStep(
   // the owner's Loki.
   const reads = isConnectorHand(proposal.action);
   const plans = isPlannerHand(proposal.action);
+  // A tool of a server the owner connected, switched to "on its own" by them
+  // (connections/alone.ts): the call itself checks that switch again.
+  const connects = proposal.action === 'use_connection';
   const action = CAT_ACTIONS[proposal.action];
-  if ((!reads && !plans && !isLokiHand(proposal.action)) || !action) {
+  if ((!reads && !plans && !connects && !isLokiHand(proposal.action)) || !action) {
     // Offered as "on its own" but not a hand that can be: never run, say so.
     logger.warn('auto step refused: not an own-run hand', { actionId: proposal.action }, LOG);
     return { ok: false, text: 'That one needs your tap; it was not run.' };
@@ -104,7 +108,9 @@ export async function runAutoStep(
       ? await CONNECTOR_HANDS[proposal.action](userId, proposal.parameters)
       : plans
         ? await PLANNER_HANDS[proposal.action](supabase, userId, proposal.parameters, madeBy)
-        : await LOKI_HANDS[proposal.action](actorId, proposal.parameters);
+        : connects
+          ? await useConnectionAlone(userId, proposal.parameters)
+          : await LOKI_HANDS[proposal.action](actorId, proposal.parameters);
   } catch (error) {
     logger.error('auto step threw', error, LOG);
     outcome = { success: false, error: 'That could not be run just now.' };
@@ -116,7 +122,7 @@ export async function runAutoStep(
   if (!outcome.success) {
     return { ok: false, text: line };
   }
-  if (reads) {
+  if (reads || connects) {
     // The thread shows what was read; the bot is also told whose words they are.
     return { ok: true, text: `${line}\n\n${OUTSIDE_CONTENT_NOTE}` };
   }

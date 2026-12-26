@@ -24,7 +24,8 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { CONNECTOR_HAND_PROVIDER } from '@/services/connectors/hands';
 import { connectedProviders } from '@/services/connectors/token-store';
 import { connectionsSection, usable } from '@/services/connections/prompt';
-import { listConnections } from '@/services/connections/store';
+import { callRunsAlone } from '@/services/connections/alone';
+import { listConnections, type Connection } from '@/services/connections/store';
 import { logger } from '@/utils/logger';
 import { canRunOnItsOwn, getHandGrants, handMode } from './hand-grants';
 import {
@@ -46,6 +47,11 @@ export interface Hands {
    * and whether the owner let THIS bot run it without a tap (hand-grants.ts).
    */
   allowed: Array<{ action: CatAction; grantOnConfirm: boolean; auto: boolean }>;
+  /**
+   * The owner's own connections with the tools left on, when there are any:
+   * a call of a tool they switched to "on its own" runs without a card.
+   */
+  connections?: readonly Connection[];
 }
 
 /**
@@ -127,7 +133,7 @@ export async function handsFor(
   const autoIds = allowed.filter(a => a.auto).map(a => a.action.id);
   // Which connections there are is said only to a bot that may use them.
   const connections = actions.some(a => a.id === 'use_connection')
-    ? connectionsSection(own)
+    ? connectionsSection(own, { runsAlone: true })
     : undefined;
   const withConnections = (section: string | undefined) =>
     section && connections ? `${section}\n\n${connections}` : section;
@@ -135,6 +141,7 @@ export async function handsFor(
     section: withConnections(handsSection(actions, autoIds)),
     nativeSection: withConnections(nativeHandsSection(actions, autoIds)),
     allowed,
+    ...(connections && own.length > 0 ? { connections: own } : {}),
   };
 }
 
@@ -206,7 +213,13 @@ export async function proposeFromReply(
       parameters.ref = todoRef(taskId);
     }
   }
-  if (offered.auto && endsWithProposal(reply)) {
+  // A connection has no switch per bot: each of its tools has the owner's own
+  // (ask, off, on its own), and only that tool's switch lets a call run.
+  const alone =
+    proposal.action === 'use_connection'
+      ? callRunsAlone(hands.connections ?? [], parameters)
+      : offered.auto;
+  if (alone && endsWithProposal(reply)) {
     // The owner let this bot run this hand itself: no card is queued. The
     // work loop runs it and writes what happened into the thread.
     return {
