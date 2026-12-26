@@ -31,7 +31,7 @@ vi.mock('@/lib/crypto/webhookSecretCipher', () => ({
 }));
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => admin }));
 
-import { askedLine, callRunsAlone, useConnectionAlone } from '@/services/connections/alone';
+import { askedLine, callRunsAlone, callToolAlone } from '@/services/connections/alone';
 import { connectionsSection } from '@/services/connections/prompt';
 import {
   callConnection,
@@ -158,7 +158,7 @@ describe('a call with no yes for it', () => {
     const read = [shownAs([tool('search', 'auto', true)])];
     expect(callRunsAlone(read, { connection: 'notes', tool: 'search' })).toBe(true);
     held.rows = [row([tool('search', 'ask', true)])];
-    const res = await useConnectionAlone('u1', { connection: 'Notes', tool: 'search' });
+    const res = await callToolAlone('u1', { connection: 'Notes', tool: 'search' });
     expect(res.success).toBe(false);
     expect(held.called).toEqual([]);
   });
@@ -183,7 +183,7 @@ describe('card or run, from what the turn holds', () => {
 
 describe('what the thread keeps of a call made on its own', () => {
   it('says which tool was asked and what was sent, before what came back', async () => {
-    const res = await useConnectionAlone('u1', {
+    const res = await callToolAlone('u1', {
       connection: 'Notes',
       tool: 'search',
       arguments: '{"query":"venues"}',

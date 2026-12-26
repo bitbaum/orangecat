@@ -31,7 +31,7 @@ import {
   OUTSIDE_CONTENT_NOTE,
   isConnectorHand,
 } from '@/services/connectors/hands';
-import { useConnectionAlone } from '@/services/connections/alone';
+import { callToolAlone } from '@/services/connections/alone';
 import { followLokiRun, runMoves, runToFollow } from '@/services/loki/follow-run';
 import { LOKI_HANDS, isLokiHand } from '@/services/loki/hands';
 import { PLANNER_HANDS, isPlannerHand } from '@/services/planner/hands';
@@ -109,7 +109,7 @@ export async function runAutoStep(
       : plans
         ? await PLANNER_HANDS[proposal.action](supabase, userId, proposal.parameters, madeBy)
         : connects
-          ? await useConnectionAlone(userId, proposal.parameters)
+          ? await callToolAlone(userId, proposal.parameters)
           : await LOKI_HANDS[proposal.action](actorId, proposal.parameters);
   } catch (error) {
     logger.error('auto step threw', error, LOG);

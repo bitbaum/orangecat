@@ -43,7 +43,7 @@ export function askedLine(params: Record<string, unknown>): string {
   return args ? `Asked ${who}, sending ${args}` : `Asked ${who}`;
 }
 
-export async function useConnectionAlone(
+export async function callToolAlone(
   userId: string,
   params: Record<string, unknown>
 ): Promise<{ success: boolean; data?: unknown; error?: string }> {

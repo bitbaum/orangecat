@@ -24,7 +24,7 @@ vi.mock('@/services/cat/pending-actions', () => ({
 }));
 vi.mock('@/services/connections/alone', async original => ({
   ...(await original<typeof import('@/services/connections/alone')>()),
-  useConnectionAlone: vi.fn(async (_userId: string, params: Record<string, unknown>) => {
+  callToolAlone: vi.fn(async (_userId: string, params: Record<string, unknown>) => {
     held.alone.push(params);
     return held.answer;
   }),
