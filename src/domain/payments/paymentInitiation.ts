@@ -15,6 +15,7 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { resolveSellerWallet, getSellerUserId } from './walletResolutionService';
 import { generateInvoice } from './invoiceGenerationService';
 import { assertWithinContributionTerms } from './contributionTerms';
+import { planPurchase } from './planPurchase';
 import { resolveIntentExpiry, expiresInSecondsFrom } from './intentExpiry';
 import type {
   InitiatePaymentInput,
@@ -77,7 +78,11 @@ export async function initiatePayment(
     throw new Error('Entity owner not found');
   }
 
-  if (sellerId === buyerId) {
+  // A plan for another of our apps. Whoever sells those can buy one too: it is
+  // started for a person over there, which is not selling to oneself.
+  const plan = await planPurchase(entity_type, entity_id, sellerId, input.cookies);
+
+  if (sellerId === buyerId && !plan) {
     throw new Error('Cannot purchase your own entity');
   }
 
@@ -134,6 +139,9 @@ export async function initiatePayment(
     logger.error('Failed to create payment intent', { error: piError });
     throw new Error('Failed to create payment intent');
   }
+
+  // Before the code is handed out: a paid plan nobody can be given is worse than no code.
+  await plan?.note(paymentIntent.id);
 
   // 7. Create order or contribution depending on payment pattern
   let order;

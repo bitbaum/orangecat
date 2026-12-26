@@ -1,3 +1,5 @@
+import { PLAN_COPY } from '@/config/plan-products';
+
 /**
  * Known payment-domain error patterns → safe client-facing messages.
  *
@@ -27,9 +29,17 @@ const KNOWN_PAYMENT_ERRORS: Record<string, string> = {
  */
 export class ContributionOutsideTermsError extends Error {}
 
+/** A plan that has to be chosen in its own app first (src/config/plan-products.ts). */
+export class PlanNeedsOrderError extends Error {
+  constructor() {
+    super(PLAN_COPY.refusal);
+    this.name = 'PlanNeedsOrderError';
+  }
+}
+
 /** Returns the safe message for a known domain error, or null for unknown errors. */
 export function mapKnownPaymentError(message: string, error?: unknown): string | null {
-  if (error instanceof ContributionOutsideTermsError) {
+  if (error instanceof ContributionOutsideTermsError || error instanceof PlanNeedsOrderError) {
     return error.message;
   }
   for (const [pattern, safeMessage] of Object.entries(KNOWN_PAYMENT_ERRORS)) {

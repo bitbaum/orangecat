@@ -25,11 +25,12 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { convertToBtcOrNull } from '@/services/currency/rates.server';
 import { logger } from '@/utils/logger';
 import { assertWithinContributionTerms } from './contributionTerms';
-import { ContributionOutsideTermsError } from './knownPaymentErrors';
+import { ContributionOutsideTermsError, PlanNeedsOrderError } from './knownPaymentErrors';
 import { getEntityTitle, hashPublicStatusToken, statedPrice } from './paymentFlowHelpers';
 import { findActivePaymentMethod } from './paymentMethodsService';
 import { notifyRecipientOfClaim, type ClaimGuard } from './paymentStatusFlow';
 import type { InitiatePublicSupportResult, PaymentIntent, PaymentIntentKind } from './types';
+import { planPurchase } from './planPurchase';
 import { getSellerUserId } from './walletResolutionService';
 
 export class DirectPaymentError extends Error {
@@ -54,6 +55,8 @@ export interface DirectPaymentInput {
   /** Who paid, from a payer without an account: how the recipient finds the payment. */
   name?: string;
   note?: string;
+  /** The request's cookies: a plan for another app is bought for the order in them. */
+  cookies?: string | null;
 }
 
 interface Target {
@@ -233,7 +236,20 @@ export async function reportDirectPayment(
     'userId' in input.to
       ? resolvePerson(input, input.to.userId)
       : await resolveListing(viewer, input, input.to.entityType, input.to.entityId);
-  if (target.sellerId === input.payerId) {
+  const plan =
+    target.kind === 'purchase'
+      ? await planPurchase(
+          target.entityType,
+          target.entityId,
+          target.sellerId,
+          input.cookies
+        ).catch(error => {
+          throw error instanceof PlanNeedsOrderError
+            ? new DirectPaymentError(error.message, 409)
+            : error;
+        })
+      : null;
+  if (target.sellerId === input.payerId && !plan) {
     throw new DirectPaymentError('This is your own page', 400);
   }
   const way = await findActivePaymentMethod(target.sellerId, input.wayId);
@@ -270,6 +286,7 @@ export async function reportDirectPayment(
       .from(DATABASE_TABLES.PAYMENT_INTENTS)
       .update({ public_status_token_hash: hashPublicStatusToken(token) })
       .eq('id', waiting.id);
+    await plan?.note(waiting.id);
     return asResult(waiting, token);
   }
   if (!(await claimGuard(target.entityType ?? 'profile', target.entityId ?? target.sellerId))) {
@@ -304,6 +321,7 @@ export async function reportDirectPayment(
     throw new Error('Could not record that payment');
   }
   const intent = data as PaymentIntent;
+  await plan?.note(intent.id);
   await writeRecord(admin, intent, target, input);
   await notifyRecipientOfClaim(intent);
   return asResult(intent, token);

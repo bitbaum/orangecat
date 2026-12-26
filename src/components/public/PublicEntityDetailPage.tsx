@@ -34,6 +34,7 @@ import { type WalletVisibility } from '@/config/wallet-visibility';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { ROUTES } from '@/config/routes';
 import { grantsToAnAccount } from '@/config/account-bound-products';
+import { planOf, planStart } from '@/config/plan-products';
 import { SITE_URL } from '@/config/brand';
 import { Breadcrumb, PUBLIC_BREADCRUMB_ROOT } from '@/components/ui/Breadcrumb';
 import { PublicEntityOwnerBar } from './PublicEntityOwnerBar';
@@ -191,6 +192,7 @@ export default async function PublicEntityDetailPage({
   // Payable when a Bitcoin payment can reach the owner, or when this kind of
   // listing can be paid by another way they listed.
   const payable = !!sellerReceive || takesOtherWays(config.entityType, otherMethods.length);
+  const plan = config.entityType === 'product' ? planOf(entity.tags, owner?.user_id) : null;
   const showPayment = hasPaymentSurface && (isOwner || payable || !config.paymentNeedsWallet);
 
   const jsonLd = generateEntityJsonLd({
@@ -356,6 +358,7 @@ export default async function PublicEntityDetailPage({
                     purchaseNeedsAccount={
                       config.entityType === 'product' && grantsToAnAccount(entity.tags)
                     }
+                    plan={plan && { start: planStart(plan) }}
                     supportTitle={config.supportTitle?.(entity)}
                     otherMethods={otherMethods}
                   />

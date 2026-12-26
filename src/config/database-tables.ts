@@ -173,6 +173,7 @@ export const DATABASE_TABLES = {
   GIFT_ASKS: 'gift_asks',
   MATCHING_POTS: 'matching_pots',
   MATCHING_PROJECTS: 'matching_projects',
+  PLAN_DELIVERIES: 'plan_deliveries',
 
   // Wishlists
   WISHLISTS: 'wishlists',
