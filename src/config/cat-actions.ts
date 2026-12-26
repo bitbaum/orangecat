@@ -1355,7 +1355,7 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     id: 'use_connection',
     name: 'Use a Connection',
     description: 'A tool of a server the person connected. Each call asks first.',
-    summary: 'Call one tool of a connection you added. Every call asks you first.',
+    summary: 'Use a tool of a connection you added. Asks first unless set to "On its own".',
     category: 'communication',
     icon: Bot,
     riskLevel: 'medium',

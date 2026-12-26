@@ -1,7 +1,8 @@
 /**
  * `use_connection`: one tool of an MCP server the person connected
- * (services/connections/store.ts). It runs only here, after the person's
- * yes for this one call: it is not a hand a bot can run on its own.
+ * (services/connections/store.ts), after the person's yes for this one call.
+ * The one other way a tool is called is a bot's own run of a tool its owner
+ * switched to "on its own" (services/connections/alone.ts).
  *
  * What comes back was written by that server. It is shown, never followed.
  */
