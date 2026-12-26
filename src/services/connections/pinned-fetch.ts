@@ -18,6 +18,8 @@ const TIMEOUT_MS = 60_000;
 
 export class ConnectionRefused extends Error {}
 
+const REPACKED = new Set(['content-length', 'content-encoding', 'transfer-encoding']);
+
 /** Why this address may not be connected, or null when it may. Pure. */
 export function addressProblem(rawUrl: string): string | null {
   let url: URL;
@@ -58,6 +60,8 @@ export const pinnedFetch: typeof fetch = (input, init) =>
     new Headers(init?.headers).forEach((value, key) => {
       headers[key] = value;
     });
+    // Nothing here unpacks a compressed answer, so none is asked for.
+    headers['accept-encoding'] = 'identity';
     const body = typeof init?.body === 'string' ? init.body : undefined;
     const req = request(
       {
@@ -83,7 +87,8 @@ export const pinnedFetch: typeof fetch = (input, init) =>
         res.on('end', () => {
           const answerHeaders = new Headers();
           for (const [key, value] of Object.entries(res.headers)) {
-            if (typeof value === 'string') {
+            // The body is handed on as plain text: its old length and packing no longer hold.
+            if (typeof value === 'string' && !REPACKED.has(key)) {
               answerHeaders.set(key, value);
             }
           }
