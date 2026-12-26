@@ -13,6 +13,7 @@ import {
   type CatPlan,
   type CatPlanId,
 } from '@/config/cat-plans';
+import { APP_NAME } from '@/config/brand';
 import { COMMERCE_CLOSED } from '@/config/commerce';
 import { PRICING_COPY } from '@/config/landing-page';
 import { PRO_DESTINATION_COPY } from '@/config/public-content';
@@ -59,7 +60,7 @@ export default function PricingPage() {
           <p className="mb-0 mt-3 text-fg-secondary">
             Cat works any way you want. Free out of the box, or bring your own key from{' '}
             {CAT_WIRED_PROVIDERS.length} wired providers: {CAT_WIRED_PROVIDERS.join(', ')}. With
-            your own key you pay the provider directly and OrangeCat adds nothing. Cat Credits, the
+            your own key you pay the provider directly and {APP_NAME} adds nothing. Cat Credits, the
             managed route, are priced at {CAT_CREDITS_MARKUP_LABEL}.
             <NotOpenYet plan="credits" />
           </p>
@@ -121,7 +122,7 @@ export default function PricingPage() {
             </h2>
             <p className="mx-auto mb-6 max-w-2xl text-fg-secondary">
               We&apos;re building toward a world where anyone can earn, fund, and govern without
-              gatekeepers. OrangeCat takes no money for itself yet:{' '}
+              gatekeepers. {APP_NAME} takes no money for itself yet:{' '}
               <a className="underline" href={`${ROUTES.ROADMAP}#step-checkout-opens`}>
                 the checkout opens
               </a>{' '}
@@ -146,7 +147,7 @@ export default function PricingPage() {
         {/* Footer note */}
         <div className="text-center text-sm text-fg-secondary">
           <p>
-            Payments to OrangeCat are Bitcoin/Lightning-native — no card-on-file. Paying OrangeCat
+            Payments to {APP_NAME} are Bitcoin/Lightning-native — no card-on-file. Paying {APP_NAME}
             in francs or euros is not planned yet; if Pro ships, founding supporters come first.
           </p>
         </div>
