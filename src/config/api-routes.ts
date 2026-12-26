@@ -144,6 +144,15 @@ export const API_ROUTES = {
     REQUEST: '/api/receive/request',
   },
   SEND: '/api/send',
+  GIFTS: {
+    BASE: '/api/gifts',
+    BY_ID: (id: string) => `/api/gifts/${id}`,
+  },
+  MATCHING: {
+    BASE: '/api/matching',
+    /** What is being added on top for one project; readable by anybody. */
+    FOR_PROJECT: (projectId: string) => `/api/projects/${projectId}/matching`,
+  },
   BARTER: {
     BASE: '/api/barter',
     BY_ID: (id: string) => `/api/barter/${id}`,
@@ -397,6 +406,8 @@ export const API_ROUTES = {
     TRANSFER_FOUNDER: (slug: string) =>
       `${ENTITY_REGISTRY['group'].apiEndpoint}/${slug}/transfer-founder`,
     AI_POOL: (slug: string) => `${ENTITY_REGISTRY['group'].apiEndpoint}/${slug}/ai-pool`,
+    SAVINGS: (slug: string) => `${ENTITY_REGISTRY['group'].apiEndpoint}/${slug}/savings`,
+    SAVINGS_BY_ID: (id: string) => `/api/savings/${id}`,
   },
   /** Answer (POST {action}) or revoke (DELETE) one group invitation. */
   INVITATION: (id: string) => `/api/invitations/${id}`,
@@ -510,6 +521,8 @@ export const API_ROUTES = {
   DEALS: {
     BASE: '/api/deals',
     REVIEWS: (dealId: string) => `/api/deals/${dealId}/reviews`,
+    PROBLEM: (dealId: string) => `/api/deals/${dealId}/problem`,
+    PROBLEM_BY_ID: (id: string) => `/api/deal-problems/${id}`,
     TRACK_RECORD: (actorId: string) => `/api/actors/${actorId}/track-record`,
     /** A seller's record for the person about to pay them, with people they know. */
     SELLER_TRUST: (userId: string) => `/api/reputation/seller/${userId}`,

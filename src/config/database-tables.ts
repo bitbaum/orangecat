@@ -156,10 +156,23 @@ export const DATABASE_TABLES = {
   TOGETHER_ROUNDS: 'together_rounds',
   TOGETHER_PROMISES: 'together_promises',
   DEALS: 'deals',
+  DEAL_PROBLEMS: 'deal_problems',
   DEAL_REVIEWS: 'deal_reviews',
   DEAL_REVIEW_NUDGES: 'deal_review_nudges',
   DEAL_REVIEW_REPLIES: 'deal_review_replies',
   DEAL_REVIEW_REPORTS: 'deal_review_reports',
+
+  // Savings circles (src/domain/savings)
+  SAVINGS_CIRCLES: 'savings_circles',
+  SAVINGS_SEATS: 'savings_seats',
+  SAVINGS_PAYMENTS: 'savings_payments',
+  SAVINGS_TOLD: 'savings_told',
+
+  // Gifts (src/domain/gifts) and matching money (src/domain/matching)
+  GIFTS: 'gifts',
+  GIFT_ASKS: 'gift_asks',
+  MATCHING_POTS: 'matching_pots',
+  MATCHING_PROJECTS: 'matching_projects',
 
   // Wishlists
   WISHLISTS: 'wishlists',

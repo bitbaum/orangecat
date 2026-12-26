@@ -22,9 +22,11 @@ import { promotionHandlers } from './promotion';
 import { civicSplitHandlers } from './civic-split';
 import type { ActionHandler } from './types';
 import { investorRoomHandlers } from './investor-room';
+import { togetherHandlers } from './together';
 
 export const ACTION_HANDLERS: Partial<Record<string, ActionHandler>> = {
   ...investorRoomHandlers,
+  ...togetherHandlers,
   ...articleHandlers,
   ...socialHandlers,
   ...interestHandlers,

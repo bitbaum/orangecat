@@ -46,6 +46,9 @@ const EMAIL_ENABLED_TYPES: Record<string, boolean> = {
   // sent via the dedicated payment-received template in paymentFlowService
   // (sendSellerPaymentNotification). Enabling it here double-emails the seller.
   project_funded: true,
+  // Somebody waits for an answer, or for money: these are not reminders to opt out of.
+  deal_problem: true,
+  savings_turn: true,
   booking_request: true,
   booking_update: true,
   // Growth loop: "someone tried to tip you" is exactly the moment to reach a

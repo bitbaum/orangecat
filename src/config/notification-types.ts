@@ -40,6 +40,12 @@ export const IN_APP_NOTIFICATION_TYPES = [
   'group_invite',
   // Someone opened a project's investor room for the first time (ADR-0012).
   'room_opened',
+  // A deal went wrong: the other side, or the person both chose, has to act.
+  'deal_problem',
+  // A savings circle: it is time to pay the person whose turn it is.
+  'savings_turn',
+  // A gift: somebody would like it, you got it, or a thank-you. Never a reminder.
+  'gift',
 ] as const;
 
 export type InAppNotificationType = (typeof IN_APP_NOTIFICATION_TYPES)[number];
@@ -61,6 +67,8 @@ export const NOTIFICATION_TYPE_CATEGORY: Record<InAppNotificationType, Notificat
     booking_update: 'payments',
     deal_review: 'payments',
     room_opened: 'payments',
+    deal_problem: 'payments',
+    savings_turn: 'payments',
     ticket: 'payments',
     follow: 'social',
     comment: 'social',
@@ -68,6 +76,7 @@ export const NOTIFICATION_TYPE_CATEGORY: Record<InAppNotificationType, Notificat
     mention: 'social',
     match: 'social',
     crew: 'social',
+    gift: 'social',
     group_invite: 'social',
     message: 'messages',
     system: 'other',

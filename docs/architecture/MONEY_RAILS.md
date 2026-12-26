@@ -125,3 +125,26 @@ stopped follow from its dates (`src/lib/together.ts`). The hourly
   mint an invoice against. See `WALLET_SYSTEM_SUMMARY.md`.
 - Not a place for logos. Colour and marks belong to the services; a row is a
   name, a handle, and the identity cost, in the system's own type.
+
+## Between people: disputes, savings circles, gifts, matching money
+
+Four things that need no money of ours and hold none of anybody's. All tables
+are read and written by the server only; the rules that must hold when two
+people act at once are functions in the database.
+
+- **A deal that went wrong** (`deal_problems`, `src/domain/deal-problems`). One
+  side opens it, the other answers, both agree on one person, that person
+  accepts and decides. Who may do what now is one pure function, `stepsFor()`.
+  The person named learns of it only once both sides want them, and reads the
+  stories only after saying yes.
+- **Savings circles** (`savings_*`, `src/domain/savings`). Turns are drawn in
+  `savings_start()`. A payment is "says paid" until the one who received it
+  confirms. The hourly `orangecat-cron@savings.timer` asks on the day of a turn
+  and once more when a payment is late.
+- **Gifts** (`gifts`, `gift_asks`, `src/domain/gifts`). No amount anywhere.
+- **Matching money** (`matching_*`, `src/domain/matching`). `shares.ts` divides
+  a promised sum by the square of the sum of the square roots of what each
+  person gave, less what they gave, so one person alone weighs nothing. Counted
+  are confirmed payments by accounts older than the offer, never by the sponsor
+  or the project's owner. Three days after the last day the parts are written
+  down (`orangecat-cron@matching.timer`) and the sponsor pays each project.

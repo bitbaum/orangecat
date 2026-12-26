@@ -437,10 +437,30 @@ const declared = [];
 
 for (const [type, meta] of Object.entries(registry)) {
   declared.push(
-    { category: 'registry', path: meta.basePath, source: `entity-registry:${type}.basePath`, note: '' },
-    { category: 'registry', path: meta.createPath, source: `entity-registry:${type}.createPath`, note: '' },
-    { category: 'registry', path: meta.publicBasePath, source: `entity-registry:${type}.publicBasePath`, note: '' },
-    { category: 'registry', path: meta.apiEndpoint, source: `entity-registry:${type}.apiEndpoint`, note: '' }
+    {
+      category: 'registry',
+      path: meta.basePath,
+      source: `entity-registry:${type}.basePath`,
+      note: '',
+    },
+    {
+      category: 'registry',
+      path: meta.createPath,
+      source: `entity-registry:${type}.createPath`,
+      note: '',
+    },
+    {
+      category: 'registry',
+      path: meta.publicBasePath,
+      source: `entity-registry:${type}.publicBasePath`,
+      note: '',
+    },
+    {
+      category: 'registry',
+      path: meta.apiEndpoint,
+      source: `entity-registry:${type}.apiEndpoint`,
+      note: '',
+    }
   );
 }
 
@@ -526,7 +546,13 @@ const STREAMING_ALLOW = new Map([
   // YOURS, which is a privacy answer rather than a routing one — it exists so
   // the creator of a claim cannot be enumerated, and nothing outside the
   // session ever sees the status.
-  ['(authenticated)/dashboard/profile-claims/[id]/share', 'auth-gated; 404 hides another user’s claim'],
+  [
+    '(authenticated)/dashboard/profile-claims/[id]/share',
+    'auth-gated; 404 hides another user’s claim',
+  ],
+  // Only the two sides of a deal and the person they chose may open it; for
+  // anybody else it does not exist.
+  ['(authenticated)/dashboard/deals/problems/[id]', 'auth-gated; 404 hides other people’s dispute'],
   // The owner's dashboard view of a listing renders the same
   // PublicEntityDetailPage as the public route, under the dashboard skeleton.
   // Signed out, these redirect to /auth before any page renders.

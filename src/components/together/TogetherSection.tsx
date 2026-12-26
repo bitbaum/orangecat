@@ -17,6 +17,7 @@ import { useDisplayDate } from '@/hooks/useDisplayDate';
 import { useTogether } from '@/hooks/useTogether';
 import type { TogetherPromise, TogetherView } from '@/config/together';
 import { formatCurrency } from '@/services/currency';
+import { MatchingNote } from '@/components/matching/MatchingNote';
 import { SellerRecord } from '@/components/reputation/SellerRecord';
 import { JoinTogether } from './JoinTogether';
 import { PromiseList } from './PromiseList';
@@ -44,6 +45,15 @@ interface TogetherSectionProps {
 }
 
 export function TogetherSection(props: TogetherSectionProps) {
+  return (
+    <div className="space-y-4">
+      <MatchingNote projectId={props.project.id} />
+      <Section {...props} />
+    </div>
+  );
+}
+
+function Section(props: TogetherSectionProps) {
   const { view, project, isOwner, canStart, children } = props;
   if (view?.state === 'open') {
     return <OpenRound {...props} view={view} />;

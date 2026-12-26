@@ -163,6 +163,8 @@ const APP_SURFACES = [
   '/requests',
   // Barter: a trade with no money in between, tracked delivery by delivery.
   '/barter',
+  '/gifts',
+  '/matching',
   // Share on OrangeCat: the composer, prefilled from another page's link.
   '/share',
 ] as const;
@@ -686,6 +688,8 @@ export const ROUTES = {
     FINANCES: '/dashboard/finances',
     /** Every deal you were part of, and reviewing the other side (ADR-0010). */
     DEALS: '/dashboard/deals',
+    /** One deal that went wrong: its two sides and the person they chose. */
+    DEAL_PROBLEM: (id: string) => `/dashboard/deals/problems/${id}`,
     /** Every paid order you are a side of: who, what, their note, the reference. */
     ORDERS: '/dashboard/orders',
     /** Where a person declares how they would split their public money. */
@@ -745,6 +749,11 @@ export const ROUTES = {
   /** Person-to-person asks for money, both directions. */
   REQUESTS: '/requests',
   /** Trades with no money in between: the list, a new proposal, one barter. */
+  /** Things and help people give away. No price, nothing owed. */
+  GIFTS: '/gifts',
+  /** Money somebody adds on top of what others give to a few projects. */
+  MATCHING: '/matching',
+  MATCHING_POT: (id: string) => `/matching/${encodeURIComponent(id)}`,
   BARTER: '/barter',
   BARTER_NEW: '/barter/new',
   BARTER_DETAIL: (id: string) => `/barter/${encodeURIComponent(id)}`,

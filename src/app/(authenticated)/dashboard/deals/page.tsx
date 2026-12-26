@@ -10,6 +10,8 @@ import { ORDERS_PAGE } from '@/config/orders';
 import { ROUTES } from '@/config/routes';
 import { getUserActorIds } from '@/domain/actors';
 import { listMyDeals } from '@/domain/reputation/service';
+import { openProblemsOn } from '@/domain/deal-problems/service';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { createServerClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: DEALS_PAGE.title, description: DEALS_PAGE.lede };
@@ -25,6 +27,10 @@ export default async function DealsPage() {
     redirect(ROUTES.AUTH);
   }
   const deals = await listMyDeals(supabase, await getUserActorIds(supabase, user.id));
+  const problems = await openProblemsOn(
+    createAdminClient(),
+    deals.map(d => d.id)
+  );
 
   return (
     <div className="oc-page">
@@ -46,7 +52,7 @@ export default async function DealsPage() {
         ) : (
           <div className="space-y-4">
             {deals.map(deal => (
-              <DealCard key={deal.id} deal={deal} />
+              <DealCard key={deal.id} deal={deal} problemId={problems[deal.id] ?? null} />
             ))}
           </div>
         )}

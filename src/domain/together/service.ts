@@ -9,34 +9,30 @@ import { DATABASE_TABLES } from '@/config/database-tables';
 import { STATUS } from '@/config/database-constants';
 import { getTableName } from '@/config/entity-registry';
 import { PLATFORM_DEFAULT_CURRENCY } from '@/config/currencies';
-import { TOGETHER } from '@/config/together';
+import { TOGETHER, type TogetherView } from '@/config/together';
 import { resolveListingPay } from '@/domain/payments/listingPay';
 import { resolveActorUserId } from '@/domain/profileClaims/unclaimed';
 import { canManageProject } from '@/domain/projects/manage-access';
+import { DONE, refuse, type ActResult } from '@/lib/act-result';
 import { callRpc, fromTable } from '@/lib/supabase/untyped';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { tellOutcome } from './notices';
-import { currentRound, type RoundRow } from './rounds';
+import { currentRound, togetherView, type RoundRow } from './rounds';
 
-export type TogetherResult<T = Record<string, never>> =
-  { ok: true; data: T } | { ok: false; status: 400 | 403 | 404 | 409; message: string };
+export type TogetherResult<T = Record<string, never>> = ActResult<T>;
 
-const no = (status: 400 | 403 | 404 | 409, message: string) =>
-  ({ ok: false, status, message }) as const;
-const done = { ok: true, data: {} } as const;
-
-const NOT_FOUND = no(404, 'Project not found');
-const CLOSED = no(409, 'This is no longer open. Reload the page to see how it ended.');
+const NOT_FOUND = refuse(404, 'Project not found');
+const CLOSED = refuse(409, 'This is no longer open. Reload the page to see how it ended.');
 
 /** What the database's refusals mean, in words a person can act on. */
 const REFUSALS: Record<string, TogetherResult<never>> = {
   'together: closed': CLOSED,
-  'together: already running': no(409, 'You are already collecting for this project.'),
-  'together: more than half': no(
+  'together: already running': refuse(409, 'You are already collecting for this project.'),
+  'together: more than half': refuse(
     400,
     'One person can promise at most half, so that it always takes more than one.'
   ),
-  'together: removed': no(403, 'The person collecting has taken your promise out.'),
+  'together: removed': refuse(403, 'The person collecting has taken your promise out.'),
 };
 
 function refusal(error: { message?: string }): TogetherResult<never> {
@@ -88,6 +84,27 @@ async function ask(
     : null;
 }
 
+/** What this person may see of a project's round, and the currency it counts in. */
+export async function lookTogether(
+  admin: AnySupabaseClient,
+  input: { projectId: string; userId: string }
+): Promise<TogetherResult<{ view: TogetherView | null; currency: string }>> {
+  const asked = await ask(admin, input.projectId, input.userId);
+  if (!asked) {
+    return NOT_FOUND;
+  }
+  const { isOwner, project } = asked;
+  const view = await togetherView(admin, {
+    projectId: input.projectId,
+    viewerId: input.userId,
+    isOwner,
+  });
+  return {
+    ok: true,
+    data: { view, currency: project.currency ?? PLATFORM_DEFAULT_CURRENCY },
+  };
+}
+
 const isOpen = (round: RoundRow | null, now: Date): round is RoundRow =>
   !!round && !round.reached_at && !round.cancelled_at && new Date(round.closes_at) > now;
 
@@ -101,15 +118,18 @@ export async function startTogether(
     return NOT_FOUND;
   }
   if (asked.project.status !== STATUS.PROJECTS.ACTIVE) {
-    return no(409, 'Publish the project first, so that people can see it.');
+    return refuse(409, 'Publish the project first, so that people can see it.');
   }
   const openFor = new Date(input.closesAt).getTime() - now.getTime();
   if (openFor < TOGETHER.MIN_OPEN_MS || openFor > TOGETHER.MAX_OPEN_MS) {
-    return no(400, 'Choose a day between tomorrow and six months from now.');
+    return refuse(400, 'Choose a day between tomorrow and six months from now.');
   }
   const pay = await resolveListingPay('project', input.projectId, asked.ownerId);
   if (!pay.sellerReceive && pay.otherMethods.length === 0) {
-    return no(409, 'Add a way to be paid first, so that people can pay you once enough are in.');
+    return refuse(
+      409,
+      'Add a way to be paid first, so that people can pay you once enough are in.'
+    );
   }
   const { data, error } = await callRpc(admin, 'together_start', {
     p_project_id: input.projectId,
@@ -130,7 +150,7 @@ export async function joinTogether(
     return NOT_FOUND;
   }
   if (asked.isOwner) {
-    return no(403, 'This is your own project. Other people have to join.');
+    return refuse(403, 'This is your own project. Other people have to join.');
   }
   const round = await currentRound(admin, input.projectId);
   if (!round) {
@@ -183,7 +203,7 @@ export async function leaveTogether(
   if (error) {
     return refusal(error);
   }
-  return data ? done : CLOSED;
+  return data ? DONE : CLOSED;
 }
 
 /** The owner calls it off. Everybody in it is told that they owe nothing. */
@@ -214,5 +234,5 @@ export async function stopTogether(
     return CLOSED;
   }
   await tellOutcome(admin, round.id, now);
-  return done;
+  return DONE;
 }

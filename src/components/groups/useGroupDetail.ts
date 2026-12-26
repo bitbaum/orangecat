@@ -122,6 +122,13 @@ export function useGroupDetail(groupSlug: string) {
     loadGroupData();
   }, [groupSlug, loadGroupData]);
 
+  // A notice about a savings circle opens on it.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('tab') === 'savings') {
+      setActiveTab('savings');
+    }
+  }, []);
+
   const labelConfig = group ? GROUP_LABELS[group.label as GroupLabel] : null;
   const governanceConfig = group
     ? GOVERNANCE_PRESETS[group.governance_preset as GovernancePreset]

@@ -147,6 +147,7 @@ export function GroupDetail({ groupSlug, canReceive }: GroupDetailProps) {
           onTabChange={setActiveTab}
           hasGovernanceFeatures={hasGovernanceFeatures}
           isOwner={isOwner}
+          isMember={!!viewerRole}
           user={user}
           canCreateProposal={canCreateProposal}
           onUpdate={reload}

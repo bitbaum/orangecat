@@ -355,7 +355,12 @@ describe('selection is worth doing', () => {
     // told to a bot only when its owner has some (services/connections/prompt.ts),
     // and an unknown name is answered with the names there are, so none of
     // that is prose here.
-    expect(remaining).toBeLessThanOrEqual(9_950);
+    // Then +440 (2026-12-26) for `read_together`, `start_together`,
+    // `join_together` and `leave_together`: funding a project together was only
+    // possible on its page. One short line each. The limits, whose project it
+    // is, the closing hour and refusing another currency are code
+    // (domain/together, handlers/together.ts), not prose here.
+    expect(remaining).toBeLessThanOrEqual(10_390);
   });
 
   it('selects by default now, and still sends everything when told to', async () => {

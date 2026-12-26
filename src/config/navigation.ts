@@ -46,6 +46,7 @@ import {
   Landmark,
   Sparkles,
   Repeat,
+  Gift,
 } from 'lucide-react';
 import { ECOSYSTEM, ECOSYSTEM_PILLARS } from './ecosystem';
 import { SOURCE_REPO_URL } from './brand';
@@ -366,6 +367,13 @@ const workItems: NavigationItem[] = [
     href: ROUTES.BARTER,
     icon: Repeat,
     description: 'Trade what you make for what they make',
+    requiresAuth: true,
+  },
+  {
+    name: 'Gifts',
+    href: ROUTES.GIFTS,
+    icon: Gift,
+    description: 'Give something away, or ask for what others give',
     requiresAuth: true,
   },
   {

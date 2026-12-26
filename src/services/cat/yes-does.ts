@@ -45,6 +45,12 @@ const who = (v: unknown, unsaid: string) => {
   return name ? `"${name}"` : unsaid;
 };
 
+/** "CHF 50", or that it was not said. */
+const sum = (p: Params) =>
+  said(p.amount, NAME_MAX)
+    ? `${said(p.currency, 8)} ${said(p.amount, NAME_MAX)}`.trim()
+    : 'an amount that is not said';
+
 /** Something of the person's own that is made as a draft or put online at once. */
 const made = (what: string): YesLine => ({
   does: p =>
@@ -197,6 +203,16 @@ const LINES: Readonly<Record<string, YesLine>> = {
     p =>
       `Pays ${plain(p.amount_btc, 'an amount that is not said:')} BTC to a project from your wallet. It cannot be taken back.`
   ),
+  read_together: look(() => 'Reads how much has been promised to a project. Nothing changes.'),
+  start_together: open(
+    p =>
+      `Asks people on your project's page to promise ${sum(p)} in all by ${plain(p.closes_on, 'a day that is not said')}. If they do not, nobody pays.`
+  ),
+  join_together: open(
+    p =>
+      `Promises ${sum(p)} to a project in your name. You are asked to pay only if enough people join.`
+  ),
+  leave_together: open(() => 'Takes back your promise to a project. You owe nothing.'),
   connect_wallet: open(p => {
     // The string itself can be a key to the wallet, so only its kind is named.
     const kind = classifyWalletInput(typeof p.wallet_string === 'string' ? p.wallet_string : '');

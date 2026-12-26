@@ -90,6 +90,12 @@ export const CAT_ACTION_SUMMARIES: Record<string, string> = {
   note_transaction: 'Add your note on what a payment was for.',
   fund_project: 'Send Bitcoin from your wallet to a project.',
 
+  // Fund together or not at all
+  read_together: 'See how much has been promised to a project that people fund together.',
+  start_together: 'Ask people to fund your project together, or nobody pays.',
+  join_together: 'Promise a sum to a project. You pay only if enough people join.',
+  leave_together: 'Take back your promise to a project.',
+
   // Organizations
   create_organization: 'Create an organization or group.',
   propose_governance_change: 'Propose new spending limits for Cat, for people to vote on.',

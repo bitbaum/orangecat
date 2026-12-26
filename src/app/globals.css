@@ -2475,4 +2475,8 @@ body:has(.oc-messages) {
 .oc-field {
   --ck-accent: hsl(var(--text-primary));
   --ck-on-accent: hsl(var(--text-inverted));
+  /* The package's faintest greys are ours for things switched off. The edge and
+     the hint have to be seen, as on Input. */
+  --ck-line: hsl(var(--border-default));
+  --ck-muted: hsl(var(--text-tertiary));
 }
