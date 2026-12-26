@@ -2,8 +2,8 @@
  * Catbot as an app on a computer (desktop/catbot): where it is downloaded
  * and how the website knows it runs inside it.
  *
- * The installers are the files of the newest Catbot release on GitHub, built
- * there by .github/workflows/catbot-desktop.yml. Their names are fixed by
+ * The installers are the files of the newest Catbot release, built on GitHub
+ * by .github/workflows/catbot-desktop.yml. Their names are fixed by
  * desktop/catbot/package.json (`artifactName`), and the workflow refuses to
  * publish a release that lacks one, so these links cannot point at nothing.
  */
@@ -13,7 +13,28 @@ import { brand } from '@/config/brand';
 /** The same word as AGENT_MARK in desktop/catbot/src/rules.mjs (a test holds them together). */
 export const CATBOT_DESKTOP_AGENT_MARK = 'CatbotDesktop';
 
-const RELEASE = 'https://github.com/bitbaum/orangecat/releases/latest/download';
+/**
+ * Every installer and every update is asked for at this site's own address
+ * (src/app/download/catbot/[file]/route.ts), which sends the request on to
+ * where the files are kept. The installed app updates from this address for
+ * good, so the files can move without a new app: Loki's installers were
+ * linked on GitHub directly and all broke the day GitHub hid the organisation
+ * from signed-out people (November 2026).
+ */
+export const CATBOT_DOWNLOAD_PATH = '/download/catbot';
+const RELEASE = CATBOT_DOWNLOAD_PATH;
+
+/**
+ * Where the files are kept today: the newest full release on GitHub, built by
+ * the workflow. Read by the download route only; nothing a visitor sees links
+ * here. Measured open to a signed-out request on 2026-12-26.
+ */
+export const CATBOT_RELEASE_SOURCE =
+  'https://github.com/bitbaum/orangecat/releases/latest/download';
+
+/** A name a release file can have: an installer, its block map, or an update manifest. */
+export const CATBOT_RELEASE_FILE =
+  /^(Catbot-[A-Za-z0-9][A-Za-z0-9._-]{0,80}|latest(-linux|-mac)?\.yml)$/;
 
 export interface CatbotDownload {
   id: 'linux' | 'mac' | 'windows';

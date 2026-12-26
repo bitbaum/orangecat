@@ -16,7 +16,12 @@ import {
   saneBounds,
   whereItGoes,
 } from '../../../desktop/catbot/src/rules.mjs';
-import { CATBOT_DESKTOP_AGENT_MARK, CATBOT_DOWNLOADS } from '@/config/catbot-desktop';
+import {
+  CATBOT_DESKTOP_AGENT_MARK,
+  CATBOT_DOWNLOADS,
+  CATBOT_DOWNLOAD_PATH,
+  CATBOT_RELEASE_FILE,
+} from '@/config/catbot-desktop';
 
 const HOME = HOME_URL;
 const BOT = '9ab72dc0-9ad8-4f1e-a496-cfa4ccbfafea';
@@ -150,6 +155,30 @@ describe('the website and the app agree', () => {
     const workflow = readFileSync(join(root, '.github/workflows/catbot-desktop.yml'), 'utf8');
     for (const name of names) {
       expect(workflow).toContain(name as string);
+    }
+  });
+  it('on where the app updates from: this site, and only release files are sent on', () => {
+    expect(pkg.build.publish).toEqual({
+      provider: 'generic',
+      url: `${HOME}${CATBOT_DOWNLOAD_PATH}`,
+    });
+    for (const ok of [
+      'Catbot-linux-x86_64.AppImage',
+      'Catbot-mac-universal.zip',
+      'latest.yml',
+      'latest-mac.yml',
+    ]) {
+      expect(CATBOT_RELEASE_FILE.test(ok)).toBe(true);
+    }
+    for (const bad of [
+      '../x',
+      'latest.yml/../../x',
+      'other.exe',
+      'Catbot-',
+      'latest-x.yml',
+      'Catbot-a/b',
+    ]) {
+      expect(CATBOT_RELEASE_FILE.test(bad)).toBe(false);
     }
   });
   it('on the icon, which is the one the website installs with', () => {

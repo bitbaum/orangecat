@@ -12,6 +12,7 @@ import { execSync } from 'child_process';
 import { describe, expect, it } from 'vitest';
 import { SOURCE_ORG_URL, SOURCE_REPO_URL, sourceFileUrl } from '@/config/brand';
 import { cloneCommand, repoUrl } from '@/config/steal';
+import { CATBOT_DOWNLOADS, CATBOT_DOWNLOAD_PATH } from '@/config/catbot-desktop';
 
 describe('public source links', () => {
   it('no source file hard-codes a github.com/bitbaum link', () => {
@@ -26,7 +27,19 @@ describe('public source links', () => {
         .join('\n');
       return /['"`]https:\/\/github\.com\/bitbaum\b/.test(code);
     });
-    expect(offenders).toEqual([]);
+    // One address is not a link: where Catbot's download route fetches the
+    // installers (CATBOT_RELEASE_SOURCE). Visitors get orangecat.ch/download/catbot.
+    const kept = ['src/config/catbot-desktop.ts'];
+    expect(offenders.filter(f => !kept.includes(f))).toEqual([]);
+    expect(offenders).toEqual(kept);
+  });
+
+  it('visitors download Catbot from this site, not from GitHub', () => {
+    for (const d of CATBOT_DOWNLOADS) {
+      for (const f of d.files) {
+        expect(f.href.startsWith(`${CATBOT_DOWNLOAD_PATH}/Catbot-`)).toBe(true);
+      }
+    }
   });
 
   it('source links, files and the copy command use the mirror visitors can open', () => {

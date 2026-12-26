@@ -91,9 +91,8 @@
       ]
     },
     "publish": {
-      "provider": "github",
-      "owner": "bitbaum",
-      "repo": "orangecat"
+      "provider": "generic",
+      "url": "https://orangecat.ch/download/catbot"
     }
   },
   "dependencies": {
