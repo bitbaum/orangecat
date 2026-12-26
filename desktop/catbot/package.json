@@ -1,7 +1,7 @@
 {
   "name": "catbot-desktop",
   "productName": "Catbot",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Catbot: your bots and the people you write to, as an app on your computer.",
   "homepage": "https://orangecat.ch/catbot",
   "author": "OrangeCat <hello@orangecat.ch>",
