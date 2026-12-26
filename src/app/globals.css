@@ -101,6 +101,15 @@
     font-size: 16px !important;
   }
 
+  /* A grid with no columns named for a phone gets one column of the grid's own
+     width. The browser's default column grows with its widest content instead: a
+     long Bitcoin address made /support 441px wide on a 390px screen, and an
+     email field cut Subscribe off under every blog post. Any `grid-cols-*`
+     class outranks this. */
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   /* Improve focus visibility for better accessibility */
   *:focus-visible {
     @apply outline-hidden ring-2 ring-ring ring-offset-2 ring-offset-background;
