@@ -6,7 +6,7 @@
  * pool there is nothing to pick, and the row says how to get a choice.
  *
  * The choice is kept on this device, per bot, and rides each message
- * (useCompanionTalk reads it): nothing is saved on the bot, so a bot's owner
+ * (bot-chat.ts sends it): nothing is saved on the bot, so a bot's owner
  * and a visitor each choose for themselves.
  */
 

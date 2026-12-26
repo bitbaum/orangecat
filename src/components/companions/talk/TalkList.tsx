@@ -134,7 +134,11 @@ export interface TalkListProps {
   fleetPreviews: Record<string, string | null>;
   onNewCompanion: () => void;
   onNewRoom: () => void;
-  /** The open Cat's chats, when the lane draws them (wide screens). */
+  /**
+   * The chats of the open Cat or bot, when the lane draws them (wide
+   * screens): they sit under the open row. The names are the Cat's because
+   * it had them first.
+   */
   catChats?: ChatListState | null;
   onOpenCatChat?: (id: string) => void;
   onNewCatChat?: () => void;
@@ -171,13 +175,15 @@ function FullList({
 }: TalkListProps & { rows: Row[] }) {
   const [query, setQuery] = useState('');
   const copy = COMPANION_COPY.talk;
-  const catOpen = open?.kind === 'cat';
-  const showCatChats = catOpen && !!catChats && !!onOpenCatChat && !!onNewCatChat;
-  // The Cat stays when its chats match, though its name does not.
+  // The row whose chats these are: the open Cat's or the open bot's.
+  const chatsUnder =
+    open?.kind === 'cat' ? 'cat' : open?.kind === 'companion' ? `c:${open.id}` : null;
+  const showCatChats = !!chatsUnder && !!catChats && !!onOpenCatChat && !!onNewCatChat;
+  // The Cat or bot stays when its chats match, though its name does not.
   const shown = rows.filter(
     r =>
       matchesQuery(`${r.title} ${r.job ?? ''}`, query) ||
-      (r.key === 'cat' &&
+      (r.key === chatsUnder &&
         showCatChats &&
         catChats.conversations.some(c => matchesQuery(c.title, query)))
   );
@@ -246,7 +252,7 @@ function FullList({
                   </span>
                 </span>
               </Link>
-              {row.key === 'cat' && showCatChats && (
+              {row.key === chatsUnder && showCatChats && (
                 <CatChatList
                   list={catChats}
                   query={query}
