@@ -11,6 +11,7 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-26
 
+- **Talk to your Cat.** The Cat's chat has the Talk button your bots already had: press it, speak, and the Cat answers aloud; press again to cut in. What you say and what it answers stand in the chat afterwards, like anything typed. The button now comes from the shared chat itself, so every chat built on it gets it.
 - **Catbot is an app for your computer.** [orangecat.ch/download](https://orangecat.ch/download) has Catbot for Linux, Mac and Windows: a window and icon of its own, the same account and conversations as in the browser. It tells you when a bot is done, needs your yes, or somebody writes, also while the window is closed, and it updates itself. Links to other sites open in your browser. Mac and Windows ask once before opening it, because it is not signed with Apple or Microsoft yet.
 - **Connect a server of your own to your bots.** On a bot's page, under Connections, add a server that speaks MCP by its address and, if it needs one, an access token. Your bots can then use its tools. Every call asks you first and shows what it will send; each tool has its own switch. The token is kept sealed and is never shown again.
 - **A connected program can read a conversation.** A program you connected can now show the last turns you had with your Cat or a bot, so a window elsewhere shows what was said here too. It only reads.
