@@ -52,6 +52,7 @@ export const COMPANION_HANDS: readonly string[] = [
   'loki_finding_status',
   'walk_site',
   'use_browser',
+  'use_connection',
   'github_read',
   'gmail_read',
   'calendar_read',

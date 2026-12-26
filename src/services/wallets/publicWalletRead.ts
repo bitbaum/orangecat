@@ -98,8 +98,9 @@ export async function readPublicWallets(scope: Scope): Promise<PublicWallet[]> {
     return [];
   }
 
-  return redactExtendedKeys(data as unknown as Array<Record<string, unknown>>) as unknown as
-    PublicWallet[];
+  return redactExtendedKeys(
+    data as unknown as Array<Record<string, unknown>>
+  ) as unknown as PublicWallet[];
 }
 
 /** One wallet by id, or null when it does not exist or is not active. */

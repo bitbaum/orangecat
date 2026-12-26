@@ -156,7 +156,10 @@ export const OAUTH_SCOPES: readonly OAuthScope[] = [
     sensitive: true,
     description: 'Add, change and tick off to-dos and calendar entries for you',
   },
-  { name: 'bots.read', description: 'See your bots and what they did' },
+  {
+    name: 'bots.read',
+    description: 'See your bots, what they did, and what you said to each other',
+  },
   {
     name: 'bots.run',
     sensitive: true,

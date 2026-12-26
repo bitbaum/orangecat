@@ -180,6 +180,7 @@ describe('tools', () => {
       'orangecat_give_to_bot',
       'orangecat_job',
       'orangecat_talk',
+      'orangecat_conversation',
       'orangecat_waiting',
       'orangecat_decide',
     ]);

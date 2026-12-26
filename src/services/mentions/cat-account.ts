@@ -61,9 +61,7 @@ export interface CatAccount {
  *   must treat null as "do not attempt to speak as the Cat" rather than
  *   inventing a sender.
  */
-export async function ensureCatAccount(
-  admin: SupabaseClient
-): Promise<CatAccount | null> {
+export async function ensureCatAccount(admin: SupabaseClient): Promise<CatAccount | null> {
   const existing = await findCatProfile(admin);
   if (existing) {
     return assertCatHandle(admin, existing);
@@ -81,7 +79,11 @@ export async function ensureCatAccount(
   // "already registered" is the expected race and the expected second run: the
   // auth user survives even when the profile row does not.
   if (createError && !/already|exists|registered/i.test(createError.message)) {
-    logger.error('Could not create the Cat auth user', { error: createError.message }, 'CatAccount');
+    logger.error(
+      'Could not create the Cat auth user',
+      { error: createError.message },
+      'CatAccount'
+    );
     return null;
   }
 
@@ -101,7 +103,11 @@ export async function ensureCatAccount(
 
   if (updateError) {
     // The account exists and is usable; only its presentation is stale.
-    logger.warn('Cat profile created but could not be described', { error: updateError.message }, 'CatAccount');
+    logger.warn(
+      'Cat profile created but could not be described',
+      { error: updateError.message },
+      'CatAccount'
+    );
   }
 
   logger.info('Cat account established', { id: profile.id }, 'CatAccount');
@@ -146,10 +152,7 @@ async function findCatProfile(admin: SupabaseClient): Promise<CatAccount | null>
  * worse. The mismatch is logged at error level because it means something
  * outside this file is renaming a system account.
  */
-async function assertCatHandle(
-  admin: SupabaseClient,
-  profile: CatAccount
-): Promise<CatAccount> {
+async function assertCatHandle(admin: SupabaseClient, profile: CatAccount): Promise<CatAccount> {
   if (profile.username === CAT_USERNAME) {
     return profile;
   }

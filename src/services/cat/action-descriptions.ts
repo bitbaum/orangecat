@@ -83,6 +83,8 @@ export function generateActionDescription(action: CatAction, parameters: Params)
         : 'Read what your Loki sessions are doing';
     case 'file_loki_finding':
       return `File this finding in ${parameters.project}'s feedback inbox in Loki: “${String(parameters.finding ?? '').slice(0, 300)}”`;
+    case 'use_connection':
+      return `Call ${String(parameters.tool ?? 'a tool').slice(0, 80)} on your connection ${String(parameters.connection ?? '').slice(0, 40)}`;
     case 'use_browser': {
       const step = String(parameters.do ?? '');
       if (step === 'open') {

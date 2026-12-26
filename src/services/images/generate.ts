@@ -16,8 +16,7 @@ export interface GeneratedImage {
 }
 
 export type GenerateImageResult =
-  | { ok: true; image: GeneratedImage }
-  | { ok: false; error: string };
+  { ok: true; image: GeneratedImage } | { ok: false; error: string };
 
 /** Sniff the actual format (keys of IMAGE_MIME_EXT) — providers return PNG, JPEG, or WebP. */
 function sniffMimeType(bytes: Uint8Array): string {

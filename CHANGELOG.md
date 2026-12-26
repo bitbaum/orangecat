@@ -11,6 +11,8 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-26
 
+- **Connect a server of your own to your bots.** On a bot's page, under Connections, add a server that speaks MCP by its address and, if it needs one, an access token. Your bots can then use its tools. Every call asks you first and shows what it will send; each tool has its own switch. The token is kept sealed and is never shown again.
+- **A connected program can read a conversation.** A program you connected can now show the last turns you had with your Cat or a bot, so a window elsewhere shows what was said here too. It only reads.
 - **Each of your bots has a page.** Tap a bot's name in Catbot: its job, what it may do alone and what it asks you first, when it writes first, its files, what it remembers, how it answers and its conversations are on one page. Before, they were rows in a sheet and three separate pages.
 - **Talk to your Cat or a bot from another program.** A program you connected (Virgil on Tlonix, an assistant on your computer) can now say something to your Cat or to one of your bots and get the answer back. It is the same conversation you see in Catbot, and what needs your yes still waits for your yes. You allow it by name when you connect the program: "Talk to your Cat and your bots, and give them work".
 - **Notifications in Brave say why they do not switch on.** Brave keeps notifications from websites off until you allow them in its settings. Catbot now says so and names the switch, where it used to say "That did not work. Try again."

@@ -12,6 +12,7 @@ import { interestHandlers } from './interests';
 import { siteBuildHandlers } from './site-build';
 import { lokiTaskHandlers } from './loki-task';
 import { lokiAskHandlers } from './loki-ask';
+import { connectionHandlers } from './connections';
 import { connectorHandlers } from './connectors';
 import { plannerHandlers } from './planner';
 import { routineHandlers } from './routines';
@@ -40,6 +41,7 @@ export const ACTION_HANDLERS: Partial<Record<string, ActionHandler>> = {
   ...lokiAskHandlers,
   ...lokiSessionsHandlers,
   ...connectorHandlers,
+  ...connectionHandlers,
   ...plannerHandlers,
   ...routineHandlers,
   ...lokiFindingHandlers,

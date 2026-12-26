@@ -276,6 +276,14 @@ const LINES: Readonly<Record<string, YesLine>> = {
     bringsOutsideWords: true,
   },
 
+  // A server the person connected: what a tool does there is that server's to say.
+  use_connection: {
+    does: p =>
+      `Calls ${plain(p.tool, 'a tool')} on your connection ${plain(p.connection, '')}${words(p.arguments)}`,
+    reaches: true,
+    bringsOutsideWords: true,
+  },
+
   // Reading what the person keeps elsewhere
   github_read: look(() => 'Reads from your GitHub.'),
   gmail_read: look(() => 'Reads from your Gmail.'),

@@ -40,10 +40,7 @@ export interface VerifySignatureOpts {
 }
 
 export type VerifyReason =
-  | 'malformed_header'
-  | 'unknown_scheme'
-  | 'timestamp_outside_tolerance'
-  | 'signature_mismatch';
+  'malformed_header' | 'unknown_scheme' | 'timestamp_outside_tolerance' | 'signature_mismatch';
 
 export type VerifyResult = { valid: true } | { valid: false; reason: VerifyReason };
 
