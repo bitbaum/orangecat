@@ -59,7 +59,10 @@ vi.mock('@/services/cat/memory', () => ({ extractAndStoreMemories: vi.fn() }));
 vi.mock('@/services/cat/economic-profile', () => ({ extractAndStoreEconomicProfile: vi.fn() }));
 vi.mock('@/services/cat/credit-metering', () => ({ meterCreditUsage: vi.fn() }));
 vi.mock('@/services/cat/failure-alert', () => ({ alertCatChatFailure: vi.fn() }));
-vi.mock('@/services/ai/link-health', () => ({ markLinkDown: vi.fn() }));
+vi.mock('@/services/ai/link-health', () => ({
+  markLinkDown: vi.fn(),
+  markLinkServed: vi.fn(),
+}));
 vi.mock('@/services/ai/groq-capacity', async () => ({
   ...((await vi.importActual('@/services/ai/groq-capacity')) as object),
   getGroqTpmLimit: vi.fn(),
@@ -1056,7 +1059,7 @@ describe('streaming', () => {
       ])
     );
     await (await run({ stream: true })).text();
-    expect((markLinkDown as Mock).mock.calls).toEqual([['groq', 'g-b']]);
+    expect((markLinkDown as Mock).mock.calls.map(c => c.slice(0, 2))).toEqual([['groq', 'g-b']]);
   });
 
   it('marks by the ACTIVE link: platform primary marked, the BYOK fallback that then fails is not', async () => {
@@ -1068,7 +1071,7 @@ describe('streaming', () => {
       ])
     );
     await (await run({ stream: true })).text();
-    expect((markLinkDown as Mock).mock.calls).toEqual([['groq', 'g-a']]);
+    expect((markLinkDown as Mock).mock.calls.map(c => c.slice(0, 2))).toEqual([['groq', 'g-a']]);
   });
 
   it('pre-flight skips a platform-Groq primary whose prompt cannot fit, without marking it down', async () => {
