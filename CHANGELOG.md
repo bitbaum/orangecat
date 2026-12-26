@@ -14,6 +14,14 @@ to the map, sub-bullets stay here for the human reader.
 - **Heidi Plus and Heidi Max can be paid for here.** Choose the plan in Heidi, pay here the way you like, and it starts in Heidi by itself, with a button on the receipt that takes you back. It is paid once and does not renew.
   - Heidi opens this to everybody when its own sales open.
 - **A paid Loki plan always starts.** The message to Loki was sent once; if Loki was restarting at that moment, the plan did not begin until somebody noticed. It is now sent again until Loki says yes.
+- **A bot's chat says whose it is again.** After today's move to the shared
+  chat frame, a bot's chat on a phone showed only its face in the header. The
+  name is back beside the face, and a tap on it still opens the bot's page.
+  The back arrow no longer shows on a wide screen, where the list stands
+  beside the chat (it showed there in the Cat's chat too).
+  - Opening a bot's page while it is still answering no longer cuts the
+    answer off: the chat stays behind the page.
+
 - **A bot's chat is now the same chat as the Cat's.** Until today your own
   bots had a chat built by hand beside the Cat's, so whatever the Cat's chat
   learned the bots did not get: several chats side by side, renaming and

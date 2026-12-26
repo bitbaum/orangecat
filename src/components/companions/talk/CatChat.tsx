@@ -33,7 +33,7 @@ export function CatChat({
       headerStart={
         <button
           type="button"
-          className="ck-glass lg:hidden"
+          className="ck-glass lg:!hidden"
           aria-label={COMPANION_COPY.talk.back}
           onClick={onBack}
         >
