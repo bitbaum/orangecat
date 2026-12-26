@@ -324,6 +324,19 @@ export const COMPANION_COPY = {
       open: 'Open',
       dismiss: 'Dismiss',
     },
+    /** A bot's page: what its owner set, in one place. The headings of its parts. */
+    page: {
+      back: 'Chat',
+      noJob: 'No job yet. Say in the chat what it should do for you.',
+      job: 'Job',
+      changeJob: 'Change the name and the job',
+      may: 'What it may do',
+      routines: 'When it writes first',
+      files: 'Files',
+      remembers: 'What it remembers',
+      answers: 'How it answers',
+      conversations: 'Conversations',
+    },
     companion: {
       placeholder: (name: string) => `Ask ${name}`,
       working: (name: string) => `${name} is thinking`,
