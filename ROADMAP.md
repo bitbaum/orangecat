@@ -129,6 +129,7 @@ Loki's builders bring their own model key first; the paid pool behind "meter it"
 - [ ] Token use from a Loki run recorded against the builder's credit balance.
 - [ ] The checkout opens, once OrangeCat may legally take money. {#checkout-opens}
 - [ ] Pro: frontier models fully managed by OrangeCat, with no keys and no setup. No date, and no price yet. {#pro}
+- [ ] Billing in francs and euros, for what is owed to OrangeCat itself. Waits on a registered company and a bank. No date. {#fiat-billing}
 
 ## Later
 

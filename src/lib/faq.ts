@@ -8,7 +8,6 @@ import {
   CAT_ROUTES_COPY,
 } from '@/config/cat-plans';
 import { CAT_ACTIONS } from '@/config/cat-actions';
-import { PAYMENT_METHODS, PAYMENT_METHOD_IDS } from '@/config/payment-methods';
 import { ENTITY_VISIBILITY_SUMMARY } from '@/config/public-visibility';
 
 const FAQ_PATH = path.join(process.cwd(), 'content/faq.md');
@@ -26,11 +25,6 @@ export const CAT_ACTS_WITHOUT_ASKING = Object.values(CAT_ACTIONS)
   .map(action => action.name.toLowerCase())
   .join(', ');
 
-/** The ways to be paid a page can list beside Bitcoin, by name. */
-export const LISTED_RAILS_IN_WORDS = PAYMENT_METHOD_IDS.filter(id => id !== 'other')
-  .map(id => PAYMENT_METHODS[id].name)
-  .join(', ');
-
 /** The `{{NAME}}` placeholders content/faq.md may use. */
 const FAQ_VALUES: Record<string, string> = {
   CAT_FREE_DAILY_LIMIT: String(CAT_FREE_DAILY_LIMIT),
@@ -39,7 +33,6 @@ const FAQ_VALUES: Record<string, string> = {
   CAT_ROUTES: CAT_ROUTES_COPY,
   ENTITY_VISIBILITY_SUMMARY,
   CAT_ACTS_WITHOUT_ASKING,
-  LISTED_RAILS: LISTED_RAILS_IN_WORDS,
 };
 
 /** Fills `{{NAME}}` from FAQ_VALUES; an unknown name throws, so a typo fails the build. */

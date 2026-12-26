@@ -1,7 +1,7 @@
 /**
- * /roadmap is prerendered and reads the open-capital rails from the database.
- * A database that does not answer must drop the capital card for that render,
- * never fail the build (Next gives a prerendered page 60 s, three times). On
+ * /roadmap reads the open-capital rails from the database. A database that
+ * does not answer must drop the capital card for that render, never fail the
+ * page, nor the build when it was still prerendered (Next gives a prerendered page 60 s, three times). On
  * 2026-11-12 the build died on /roadmap exactly this way.
  */
 
@@ -10,6 +10,7 @@ vi.mock('@/utils/logger', () => ({
   logger: { warn: (...args: unknown[]) => warn(...args), error: vi.fn(), info: vi.fn() },
 }));
 
+vi.mock('next/server', () => ({ connection: async () => {} }));
 vi.mock('@/lib/development/records', () => ({
   FLEET_PROFILE_URL: 'https://loki.example/orangecat',
   loadOrangeCatProfile: async () => null,

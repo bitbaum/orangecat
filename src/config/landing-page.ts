@@ -15,7 +15,7 @@
  */
 
 import { BrandMarkIcon } from '@/components/shell/BrandMarkIcon';
-import { LucideIcon, Globe, Lock, Wallet, TrendingUp } from 'lucide-react';
+import { LucideIcon, Globe, Lock, Wallet, Share2 } from 'lucide-react';
 import { APP_NAME, APP_PROMISE, APP_PROMISE_HOW } from '@/config/brand';
 import { CAT_FREE_DAILY_LIMIT } from '@/config/cat-plans';
 import { OTHER_WAYS_IN_WORDS } from '@/config/payment-methods';
@@ -49,20 +49,19 @@ export const HOW_IT_WORKS_STEPS: HowItWorksStep[] = [
     icon: BrandMarkIcon,
     title: 'Tell your Cat what you want',
     description:
-      'Your AI economic agent is ready. Tell it what you want to do — sell, fund, lend, invest, or coordinate.',
+      'One sentence, typed or spoken: sell a bike, raise money for the school roof, lend a friend 500. It writes the page and shows it to you first.',
   },
   {
     number: '3',
     icon: Wallet,
-    title: 'Choose your currency',
+    title: 'Choose how you are paid',
     description: `Set your price in the currency you think in. People pay you directly: in Bitcoin, or by ${OTHER_WAYS_IN_WORDS} if you list it.`,
   },
   {
     number: '4',
-    icon: TrendingUp,
-    title: 'Let your Cat keep track',
-    description:
-      'Buy, sell, fund, lend, invest, or coordinate. Your Cat keeps track, surfaces insights, and acts on your behalf.',
+    icon: Share2,
+    title: 'Share one link',
+    description: 'Send it to anyone, anywhere. They need no account to pay you.',
   },
 ];
 
@@ -82,7 +81,8 @@ export const FEE_CLAIMS = {
   feeStatTopLabel: 'Platform Fees',
   feeStatBottomLabel: 'To Creator',
   // Use for body copy where you previously said "100% reaches the recipient"
-  passthroughClaim: '100% reaches the recipient — no middleman, no processing costs.',
+  passthroughClaim:
+    'OrangeCat takes nothing out of a payment. The app or network it goes through may charge its own fee.',
 } as const;
 
 /**
@@ -330,7 +330,7 @@ export const SECTION_HEADERS = {
   howItWorks: {
     title: 'How it works',
     subtitle:
-      'Your AI economic agent finds you ways to earn and sets them up. You decide what to pursue.',
+      'Say what you want to do. Your Cat sets it up, people pay you directly, and you decide every step.',
   },
   exampleUseCases: {
     title: 'Built for Makers',

@@ -32,7 +32,7 @@ import { ROUTES } from '@/config/routes';
 
 const HIGHLIGHTS = [
   { icon: TrendingUp, label: 'Full economic spectrum — exchange, fund, lend, invest, govern' },
-  { icon: Globe, label: 'Bitcoin & Lightning native — instant, near-zero-fee, non-custodial' },
+  { icon: Globe, label: 'Paid straight to you — in Bitcoin, by Twint, PayPal, bank or cash' },
   { icon: Shield, label: 'Pseudonymous by default — real identity opt-in, never required' },
 ] as const;
 

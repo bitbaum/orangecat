@@ -1,11 +1,18 @@
 import Link from '@/components/ui/Link';
-import { ArrowRight, Bitcoin, KeyRound, Check, ExternalLink } from 'lucide-react';
+import { ArrowRight, Bitcoin, KeyRound, Check } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import { ROUTES } from '@/config/routes';
 import { CAT_FRONTIER_MODELS_OR } from '@/config/cat-plans';
 import { PRO_DESTINATION_COPY } from '@/config/public-content';
 import { FoundingSupporterDonation } from '@/components/support/FoundingSupporterDonation';
-import { ECOSYSTEM_LINKS, ECOSYSTEM_PILLARS, ECOSYSTEM_STACK_LINE } from '@/config/ecosystem';
+import {
+  ECOSYSTEM,
+  ECOSYSTEM_LINKS,
+  ECOSYSTEM_PILLARS,
+  ECOSYSTEM_STACK_LINE,
+} from '@/config/ecosystem';
+import { PublicChapter } from '@/components/layout/PublicChapter';
+import { PublicLinkList } from '@/components/layout/PublicLinkList';
 import { PUBLIC_PAGE_WIDTH, PublicPageHeader } from '@/components/layout/PublicPageHeader';
 import { cn } from '@/lib/utils';
 
@@ -39,83 +46,65 @@ export default function SupportPage() {
           }
         />
 
-        <section className="mx-auto max-w-4xl">
-          <h2 className="text-center font-heading text-2xl font-bold tracking-display text-fg-primary">
-            Choose what to support
-          </h2>
-          <p className="mx-auto mt-3 max-w-2xl text-center text-fg-secondary">
-            One stack, three pillars: {ECOSYSTEM_STACK_LINE}.{' '}
-            <Link
-              href={ROUTES.ECOSYSTEM}
-              className="font-medium text-fg-primary underline underline-offset-4"
-            >
-              See how they fit together
-            </Link>
-            .
-          </p>
-          {/* Cards render ECOSYSTEM_PILLARS directly — the stack is described
+        <PublicChapter
+          id="what-to-support"
+          title="Choose what to support"
+          lede={
+            <>
+              One stack, three pillars: {ECOSYSTEM_STACK_LINE}.{' '}
+              <Link
+                href={ROUTES.ECOSYSTEM}
+                className="font-medium text-fg-primary underline underline-offset-4"
+              >
+                See how they fit together
+              </Link>
+              .
+            </>
+          }
+        >
+          {/* Rows render ECOSYSTEM_PILLARS directly — the stack is described
               once, in config/ecosystem.ts, not re-typed per surface. */}
-          <div className="mt-7 grid gap-4 md:grid-cols-3">
-            {ECOSYSTEM_PILLARS.map(
-              ({ key, title, role, fundingBody, fundingUrl, siteUrl, icon: Icon }) => (
-                <a
-                  key={key}
-                  href={fundingUrl ?? siteUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="rounded-lg border border-default bg-surface-base p-5 transition-colors hover:bg-surface-raised"
-                >
-                  <Icon className="h-5 w-5 text-fg-secondary" aria-hidden />
-                  <h3 className="mt-4 font-semibold text-fg-primary">{title}</h3>
-                  <p className="text-xs font-medium uppercase tracking-caps text-fg-tertiary">
-                    {role}
-                  </p>
-                  <p className="mt-2 text-sm leading-relaxed text-fg-secondary">{fundingBody}</p>
-                  <span className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-fg-primary">
-                    Open page <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-                  </span>
-                </a>
-              )
-            )}
-          </div>
-          <p className="mx-auto mt-5 max-w-2xl text-center text-sm text-fg-secondary">
-            Prefer to back the founder directly?{' '}
-            <a
-              href={ECOSYSTEM_LINKS.mao}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-medium text-fg-primary underline underline-offset-4"
-            >
-              Support Cato
-            </a>{' '}
-            and follow the entities being built across the stack.
-          </p>
-        </section>
+          <PublicLinkList
+            rows={[
+              ...ECOSYSTEM_PILLARS.map(pillar => ({
+                href: pillar.fundingUrl ?? pillar.siteUrl,
+                title: pillar.title,
+                line: pillar.fundingBody,
+              })),
+              {
+                href: ECOSYSTEM_LINKS.mao,
+                title: `Support ${ECOSYSTEM.owner}`,
+                line: 'Back the founder directly and follow what is being built across the stack.',
+              },
+            ]}
+          />
+        </PublicChapter>
 
         {/* Honest narrative */}
-        <section className="mx-auto mt-16 max-w-2xl space-y-4 text-fg-primary">
-          <h2 className="font-heading text-2xl font-bold tracking-display">Why Bitcoin, why now</h2>
-          <p>
-            {PRO_DESTINATION_COPY.before}
-            <strong>{PRO_DESTINATION_COPY.emphasis}</strong>
-            {PRO_DESTINATION_COPY.after}
-          </p>
-          <p>
-            We&apos;re not there yet, and we won&apos;t pretend otherwise.{' '}
-            <strong>OrangeCat has no fiat payment rails</strong> — we can&apos;t bill your francs,
-            and we can&apos;t pay the inference providers in fiat. So a franc subscription
-            isn&apos;t something we can honestly take your money for today.
-          </p>
-          <p>
-            What we <em>can</em> do is build in the open and let the people who believe in it help
-            fund the road there. If that&apos;s you, back OrangeCat in Bitcoin. It&apos;s a donation
-            — not a subscription, not redeemable inference — and it directly funds the path to
-            managed AI and a censorship-resistant economy.
-          </p>
-        </section>
+        <PublicChapter id="why-bitcoin" title="Why Bitcoin, why now">
+          <div className="mt-6 max-w-2xl space-y-4 text-lg leading-relaxed text-fg-secondary">
+            <p>
+              {PRO_DESTINATION_COPY.before}
+              <strong>{PRO_DESTINATION_COPY.emphasis}</strong>
+              {PRO_DESTINATION_COPY.after}
+            </p>
+            <p>
+              We&apos;re not there yet, and we won&apos;t pretend otherwise.{' '}
+              <strong>OrangeCat has no fiat payment rails</strong> — we can&apos;t bill your francs,
+              and we can&apos;t pay the inference providers in fiat. So a franc subscription
+              isn&apos;t something we can honestly take your money for today.
+            </p>
+            <p>
+              What we <em>can</em> do is build in the open and let the people who believe in it help
+              fund the road there. If that&apos;s you, back OrangeCat in Bitcoin. It&apos;s a
+              donation — not a subscription, not redeemable inference — and it directly funds the
+              path to managed AI and a censorship-resistant economy.
+            </p>
+          </div>
+        </PublicChapter>
 
         {/* Donation */}
-        <section className="mx-auto mt-12 max-w-2xl">
+        <section className="max-w-3xl py-10">
           <div className="rounded-lg border border-bitcoinOrange/30 bg-surface-base p-6 sm:p-8">
             <div className="mb-6 flex items-center gap-3">
               <div className="rounded-md bg-surface-raised p-2">
@@ -152,7 +141,7 @@ export default function SupportPage() {
         </section>
 
         {/* BYOK — the works-today path */}
-        <section className="mx-auto mt-16 max-w-2xl rounded-lg border border-default bg-surface-raised p-8 text-fg-primary">
+        <section className="mt-6 max-w-3xl rounded-lg border border-default bg-surface-raised p-8 text-fg-primary">
           <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
               <KeyRound
@@ -182,7 +171,7 @@ export default function SupportPage() {
         </section>
 
         {/* Footer note */}
-        <p className="mx-auto mt-10 max-w-2xl text-center text-sm text-fg-secondary">
+        <p className="mt-10 max-w-2xl text-sm text-fg-secondary">
           Founding support is a voluntary Bitcoin donation to OrangeCat — non-refundable, and not a
           purchase of services. If the managed Pro tier ships, founding supporters come first; it is
           planned and has no date.

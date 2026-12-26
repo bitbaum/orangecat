@@ -17,18 +17,12 @@ describe('PublicPageHeader', () => {
     expect(headings).toHaveLength(1);
     expect(headings[0]).toHaveTextContent('Pricing');
     expect(headings[0].className).toContain('font-heading');
-    expect(headings[0].className).toContain('text-3xl');
-    expect(headings[0].className).toContain('lg:text-5xl');
+    expect(headings[0].className).toContain('oc-masthead-title');
   });
 
-  it('centres by default and starts the column for a document', () => {
-    const { rerender } = render(<PublicPageHeader title="About" lede="What it is." />);
-    expect(screen.getByRole('banner').className).toContain('text-center');
-    expect(screen.getByText('What it is.').className).toContain('mx-auto');
-
-    rerender(<PublicPageHeader align="start" title="Changelog" lede="What changed." />);
-    expect(screen.getByRole('banner').className).not.toContain('text-center');
-    expect(screen.getByText('What changed.').className).not.toContain('mx-auto');
+  it('is dark in both themes, so what a page puts in it can be read on the band', () => {
+    render(<PublicPageHeader title="About" lede="What it is." />);
+    expect(screen.getByRole('banner')).toHaveClass('oc-masthead', 'dark');
   });
 
   it('puts the eyebrow above the title, and the lede and small print under it', () => {
@@ -40,7 +34,9 @@ describe('PublicPageHeader', () => {
         meta="Last updated: 2026-11-12"
       />
     );
-    const order = Array.from(screen.getByRole('banner').children).map(el => el.textContent);
+    const order = Array.from(screen.getByRole('banner').children)
+      .filter(el => !el.hasAttribute('aria-hidden'))
+      .map(el => el.textContent);
     expect(order).toEqual([
       'Building in public',
       'Changelog',

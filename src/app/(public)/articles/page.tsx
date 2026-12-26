@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: 'Articles',
-  description: 'Long-form thinking from the OrangeCat community — Bitcoin-native, free to read.',
+  description: 'Long reads by people on OrangeCat, free to read.',
 };
 
 export default async function ArticlesIndexPage() {

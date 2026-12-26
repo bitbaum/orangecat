@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from '@/components/ui/Link';
 import { PUBLIC_PAGE_WIDTH, PublicPageHeader } from '@/components/layout/PublicPageHeader';
 import { CapabilityMap } from '@/components/map/CapabilityMap';
+import { PublicChapter } from '@/components/layout/PublicChapter';
 import { PublicStartBand } from '@/components/layout/PublicStartBand';
 import { TheDoor } from '@/components/map/TheDoor';
 import { CAPABILITY_MAP_PAGE } from '@/config/capability-map';
@@ -29,11 +30,7 @@ export default function WhatYouCanDoPage() {
   return (
     <div className="min-h-screen bg-surface-page pb-16">
       <div className={PUBLIC_PAGE_WIDTH.wide}>
-        <PublicPageHeader
-          align="start"
-          title={CAPABILITY_MAP_PAGE.title}
-          lede={CAPABILITY_MAP_PAGE.lede}
-        >
+        <PublicPageHeader title={CAPABILITY_MAP_PAGE.title} lede={CAPABILITY_MAP_PAGE.lede}>
           <TheDoor className="max-w-2xl" examples={DOOR_EXAMPLES} />
           {/* The on-page index is plain links in one row that scrolls, so it
               cannot be mistaken for the example sentences above it, which
@@ -57,24 +54,18 @@ export default function WhatYouCanDoPage() {
         <CapabilityMap />
 
         {decide && (
-          <section id="do-decide" aria-labelledby="do-decide-title" className="mt-12">
-            <div className="mb-5 max-w-3xl">
-              <h2 id="do-decide-title" className="font-heading text-2xl text-fg-primary">
-                Decide
-              </h2>
-              <p className="mt-1 text-base leading-relaxed text-fg-secondary">
-                When a group here needs to decide something — who joins, what to spend, what the
-                rules are — it decides in {decide.title}, with signed votes anyone can recount. Same
-                identity, no second account.
-              </p>
-            </div>
+          <PublicChapter
+            id="do-decide"
+            title="Decide"
+            lede={`When a group here needs to decide something — who joins, what to spend, what the rules are — it decides in ${decide.title}, with signed votes anyone can recount. Same identity, no second account.`}
+          >
             <Link
               href={decide.siteUrl}
-              className="inline-flex min-h-11 items-center rounded-lg border border-default bg-surface-base px-4 text-sm font-semibold text-fg-primary hover:border-interactive"
+              className="mt-8 inline-flex min-h-11 items-center rounded-md border border-default bg-surface-base px-4 text-sm font-semibold text-fg-primary hover:border-interactive"
             >
               Open {decide.title} →
             </Link>
-          </section>
+          </PublicChapter>
         )}
 
         <PublicStartBand className="mt-16">

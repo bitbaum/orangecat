@@ -16,8 +16,8 @@ import { join } from 'node:path';
 import { blocksToText } from '@bitbaum/bip-kit';
 import { CAT_ACTIONS, CAT_SPENDING_ACTION_IDS } from '@/config/cat-actions';
 import { AUTONOMY_LEVELS, allowedLevelsForRisk } from '@/config/cat-autonomy';
-import { CAT_CREDITS_MARKUP_LABEL } from '@/config/cat-plans';
-import { PAYMENT_METHODS, PAYMENT_METHOD_IDS } from '@/config/payment-methods';
+import { CAT_CREDITS_MARKUP_LABEL, getCatPlan } from '@/config/cat-plans';
+import { PAYMENT_METHOD_IDS } from '@/config/payment-methods';
 import { getFaqSections } from '@/lib/faq';
 import { projectSchema } from '@/lib/validation/projects';
 
@@ -75,17 +75,18 @@ describe('public copy matches the code', () => {
     }
   });
 
-  it('lists the ways to be paid a page can show, by name', () => {
-    for (const id of PAYMENT_METHOD_IDS.filter(method => method !== 'other')) {
-      expect(faq).toContain(PAYMENT_METHODS[id].name);
-    }
+  it('does not say Twint cannot be used while a page can list it', () => {
+    expect(PAYMENT_METHOD_IDS).toContain('twint');
+    expect(faq).not.toMatch(/Twint[^.]*not available now/i);
   });
 
   it('states the Cat Credits margin on /pricing from the number that sets it', () => {
     const page = read('src/app/(public)/pricing/page.tsx');
+    // "Adds nothing" is said of your own key only; the managed route has a
+    // margin, and the plan card states it from the number that sets it.
     expect(page).not.toMatch(/mark up inference|doesn(&apos;|')t mark up/i);
-    expect(page).toContain('{CAT_CREDITS_MARKUP_LABEL}');
     expect(CAT_CREDITS_MARKUP_LABEL).toMatch(/\d+%/);
+    expect(getCatPlan('credits').priceCopy).toContain(CAT_CREDITS_MARKUP_LABEL);
   });
 
   it('every link to a roadmap step leads to a step that exists', () => {

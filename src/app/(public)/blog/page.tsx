@@ -23,7 +23,6 @@ export default function BlogPage() {
     <div className="min-h-screen bg-surface-page">
       <div className={PUBLIC_PAGE_WIDTH.wide}>
         <PublicPageHeader
-          align="start"
           title="Blog"
           lede={BLOG_DESCRIPTION}
           meta={

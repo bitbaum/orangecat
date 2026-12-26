@@ -43,7 +43,7 @@ export const ARTICLE_LIMITS = {
 export const ARTICLE_COPY = {
   new: {
     heading: 'Write an article',
-    subheading: 'Long-form, Bitcoin-native, free to publish. Yours to keep.',
+    subheading: 'Long reads, free to publish. Yours to keep.',
     titlePlaceholder: 'Title',
     excerptPlaceholder: 'A one-line summary (optional — shown in the feed and previews)',
     bodyPlaceholder: 'Write your article — type / to add a heading, photo, chart, or numbers…',
