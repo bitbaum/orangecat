@@ -14,6 +14,7 @@ import { STATUS } from '@/config/database-constants';
 import { logger } from '@/utils/logger';
 import { ownersGreeting } from '@/config/companions';
 import { decideConversationAccess } from '@/services/companions/access';
+import { isSharedWith } from '@/services/companions/shares';
 import { getHandGrants, plannerAlone } from '@/services/companions/hand-grants';
 import {
   apiSuccess,
@@ -96,7 +97,9 @@ export const POST = withAuth(async (request: AuthenticatedRequest, context: Rout
       return apiNotFound('Assistant not found');
     }
 
-    const access = decideConversationAccess(assistant, user.id);
+    const shared =
+      assistant.user_id !== user.id && (await isSharedWith(supabase, assistantId, user.id));
+    const access = decideConversationAccess(assistant, user.id, shared);
     if (!access.allowed) {
       return access.reason === 'not_found'
         ? apiNotFound('Bot not found')

@@ -21,6 +21,7 @@ import { logger } from '@/utils/logger';
 import { CatChat } from './CatChat';
 import { CompanionChat } from './CompanionChat';
 import { FleetChat } from './FleetChat';
+import { JoinSheet } from './JoinSheet';
 import { NewCompanionSheet } from './NewCompanionSheet';
 import { NewPeopleSheet } from './NewPeopleSheet';
 import { NewRoomSheet } from './NewRoomSheet';
@@ -284,6 +285,7 @@ export function TalkHome({ userId }: { userId: string }) {
         onClose={() => setSheet(null)}
         onOpened={people.reload}
       />
+      <JoinSheet onJoined={() => void load()} />
     </div>
   );
 }

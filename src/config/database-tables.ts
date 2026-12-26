@@ -242,6 +242,9 @@ export const DATABASE_TABLES = {
   PUSH_IDENTITY: 'push_identity',
   /** MCP servers a person connected for their bots (service role only; services/connections). */
   BOT_CONNECTIONS: 'bot_connections',
+  /** A bot's invite link, and the people who took it (services/companions/shares). */
+  BOT_SHARE_LINKS: 'bot_share_links',
+  BOT_SHARES: 'bot_shares',
   /** Which entities the Cat or a bot made, and which bot (service role only; services/provenance). */
   ENTITY_PROVENANCE: 'entity_provenance',
   CONVERSATION_DETAILS: 'conversation_details',
