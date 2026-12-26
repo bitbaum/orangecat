@@ -169,7 +169,7 @@ test.describe('bots rehearsal (live)', () => {
     ).replace(/\s+/g, ' ');
     await shot(page, '1-list');
     // Value: one list, one word, and the bot that can act on OrangeCat is the first thing seen.
-    expect(h1).toBe('Bots');
+    expect(h1).toBe('Chats');
     expect(firstRow).toMatch(/^Cat · money, pages and your account/);
   });
 

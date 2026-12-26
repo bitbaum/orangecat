@@ -159,7 +159,7 @@ describe('a hand-over', () => {
       { taskId: 't1', stillWanted: expect.any(Function) },
     ]);
     expect(notices(db)).toHaveLength(1);
-    expect(JSON.stringify(notices(db)[0])).toContain('talk?with=b1');
+    expect(JSON.stringify(notices(db)[0])).toContain('/catbot?with=b1');
   });
 
   it('says so when the bot cannot go on', async () => {

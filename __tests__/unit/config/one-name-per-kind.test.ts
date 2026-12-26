@@ -9,6 +9,7 @@
  * Research"). Every one was a hand-typed label beside a registry that already
  * held the name. These tests pin the name and keep the old labels out.
  */
+import { OWN_APPS } from '@/config/own-apps';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
@@ -24,9 +25,10 @@ describe('the agent kind is a Bot', () => {
     expect(bot.plain.verb).toBe('Create a bot');
   });
 
-  it('the Talk home reads its title from the registry', () => {
-    expect(COMPANION_COPY.talk.title).toBe(bot.namePlural);
+  it('the list is Catbot, since people are on it too, and its bots are still bots', () => {
+    expect(COMPANION_COPY.talk.title).toBe(OWN_APPS.catbot.name);
     expect(COMPANION_COPY.talk.newCompanion).toBe('New bot');
+    expect(COMPANION_COPY.talk.newGroup).toBe(`New group of ${bot.namePlural.toLowerCase()}`);
   });
 
   it('keeps its code type, table and URLs', () => {
