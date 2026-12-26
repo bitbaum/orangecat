@@ -55,6 +55,21 @@ amount only in a currency that rail counts in (`paymentMethodUrl`): Cash App
 opens with "20.00" for USD and with nothing for CHF, rather than a number the
 payer did not choose.
 
+**Paying takes taps, not decisions.** One way is open from the start
+(`bestWay`, `src/lib/payments/best-way.ts`): what this device paid with last,
+then what is at home in its time zone, then whatever needs the fewest steps.
+Every other way is one tap behind "Other ways". No rail is favoured for its own
+sake, and the payer's choice beats the guess from then on. What is remembered
+stays on the device.
+
+**A bank account can be scanned.** With the holder's name (and address, for a
+Swiss account) a banking app reads the whole transfer from one code
+(`bank-code.ts`: the Swiss QR code of SIX, or the European one).
+
+**Some value is handed over.** Cash and gold are rails like any other
+(`region: 'in_person'`): the handle is where and when to meet, and the same "I
+handed it over" and "It arrived" settle it. Gold shows its weight for the amount.
+
 ## How the registry is built
 
 One entry per rail in `PAYMENT_METHODS`, carrying exactly the axes plus what

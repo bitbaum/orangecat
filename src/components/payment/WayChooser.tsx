@@ -1,20 +1,30 @@
 'use client';
 
 /**
- * How do you want to pay? Every way the recipient takes, as equals.
+ * How this is paid: the way that is open, and every other one a tap behind it.
  *
- * The payer picks; nothing is picked for them. Bitcoin used to be the page and
- * everything else a list under it, so someone with Twint and no Bitcoin met a
- * Bitcoin button first. One row per way, each saying what happens next.
+ * Nobody should have to pick from a dozen names to hand over five francs, so
+ * the likeliest way is already open (bestWay) and named here in one row. "Other
+ * ways" lists them all as equals, each saying what happens next, and the choice
+ * is remembered on this device.
  */
 
+import { useState } from 'react';
+import { Button } from '@/components/ui/Button';
 import { RailGlyph } from '@/components/payment/RailGlyph';
 import { PAYMENT_METHODS, PAYMENT_METHODS_COPY, type HandleKind } from '@/config/payment-methods';
 import type { PublicPaymentMethod } from '@/domain/payments/paymentMethodsService';
+import { BITCOIN_WAY } from '@/lib/payments/best-way';
 import { cn } from '@/lib/utils';
 
-/** The native way, beside the ids of the recipient's own rows. */
-export const BITCOIN_WAY = 'bitcoin';
+function hintFor(row: PublicPaymentMethod): string {
+  if (!row.handle) {
+    return PAYMENT_METHODS_COPY.askFirst;
+  }
+  return PAYMENT_METHODS[row.method].region === 'in_person'
+    ? PAYMENT_METHODS_COPY.handOver
+    : PAYMENT_METHODS_COPY.inThatApp;
+}
 
 export function WayChooser({
   bitcoin,
@@ -27,6 +37,7 @@ export function WayChooser({
   chosen: string | null;
   onChoose: (way: string) => void;
 }) {
+  const [open, setOpen] = useState(false);
   const ways: { id: string; name: string; hint: string; glyph: HandleKind | 'bitcoin' }[] = [
     ...(bitcoin
       ? [
@@ -41,10 +52,30 @@ export function WayChooser({
     ...methods.map(row => ({
       id: row.id,
       name: PAYMENT_METHODS[row.method].name + (row.label ? ` · ${row.label}` : ''),
-      hint: row.handle ? PAYMENT_METHODS_COPY.inThatApp : PAYMENT_METHODS_COPY.askFirst,
+      hint: hintFor(row),
       glyph: PAYMENT_METHODS[row.method].handleKind,
     })),
   ];
+
+  const current = ways.find(way => way.id === chosen);
+  if (current && !open) {
+    return (
+      <div className="flex min-h-14 items-center gap-3 rounded-lg border border-subtle bg-surface-base px-4 py-2">
+        <RailGlyph kind={current.glyph} />
+        <span className="min-w-0 flex-1 truncate font-medium text-fg-primary">{current.name}</span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="min-h-11 shrink-0"
+          aria-expanded={false}
+          onClick={() => setOpen(true)}
+        >
+          {PAYMENT_METHODS_COPY.otherWays(ways.length - 1)}
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <fieldset>
@@ -70,7 +101,12 @@ export function WayChooser({
               name="way-to-pay"
               value={way.id}
               checked={chosen === way.id}
-              onChange={() => onChoose(way.id)}
+              onChange={() => {
+                onChoose(way.id);
+                setOpen(false);
+              }}
+              // The way already open is confirmed by a tap, which is no change.
+              onClick={() => chosen === way.id && setOpen(false)}
               className="h-5 w-5 shrink-0 accent-current text-fg-primary"
             />
           </label>

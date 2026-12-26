@@ -9,7 +9,7 @@
  * (takesOtherWays, src/config/payment-flow.ts).
  */
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { AmountField } from '@/components/money/AmountField';
 import { Button } from '@/components/ui/Button';
 import type { ContributionBoundsBtc } from '@/config/contribution-terms';
@@ -17,12 +17,14 @@ import type { EntityType } from '@/config/entity-registry';
 import { PAY_MAX_BTC, PAY_MIN_BTC } from '@/config/pay';
 import { takesOtherWays } from '@/config/payment-flow';
 import { useTypedAmount } from '@/hooks/useTypedAmount';
+import { useWayToPay } from '@/hooks/useWayToPay';
+import { BITCOIN_WAY } from '@/lib/payments/best-way';
 import { inquiryHref } from '@/features/messaging/lib/draft';
 import type { PublicPaymentMethod } from '@/domain/payments/paymentMethodsService';
 import { NoWalletYetNotice } from './NoWalletYetNotice';
 import { OtherWaysToPay } from './OtherWaysToPay';
 import { PaidInAnotherApp, waitingWay, type DirectTarget } from './PaidInAnotherApp';
-import { BITCOIN_WAY, WayChooser } from './WayChooser';
+import { WayChooser } from './WayChooser';
 
 /** What the two components below need to know about the listing. */
 export interface ListingWays {
@@ -47,8 +49,8 @@ export function listingTakesOtherWays(ways: ListingWays): boolean {
 }
 
 /**
- * Every way to pay this listing, as equals: the payer picks Bitcoin (the form
- * passed in) or one of the owner's own ways, pays there and says so. With
+ * Every way to pay this listing: the likeliest one open, the rest a tap away.
+ * Bitcoin is the form passed in; any other is paid in its own app and reported. With
  * nothing but Bitcoin the form stands alone and no question is asked.
  */
 export function ListingWaysToPay({
@@ -70,14 +72,11 @@ export function ListingWaysToPay({
     [ways.entityType, ways.entityId, priceAmount]
   );
   const only = !bitcoin && ways.methods.length === 1 ? ways.methods[0].id : null;
-  const [way, setWay] = useState<string | null>(only);
-  // A payment reported here earlier is still waiting: open on it, not on the question.
-  useEffect(() => {
-    const waiting = waitingWay(target, ways.methods);
-    if (waiting) {
-      setWay(waiting);
-    }
-  }, [target, ways.methods]);
+  const [way, choose] = useWayToPay({
+    bitcoin: !!bitcoin,
+    methods: ways.methods,
+    findWaiting: () => waitingWay(target, ways.methods),
+  });
 
   if (!listingTakesOtherWays(ways) || !sellerUserId) {
     return <>{bitcoin}</>;
@@ -93,7 +92,7 @@ export function ListingWaysToPay({
   return (
     <div className="space-y-4">
       {!only && (
-        <WayChooser bitcoin={!!bitcoin} methods={ways.methods} chosen={way} onChoose={setWay} />
+        <WayChooser bitcoin={!!bitcoin} methods={ways.methods} chosen={way} onChoose={choose} />
       )}
       {way === BITCOIN_WAY && bitcoin}
       {method && (
@@ -119,6 +118,8 @@ export function ListingWaysToPay({
             amountBtc={priceAmount && !stated ? priceAmount : amountBtc}
             // A stated price in a currency goes into a pay link as it stands.
             price={stated}
+            purpose={ways.entityTitle}
+            named={!only}
             afterBitcoin={false}
           />
         </PaidInAnotherApp>

@@ -16,11 +16,13 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { fromTable } from '@/lib/supabase/untyped';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import {
+  ACCOUNT_HOLDER_MAX,
   PAYMENT_LABEL_MAX_LENGTH,
   PAYMENT_METHODS,
   PAYMENT_METHODS_COPY,
   PAYMENT_METHODS_MAX_PER_ACCOUNT,
   isPaymentMethodId,
+  type AccountHolder,
   type PaymentMethodId,
   type PaymentVisibility,
 } from '@/config/payment-methods';
@@ -35,6 +37,8 @@ export interface PaymentMethodRow {
   visibility: PaymentVisibility;
   display_order: number;
   is_active: boolean;
+  /** A bank account's holder, when the owner gave it. */
+  holder?: AccountHolder | null;
 }
 
 /**
@@ -48,6 +52,8 @@ export interface PublicPaymentMethod {
   handle: string | null;
   label: string | null;
   visibility: PaymentVisibility;
+  /** Travels with the handle: whoever may not see the account does not see whose it is. */
+  holder?: AccountHolder | null;
 }
 
 export function toPublicPaymentMethod(row: PaymentMethodRow): PublicPaymentMethod {
@@ -57,6 +63,7 @@ export function toPublicPaymentMethod(row: PaymentMethodRow): PublicPaymentMetho
     handle: row.visibility === 'public' ? row.handle : null,
     label: row.label,
     visibility: row.visibility,
+    holder: row.visibility === 'public' ? (row.holder ?? null) : null,
   };
 }
 
@@ -66,7 +73,7 @@ export interface PaymentMethodFailure {
   message: string;
 }
 
-const COLUMNS = 'id, method, handle, label, visibility, display_order, is_active';
+const COLUMNS = 'id, method, handle, label, visibility, display_order, is_active, holder';
 
 const fail = (reason: PaymentMethodFailure['reason'], message: string): PaymentMethodFailure => ({
   ok: false,
@@ -108,7 +115,24 @@ export function visibilityFor(
   if (PAYMENT_METHODS[method].reveals.includes('phone')) {
     return 'on_request';
   }
-  return requested ?? 'public';
+  // Where somebody can be met is nobody's business until they say so.
+  return requested ?? (PAYMENT_METHODS[method].reveals.includes('place') ? 'on_request' : 'public');
+}
+
+/** What the owner typed about a bank account's holder, or null when there is no name to use. */
+function cleanHolder(method: PaymentMethodId, holder?: AccountHolder | null): AccountHolder | null {
+  const field = (key: keyof AccountHolder) =>
+    holder?.[key]?.replace(/\s+/g, ' ').trim().slice(0, ACCOUNT_HOLDER_MAX[key]) || undefined;
+  const name = field('name');
+  if (method !== 'bank' || !name) {
+    return null;
+  }
+  return {
+    name,
+    street: field('street'),
+    postalCode: field('postalCode'),
+    town: field('town'),
+  };
 }
 
 export async function addPaymentMethod(
@@ -119,6 +143,7 @@ export async function addPaymentMethod(
     handle: string;
     label?: string | null;
     visibility?: PaymentVisibility;
+    holder?: AccountHolder | null;
   }
 ): Promise<{ ok: true; row: PaymentMethodRow } | PaymentMethodFailure> {
   if (!isPaymentMethodId(input.method)) {
@@ -145,6 +170,7 @@ export async function addPaymentMethod(
       label: input.label?.trim().slice(0, PAYMENT_LABEL_MAX_LENGTH) || null,
       visibility: visibilityFor(input.method, input.visibility),
       display_order: existing.length,
+      holder: cleanHolder(input.method, input.holder),
     })
     .select(COLUMNS)
     .single();
@@ -192,6 +218,7 @@ export async function listSharedPaymentMethods(profileId: string): Promise<Publi
     handle: row.handle,
     label: row.label,
     visibility: row.visibility,
+    holder: row.holder ?? null,
   }));
 }
 

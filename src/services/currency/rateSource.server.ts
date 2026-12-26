@@ -41,11 +41,14 @@ export interface RateSnapshot {
 const UPSTREAM_CURRENCIES = ['chf', 'usd', 'eur', 'gbp'] as const;
 
 /** Other coins a person can be paid in, by their id upstream. Quoted as "how many buy one BTC". */
-const UPSTREAM_COINS = { ZEC: 'zcash' } as const;
+const UPSTREAM_COINS = { ZEC: 'zcash', XMR: 'monero', USDC: 'usd-coin' } as const;
+
+/** Gold by the troy ounce, quoted like a currency: how many ounces buy one BTC. */
+const UPSTREAM_METALS = ['xau'] as const;
 
 const SOURCE_URL =
   `https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,${Object.values(UPSTREAM_COINS).join(',')}&vs_currencies=` +
-  UPSTREAM_CURRENCIES.join(',');
+  [...UPSTREAM_CURRENCIES, ...UPSTREAM_METALS].join(',');
 
 /** Serve without touching the network. */
 const FRESH_MS = 60_000;
@@ -147,7 +150,7 @@ async function fetchUpstream(): Promise<RateSnapshot | null> {
     const quoted = body.bitcoin ?? {};
 
     const rates: Record<string, number> = {};
-    for (const code of UPSTREAM_CURRENCIES) {
+    for (const code of [...UPSTREAM_CURRENCIES, ...UPSTREAM_METALS]) {
       const value = quoted[code];
       if (isSaneRate(value)) {
         rates[code.toUpperCase()] = value;
