@@ -20,7 +20,7 @@ export interface ProjectRouteContext {
 const REFUSE = { 400: apiBadRequest, 403: apiForbidden, 404: apiNotFound, 409: apiConflict };
 
 /** Every write on a round: the rate limit, the project's id, one mapping to an answer. */
-export async function answerTogether(
+export async function rateLimitedAnswer(
   request: AuthenticatedRequest,
   context: ProjectRouteContext,
   act: (projectId: string) => Promise<TogetherResult<unknown>>

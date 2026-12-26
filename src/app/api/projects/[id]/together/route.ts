@@ -9,10 +9,10 @@ import { withAuth, type AuthenticatedRequest } from '@/lib/api/withAuth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { togetherStartSchema } from '@/config/together';
 import { startTogether, stopTogether } from '@/domain/together/service';
-import { answerTogether, type ProjectRouteContext } from './respond';
+import { rateLimitedAnswer, type ProjectRouteContext } from './respond';
 
 export const POST = withAuth((request: AuthenticatedRequest, context: ProjectRouteContext) =>
-  answerTogether(request, context, async projectId => {
+  rateLimitedAnswer(request, context, async projectId => {
     const input = togetherStartSchema.safeParse(await request.json().catch(() => null));
     if (!input.success) {
       return { ok: false, status: 400, message: 'Enter an amount and a day.' };
@@ -27,7 +27,7 @@ export const POST = withAuth((request: AuthenticatedRequest, context: ProjectRou
 );
 
 export const DELETE = withAuth((request: AuthenticatedRequest, context: ProjectRouteContext) =>
-  answerTogether(request, context, projectId =>
+  rateLimitedAnswer(request, context, projectId =>
     stopTogether(createAdminClient(), { projectId, userId: request.user.id })
   )
 );

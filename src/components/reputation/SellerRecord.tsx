@@ -12,8 +12,9 @@ import Link from '@/components/ui/Link';
 import { API_ROUTES } from '@/config/api-routes';
 import type { SellerTrust } from '@/config/reputation';
 import { ROUTES } from '@/config/routes';
+import { APP_LOCALE } from '@/utils/locale';
 
-const LIST = new Intl.ListFormat('en', { type: 'conjunction' });
+const LIST = new Intl.ListFormat(APP_LOCALE, { type: 'conjunction' });
 
 /** The lines, as sentences. Pure, so each can be read without a page. */
 export function trustLines(trust: SellerTrust): string[] {
