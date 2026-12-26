@@ -11,6 +11,11 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-26
 
+- **Paying takes fewer taps.** A pay page opens the way you most likely use: what you paid with last time, or what people have where you are. Every other way is one tap behind "Other ways". It remembers your choice and your name on your device.
+- **Scan a bank transfer.** Add the name on your account, and a Swiss account's address, and whoever pays you scans a code with their banking app: account, amount and purpose are already in it. On a phone they share the code into the app.
+- **Cash and gold.** Say where and when people can pay you by hand. For gold the page shows how much the amount weighs today. You both confirm it here and it counts like any payment.
+- **Monero and digital dollars.** Add a Monero address, or a USDC address on the network Base. A mistyped address is refused, and the payer gets a code with the amount in that coin.
+- **"Pay Anna 20" works without a wallet.** The Cat gives you her pay page with the amount filled in, and you pay the way you like.
 - **Each of your bots has a page.** Tap a bot's name in Catbot: its job, what it may do alone and what it asks you first, when it writes first, its files, what it remembers, how it answers and its conversations are on one page. Before, they were rows in a sheet and three separate pages.
 - **Talk to your Cat or a bot from another program.** A program you connected (Virgil on Tlonix, an assistant on your computer) can now say something to your Cat or to one of your bots and get the answer back. It is the same conversation you see in Catbot, and what needs your yes still waits for your yes. You allow it by name when you connect the program: "Talk to your Cat and your bots, and give them work".
 - **Notifications in Brave say why they do not switch on.** Brave keeps notifications from websites off until you allow them in its settings. Catbot now says so and names the switch, where it used to say "That did not work. Try again."

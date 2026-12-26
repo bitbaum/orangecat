@@ -10,7 +10,16 @@
  */
 
 import type { LucideIcon } from 'lucide-react';
-import { AtSign, Bitcoin, KeyRound, Landmark, Link2, Smartphone, Wallet } from 'lucide-react';
+import {
+  AtSign,
+  Bitcoin,
+  HandCoins,
+  KeyRound,
+  Landmark,
+  Link2,
+  Smartphone,
+  Wallet,
+} from 'lucide-react';
 import type { HandleKind } from '@/config/payment-methods';
 import { cn } from '@/lib/utils';
 
@@ -25,6 +34,7 @@ const ICONS: Record<HandleKind, LucideIcon> = {
   iban: Landmark,
   address: Wallet,
   link: Link2,
+  place: HandCoins,
 };
 
 export function RailGlyph({

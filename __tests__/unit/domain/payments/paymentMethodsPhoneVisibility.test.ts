@@ -22,8 +22,9 @@ describe('visibilityFor', () => {
     expect(visibilityFor(id, 'on_request')).toBe('on_request');
   });
 
-  it.each(otherRails)('%s keeps the caller choice, public by default', id => {
-    expect(visibilityFor(id, undefined)).toBe('public');
+  it.each(otherRails)('%s keeps the caller choice, public unless it is a place to meet', id => {
+    const meeting = PAYMENT_METHODS[id].reveals.includes('place');
+    expect(visibilityFor(id, undefined)).toBe(meeting ? 'on_request' : 'public');
     expect(visibilityFor(id, 'public')).toBe('public');
     expect(visibilityFor(id, 'on_request')).toBe('on_request');
   });

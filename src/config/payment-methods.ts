@@ -35,7 +35,12 @@ export const PAYMENT_METHOD_IDS = [
   'wise',
   'bank',
   'zcash',
+  'monero',
+  'usdc',
   'other',
+  // In person
+  'cash',
+  'gold',
   // Europe
   'twint',
   'bizum',
@@ -62,6 +67,7 @@ export type PaymentMethodId = (typeof PAYMENT_METHOD_IDS)[number];
 
 export const PAYMENT_REGIONS = {
   worldwide: 'Worldwide',
+  in_person: 'In person',
   europe: 'Europe',
   americas: 'Americas',
   asia_pacific: 'Asia & Pacific',
@@ -79,11 +85,12 @@ export type HandleKind =
   | 'vpa' // UPI id, name@bank
   | 'key' // PIX key: phone, email, CPF/CNPJ or a random key
   | 'id' // a service's own id: WeChat ID, Alipay account, PayNow
-  | 'address' // a Zcash address
+  | 'address' // a coin's address, checked by its own checksum (coin-address.ts)
+  | 'place' // where and when to meet, in the owner's words
   | 'link';
 
 /** A fact about you the payer's app shows them. */
-export type RevealedFact = 'name' | 'phone' | 'email' | 'bank_account' | 'handle_only';
+export type RevealedFact = 'name' | 'phone' | 'email' | 'bank_account' | 'handle_only' | 'place';
 
 /** Who holds the money the moment it lands. */
 export type Custody = 'self' | 'provider';
@@ -97,6 +104,20 @@ export interface PayAmount {
   value: number;
   currency: string;
 }
+
+/**
+ * Whose bank account it is, as the bank has it. With it a banking app can scan a
+ * transfer instead of having it typed; a Swiss one needs the address as well.
+ */
+export interface AccountHolder {
+  name: string;
+  /** Street and number, in one line. */
+  street?: string;
+  postalCode?: string;
+  town?: string;
+}
+/** The banks' own limits, one per field. */
+export const ACCOUNT_HOLDER_MAX = { name: 70, street: 87, postalCode: 16, town: 35 } as const;
 
 export interface PaymentMethodKind {
   id: PaymentMethodId;
@@ -120,6 +141,14 @@ export interface PaymentMethodKind {
   currencies: readonly string[] | 'any';
   reveals: readonly RevealedFact[];
   custody: Custody;
+  /** IANA time zones where this is what people have: it is opened first for a payer there. */
+  homeZones?: readonly string[];
+  /** Paid by weight: the page shows how much gold the amount is. */
+  byWeight?: boolean;
+  /** How finely an amount in this coin is asked for; rounded up. Eight decimals when not said. */
+  decimals?: number;
+  /** What a payer must know before sending, or the money is lost. */
+  warning?: string;
   /**
    * The link a tap opens, when the service has one. Receives the amount only
    * when it is in a currency the service takes — a Cash App link with CHF in
@@ -132,6 +161,14 @@ export interface PaymentMethodKind {
 const money = (amount: PayAmount) => amount.value.toFixed(2);
 /** A coin amount as wallets read it: up to eight decimals, no trailing zeros. */
 export const coinAmount = (value: number) => value.toFixed(8).replace(/\.?0+$/, '');
+/** Circle's USDC on Base: the token's contract, and the network's number (developers.circle.com). */
+const USDC_ON_BASE = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913@8453';
+const US_ZONES = [
+  'America/New_York',
+  'America/Chicago',
+  'America/Denver',
+  'America/Los_Angeles',
+] as const;
 const WEB = ['https://', 'http://', 'www.'] as const;
 
 export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
@@ -222,6 +259,46 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
     payUrl: (handle, amount) =>
       `zcash:${handle}${amount ? `?amount=${coinAmount(amount.value)}` : ''}`,
   },
+  monero: {
+    id: 'monero',
+    name: 'Monero',
+    about: 'A digital coin where every payment hides who paid whom and how much.',
+    runBy: 'Nobody alone: an open network, developed by volunteers',
+    site: 'https://www.getmonero.org',
+    region: 'worldwide',
+    handleKind: 'address',
+    handleLabel: 'Monero address',
+    handlePlaceholder: '4…',
+    handleHint: 'In your Monero wallet, tap Receive and copy the address. It starts with 4 or 8.',
+    stripPrefixes: ['monero:'],
+    currencies: ['XMR'],
+    reveals: ['handle_only'],
+    custody: 'self',
+    payUrl: (handle, amount) =>
+      `monero:${handle}${amount ? `?tx_amount=${coinAmount(amount.value)}` : ''}`,
+  },
+  usdc: {
+    id: 'usdc',
+    name: 'USDC dollars',
+    about: 'A dollar as a digital coin: worth one dollar today and tomorrow, sent like any coin.',
+    runBy: 'Circle, a US company that keeps the dollars behind it and can freeze a coin',
+    site: 'https://www.circle.com/usdc',
+    region: 'worldwide',
+    handleKind: 'address',
+    handleLabel: 'USDC address on Base',
+    handlePlaceholder: '0x…',
+    handleHint:
+      'In your wallet, choose USDC on the network called Base, tap Receive and copy the address.',
+    stripPrefixes: ['ethereum:'],
+    currencies: ['USDC'],
+    reveals: ['handle_only'],
+    custody: 'self',
+    decimals: 2,
+    warning: 'Send USDC on the Base network only. Sent on another network, it can be lost.',
+    // EIP-681: a transfer of the USDC token on Base, in its smallest unit (six decimals).
+    payUrl: (handle, amount) =>
+      `ethereum:${USDC_ON_BASE}/transfer?address=${handle}${amount ? `&uint256=${Math.round(amount.value * 1e6)}` : ''}`,
+  },
   other: {
     id: 'other',
     name: 'Something else',
@@ -238,6 +315,38 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
     // A pasted link opens; anything else is copied.
     payUrl: handle => (/^https?:\/\//i.test(handle) ? handle : ''),
   },
+  cash: {
+    id: 'cash',
+    name: 'Cash',
+    about: 'Notes and coins, handed over when you meet. No app and no fee.',
+    runBy: 'The central bank that prints it',
+    region: 'in_person',
+    handleKind: 'place',
+    handleLabel: 'Where and when',
+    handlePlaceholder: 'At the shop, Tuesday to Saturday',
+    handleHint: 'Whoever pays you reads this. Leave out your home address if your page is public.',
+    stripPrefixes: [],
+    currencies: 'any',
+    reveals: ['place'],
+    custody: 'self',
+  },
+  gold: {
+    id: 'gold',
+    name: 'Gold',
+    about: 'A coin or a bar, handed over when you meet. Paid by weight, at the price of the day.',
+    runBy: 'Nobody: it is a metal, and nobody can print more of it',
+    region: 'in_person',
+    handleKind: 'place',
+    handleLabel: 'Where, when and which gold',
+    handlePlaceholder: 'At the shop. Coins or bars from a known mint',
+    handleHint:
+      'Say which coins or bars you take. Whoever pays you sees the weight for the amount.',
+    stripPrefixes: [],
+    currencies: ['Gold'],
+    reveals: ['place'],
+    custody: 'self',
+    byWeight: true,
+  },
 
   twint: {
     id: 'twint',
@@ -253,6 +362,7 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
     currencies: ['CHF'],
     reveals: ['name', 'phone'],
     custody: 'provider',
+    homeZones: ['Europe/Zurich', 'Europe/Vaduz'],
   },
   bizum: {
     id: 'bizum',
@@ -268,6 +378,7 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
     currencies: ['EUR'],
     reveals: ['name', 'phone'],
     custody: 'provider',
+    homeZones: ['Europe/Madrid', 'Atlantic/Canary'],
   },
   wero: {
     id: 'wero',
@@ -283,6 +394,7 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
     currencies: ['EUR'],
     reveals: ['name', 'phone'],
     custody: 'provider',
+    homeZones: ['Europe/Berlin', 'Europe/Paris', 'Europe/Brussels'],
   },
   tikkie: {
     id: 'tikkie',
@@ -298,6 +410,7 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
     currencies: ['EUR'],
     reveals: ['name'],
     custody: 'provider',
+    homeZones: ['Europe/Amsterdam'],
     payUrl: handle => (/^https?:\/\//i.test(handle) ? handle : ''),
   },
   swish: {
@@ -314,6 +427,7 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
     currencies: ['SEK'],
     reveals: ['name', 'phone'],
     custody: 'provider',
+    homeZones: ['Europe/Stockholm'],
   },
   mobilepay: {
     id: 'mobilepay',
@@ -329,6 +443,7 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
     currencies: ['DKK', 'NOK', 'EUR'],
     reveals: ['name', 'phone'],
     custody: 'provider',
+    homeZones: ['Europe/Copenhagen', 'Europe/Helsinki'],
   },
 
   cashapp: {
@@ -345,6 +460,7 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
     currencies: ['USD', 'GBP'],
     reveals: ['name'],
     custody: 'provider',
+    homeZones: US_ZONES,
     payUrl: (handle, amount) =>
       amount ? `https://cash.app/$${handle}/${money(amount)}` : `https://cash.app/$${handle}`,
   },
@@ -362,6 +478,7 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
     currencies: ['USD'],
     reveals: ['name'],
     custody: 'provider',
+    homeZones: US_ZONES,
     payUrl: (handle, amount) =>
       amount
         ? `https://venmo.com/${handle}?txn=pay&amount=${money(amount)}`
@@ -381,6 +498,7 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
     currencies: ['USD'],
     reveals: ['name', 'email'],
     custody: 'provider',
+    homeZones: US_ZONES,
   },
   interac: {
     id: 'interac',
@@ -396,6 +514,7 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
     currencies: ['CAD'],
     reveals: ['name', 'email'],
     custody: 'provider',
+    homeZones: ['America/Toronto', 'America/Vancouver', 'America/Edmonton', 'America/Halifax'],
   },
   pix: {
     id: 'pix',
@@ -411,6 +530,7 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
     currencies: ['BRL'],
     reveals: ['name'],
     custody: 'provider',
+    homeZones: ['America/Sao_Paulo', 'America/Bahia', 'America/Fortaleza', 'America/Manaus'],
   },
 
   upi: {
@@ -427,6 +547,7 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
     currencies: ['INR'],
     reveals: ['name'],
     custody: 'provider',
+    homeZones: ['Asia/Kolkata', 'Asia/Calcutta'],
     // `pn` (payee name) is required by most UPI apps; without it the link is refused.
     payUrl: (handle, amount, payee) =>
       `upi://pay?pa=${encodeURIComponent(handle)}&pn=${encodeURIComponent(payee ?? handle)}&cu=INR${amount ? `&am=${money(amount)}` : ''}`,
@@ -445,6 +566,7 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
     currencies: ['CNY'],
     reveals: ['name'],
     custody: 'provider',
+    homeZones: ['Asia/Shanghai'],
   },
   wechat: {
     id: 'wechat',
@@ -460,6 +582,7 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
     currencies: ['CNY'],
     reveals: ['name'],
     custody: 'provider',
+    homeZones: ['Asia/Shanghai'],
   },
   paynow: {
     id: 'paynow',
@@ -475,6 +598,7 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
     currencies: ['SGD'],
     reveals: ['name', 'phone'],
     custody: 'provider',
+    homeZones: ['Asia/Singapore'],
   },
 
   mpesa: {
@@ -491,6 +615,7 @@ export const PAYMENT_METHODS: Record<PaymentMethodId, PaymentMethodKind> = {
     currencies: ['KES', 'TZS'],
     reveals: ['name', 'phone'],
     custody: 'provider',
+    homeZones: ['Africa/Nairobi', 'Africa/Dar_es_Salaam'],
   },
 };
 
@@ -507,6 +632,7 @@ export const BITCOIN_RAIL = {
 /** The sheet's order: one group per region, in this order. */
 export const PAYMENT_REGION_ORDER: readonly PaymentRegion[] = [
   'worldwide',
+  'in_person',
   'europe',
   'americas',
   'asia_pacific',
@@ -560,6 +686,7 @@ const FACT_WORDS: Record<RevealedFact, string> = {
   email: 'your email',
   bank_account: 'your bank account',
   handle_only: '',
+  place: 'where to find you',
 };
 
 /**
@@ -613,6 +740,8 @@ export const PAYMENT_METHODS_COPY = {
   bitcoinWayHint: 'From any Bitcoin or Lightning wallet',
   inThatApp: 'You pay in that app',
   askFirst: 'You ask for the details first',
+  handOver: 'You hand it over when you meet',
+  otherWays: (n: number) => (n === 1 ? '1 other way' : `${n} other ways`),
   phoneVisibility:
     'Your page shows the name only, never the number. A payer taps Ask and you answer in a message. Someone you send a request to sees it on that request.',
   publicHeading: (name: string) => `Other ways to pay ${name}`,
@@ -622,7 +751,19 @@ export const PAYMENT_METHODS_COPY = {
   /** Signed out: Ask opens a conversation, which needs an account. Say so before the tap. */
   sharedOnRequestSignedOut: (name: string) =>
     `${name} shares the details when asked. Asking needs a free account.`,
+  inPersonNote: (name: string) => `Straight into the hands of ${name}. OrangeCat never holds it.`,
+  /** Under a gold row: what the amount weighs today. */
+  goldWeight: (grams: string) => `About ${grams} g of pure gold at today's price`,
+  bankScanHint: 'Scan it with your banking app. On a phone, share it into the app.',
+  shareCode: 'Share the code',
+  holderHeading: 'So people can scan instead of typing (optional)',
+  holderName: 'Name on the account',
+  holderStreet: 'Street and number',
+  holderPostalCode: 'Postal code',
+  holderTown: 'Town',
+  holderHint: 'Swiss banks need the address in the code. Whoever sees this account sees it too.',
   open: 'Open',
+  payWith: (app: string) => `Pay with ${app}`,
   scanHint: 'Scan it with your wallet, or copy the address.',
   copyAddress: 'Copy address',
   openWallet: 'Open wallet',
@@ -630,7 +771,7 @@ export const PAYMENT_METHODS_COPY = {
   copied: 'Copied',
   ask: 'Ask',
   invalidHandle: (label: string) =>
-    `That does not look like a ${label.startsWith('Zcash') ? label : label.toLowerCase()}. Check it, or copy it again.`,
+    `${label}: that does not look right. Check it, or copy it again.`,
   tooMany: `You can list up to ${PAYMENT_METHODS_MAX_PER_ACCOUNT} ways to be paid.`,
 } as const;
 
