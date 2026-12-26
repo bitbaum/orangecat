@@ -36,7 +36,10 @@ describe('footer feedback link', () => {
   it('is the launcher the widget looks for, and a real link without it', () => {
     render(<Footer />);
     const link = screen.getByRole('link', { name: 'Report a problem' });
-    expect(link.getAttribute('data-fc-place')).toBe('host');
+    // Only on a phone does the page say it has its own way in; from md up the tab shows.
+    const marker = document.querySelector('[data-fc-place="host"]');
+    expect(marker?.className).toContain('md:hidden');
+    expect(link.hasAttribute('data-fc-place')).toBe(false);
     expect(link.getAttribute('href')).toBe('/feedback');
   });
 
