@@ -369,6 +369,9 @@ export const COMPANION_COPY = {
       signInNeeded: (host: string) =>
         `This server asks you to sign in. You go to ${host}, say yes there, and come back here.`,
       signIn: (host: string) => `Sign in at ${host}`,
+      /** In the desktop app another site opens in the browser, which cannot come back into the app. */
+      signInInBrowser:
+        'This step needs your browser. Open Catbot there, add this connection, and it is in this app too.',
       signedIn: 'Connected. Its tools are on your bot\u2019s page.',
       signInDenied: 'Not connected: the sign-in was not completed.',
       signInFailed: 'Not connected: the sign-in did not work. Try again from your bot\u2019s page.',

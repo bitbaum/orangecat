@@ -12,6 +12,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { API_ROUTES } from '@/config/api-routes';
 import { COMPANION_COPY } from '@/config/companions';
 import Button from '@/components/ui/Button';
+import { inCatbotDesktop } from '@/lib/catbot-desktop';
 import type { Connection, ToolMode } from '@/services/connections/store';
 import { logger } from '@/utils/logger';
 import { DetailRow } from './TalkDetailsSheet';
@@ -226,11 +227,21 @@ export function ConnectionsPart({ from }: { from?: string }) {
           {signIn && (
             <div className="flex flex-col gap-2">
               <p className="mb-0 text-sm text-fg-primary">{copy.signInNeeded(signIn.host)}</p>
-              <div>
-                <Button type="button" size="sm" onClick={() => window.location.assign(signIn.url)}>
-                  {copy.signIn(signIn.host)}
-                </Button>
-              </div>
+              {inCatbotDesktop() ? (
+                // The app opens another site in the browser, and what the
+                // browser comes back with never reaches the app.
+                <p className="mb-0 text-sm text-fg-secondary">{copy.signInInBrowser}</p>
+              ) : (
+                <div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => window.location.assign(signIn.url)}
+                  >
+                    {copy.signIn(signIn.host)}
+                  </Button>
+                </div>
+              )}
             </div>
           )}
           <div className="flex items-center gap-3">
