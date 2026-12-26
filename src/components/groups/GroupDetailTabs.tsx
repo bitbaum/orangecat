@@ -85,7 +85,7 @@ export function GroupDetailTabs({
             groupSlug={group.slug}
             canManage={
               isOwner ||
-              members.some(m => m.user_id === user.id && ['founder', 'admin'].includes(m.role))
+              members.some(m => m.user_id === user?.id && ['founder', 'admin'].includes(m.role))
             }
           />
         )}

@@ -17,7 +17,7 @@ export default async function GiftsPage() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) {
-    redirect(ROUTES.AUTH);
+    redirect(`${ROUTES.AUTH}?from=${encodeURIComponent(ROUTES.GIFTS)}`);
   }
   return (
     <div className="oc-page">

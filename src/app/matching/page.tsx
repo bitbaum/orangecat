@@ -19,7 +19,7 @@ export default async function MatchingPage() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) {
-    redirect(ROUTES.AUTH);
+    redirect(`${ROUTES.AUTH}?from=${encodeURIComponent(ROUTES.MATCHING)}`);
   }
   const pots = await potsOf(createAdminClient(), user.id);
   return (

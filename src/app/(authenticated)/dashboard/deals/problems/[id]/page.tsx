@@ -21,7 +21,7 @@ export default async function DealProblemPage({ params }: { params: Promise<{ id
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) {
-    redirect(ROUTES.AUTH);
+    redirect(`${ROUTES.AUTH}?from=${encodeURIComponent(ROUTES.DASHBOARD.DEAL_PROBLEM(id))}`);
   }
   const view = validateUUID(id, 'ID').valid
     ? await dealProblemView(createAdminClient(), id, user.id)

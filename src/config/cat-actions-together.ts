@@ -61,7 +61,7 @@ export const TOGETHER_ACTIONS: Record<string, CatAction> = {
     name: 'Join Group Funding',
     category: 'entities',
     icon: HandCoins,
-    description: 'Promise a sum. Say PROMISED, never paid.',
+    description: 'Promise a sum: promised, not paid.',
     riskLevel: 'medium',
     requiresConfirmation: true,
     parameters: [project, ...money('What the person promises. Never choose it for them.')],
