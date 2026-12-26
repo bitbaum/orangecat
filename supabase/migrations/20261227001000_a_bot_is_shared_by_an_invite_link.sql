@@ -63,7 +63,11 @@ comment on table public.bot_shares is
 alter table public.bot_shares enable row level security;
 
 revoke all on table public.bot_shares from anon, authenticated;
-grant select on table public.bot_shares to authenticated;
+-- A signed-out visitor reads public bots, and the bots' policy below looks
+-- into this table for every reader: without the right to select here that
+-- read would be refused outright. The visitor still sees no row of it (row
+-- level security is on, and the only policy is for signed-in people).
+grant select on table public.bot_shares to anon, authenticated;
 grant all on table public.bot_shares to service_role;
 
 drop policy if exists "A share is seen by its two people" on public.bot_shares;

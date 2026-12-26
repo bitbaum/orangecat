@@ -11,6 +11,16 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-26
 
+- **Share a bot with the people you choose.** Until now a bot was yours
+  alone or public for everybody. On your bot's page, under "Who can use it",
+  you can make an invite link and send it to whom you like. Whoever opens it
+  sees which bot it is and whose, and adds it to their own list with one tap.
+  They talk to it in chats of their own, which you cannot read, and may make
+  a copy. They cannot change it, and it never acts for you when they talk to
+  it. You see who has it, can take it away from anybody, make a new link (the
+  old one stops working) or stop the link. Somebody who has your bot can
+  remove it from their list.
+
 - **The specialists' chats are the same chat as the Cat's too.** The ready
   bots from our other products (the list under "Specialists") had the last
   chat built by hand. They now sit on the same frame: several chats side by
