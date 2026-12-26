@@ -16,6 +16,9 @@ vi.mock('@/components/companions/MemoryList', () => ({
 vi.mock('@/components/companions/talk/AbilitiesRow', () => ({
   AbilitiesRow: ({ startOpen }: { startOpen?: boolean }) => <p>abilities {String(startOpen)}</p>,
 }));
+vi.mock('@/components/companions/talk/ConnectionsPart', () => ({
+  ConnectionsPart: () => <p>connections</p>,
+}));
 vi.mock('@/components/companions/talk/RoutineRow', () => ({ RoutineRow: () => <p>routines</p> }));
 vi.mock('@/components/companions/talk/ModelRow', () => ({ ModelRow: () => <p>model</p> }));
 vi.mock('@/components/companions/talk/RulesRow', () => ({ RulesRow: () => <p>rules</p> }));
@@ -56,6 +59,7 @@ describe('a bot’s page', () => {
     for (const heading of [
       copy.job,
       copy.may,
+      COMPANION_COPY.talk.connections.title,
       copy.routines,
       copy.files,
       copy.remembers,

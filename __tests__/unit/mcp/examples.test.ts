@@ -61,6 +61,7 @@ describe('what the tools say about themselves', () => {
       'orangecat_todos',
       'orangecat_bots',
       'orangecat_job',
+      'orangecat_conversation',
       'orangecat_waiting',
     ]);
   });

@@ -37,7 +37,11 @@ export async function writeTimelineReply(
     .maybeSingle();
 
   if (!parent) {
-    logger.warn('Cannot reply to a post that is not there', { id: input.parentEventId }, 'TimelineWrite');
+    logger.warn(
+      'Cannot reply to a post that is not there',
+      { id: input.parentEventId },
+      'TimelineWrite'
+    );
     return null;
   }
 
@@ -90,7 +94,11 @@ export async function writeTimelineReply(
     .insert({ event_id: eventId, timeline_type: 'profile', timeline_owner_id: input.actorId });
 
   if (visError) {
-    logger.warn('Cat reply written but not routed to a timeline', { eventId, error: visError.message }, 'TimelineWrite');
+    logger.warn(
+      'Cat reply written but not routed to a timeline',
+      { eventId, error: visError.message },
+      'TimelineWrite'
+    );
   }
 
   return eventId;
