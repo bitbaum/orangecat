@@ -58,7 +58,7 @@ Open the Cat panel from your dashboard (the chat icon in the bottom right). Just
 
 ## Is the Cat reading all my data?
 
-The Cat only accesses data you have authorized it to see — your own entities, public profiles you interact with, and conversations you start. It does not access other users' private data. You remain in control; the Cat proposes actions and waits for your confirmation before executing them.
+The Cat only accesses data you have authorized it to see — your own entities, public profiles you interact with, and conversations you start. It does not access other users' private data. You remain in control, action by action: each thing the Cat can do is set to off, ask first, or automatic, and you can change it in your Cat's permissions. As it comes, the Cat does these at once when you ask: {{CAT_ACTS_WITHOUT_ASKING}}. Everything else it prepares and waits for your confirmation. Anything that moves money (a payment, an investment, a loan) can never be set to automatic.
 
 # Economic Activity
 
@@ -67,7 +67,7 @@ The Cat only accesses data you have authorized it to see — your own entities, 
 The full economic spectrum:
 
 - **Exchange** — Sell products (physical or digital) and services
-- **Fund** — Launch projects with milestone-based accountability, or causes for outright giving
+- **Fund** — Launch projects with a goal and public updates, or causes for outright giving
 - **Lend** — Offer or take peer-to-peer loans with custom terms
 - **Invest** — Equity-style or revenue-share investing without intermediaries
 - **Research** — Decentralized science funding and collaboration
@@ -75,11 +75,11 @@ The full economic spectrum:
 
 ## How do projects work?
 
-Projects are milestone-based funding vehicles. You set a goal, define milestones, and backers fund you knowing exactly what their support will achieve. Funds are tracked transparently. You can post updates and supporters can follow your progress. The Cat can help you structure milestones and write compelling descriptions.
+A project is a way to raise money for a goal. You set the goal and say what the money is for, and backers pay you directly. You post updates, an update can mark a milestone reached, and supporters can follow your progress. A project has no separate list of milestones to fill in, and money is not held back until one is reached: releasing money milestone by milestone is [on the roadmap](/roadmap#step-milestone-releases), not built. The Cat can help you plan the steps and write the description.
 
 ## What is the difference between a project and a cause?
 
-Projects have milestones and accountability — backers expect progress reports and deliverables. Causes are no-strings funding for meaningful purposes — community support, education, environment, or any cause where the act of giving is the goal itself. Both are paid directly, by any way the owner lists.
+Projects have a goal and updates — backers expect progress reports and deliverables. Causes are no-strings funding for meaningful purposes — community support, education, environment, or any cause where the act of giving is the goal itself. Both are paid directly, by any way the owner lists.
 
 ## How do loans work?
 
@@ -101,7 +101,7 @@ No, never. A payment goes from the person paying straight to you, in the app, ba
 
 ## What currencies are displayed?
 
-You can choose your preferred display currency (CHF, USD, EUR, GBP, or Bitcoin) in your profile settings. All amounts are stored in BTC internally for precision, then converted for display using live exchange rates. This means you always see amounts in the currency you understand best.
+You can choose your preferred display currency (CHF, USD, EUR, GBP, or Bitcoin) in your profile settings. An amount is stored in the currency it was entered in: a goal of CHF 2,500 stays CHF 2,500, and a Bitcoin payment is recorded in bitcoin. For display, amounts are converted to your currency using live exchange rates.
 
 # Groups & Governance
 

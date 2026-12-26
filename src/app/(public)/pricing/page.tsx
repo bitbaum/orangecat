@@ -122,8 +122,16 @@ export default function PricingPage() {
         {/* Footer note */}
         <div className="text-sm text-fg-secondary">
           <p>
-            Payments are Bitcoin/Lightning-native — no card-on-file, ever. When fiat billing lands,
-            Pro will price honestly and founding supporters come first.
+            Payments are Bitcoin/Lightning-native — no card-on-file, ever. Billing in francs and Pro
+            are planned and have no date: see{' '}
+            <a className="underline" href={`${ROUTES.ROADMAP}#step-fiat-billing`}>
+              billing in francs
+            </a>{' '}
+            and{' '}
+            <a className="underline" href={`${ROUTES.ROADMAP}#step-pro`}>
+              Pro
+            </a>{' '}
+            on the roadmap. Founding supporters come first.
           </p>
         </div>
       </div>
