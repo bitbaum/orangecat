@@ -43,7 +43,7 @@ interface Delivery extends PlanProduct {
   attempts: number;
 }
 
-const table = () => looseClient(getAdminClient()).from(DATABASE_TABLES.PLAN_DELIVERIES);
+const db = () => looseClient(getAdminClient());
 
 type BoughtPlan = PlanProduct & { price: number; currency: string };
 
@@ -75,17 +75,20 @@ export async function notePlanPurchase(
   plan: BoughtPlan,
   order: string | null
 ): Promise<void> {
-  const { error } = await table().upsert(
-    { payment_intent_id: paymentIntentId, ...rowOf(plan), order_ref: order },
-    { onConflict: 'payment_intent_id' }
-  );
+  const { error } = await db()
+    .from(DATABASE_TABLES.PLAN_DELIVERIES)
+    .upsert(
+      { payment_intent_id: paymentIntentId, ...rowOf(plan), order_ref: order },
+      { onConflict: 'payment_intent_id' }
+    );
   if (error) {
     throw new Error(`plan purchase not noted: ${error.message}`);
   }
 }
 
 async function read(paymentIntentId: string): Promise<Delivery | null> {
-  const { data, error } = await table()
+  const { data, error } = await db()
+    .from(DATABASE_TABLES.PLAN_DELIVERIES)
     .select('*')
     .eq('payment_intent_id', paymentIntentId)
     .maybeSingle();
@@ -109,7 +112,8 @@ export async function startPaidPlan(pi: PaymentIntent): Promise<void> {
       await notePlanPurchase(pi.id, plan, null);
     }
     const now = new Date().toISOString();
-    const { error } = await table()
+    const { error } = await db()
+      .from(DATABASE_TABLES.PLAN_DELIVERIES)
       .update({ paid_at: pi.paid_at ?? now, next_attempt_at: now })
       .eq('payment_intent_id', pi.id)
       .is('paid_at', null);
@@ -147,7 +151,8 @@ async function send(delivery: Delivery, pi: PaymentIntent) {
 /** One try. The row's own count is the lock: of two observers, one sends. */
 async function deliver(delivery: Delivery, pi: PaymentIntent): Promise<boolean> {
   const attempts = delivery.attempts + 1;
-  const claimed = await table()
+  const claimed = await db()
+    .from(DATABASE_TABLES.PLAN_DELIVERIES)
     .update({ attempts, next_attempt_at: new Date(Date.now() + waitAfter(attempts)).toISOString() })
     .eq('payment_intent_id', delivery.payment_intent_id)
     .eq('attempts', delivery.attempts)
@@ -157,7 +162,8 @@ async function deliver(delivery: Delivery, pi: PaymentIntent): Promise<boolean> 
     return false;
   }
   const result = await send(delivery, pi);
-  const { error } = await table()
+  const { error } = await db()
+    .from(DATABASE_TABLES.PLAN_DELIVERIES)
     .update(
       result.ok
         ? { delivered_at: new Date().toISOString(), last_error: null }
@@ -189,8 +195,8 @@ async function deliver(delivery: Delivery, pi: PaymentIntent): Promise<boolean> 
 
 /** Everything paid that has not started: payments nobody wrote down, then those whose time has come. */
 export async function runPlanDeliveries(now = new Date()): Promise<{ due: number; done: number }> {
-  const intents = looseClient(getAdminClient()).from(DATABASE_TABLES.PAYMENT_INTENTS);
-  const recent = await intents
+  const recent = await db()
+    .from(DATABASE_TABLES.PAYMENT_INTENTS)
     .select('*')
     .eq('seller_id', PLAN_SELLER_USER_ID)
     .eq('intent_kind', 'purchase')
@@ -204,7 +210,8 @@ export async function runPlanDeliveries(now = new Date()): Promise<{ due: number
   }
   const paid = (recent.data ?? []) as unknown as PaymentIntent[];
   if (paid.length > 0) {
-    const noted = await table()
+    const noted = await db()
+      .from(DATABASE_TABLES.PLAN_DELIVERIES)
       .select('payment_intent_id')
       .in(
         'payment_intent_id',
@@ -220,7 +227,8 @@ export async function runPlanDeliveries(now = new Date()): Promise<{ due: number
     }
   }
 
-  const { data, error } = await table()
+  const { data, error } = await db()
+    .from(DATABASE_TABLES.PLAN_DELIVERIES)
     .select('*')
     .not('paid_at', 'is', null)
     .is('delivered_at', null)
@@ -233,7 +241,7 @@ export async function runPlanDeliveries(now = new Date()): Promise<{ due: number
   const due = (data ?? []) as unknown as Delivery[];
   let done = 0;
   for (const delivery of due) {
-    const found = await looseClient(getAdminClient())
+    const found = await db()
       .from(DATABASE_TABLES.PAYMENT_INTENTS)
       .select('*')
       .eq('id', delivery.payment_intent_id)
