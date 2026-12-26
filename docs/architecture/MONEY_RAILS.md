@@ -93,6 +93,24 @@ ids, the normaliser and the Cat's description read the list. Do not add a
 second list of rails anywhere; do not add a column that is not one of the
 three axes or a form need.
 
+## Paying together, or not at all
+
+A project's owner names an amount and a day (`together_rounds`); people promise
+a sum (`together_promises`). While it is open the page has no way to pay. When
+the promises reach the amount, each person is told and pays the owner directly;
+otherwise nobody pays. OrangeCat holds nothing and cannot charge a promise, so:
+
+- the form suggests a tenth more than the goal, because some will not pay;
+- one person can promise at most half, and an owner cannot join their own;
+- "paid" is read from `payment_intents` since the amount was reached, never
+  ticked by hand; one reminder goes out after three days, and no second one;
+- names and sums are for the owner alone. No list of givers and no ranking.
+
+Whether the amount is reached is decided in the database under a lock
+(`together_join`). A round has no status column: open, reached, missed and
+stopped follow from its dates (`src/lib/together.ts`). The hourly
+`orangecat-cron@together.timer` tells people when a day has passed.
+
 ## What this is not
 
 - Not a settlement engine for fiat. OrangeCat never says it saw a Twint payment.

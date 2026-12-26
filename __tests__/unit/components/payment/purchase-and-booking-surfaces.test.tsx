@@ -19,6 +19,8 @@ import { ACCOUNT_PURCHASE_COPY } from '@/config/account-bound-products';
 import { PaymentFlowSteps } from '@/components/payment/PaymentFlowSteps';
 
 let signedIn = false;
+// Has its own test (reputation-seller-trust); here it would be one more request.
+vi.mock('@/components/reputation/SellerRecord', () => ({ SellerRecord: () => null }));
 vi.mock('@/hooks/useAuth', () => ({
   useAuth: () => ({
     user: signedIn ? { id: 'viewer' } : null,

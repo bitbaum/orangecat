@@ -18,6 +18,7 @@ import { ROUTES } from '@/config/routes';
 import { PublicEntityOwnerBar } from '@/components/public/PublicEntityOwnerBar';
 import { RoomOwnerAction } from '@/components/room/RoomOwnerAction';
 import { ProjectProductRecord } from './product-record';
+import { readTogether } from '@/domain/together/rounds';
 import { canManageProject } from '@/domain/projects/manage-access';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { ENTITY_REGISTRY, getTableName } from '@/config/entity-registry';
@@ -242,6 +243,7 @@ export default async function PublicProjectPage({ params }: PageProps) {
   // Where the money went, beside what was built: this project's own payments
   // and what happened to each, when its owner made the fundraise fully public.
   const causeLedger = await readCauseLedgerSummary('project', id);
+  const together = await readTogether(id, viewer?.id ?? null, canManage && !unclaimedOwner);
 
   // Generate JSON-LD structured data for SEO
   const structuredData = buildProjectStructuredData({
@@ -291,6 +293,7 @@ export default async function PublicProjectPage({ params }: PageProps) {
         studio={studio}
         productRecord={<ProjectProductRecord projectId={id} />}
         causeLedger={causeLedger}
+        together={together}
       />
     </>
   );

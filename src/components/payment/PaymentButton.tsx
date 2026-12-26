@@ -35,6 +35,8 @@ interface PaymentButtonProps {
   sellerHasWallet?: boolean;
   /** An investment's stated minimum/maximum, in BTC — bounds the dialog's amount. */
   contributionBounds?: ContributionBoundsBtc | null;
+  /** The sum the dialog opens at, in BTC; the payer can change it. */
+  defaultAmount?: number;
   /** Additional CSS classes */
   className?: string;
 }
@@ -49,6 +51,7 @@ export function PaymentButton({
   recipientName = null,
   sellerHasWallet = true,
   contributionBounds = null,
+  defaultAmount,
   className,
 }: PaymentButtonProps) {
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -97,6 +100,7 @@ export function PaymentButton({
         sellerProfileId={sellerProfileId}
         recipientName={recipientName}
         contributionBounds={contributionBounds}
+        defaultAmount={defaultAmount}
       />
     </>
   );

@@ -16,6 +16,8 @@ import type { PublicPaymentMethod } from '@/domain/payments/paymentMethodsServic
 
 let viewer: string | null = null;
 let ownerHasWallet = false;
+// Has its own test (reputation-seller-trust); here it would be one more request.
+vi.mock('@/components/reputation/SellerRecord', () => ({ SellerRecord: () => null }));
 vi.mock('@/hooks/useAuth', () => ({
   useAuth: () => ({
     user: viewer ? { id: viewer } : null,

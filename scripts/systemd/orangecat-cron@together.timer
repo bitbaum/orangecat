@@ -1,0 +1,14 @@
+# SSOT: repo scripts/systemd/ — installed by deploy-selfhost.sh.
+# Instance of the generic orangecat-cron@.service template (curls
+# /api/cron/together with CRON_SECRET). Tells people how a "fund together" round
+# ended and reminds them once to pay. Deterministic; spends no AI key.
+[Unit]
+Description=OrangeCat fund together (hourly)
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=300
+Persistent=true
+
+[Install]
+WantedBy=timers.target

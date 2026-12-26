@@ -206,3 +206,16 @@ export function questionLabel(id: string): string | null {
   }
   return null;
 }
+
+/** A seller's record as shown beside the way to pay (domain/reputation/seller-trust.ts). */
+export interface SellerTrust {
+  username: string | null;
+  deals: number;
+  customers: number;
+  /** Of the public reviews that answer the headline question, how many said yes. */
+  again: { yes: number; of: number };
+  /** People who follow the viewer and are followed back. Zero when under three. */
+  known: number;
+  /** People the viewer follows who signed a public review. */
+  named: Array<{ name: string; again: boolean }>;
+}
