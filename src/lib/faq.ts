@@ -7,9 +7,23 @@ import {
   CAT_FREE_DAILY_LIMIT,
   CAT_ROUTES_COPY,
 } from '@/config/cat-plans';
+import { CAT_ACTIONS } from '@/config/cat-actions';
 import { ENTITY_VISIBILITY_SUMMARY } from '@/config/public-visibility';
 
 const FAQ_PATH = path.join(process.cwd(), 'content/faq.md');
+
+/**
+ * What the Cat does at once, by name, from the actions themselves.
+ *
+ * The FAQ used to say the Cat "waits for your confirmation before executing"
+ * anything. It never did for the actions marked `requiresConfirmation: false`
+ * (30 of them on 2026-12-26, accepting a booking and saving a wallet address
+ * among them), so the sentence is now made from that list and cannot outlive it.
+ */
+export const CAT_ACTS_WITHOUT_ASKING = Object.values(CAT_ACTIONS)
+  .filter(action => action.enabled && !action.requiresConfirmation)
+  .map(action => action.name.toLowerCase())
+  .join(', ');
 
 /** The `{{NAME}}` placeholders content/faq.md may use. */
 const FAQ_VALUES: Record<string, string> = {
@@ -18,6 +32,7 @@ const FAQ_VALUES: Record<string, string> = {
   CAT_BEYOND_FREE: CAT_BEYOND_FREE_COPY,
   CAT_ROUTES: CAT_ROUTES_COPY,
   ENTITY_VISIBILITY_SUMMARY,
+  CAT_ACTS_WITHOUT_ASKING,
 };
 
 /** Fills `{{NAME}}` from FAQ_VALUES; an unknown name throws, so a typo fails the build. */
