@@ -273,7 +273,7 @@
   "bitbaum": {
     "brand": {
       "file": "src/config/brand.ts",
-      "baseline": 594
+      "baseline": 593
     }
   }
 }
