@@ -1,0 +1,105 @@
+{
+  "name": "catbot-desktop",
+  "productName": "Catbot",
+  "version": "0.1.0",
+  "description": "Catbot: your bots and the people you write to, as an app on your computer.",
+  "homepage": "https://orangecat.ch/catbot",
+  "author": "OrangeCat <hello@orangecat.ch>",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "src/main.mjs",
+  "scripts": {
+    "start": "electron .",
+    "dist:linux": "electron-builder --linux --publish=never",
+    "dist:mac": "electron-builder --mac --publish=never",
+    "dist:win": "electron-builder --win --publish=never"
+  },
+  "build": {
+    "appId": "ch.orangecat.catbot",
+    "productName": "Catbot",
+    "executableName": "catbot",
+    "artifactName": "Catbot-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../../public/icons/catbot-512.png",
+        "to": "icon.png"
+      }
+    ],
+    "protocols": [
+      {
+        "name": "Catbot",
+        "schemes": [
+          "catbot"
+        ]
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "icon": "../../public/icons/catbot-512.png",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Catbot uses the microphone when you talk to a bot or dictate a message."
+      },
+      "identity": "-",
+      "hardenedRuntime": false
+    },
+    "win": {
+      "icon": "../../public/icons/catbot-512.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "linux": {
+      "icon": "../../public/icons/catbot-512.png",
+      "category": "Network;InstantMessaging",
+      "desktop": {
+        "entry": {
+          "Name": "Catbot",
+          "StartupWMClass": "Catbot",
+          "MimeType": "x-scheme-handler/catbot;"
+        }
+      },
+      "target": [
+        "AppImage",
+        "deb"
+      ]
+    },
+    "publish": {
+      "provider": "generic",
+      "url": "https://orangecat.ch/download/catbot"
+    }
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.9"
+  },
+  "devDependencies": {
+    "electron": "^43.8.4",
+    "electron-builder": "^26.15.3"
+  }
+}

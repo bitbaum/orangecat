@@ -1,0 +1,165 @@
+# Catbot, the desktop app (desktop/catbot): checked on a pull request, built
+# and published on a tag.
+#
+#   check    every pull request that touches the app: it is started on a real
+#            (virtual) screen, has to load Catbot and mark itself to the
+#            website, and its picture is kept with the run. The Linux
+#            packages are built too, so a packaging mistake shows here and
+#            not on release day.
+#   build    a tag `catbot-v<version>` (or a run by hand): Linux, Mac and
+#            Windows, each on its own system.
+#   release  a tag only: one release named by the tag, with the four files
+#            the download page links to (src/config/catbot-desktop.ts) and
+#            the `latest*.yml` files the app updates itself from. A release
+#            that lacks one of them is not published.
+#
+# The release must be the repository's newest full release: the download
+# links and the app's own update both read "latest". The builds this
+# repository publishes for the server are pre-releases and do not count.
+#
+# Mac and Windows files are not signed with Apple or Microsoft yet, so both
+# systems ask once before opening them; the download page says so.
+
+name: Catbot desktop
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'desktop/catbot/**'
+      - '.github/workflows/catbot-desktop.yml'
+  push:
+    tags:
+      - 'catbot-v*'
+  workflow_dispatch:
+
+concurrency:
+  group: catbot-desktop-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: desktop/catbot
+
+jobs:
+  check:
+    name: Starts and loads Catbot
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/catbot/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Start the app on a virtual screen and load Catbot
+        env:
+          CATBOT_SMOKE: ${{ runner.temp }}/catbot.png
+        run: xvfb-run --auto-servernum --server-args="-screen 0 1280x800x24" npx electron --no-sandbox .
+      - name: Keep the picture
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: catbot-desktop-picture
+          path: ${{ runner.temp }}/catbot.png
+          if-no-files-found: ignore
+      - name: Build the Linux packages
+        run: npm run dist:linux
+      - name: The packages have the names the download page links to
+        run: ls -l dist/Catbot-linux-x86_64.AppImage dist/Catbot-linux-amd64.deb dist/latest-linux.yml
+      - uses: actions/upload-artifact@v7
+        if: github.event_name != 'pull_request'
+        with:
+          name: catbot-linux
+          path: |
+            desktop/catbot/dist/Catbot-linux-x86_64.AppImage
+            desktop/catbot/dist/Catbot-linux-amd64.deb
+            desktop/catbot/dist/latest-linux.yml
+          if-no-files-found: error
+
+  build:
+    name: Build (${{ matrix.name }})
+    if: github.event_name != 'pull_request'
+    needs: check
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            name: mac
+            script: dist:mac
+            files: |
+              desktop/catbot/dist/Catbot-mac-universal.dmg
+              desktop/catbot/dist/Catbot-mac-universal.zip
+              desktop/catbot/dist/*.blockmap
+              desktop/catbot/dist/latest-mac.yml
+          - os: windows-latest
+            name: win
+            script: dist:win
+            files: |
+              desktop/catbot/dist/Catbot-win-x64.exe
+              desktop/catbot/dist/*.blockmap
+              desktop/catbot/dist/latest.yml
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/catbot/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run ${{ matrix.script }}
+        env:
+          # No certificate yet: do not look for one in the runner's keychain.
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: catbot-${{ matrix.name }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+
+  release:
+    name: Publish the release
+    if: startsWith(github.ref, 'refs/tags/catbot-v')
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag is the app's version
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          test "$GITHUB_REF_NAME" = "catbot-v$version" || {
+            echo "Tag $GITHUB_REF_NAME does not match desktop/catbot/package.json ($version)"; exit 1; }
+      - uses: actions/download-artifact@v8
+        with:
+          path: ${{ runner.temp }}/out
+          pattern: catbot-*
+          merge-multiple: true
+      - name: Every file the download page links to is there
+        working-directory: ${{ runner.temp }}/out
+        run: |
+          rm -f catbot.png
+          ls -l
+          for f in Catbot-linux-x86_64.AppImage Catbot-linux-amd64.deb Catbot-mac-universal.dmg Catbot-win-x64.exe latest-linux.yml latest-mac.yml latest.yml; do
+            test -s "$f" || { echo "Missing $f"; exit 1; }
+          done
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: ${{ runner.temp }}/out
+        run: |
+          gh release create "$GITHUB_REF_NAME" ./* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Catbot ${GITHUB_REF_NAME#catbot-v}" \
+            --notes "Catbot as an app for Linux, Mac and Windows. How to install: https://orangecat.ch/download" \
+            --latest

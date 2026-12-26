@@ -67,7 +67,16 @@ export const ROUTE_CONTEXTS = {
    * Routes accessible to both authenticated and non-authenticated users
    * These are informational pages that don't require login
    */
-  universal: ['/about', '/blog', '/docs', '/privacy', '/terms', '/faq', '/coming-soon'] as const,
+  universal: [
+    '/about',
+    '/blog',
+    '/docs',
+    '/privacy',
+    '/terms',
+    '/faq',
+    '/coming-soon',
+    '/download',
+  ] as const,
 
   /**
    * Authentication-related routes
@@ -527,6 +536,8 @@ export const ROUTES = {
   /** For developers: add "Sign in with OrangeCat" to any site. */
   SIGN_IN_WITH_ORANGECAT: '/docs/sign-in-with-orangecat',
   FAQ: '/faq',
+  /** Catbot as an app for a computer (config/catbot-desktop.ts). */
+  DOWNLOAD: '/download',
   FEEDBACK: '/feedback',
   PRICING: '/pricing',
   SUPPORT: '/support',

@@ -21,6 +21,7 @@ import { ROUTES } from '@/config/routes';
 import { CatChatList } from './CatChatList';
 import { Face, GroupFaces } from './CompanionFace';
 import { FaceRail, FOLD } from './FaceRail';
+import { GetTheApp } from './GetTheApp';
 import { matchesQuery, nameWithJob, whenLabel } from './format';
 import { NewMenu } from './NewMenu';
 import { PeopleFaces } from './PersonFace';
@@ -273,6 +274,7 @@ function FullList({
             className="min-w-0 flex-1 bg-transparent text-base text-fg-primary outline-none placeholder:text-fg-tertiary"
           />
         </label>
+        <GetTheApp />
       </div>
     </nav>
   );
