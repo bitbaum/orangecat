@@ -39,17 +39,18 @@ describe('HomePublic', () => {
     const h1 = screen.getAllByRole('heading', { level: 1 });
     expect(h1).toHaveLength(1);
     expect(h1[0]).toHaveTextContent(HERO_COPY.headline);
-    const chapters = screen.getAllByRole('heading', { level: 2 }).map(h =>
-      // The last two words are held together by a no-break space.
-      h.textContent?.replace(/\u00a0/g, ' ')
+    // Some titles hold their last two words together with a no-break space.
+    const plain = (text: string | null) => text?.replace(/\u00a0/g, ' ');
+    const chapters = screen.getAllByRole('heading', { level: 2 }).map(h => plain(h.textContent));
+    expect(chapters).toEqual(
+      [
+        HOME_COPY.cat.title.join(' '),
+        HOME_COPY.direct.title.join(' '),
+        HOME_COPY.together.title.join(' '),
+        'What it solves',
+        HOME_COPY.final.title.join(' '),
+      ].map(plain)
     );
-    expect(chapters).toEqual([
-      HOME_COPY.cat.title.join(' '),
-      HOME_COPY.direct.title.join(' '),
-      HOME_COPY.together.title.join(' '),
-      'What it solves',
-      HOME_COPY.final.title.join(' '),
-    ]);
   });
 
   it('puts the chapters in the order of a stranger’s questions', () => {
