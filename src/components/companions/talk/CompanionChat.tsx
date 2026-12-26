@@ -137,19 +137,7 @@ export function CompanionChat({
   };
 
   // The person's own bot has a page; somebody else's has the short sheet.
-  if (details && row?.mine) {
-    return (
-      <BotPage
-        row={row}
-        threads={threads}
-        activeThreadId={open ?? null}
-        onBack={() => setDetails(false)}
-        onSaved={onActivity}
-        onNewThread={() => openThread(null)}
-        onThread={openThread}
-      />
-    );
-  }
+  const page = details && row?.mine;
   if (open === undefined) {
     return <div className="min-h-0 flex-1" aria-busy="true" />;
   }
@@ -183,7 +171,23 @@ export function CompanionChat({
 
   return (
     <>
-      <div className="oc-chat-app min-h-0 min-w-0 flex-1" data-fc-place="hidden">
+      {page && row && (
+        <BotPage
+          row={row}
+          threads={threads}
+          activeThreadId={open}
+          onBack={() => setDetails(false)}
+          onSaved={onActivity}
+          onNewThread={() => openThread(null)}
+          onThread={openThread}
+        />
+      )}
+      {/* The chat stays where it is behind the bot's page: an answer still
+          being written arrives, and the words in the box are kept. */}
+      <div
+        className={`oc-chat-app min-h-0 min-w-0 flex-1 ${page ? '!hidden' : ''}`}
+        data-fc-place="hidden"
+      >
         <ChatApp
           key={`${id}:${reread}`}
           ref={setChat}

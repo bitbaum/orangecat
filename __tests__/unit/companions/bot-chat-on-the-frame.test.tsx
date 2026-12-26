@@ -146,5 +146,8 @@ describe("a bot's chat on the shared frame", () => {
     expect(who.textContent).toContain('Funes');
     fireEvent.click(who);
     expect((await screen.findByTestId('bot-page')).textContent).toBe('1 chats');
+    // The chat is still there behind the page: a running answer is not cut off.
+    expect(document.querySelector('.ck-app')).toBeTruthy();
+    expect(screen.getByText('Forty francs.')).toBeTruthy();
   });
 });
