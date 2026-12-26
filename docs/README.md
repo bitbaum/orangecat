@@ -15,7 +15,6 @@ Documentation for the OrangeCat platform. Start with the area you need.
 | [business/](business/)               | Executive, legal, marketing                                                                                                                           |
 | [reference/](reference/)             | API, changelog, content, misc reference material                                                                                                      |
 | [forward-looking/](forward-looking/) | Plans, proposals, in-flight ideas                                                                                                                     |
-| [non-public/](non-public/)           | Internal-only material                                                                                                                                |
 | [archive/](archive/)                 | Frozen historical docs (incl. the retired managed-cloud era)                                                                                          |
 
 ## Ground truth (checked 2026-10)
