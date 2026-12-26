@@ -3,7 +3,8 @@
  * server. The lookup the socket itself uses refuses every private or reserved
  * address (lib/security/pinned-get.ts), so a name that answers one address to
  * a check and another to the request gets nowhere. https on its own port only,
- * no redirect followed, and an answer larger than the cap is cut off.
+ * no redirect followed, and an answer larger than the cap is refused. The
+ * answer is read as text: MCP speaks JSON and event streams, nothing binary.
  *
  * Shaped like fetch because the MCP client takes one (`fetchImpl`).
  */
@@ -90,7 +91,10 @@ export const pinnedFetch: typeof fetch = (input, init) =>
           // A redirect is an answer, never a second request to somewhere else.
           const empty = status === 204 || status === 304 || (status >= 300 && status < 400);
           resolve(
-            new Response(empty ? null : Buffer.concat(chunks), { status, headers: answerHeaders })
+            new Response(empty ? null : Buffer.concat(chunks).toString('utf8'), {
+              status,
+              headers: answerHeaders,
+            })
           );
         });
         res.on('error', reject);
