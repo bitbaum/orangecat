@@ -1,5 +1,5 @@
 import Link from '@/components/ui/Link';
-import { ChevronRight } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 
@@ -24,24 +24,29 @@ function isInternal(href: string): boolean {
 
 /**
  * A list of places to go, on a public page: every row has one anatomy — a
- * name, one line on what is there, a chevron — and the whole row is the link,
- * at least 44px tall. One shape for every such list, so How it works and
+ * name, one line on what is there, an arrow — and the whole row is the link,
+ * at least 44px tall, between hairlines like every row on a public page. One shape for every such list, so How it works and
  * About do not each draw their own.
  */
 export function PublicLinkList({ rows, label, className }: PublicLinkListProps) {
   return (
-    <ul aria-label={label} className={cn('space-y-2', className)}>
+    <ul aria-label={label} className={cn('oc-ruled', className)}>
       {rows.map(row => {
         const body = (
           <>
-            <span className="min-w-0 flex-1">
-              <span className="block font-semibold text-fg-primary">{row.title}</span>
-              <span className="block text-sm leading-relaxed text-fg-secondary">{row.line}</span>
+            <span className="grid min-w-0 flex-1 gap-x-8 gap-y-1 sm:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] sm:items-baseline">
+              <span className="oc-ruled-title block">{row.title}</span>
+              <span className="block text-base leading-relaxed text-fg-secondary sm:text-lg">
+                {row.line}
+              </span>
             </span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-fg-tertiary" aria-hidden="true" />
+            <ArrowRight
+              className="h-5 w-5 shrink-0 text-fg-tertiary transition-transform group-hover:translate-x-1 group-hover:text-fg-primary motion-reduce:transition-none"
+              aria-hidden="true"
+            />
           </>
         );
-        const className = 'oc-list-row oc-card-link flex min-h-11 items-center gap-3';
+        const className = 'group flex min-h-11 items-center gap-6 py-5 sm:py-6';
         return (
           <li key={row.href}>
             {isInternal(row.href) ? (

@@ -10,8 +10,7 @@
  * page renders, it does not restate.
  */
 import { Metadata } from 'next';
-import Link from '@/components/ui/Link';
-import { ArrowRight, ExternalLink, FileSignature, ShieldCheck } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import { ProjectMark } from '@/components/brand/ProjectMark';
 import { StudioFleetGrid } from '@/components/ecosystem/StudioFleetGrid';
 import { LAYER_LABELS, groupFleetByLayer } from '@/components/ecosystem/studio-fleet';
@@ -25,6 +24,8 @@ import { ROUTES } from '@/config/routes';
 import { SOLON_BASE_URL_DEFAULT } from '@/config/solon';
 import { pageMetadata } from '@/lib/seo/metadata';
 import { fetchStudioMapForPublicPage } from '@/services/loki/studio-fleet-map';
+import { PublicChapter, PublicPoints } from '@/components/layout/PublicChapter';
+import { PublicLinkList } from '@/components/layout/PublicLinkList';
 import { PUBLIC_PAGE_WIDTH, PublicPageHeader } from '@/components/layout/PublicPageHeader';
 import { cn } from '@/lib/utils';
 
@@ -54,16 +55,12 @@ const solonBase = process.env.SOLON_BASE_URL || SOLON_BASE_URL_DEFAULT;
  */
 const SEAMS = [
   {
-    icon: FileSignature,
-    title: 'OrangeCat → Loki',
-    label: 'Signed build handoff',
-    body: 'An owner can send a public OrangeCat entity to Loki as a short-lived, signed build intent. The signature binds the handoff to the owner who approved it. Funding never dispatches an agent on its own — settlement, planning, and execution stay separate events.',
+    title: 'OrangeCat to Loki: a signed handoff',
+    line: 'An owner can send a public OrangeCat entity to Loki as a short-lived, signed build intent. The signature binds the handoff to the owner who approved it. Funding never dispatches an agent on its own — settlement, planning, and execution stay separate events.',
   },
   {
-    icon: ShieldCheck,
-    title: 'Solon → OrangeCat',
-    label: 'Verified, not trusted',
-    body: 'The ceiling on what the Cat may spend changes only through a Bitcoin-signed Solon vote. OrangeCat re-verifies every signature against its own pinned keys, re-derives each signed message, and recomputes the tally before a policy activates. A Solon decision is evidence, not authority.',
+    title: 'Solon to OrangeCat: verified, not trusted',
+    line: 'The ceiling on what the Cat may spend changes only through a Bitcoin-signed Solon vote. OrangeCat re-verifies every signature against its own pinned keys, re-derives each signed message, and recomputes the tally before a policy activates. A Solon decision is evidence, not authority.',
   },
 ] as const;
 
@@ -124,45 +121,22 @@ export default async function EcosystemPage() {
         </section>
 
         {/* The seams — one */}
-        <section className="mt-16">
-          <h2 className="font-heading text-2xl font-bold tracking-display text-fg-primary">
-            What binds them
-          </h2>
-          <p className="mt-3 max-w-2xl text-fg-secondary">
-            They stay separate products because public economic coordination, agent execution, and
-            rule-making have different security boundaries. They are one stack because two of those
-            boundaries are crossed by code you can inspect.
-          </p>
-          <div className="mt-6 grid gap-4 md:grid-cols-2">
-            {SEAMS.map(seam => {
-              const Icon = seam.icon;
-              return (
-                <div
-                  key={seam.title}
-                  className="rounded-lg border border-default bg-surface-base p-6"
-                >
-                  <Icon className="h-5 w-5 text-fg-secondary" aria-hidden />
-                  <h3 className="mt-4 font-semibold text-fg-primary">{seam.title}</h3>
-                  <p className="text-xs font-medium uppercase tracking-caps text-fg-tertiary">
-                    {seam.label}
-                  </p>
-                  <p className="mt-3 text-sm leading-relaxed text-fg-secondary">{seam.body}</p>
-                </div>
-              );
-            })}
-          </div>
-        </section>
+        <PublicChapter
+          id="seams"
+          title="What binds them"
+          lede="They stay separate products because public economic coordination, agent execution, and rule-making have different security boundaries. They are one stack because two of those boundaries are crossed by code you can inspect."
+          className="mt-6"
+        >
+          <PublicPoints points={SEAMS} />
+        </PublicChapter>
 
         {/* Everything on the stack — the fleet, with its real faces */}
         {fleet.length > 0 && (
-          <section className="mt-16" aria-labelledby="fleet-heading">
-            <h2
-              id="fleet-heading"
-              className="font-heading text-2xl font-bold tracking-display text-fg-primary"
-            >
+          <section className="oc-chapter" aria-labelledby="fleet-heading">
+            <h2 id="fleet-heading" className="oc-chapter-title">
               Everything built on it
             </h2>
-            <p className="mt-3 max-w-2xl text-fg-secondary">
+            <p className="oc-chapter-lede">
               Every product the studio has live, and the client work built on it, as Loki&apos;s
               fleet map records it — what it is and when it last moved.
             </p>
@@ -178,83 +152,52 @@ export default async function EcosystemPage() {
         )}
 
         {/* Verify it — the claims above are links, not assertions */}
-        <section className="mt-16 border-t border-subtle pt-10">
-          <h2 className="font-heading text-2xl font-bold tracking-display text-fg-primary">
-            Check it yourself
-          </h2>
-          <p className="mt-3 max-w-2xl text-fg-secondary">
-            Don&apos;t take this page&apos;s word for any of it. The governed state of the stack is
-            published, versioned, and hashed.
-          </p>
-          <ul className="mt-5 space-y-3">
-            <li>
-              <Link
-                href={ROUTES.GOVERNANCE}
-                className="inline-flex items-center gap-1 font-medium text-fg-primary underline underline-offset-4"
-              >
-                Platform governance <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-              </Link>
-              <span className="text-fg-secondary">
-                {' '}
-                — every version of the Cat&apos;s spending policy, its content hash, and the Solon
-                decision that legitimated it.
-              </span>
-            </li>
-            <li>
-              <a
-                href={`${solonBase}/proposals`}
-                rel="noopener"
-                className="inline-flex min-h-11 items-center font-medium text-fg-primary underline underline-offset-4"
-              >
-                Solon decisions
-              </a>
-              <span className="text-fg-secondary">
-                {' '}
-                — every proposal and how its vote went, published by Solon.
-              </span>
-            </li>
-            <li>
-              <a
-                href={`${solonBase}/ecosystem`}
-                rel="noopener"
-                className="inline-flex min-h-11 items-center font-medium text-fg-primary underline underline-offset-4"
-              >
-                Live governed state
-              </a>
-              <span className="text-fg-secondary">
-                {' '}
-                — the whole stack as Solon currently sees it.
-              </span>
-            </li>
-          </ul>
-        </section>
+        <PublicChapter
+          id="check-it"
+          title="Check it yourself"
+          lede="Don't take this page's word for any of it. The governed state of the stack is published, versioned, and hashed."
+        >
+          <PublicLinkList
+            rows={[
+              {
+                href: ROUTES.GOVERNANCE,
+                title: 'Platform governance',
+                line: "Every version of the Cat's spending policy, its content hash, and the Solon decision that legitimated it.",
+              },
+              {
+                href: `${solonBase}/proposals`,
+                title: 'Solon decisions',
+                line: 'Every proposal and how its vote went, published by Solon.',
+              },
+              {
+                href: `${solonBase}/ecosystem`,
+                title: 'Live governed state',
+                line: 'The whole stack as Solon currently sees it.',
+              },
+            ]}
+          />
+        </PublicChapter>
 
-        {/* Back it */}
-        <section className="mt-16 rounded-lg border border-default bg-surface-base p-8 text-center">
-          <h2 className="font-heading text-2xl font-bold tracking-display text-fg-primary">
-            Back a pillar
-          </h2>
-          <p className="mx-auto mt-3 max-w-2xl text-fg-secondary">
-            Each pillar can be supported on its own — or back the founder and follow everything
-            being built across the stack.
-          </p>
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-            <Link
-              href={ROUTES.SUPPORT}
-              className="inline-flex min-h-11 items-center gap-2 rounded-md bg-accent-warm px-5 text-sm font-medium text-on-accent transition-colors hover:bg-accent-warm-hover"
-            >
-              Choose what to support <ArrowRight className="h-4 w-4" aria-hidden />
-            </Link>
-            <a
-              href={ECOSYSTEM_LINKS.mao}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-11 items-center gap-2 rounded-md border border-default px-5 text-sm font-medium text-fg-primary transition-colors hover:bg-surface-raised"
-            >
-              Support {ECOSYSTEM.owner} <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-            </a>
-          </div>
-        </section>
+        <PublicChapter
+          id="back-it"
+          title="Back a pillar"
+          lede="Each pillar can be supported on its own. Or back the founder and follow everything being built across the stack."
+        >
+          <PublicLinkList
+            rows={[
+              {
+                href: ROUTES.SUPPORT,
+                title: 'Choose what to support',
+                line: 'One of the three, or all of them.',
+              },
+              {
+                href: ECOSYSTEM_LINKS.mao,
+                title: `Support ${ECOSYSTEM.owner}`,
+                line: 'The person building all three.',
+              },
+            ]}
+          />
+        </PublicChapter>
       </div>
     </div>
   );

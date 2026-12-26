@@ -31,7 +31,7 @@ export default async function MakersSection() {
         <div className="mb-8 flex flex-col gap-4 sm:mb-10 sm:flex-row sm:items-end sm:justify-between">
           <HomeChapterHead
             id="makers-heading"
-            index="04"
+            index="05"
             kicker={HOME_COPY.makers.kicker}
             title={[HOME_MAKERS_COPY.title]}
             lede={HOME_MAKERS_COPY.subtitle}

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import Button from '@/components/ui/Button';
+import { HomeHorizon } from '@/components/home/HomeHorizon';
 import { BrandMarkIcon } from '@/components/shell/BrandMarkIcon';
 import { CTA_LABELS } from '@/config/landing-page';
 import { ROUTES } from '@/config/routes';
@@ -24,14 +25,17 @@ interface PublicStartBandProps {
  */
 export function PublicStartBand({ children, className }: PublicStartBandProps) {
   return (
-    <div
-      className={cn(
-        'oc-surface flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:p-6',
-        className
-      )}
-    >
-      <p className="mb-0 flex-1 text-base text-fg-primary sm:text-lg">{children}</p>
-      <Button href={ROUTES.AUTH_REGISTER} variant="accent" size="lg" className="w-full sm:w-auto">
+    <div className={cn('oc-start-band dark', className)}>
+      <HomeHorizon className="oc-start-band-disc" />
+      <p className="mb-0 max-w-xl text-balance font-heading text-2xl font-bold leading-tight tracking-display sm:text-3xl">
+        {children}
+      </p>
+      <Button
+        href={ROUTES.AUTH_REGISTER}
+        variant="accent"
+        size="xl"
+        className="w-full shrink-0 sm:w-auto"
+      >
         <BrandMarkIcon className="mr-2 h-4 w-4 sm:h-5 sm:w-5" />
         {CTA_LABELS.primaryAction}
       </Button>

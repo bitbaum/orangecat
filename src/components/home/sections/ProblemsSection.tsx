@@ -16,7 +16,7 @@ export default function ProblemsSection() {
       <div className="oc-home-shell">
         <HomeChapterHead
           id="problems-heading"
-          index="03"
+          index="04"
           kicker={HOME_COPY.problems.kicker}
           title={[PROBLEMS_SECTION.title]}
           lede={PROBLEMS_SECTION.subtitle}

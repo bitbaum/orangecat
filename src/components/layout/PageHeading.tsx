@@ -4,7 +4,7 @@ interface PageHeadingProps {
   children: React.ReactNode;
   /**
    * `page` is the title of a signed-in screen. `display` is the title of a
-   * public page, one step larger at every width; use it through
+   * public page, in the home page's voice; use it through
    * `PublicPageHeader`, not directly.
    */
   size?: 'page' | 'display';
@@ -17,7 +17,7 @@ const SIZE = {
   // two "canonical" titles one step apart at md made money pages and list
   // pages disagree on the size of a page's name.
   page: 'text-2xl sm:text-3xl',
-  display: 'text-balance text-3xl sm:text-4xl lg:text-5xl',
+  display: 'oc-masthead-title',
 } as const;
 
 /**

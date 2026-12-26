@@ -39,10 +39,14 @@ describe('HomePublic', () => {
     const h1 = screen.getAllByRole('heading', { level: 1 });
     expect(h1).toHaveLength(1);
     expect(h1[0]).toHaveTextContent(HERO_COPY.headline);
-    const chapters = screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent);
+    const chapters = screen.getAllByRole('heading', { level: 2 }).map(h =>
+      // The last two words are held together by a no-break space.
+      h.textContent?.replace(/\u00a0/g, ' ')
+    );
     expect(chapters).toEqual([
       HOME_COPY.cat.title.join(' '),
       HOME_COPY.direct.title.join(' '),
+      HOME_COPY.together.title.join(' '),
       'What it solves',
       HOME_COPY.final.title.join(' '),
     ]);
@@ -57,6 +61,7 @@ describe('HomePublic', () => {
       'hero-heading',
       'first-answer-heading',
       'direct-heading',
+      'together-heading',
       'problems-heading',
       'makers-section',
       'final-heading',

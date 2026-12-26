@@ -110,8 +110,8 @@ export const PROBLEM_SCALES: readonly ProblemScale[] = [
         id: 'shared-purse',
         problem: '“Four of us are saving together, and someone always ends up holding the money.”',
         solution:
-          'Make a circle with a shared purse. Everyone can see what went in and what went out, so nobody has to keep the tally.',
-        entityType: 'circle',
+          'Start a group and set up a savings circle in it. Each time, all of you pay the one whose turn it is, so there is no pot to hold, and everyone sees who has paid.',
+        entityType: 'group',
       },
       {
         // Exchange, beside gift, loan and investment: no money at all.

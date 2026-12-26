@@ -858,6 +858,106 @@
     @apply text-xs leading-snug text-on-public/70 sm:text-sm;
   }
 
+  /* ── Public pages ─────────────────────────────────────────────────────
+     Every page a visitor can open starts on the band the home page starts
+     on, and reads as ruled rows under it (PublicPageHeader, PublicLinkList). */
+  .oc-masthead {
+    @apply relative isolate mb-12 pb-12 pt-16 sm:mb-16 sm:pb-16 sm:pt-24;
+  }
+  /* The band is as wide as the window while the words keep the page's column;
+     html and body clip what a scrollbar's width would push out. */
+  .oc-masthead-band {
+    @apply pointer-events-none absolute inset-y-0 -z-10 overflow-hidden border-b border-on-public/10 text-on-public;
+    background-color: hsl(var(--surface-public));
+    left: calc(50% - 50vw);
+    width: 100vw;
+  }
+  .oc-masthead-band::after {
+    content: '';
+    @apply absolute inset-0;
+    background: linear-gradient(
+      to right,
+      hsl(var(--surface-public)) 0%,
+      hsl(var(--surface-public) / 0.82) 45%,
+      transparent 90%
+    );
+  }
+  .oc-masthead-disc {
+    @apply absolute top-1/2;
+    width: max(62rem, 80vw);
+    right: max(-34rem, -44vw);
+    translate: 0 -50%;
+  }
+  @media (max-width: 639px) {
+    .oc-masthead-disc {
+      width: 46rem;
+      right: -30rem;
+    }
+  }
+  .oc-masthead-title {
+    @apply max-w-4xl;
+    font-size: clamp(2.5rem, 7.2vw, 5rem);
+    line-height: 0.98;
+    letter-spacing: -0.042em;
+    text-wrap: balance;
+  }
+  /* A chapter of a public page: a statement, then its rows. */
+  .oc-chapter {
+    @apply py-10 first-of-type:pt-0 sm:py-14;
+  }
+  .oc-chapter-title {
+    @apply mb-0 font-heading font-bold text-fg-primary;
+    font-size: clamp(1.75rem, 4vw, 2.75rem);
+    line-height: 1.05;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+  .oc-chapter-lede {
+    @apply mb-0 mt-4 max-w-2xl text-lg leading-relaxed text-fg-secondary;
+    text-wrap: pretty;
+  }
+  /* Rows between hairlines, where pages used to stack grey boxes. */
+  .oc-ruled {
+    @apply m-0 mt-8 list-none divide-y divide-default border-y border-default p-0 sm:mt-10;
+  }
+  .oc-ruled-title {
+    @apply mb-0 font-heading text-xl font-bold tracking-display text-fg-primary sm:text-2xl;
+  }
+  /* The last thing on a public page: one sentence, one action, on the band. */
+  .oc-start-band {
+    @apply relative isolate flex flex-col gap-6 overflow-hidden rounded-xl border border-on-public/10 p-6 text-on-public sm:flex-row sm:items-center sm:justify-between sm:p-12;
+    background-color: hsl(var(--surface-public));
+  }
+  .oc-start-band-disc {
+    @apply pointer-events-none absolute -z-10 opacity-60;
+    width: 44rem;
+    right: -16rem;
+    top: 50%;
+    translate: 0 -50%;
+  }
+
+  /* Home, "Together": people on a ring, and the payment going round to each. */
+  .oc-ring {
+    @apply mx-auto block h-auto w-full max-w-md;
+  }
+  .oc-ring-payment {
+    animation: oc-ring-pay 4.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  }
+  @keyframes oc-ring-pay {
+    0% {
+      transform: none;
+      opacity: 0;
+    }
+    15%,
+    80% {
+      opacity: 1;
+    }
+    100% {
+      transform: translate(var(--to-x), var(--to-y));
+      opacity: 0;
+    }
+  }
+
   .oc-home-chapter {
     @apply border-t border-default py-16 sm:py-28;
   }
@@ -1007,7 +1107,8 @@
     .oc-home-horizon,
     .oc-home-payment,
     .oc-home-rise,
-    .oc-home-reveal {
+    .oc-home-reveal,
+    .oc-ring-payment {
       animation: none;
     }
     .oc-home-wire-payment {
@@ -1867,7 +1968,8 @@ html[data-mobile-action-bar] .app-fab-anchor {
   --sk-surface: hsl(var(--surface-base));
   --sk-focus: hsl(var(--border-interactive));
   --sk-radius: var(--radius-surface);
-  --sk-font: inherit;
+  /* `inherit` here means "from above the page", which is nothing. */
+  --sk-font: var(--font-sans);
   /* The mark's glyph inside BrandMark's tile, its own size. */
   --sk-brand-size: 1.5rem;
   --sk-width: 80rem;
@@ -2018,6 +2120,17 @@ html:has(.oc-messages),
 body:has(.oc-messages) {
   overflow: hidden;
   overscroll-behavior: none;
+}
+/* The shared packages ask for --font-sans. Nothing set it, so every text box,
+   chat and footer fell back to the device's own font. */
+:root {
+  --font-sans: var(--font-inter);
+}
+/* A hint inside an empty box has to be readable. The package's own default is
+   this app's grey for things switched off. */
+:root,
+.dark {
+  --ck-muted: hsl(var(--text-tertiary));
 }
 /* The planner (calendar and to-do): its chips and its one-line field are
    ink, not orange. Orange is Bitcoin and the one action that brings someone
@@ -2475,8 +2588,6 @@ body:has(.oc-messages) {
 .oc-field {
   --ck-accent: hsl(var(--text-primary));
   --ck-on-accent: hsl(var(--text-inverted));
-  /* The package's faintest greys are ours for things switched off. The edge and
-     the hint have to be seen, as on Input. */
+  /* The edge has to be seen, as on Input. */
   --ck-line: hsl(var(--border-default));
-  --ck-muted: hsl(var(--text-tertiary));
 }

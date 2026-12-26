@@ -21,6 +21,7 @@ import { vi } from 'vitest';
 vi.mock('@/lib/blog', () => ({
   getPublishedPosts: () => [],
 }));
+vi.mock('next/server', () => ({ connection: async () => {} }));
 vi.mock('@/lib/development/records', () => ({ loadOrangeCatProfile: async () => ({}) }));
 vi.mock('@bitbaum/bip-kit', () => ({
   linkDevelopment: () => ({
@@ -184,9 +185,9 @@ describe('standalone links on the other public pages', () => {
 
   it("/ecosystem's Solon links are 44px tall", async () => {
     render(await EcosystemPage());
-    for (const name of ['Solon decisions', 'Live governed state']) {
+    for (const name of [/^Solon decisions/, /^Live governed state/]) {
       const link = screen.getByRole('link', { name });
-      expect(link.className).toMatch(/\binline-flex\b/);
+      expect(link.className).toMatch(/\bflex\b/);
       expect(link.className).toMatch(TAP);
     }
   });

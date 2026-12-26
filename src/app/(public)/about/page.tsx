@@ -1,16 +1,13 @@
-import { BrandMarkIcon } from '@/components/shell/BrandMarkIcon';
-import React from 'react';
 import { Metadata } from 'next';
 import Link from '@/components/ui/Link';
-import { Zap, Lock } from 'lucide-react';
 import { APP_DESCRIPTION, APP_NAME, CONTACT_EMAIL, SOURCE_REPO_URL } from '@/config/brand';
 import { ECOSYSTEM } from '@/config/ecosystem';
 import { OTHER_WAYS_IN_WORDS } from '@/config/payment-methods';
 import { ROUTES } from '@/config/routes';
+import { PublicChapter, PublicPoints } from '@/components/layout/PublicChapter';
 import { PUBLIC_PAGE_WIDTH, PublicPageHeader } from '@/components/layout/PublicPageHeader';
 import { PublicLinkList } from '@/components/layout/PublicLinkList';
 import { PublicStartBand } from '@/components/layout/PublicStartBand';
-import { cn } from '@/lib/utils';
 
 export const metadata: Metadata = {
   title: 'About',
@@ -45,81 +42,46 @@ const WHO_BUILDS_IT = [
   },
 ] as const;
 
+/** What OrangeCat holds to, each a thing a reader can check in the product. */
+const PRINCIPLES = [
+  {
+    title: 'Any name you choose',
+    line: 'A person, a pseudonym, a group or an AI can take part in full. Your real name is always optional.',
+  },
+  {
+    title: 'Any way of paying',
+    line: `Bitcoin and Lightning are built in, because they go from one person to another with nobody in between. You can also be paid by ${OTHER_WAYS_IN_WORDS}, or in cash.`,
+  },
+  {
+    title: 'Never through us',
+    line: `${APP_NAME} takes no cut and never holds anybody’s money, so it has nothing to freeze.`,
+  },
+  {
+    title: 'You decide, the Cat does the work',
+    line: 'Every account has an AI agent that writes the page, sets the price and keeps track. It shows you what it is about to do and waits for your yes.',
+  },
+];
+
 export default function AboutPage() {
   return (
-    <div className="min-h-screen bg-surface-page">
+    <div className="min-h-screen bg-surface-page pb-16">
       <div className={PUBLIC_PAGE_WIDTH.wide}>
-        <PublicPageHeader title="About OrangeCat" lede={APP_DESCRIPTION} />
-      </div>
+        <PublicPageHeader title={`About ${APP_NAME}`} lede={APP_DESCRIPTION} />
 
-      {/* Mission & Values */}
-      <div className="bg-surface-page">
-        <div className={cn(PUBLIC_PAGE_WIDTH.wide, 'pb-16')}>
-          <div className="text-center mb-12">
-            <h2 className="text-2xl font-semibold text-fg-primary mb-4">Our Mission</h2>
-            <p className="text-lg text-fg-secondary max-w-3xl mx-auto">
-              Enable anyone — any person, pseudonym, or organization — to participate in the full
-              spectrum of economic and governance activity: exchanging, funding, lending, investing,
-              and governing, without gatekeepers. We started with Bitcoin: it goes from one person
-              to the other with nobody in between.
-            </p>
-          </div>
+        <PublicChapter
+          id="mission"
+          title="Money is something people do with each other"
+          lede="They sell, give, lend, save, invest and decide together. Most of that has to go through a company that takes a cut, asks for papers and can say no. We build the tools to do it directly."
+        >
+          <PublicPoints points={PRINCIPLES} />
+        </PublicChapter>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {/* Mission cards — monochrome neutral tiles per migration 6/N */}
-            <div className="text-center">
-              <div className="w-16 h-16 bg-surface-raised border border-subtle rounded-full flex items-center justify-center mx-auto mb-4">
-                <Lock className="w-8 h-8 text-fg-secondary" />
-              </div>
-              <h3 className="text-lg font-semibold text-fg-primary mb-2">
-                Pseudonymous by Default
-              </h3>
-              <p className="text-fg-secondary">
-                Any identity — human, pseudonymous, or AI — is a full economic participant. Real
-                name is always optional.
-              </p>
-            </div>
-
-            <div className="text-center">
-              <div className="w-16 h-16 bg-surface-raised border border-subtle rounded-full flex items-center justify-center mx-auto mb-4">
-                <Zap className="w-8 h-8 text-fg-secondary" />
-              </div>
-              <h3 className="text-lg font-semibold text-fg-primary mb-2">Bitcoin First</h3>
-              <p className="text-fg-secondary">
-                Bitcoin and Lightning are built in, and those payments are confirmed here. You can
-                also list {OTHER_WAYS_IN_WORDS}; those reach you outside {APP_NAME}.
-              </p>
-            </div>
-
-            <div className="text-center">
-              <div className="w-16 h-16 bg-surface-raised border border-subtle rounded-full flex items-center justify-center mx-auto mb-4">
-                <BrandMarkIcon className="w-8 h-8 text-fg-secondary" />
-              </div>
-              <h3 className="text-lg font-semibold text-fg-primary mb-2">
-                The Cat is the Interface
-              </h3>
-              <p className="text-fg-secondary">
-                My Cat is the primary AI agent for every user and group — it manages economic
-                activity so you don't have to.
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className={cn(PUBLIC_PAGE_WIDTH.wide, 'pb-16')}>
-        <section aria-labelledby="who-builds-it" className="mx-auto max-w-3xl">
-          <h2 id="who-builds-it" className="mb-4 text-2xl font-semibold text-fg-primary">
-            Who builds it
-          </h2>
+        <PublicChapter id="who-builds-it" title="Who builds it">
           <PublicLinkList rows={WHO_BUILDS_IT} />
-        </section>
+        </PublicChapter>
 
-        <PublicStartBand className="mt-16">
-          Exchange, fund, lend, invest, and govern — with your AI agent, under any identity, in
-          Bitcoin.
-        </PublicStartBand>
-        <p className="mb-0 mt-6 text-center text-base text-fg-secondary">
+        <PublicStartBand>Start with one thing you can sell, give or ask for.</PublicStartBand>
+        <p className="mb-0 mt-8 text-base text-fg-secondary">
           Or build it with us:{' '}
           <Link
             href="/company/careers"

@@ -1,4 +1,5 @@
 import { linkDevelopment, type Advance, type LinkedChange } from '@bitbaum/bip-kit';
+import { connection } from 'next/server';
 import { ChevronDown } from 'lucide-react';
 import { PUBLIC_PAGE_WIDTH, PublicPageHeader } from '@/components/layout/PublicPageHeader';
 import { FormattedDate } from '@/components/ui/FormattedDate';
@@ -11,7 +12,7 @@ import { loadOrangeCatProfile } from '@/lib/development/records';
 export const metadata = {
   title: 'Changelog',
   description:
-    'What’s new on OrangeCat — every update that shipped, newest first. Bitcoin-native funding, discovery, and the sovereign personal economy, in the open.',
+    'What’s new on OrangeCat — every update that shipped, newest first. Selling, giving, lending and saving with other people, built in the open.',
 };
 
 const LINK = 'oc-text-link';
@@ -80,6 +81,10 @@ function ChangeDays({ days }: { days: LinkedChange[] }) {
  * (bip-kit linkDevelopment; /roadmap links back).
  */
 export default async function ChangelogPage() {
+  // Per request, never prerendered: a build that ran while the map was slow
+  // stored "temporarily unavailable" for five minutes. The map itself stays
+  // cached (records.ts), so this costs a visitor nothing.
+  await connection();
   const profile = await loadOrangeCatProfile();
   // Agent-run status lines reach the map beside real entries; a reader gets the entries.
   const changes = profile ? forReaders(linkDevelopment(profile).changes) : [];
@@ -89,13 +94,12 @@ export default async function ChangelogPage() {
     <div className="min-h-screen bg-surface-page">
       <div className={cn(PUBLIC_PAGE_WIDTH.reading, 'pb-16')}>
         <PublicPageHeader
-          align="start"
           eyebrow="Building in public"
           title="Changelog"
           lede={
             <>
-              What’s new on OrangeCat — building the Bitcoin-native personal economy in the open.
-              Newest first. Where a change delivered something on the{' '}
+              What’s new on OrangeCat — built in the open. Newest first. Where a change delivered
+              something on the{' '}
               <a href={ROUTES.ROADMAP} className={LINK}>
                 roadmap
               </a>
