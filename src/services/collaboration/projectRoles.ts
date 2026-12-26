@@ -76,7 +76,9 @@ export async function listOpenRoles(filters: ListFilters = {}): Promise<ProjectR
 
 /** All roles for one project (owner sees all statuses via RLS; others see open). */
 export async function getRolesForProject(projectId: string): Promise<ProjectRole[]> {
-  const { data, error } = await (await db())
+  const { data, error } = await (
+    await db()
+  )
     .from(DATABASE_TABLES.PROJECT_ROLES)
     .select(SELECT)
     .eq('project_id', projectId)

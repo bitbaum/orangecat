@@ -25,9 +25,7 @@ export interface IdempotencyHit {
 }
 
 export type IdempotencyLookup =
-  | { kind: 'miss' }
-  | { kind: 'hit'; hit: IdempotencyHit }
-  | { kind: 'body_mismatch' };
+  { kind: 'miss' } | { kind: 'hit'; hit: IdempotencyHit } | { kind: 'body_mismatch' };
 
 /**
  * Optimistic-claim outcome:

@@ -8,7 +8,6 @@
  * Last Modified Summary: Created project support helper functions
  */
 
-
 // Defined once, in the auth layer, where it is cached. See session.ts.
 export { getCurrentUserId } from '@/services/supabase/auth/session';
 

@@ -1,0 +1,322 @@
+/**
+ * A person's own connections: MCP servers their bots may use.
+ *
+ * A connection is an address, the access token the person has for it, and
+ * the tools the server listed. The token is sealed with the cipher the
+ * built-in connections use and never leaves this module opened, except in
+ * the request to that server. Every function takes the service-role client
+ * and the person's id: the table has no client grants.
+ *
+ * What a server says about its tools is its maker's text, not ours: it is
+ * cut short and kept on one line before a bot or a person reads it.
+ */
+import { McpClient, type McpTool } from '@bitbaum/ai-kit/mcp';
+import { DATABASE_TABLES } from '@/config/database-tables';
+import { decryptWebhookSecret, encryptWebhookSecret } from '@/lib/crypto/webhookSecretCipher';
+import type { AnySupabaseClient } from '@/lib/supabase/types';
+import { fromTable } from '@/lib/supabase/untyped';
+import { addressProblem, pinnedFetch } from './pinned-fetch';
+
+export const CONNECTIONS_MAX = 10;
+export const TOOLS_MAX = 40;
+export const NAME_MAX = 40;
+const ABOUT_MAX = 200;
+const ARGS_MAX = 240;
+const RESULT_MAX = 8000;
+
+export type ToolMode = 'ask' | 'off';
+
+export interface ConnectionTool {
+  name: string;
+  title: string;
+  /** What the server says it does. Its maker's words. */
+  about: string;
+  /** The server says it only reads. Its word, not a proof. */
+  reads: boolean;
+  /** Its arguments on one line, from the server's schema: "query: string; limit?: number". */
+  args: string;
+  mode: ToolMode;
+}
+
+/** A connection as a page or a bot may see it: never the token. */
+export interface Connection {
+  id: string;
+  name: string;
+  /** Only the host: the path can carry a secret of its own. */
+  host: string;
+  hasToken: boolean;
+  tools: ConnectionTool[];
+  checkedAt: string | null;
+}
+
+interface Row {
+  id: string;
+  name: string;
+  url: string;
+  token_encrypted: string | null;
+  tools: unknown;
+  checked_at: string | null;
+}
+
+const COLUMNS = 'id, name, url, token_encrypted, tools, checked_at';
+
+const seal = (v: string) => encryptWebhookSecret(v).toString('base64');
+const open = (v: string) => decryptWebhookSecret(Buffer.from(v, 'base64'));
+
+/** One line, no control characters, cut. Pure. */
+export const oneLine = (text: unknown, max: number): string =>
+  String(text ?? '')
+    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max);
+
+const toolsOf = (stored: unknown): ConnectionTool[] =>
+  Array.isArray(stored)
+    ? (stored as ConnectionTool[]).filter(t => t && typeof t.name === 'string')
+    : [];
+
+function shown(row: Row): Connection {
+  let host = '';
+  try {
+    host = new URL(row.url).host;
+  } catch {
+    host = '';
+  }
+  return {
+    id: row.id,
+    name: row.name,
+    host,
+    hasToken: Boolean(row.token_encrypted),
+    tools: toolsOf(row.tools),
+    checkedAt: row.checked_at,
+  };
+}
+
+/** A tool's arguments on one line, from its JSON Schema. Pure. */
+export function argsLine(schema: unknown): string {
+  const shape = (schema ?? {}) as {
+    properties?: Record<string, { type?: unknown }>;
+    required?: unknown;
+  };
+  const required = new Set(Array.isArray(shape.required) ? shape.required.map(String) : []);
+  return oneLine(
+    Object.entries(shape.properties ?? {})
+      .slice(0, 12)
+      .map(
+        ([name, p]) =>
+          `${name}${required.has(name) ? '' : '?'}: ${typeof p?.type === 'string' ? p.type : 'any'}`
+      )
+      .join('; '),
+    ARGS_MAX
+  );
+}
+
+/** The server's list as we keep it; a tool the person switched off stays off. Pure. */
+export function keptTools(
+  listed: readonly McpTool[],
+  before: readonly ConnectionTool[]
+): ConnectionTool[] {
+  const was = new Map(before.map(t => [t.name, t.mode]));
+  return listed
+    .filter(t => /^[\w.-]{1,80}$/.test(t.name))
+    .slice(0, TOOLS_MAX)
+    .map(t => ({
+      name: t.name,
+      title: oneLine(t.title || t.name, 80),
+      about: oneLine(t.description, ABOUT_MAX),
+      reads: t.annotations?.readOnlyHint === true,
+      args: argsLine(t.inputSchema),
+      mode: was.get(t.name) ?? 'ask',
+    }));
+}
+
+const client = (url: string, token: string | null) =>
+  new McpClient({
+    url,
+    ...(token ? { token } : {}),
+    clientInfo: { name: 'orangecat-bots', version: '1' },
+    fetchImpl: pinnedFetch,
+    timeoutMs: 60_000,
+  });
+
+export async function listConnections(
+  admin: AnySupabaseClient,
+  userId: string
+): Promise<Connection[]> {
+  const { data, error } = await fromTable(admin, DATABASE_TABLES.BOT_CONNECTIONS)
+    .select(COLUMNS)
+    .eq('user_id', userId)
+    .order('created_at', { ascending: true })
+    .limit(CONNECTIONS_MAX);
+  if (error) {
+    throw error;
+  }
+  return ((data ?? []) as Row[]).map(shown);
+}
+
+export type Added = { ok: true; connection: Connection } | { ok: false; error: string };
+
+/** Asks the server for its tools first: a connection that does not answer is not kept. */
+export async function addConnection(
+  admin: AnySupabaseClient,
+  userId: string,
+  input: { name: string; url: string; token?: string | null }
+): Promise<Added> {
+  const name = oneLine(input.name, NAME_MAX);
+  if (!name) {
+    return { ok: false, error: 'Give it a name.' };
+  }
+  const problem = addressProblem(input.url);
+  if (problem) {
+    return { ok: false, error: problem };
+  }
+  const have = await listConnections(admin, userId);
+  if (have.length >= CONNECTIONS_MAX) {
+    return { ok: false, error: `You have ${CONNECTIONS_MAX} connections. Remove one first.` };
+  }
+  if (have.some(c => c.name.toLowerCase() === name.toLowerCase())) {
+    return { ok: false, error: 'You have a connection with that name already.' };
+  }
+  const token = input.token?.trim() || null;
+  let listed: McpTool[];
+  try {
+    listed = await client(input.url, token).listTools();
+  } catch {
+    return {
+      ok: false,
+      error:
+        'That server did not answer with its tools. Check the address and the access token, then try again.',
+    };
+  }
+  const { data, error } = await fromTable(admin, DATABASE_TABLES.BOT_CONNECTIONS)
+    .insert({
+      user_id: userId,
+      name,
+      url: input.url,
+      token_encrypted: token ? seal(token) : null,
+      tools: keptTools(listed, []),
+      checked_at: new Date().toISOString(),
+    })
+    .select(COLUMNS)
+    .single();
+  if (error) {
+    throw error;
+  }
+  return { ok: true, connection: shown(data as Row) };
+}
+
+export async function removeConnection(
+  admin: AnySupabaseClient,
+  userId: string,
+  id: string
+): Promise<void> {
+  const { error } = await fromTable(admin, DATABASE_TABLES.BOT_CONNECTIONS)
+    .delete()
+    .eq('id', id)
+    .eq('user_id', userId);
+  if (error) {
+    throw error;
+  }
+}
+
+/** The person's switch for one tool. Null when there is no such connection or tool. */
+export async function setToolMode(
+  admin: AnySupabaseClient,
+  userId: string,
+  id: string,
+  tool: string,
+  mode: ToolMode
+): Promise<Connection | null> {
+  const { data } = await fromTable(admin, DATABASE_TABLES.BOT_CONNECTIONS)
+    .select(COLUMNS)
+    .eq('id', id)
+    .eq('user_id', userId)
+    .maybeSingle();
+  const row = data as Row | null;
+  const tools = toolsOf(row?.tools);
+  if (!row || !tools.some(t => t.name === tool)) {
+    return null;
+  }
+  const next = tools.map(t => (t.name === tool ? { ...t, mode } : t));
+  const { error } = await fromTable(admin, DATABASE_TABLES.BOT_CONNECTIONS)
+    .update({ tools: next })
+    .eq('id', id)
+    .eq('user_id', userId);
+  if (error) {
+    throw error;
+  }
+  return shown({ ...row, tools: next });
+}
+
+export type Called = { ok: true; text: string } | { ok: false; error: string };
+
+/**
+ * One call of one tool, after the person's yes. The connection is named as
+ * the person named it; a tool that is not listed, or that they switched off,
+ * is not called.
+ */
+export async function callConnection(
+  admin: AnySupabaseClient,
+  userId: string,
+  ask: { connection: string; tool: string; arguments?: unknown }
+): Promise<Called> {
+  const { data, error } = await fromTable(admin, DATABASE_TABLES.BOT_CONNECTIONS)
+    .select(COLUMNS)
+    .eq('user_id', userId)
+    .limit(CONNECTIONS_MAX);
+  if (error) {
+    return { ok: false, error: 'Your connections could not be read just now.' };
+  }
+  const wanted = oneLine(ask.connection, NAME_MAX).toLowerCase();
+  const row = ((data ?? []) as Row[]).find(r => r.name.toLowerCase() === wanted);
+  if (!row) {
+    const have = ((data ?? []) as Row[]).map(r => `"${r.name}"`).join(', ');
+    const asked = oneLine(ask.connection, NAME_MAX);
+    return {
+      ok: false,
+      error: `There is no connection called "${asked}". ${have ? `There is: ${have}.` : 'The person has added none yet.'}`,
+    };
+  }
+  const tool = toolsOf(row.tools).find(t => t.name === ask.tool);
+  if (!tool) {
+    const have = toolsOf(row.tools)
+      .filter(t => t.mode !== 'off')
+      .map(t => `${t.name}(${t.args})`)
+      .join(', ');
+    return {
+      ok: false,
+      error: `${row.name} has no tool called "${oneLine(ask.tool, 80)}". It has: ${have || 'none switched on'}.`,
+    };
+  }
+  if (tool.mode === 'off') {
+    return {
+      ok: false,
+      error: `${tool.title} is switched off for ${row.name}. Its owner can switch it on.`,
+    };
+  }
+  let args: Record<string, unknown> = {};
+  try {
+    const given =
+      typeof ask.arguments === 'string' && ask.arguments.trim()
+        ? JSON.parse(ask.arguments)
+        : ask.arguments;
+    if (given && typeof given === 'object' && !Array.isArray(given)) {
+      args = given as Record<string, unknown>;
+    }
+  } catch {
+    return { ok: false, error: 'The arguments are not JSON.' };
+  }
+  try {
+    const result = await client(
+      row.url,
+      row.token_encrypted ? open(row.token_encrypted) : null
+    ).callTool(tool.name, args);
+    const text = (result.text || JSON.stringify(result.structured ?? '')).slice(0, RESULT_MAX);
+    return result.isError
+      ? { ok: false, error: `${row.name} said no: ${oneLine(text, 500) || 'no reason given'}` }
+      : { ok: true, text: text || 'Done. The server sent no words back.' };
+  } catch {
+    return { ok: false, error: `${row.name} did not answer. Nothing is known to have been done.` };
+  }
+}

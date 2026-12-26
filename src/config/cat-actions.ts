@@ -1349,6 +1349,29 @@ export const CAT_ACTIONS: Record<string, CatAction> = {
     enabled: true,
   },
 
+  use_connection: {
+    id: 'use_connection',
+    name: 'Use a Connection',
+    description: 'A tool of a server the person connected. Each call asks first.',
+    summary: 'Call one tool of a connection you added. Every call asks you first.',
+    category: 'communication',
+    icon: Bot,
+    riskLevel: 'medium',
+    requiresConfirmation: true,
+    parameters: [
+      { name: 'connection', type: 'string', required: true, description: 'its name' },
+      { name: 'tool', type: 'string', required: true, description: 'one of its tools' },
+      {
+        name: 'arguments',
+        type: 'string',
+        required: false,
+        description: 'as JSON',
+      },
+    ],
+    examples: ['Look that up in my notes', 'Add this to the board I connected'],
+    enabled: true,
+  },
+
   create_project_for_person: {
     id: 'create_project_for_person',
     name: 'Set Up a Project for Someone Else',

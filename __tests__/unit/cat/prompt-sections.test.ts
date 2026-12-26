@@ -349,7 +349,13 @@ describe('selection is worth doing', () => {
     // short parameter names. Which article is meant, what part of a long one is
     // changed, and that readers keep the earlier text until it is published are
     // code (services/articles, handlers/articles.ts), not prose here.
-    expect(remaining).toBeLessThanOrEqual(9_830);
+    // Then +120 (2026-12-26) for `use_connection`: a person can add a server
+    // of their own (MCP) and a tool of it is called after their yes. One short
+    // line and three parameter names. Which servers and tools there are is
+    // told to a bot only when its owner has some (services/connections/prompt.ts),
+    // and an unknown name is answered with the names there are, so none of
+    // that is prose here.
+    expect(remaining).toBeLessThanOrEqual(9_950);
   });
 
   it('selects by default now, and still sends everything when told to', async () => {

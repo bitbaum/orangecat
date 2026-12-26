@@ -45,10 +45,12 @@ describe('handsFor', () => {
     expect(hands.allowed.every(a => a.auto === false)).toBe(true);
     // Nothing granted: every hand a tap may grant is offered, in listed order,
     // and the one a tap may never grant is not. Nothing connected: no read of
-    // an account is offered either.
+    // an account is offered either, and no use of a server nobody added.
     const ids = hands.allowed.map(a => a.action.id);
     expect(ids).toEqual(
-      COMPANION_HANDS.filter(id => id !== 'send_task_to_loki' && !CONNECTOR_HAND_PROVIDER[id])
+      COMPANION_HANDS.filter(
+        id => id !== 'send_task_to_loki' && id !== 'use_connection' && !CONNECTOR_HAND_PROVIDER[id]
+      )
     );
     // The person's own planner needs no grant at all (it is on from the
     // start); every other hand offered here is one a tap would grant.

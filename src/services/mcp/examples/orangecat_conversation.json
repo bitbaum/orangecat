@@ -1,0 +1,16 @@
+{
+  "conversation_id": "7b1e2f6c-3d4a-4c8e-9f10-5a6b7c8d9e01",
+  "turns": [
+    {
+      "from": "me",
+      "text": "Find three venues for the winter concert.",
+      "at": "2026-12-24T08:00:00+01:00"
+    },
+    {
+      "from": "bot",
+      "text": "Three venues are free on 14 February. I put them on your list.",
+      "at": "2026-12-24T08:01:10+01:00"
+    }
+  ],
+  "url": "https://orangecat.ch/catbot?with=c2a0b8a4-41e6-4b0d-8f27-6a7f0c1d2e33"
+}
