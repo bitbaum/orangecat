@@ -751,7 +751,7 @@ export const PAYMENT_METHODS_COPY = {
   /** Signed out: Ask opens a conversation, which needs an account. Say so before the tap. */
   sharedOnRequestSignedOut: (name: string) =>
     `${name} shares the details when asked. Asking needs a free account.`,
-  inPersonNote: (name: string) => `Straight into the hands of ${name}. OrangeCat never holds it.`,
+  inPersonNote: (name: string) => `Straight into the hands of ${name}. Nobody else holds it.`,
   /** Under a gold row: what the amount weighs today. */
   goldWeight: (grams: string) => `About ${grams} g of pure gold at today's price`,
   bankScanHint: 'Scan it with your banking app. On a phone, share it into the app.',
