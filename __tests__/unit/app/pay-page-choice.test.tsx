@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 /**
  * The payer chooses how to pay (walked on orangecat.ch with two accounts,
- * 2026-12-25): Bitcoin was the page and Twint a line under it. Now every way
- * is offered as an equal and none is chosen for them.
+ * 2026-12-25): Bitcoin was the page and Twint a line under it. One way is open
+ * so that paying takes a tap, and every other one is a tap behind it.
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 import { PayPageClient } from '@/app/(public)/pay/[username]/PayPageClient';
 import { PAY_COPY } from '@/config/pay';
 import { PAYMENT_FLOW_COPY } from '@/config/payment-flow';
+import { PAYMENT_METHODS_COPY } from '@/config/payment-methods';
 
 const flowAmounts: number[] = [];
 vi.mock('@/components/payment/PayFlow', () => ({
@@ -41,33 +42,37 @@ const twint = {
 const base = { username: 'anna', recipientName: 'Anna', recipientId: 'anna', methods: [twint] };
 const asked = { id: 'r1', claimedWith: null };
 
+const openWays = () =>
+  fireEvent.click(screen.getByRole('button', { name: PAYMENT_METHODS_COPY.otherWays(1) }));
+
 beforeEach(() => {
+  window.localStorage.clear();
   flowAmounts.length = 0;
 });
 
 describe('paying someone who takes several ways', () => {
-  it('asks how, and picks nothing itself', () => {
+  it('opens the way with the fewest steps, and the others are one tap away', () => {
     render(<PayPageClient {...base} canReceive />);
-    const ways = screen.getAllByRole('radio') as HTMLInputElement[];
-    expect(ways).toHaveLength(2);
-    expect(ways.some(w => w.checked)).toBe(false);
-    expect(screen.queryByText('bitcoin flow')).toBeNull();
+    expect(screen.getByText('bitcoin flow')).toBeTruthy();
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    openWays();
+    expect(screen.getAllByRole('radio')).toHaveLength(2);
   });
 
   it('typing an amount does not restart the Bitcoin form', () => {
     render(<PayPageClient {...base} canReceive />);
-    fireEvent.click(screen.getByRole('radio', { name: /Bitcoin/ }));
     fireEvent.click(screen.getByText('bitcoin flow'));
     expect(new Set(flowAmounts)).toEqual(new Set([0.0001]));
   });
 
   it('anyone can say they paid, once there is an amount', () => {
     const { unmount } = render(<PayPageClient {...base} canReceive payerRequest={asked} />);
+    openWays();
     fireEvent.click(screen.getByRole('radio', { name: /Twint/ }));
     expect(screen.getByRole('button', { name: PAYMENT_FLOW_COPY.iPaid })).toBeTruthy();
     unmount();
+    // Twint was used just now on this device, so it is what opens.
     render(<PayPageClient {...base} canReceive />);
-    fireEvent.click(screen.getByRole('radio', { name: /Twint/ }));
     const paid = screen.getByRole('button', { name: PAYMENT_FLOW_COPY.iPaid });
     // The link carries an amount, so there is one.
     expect((paid as HTMLButtonElement).disabled).toBe(false);

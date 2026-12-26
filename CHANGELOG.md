@@ -11,6 +11,11 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-26
 
+- **Paying takes fewer taps.** A pay page opens the way you most likely use: what you paid with last time, or what people have where you are. Every other way is one tap behind "Other ways". It remembers your choice and your name on your device.
+- **Scan a bank transfer.** Add the name on your account, and a Swiss account's address, and whoever pays you scans a code with their banking app: account, amount and purpose are already in it. On a phone they share the code into the app.
+- **Cash and gold.** Say where and when people can pay you by hand. For gold the page shows how much the amount weighs today. You both confirm it here and it counts like any payment.
+- **Monero and digital dollars.** Add a Monero address, or a USDC address on the network Base. A mistyped address is refused, and the payer gets a code with the amount in that coin.
+- **"Pay Anna 20" works without a wallet.** The Cat gives you her pay page with the amount filled in, and you pay the way you like.
 - **Connect a server of your own to your bots.** On a bot's page, under Connections, add a server that speaks MCP by its address and, if it needs one, an access token. Your bots can then use its tools. Every call asks you first and shows what it will send; each tool has its own switch. The token is kept sealed and is never shown again.
 - **A connected program can read a conversation.** A program you connected can now show the last turns you had with your Cat or a bot, so a window elsewhere shows what was said here too. It only reads.
 - **Each of your bots has a page.** Tap a bot's name in Catbot: its job, what it may do alone and what it asks you first, when it writes first, its files, what it remembers, how it answers and its conversations are on one page. Before, they were rows in a sheet and three separate pages.

@@ -13,6 +13,7 @@ import { isValidLightningAddress } from '@/lib/validation/base';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { logger } from '@/utils/logger';
 import { ratesAtReceiptOrNull } from '@/services/currency/rates.server';
+import { payPageInstead } from './pay-page-instead';
 import type { ActionHandler } from './types';
 
 export const paymentHandlers: Record<string, ActionHandler> = {
@@ -286,7 +287,10 @@ export const paymentHandlers: Record<string, ActionHandler> = {
 
     const result = await sendToRecipient(userId, recipient, amountBtc, memo);
     if (!result.ok) {
-      return { success: false, error: result.message };
+      return {
+        success: false,
+        error: result.message + payPageInstead(result.reason, recipient, amountBtc, params.memo),
+      };
     }
 
     const paid = result.amountBtc ?? amountBtc;

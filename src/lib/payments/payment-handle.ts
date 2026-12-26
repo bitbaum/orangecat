@@ -9,8 +9,7 @@
  * registry gets its validation for free.
  */
 
-import { bech32, bech32m } from 'bech32';
-import bs58check from 'bs58check';
+import { checkCoinAddress } from './coin-address';
 import {
   PAYMENT_HANDLE_MAX_LENGTH,
   PAYMENT_METHODS,
@@ -29,26 +28,8 @@ const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const VPA_SHAPE = /^[A-Za-z0-9._-]{2,}@[A-Za-z]{2,}$/;
 /** A service's own id — no spaces, no quotes. */
 const ID_SHAPE = /^[A-Za-z0-9._@+-]{2,64}$/;
-/**
- * Zcash: a unified (u1…), Sapling (zs1…) or transparent (t1…/t3…) address, by
- * its own checksum. Money sent to a mistyped address is gone, so a shape that
- * merely looks right is not enough. Unified addresses are longer than bech32's
- * usual 90 characters, hence the limit.
- */
-function isZcashAddress(address: string): boolean {
-  try {
-    if (/^t[13]/.test(address)) {
-      const decoded = bs58check.decode(address);
-      return decoded.length === 22 && decoded[0] === 0x1c;
-    }
-    if (address.startsWith('zs1')) {
-      return bech32.decode(address, PAYMENT_HANDLE_MAX_LENGTH).prefix === 'zs';
-    }
-    return bech32m.decode(address, PAYMENT_HANDLE_MAX_LENGTH).prefix === 'u';
-  } catch {
-    return false;
-  }
-}
+/** Where and when to meet: a sentence, not an essay. */
+const PLACE_LENGTH = { min: 3, max: 160 } as const;
 /** Pix: a CPF (11 digits), a CNPJ (14 digits) or a random key (UUID). */
 const PIX_TAX_ID = /^\d{11}$|^\d{14}$/;
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -72,7 +53,10 @@ export function isValidIban(iban: string): boolean {
 const phoneDigits = (raw: string) => raw.replace(/[\s.\-()]/g, '');
 
 /** Clean and check one handle by its kind. Null when nothing usable is left. */
-export function normalizeHandleOfKind(kind: HandleKind, handle: string): string | null {
+export function normalizeHandleOfKind(
+  kind: Exclude<HandleKind, 'address'>,
+  handle: string
+): string | null {
   switch (kind) {
     case 'iban': {
       const iban = handle.replace(/\s+/g, '').toUpperCase();
@@ -106,8 +90,10 @@ export function normalizeHandleOfKind(kind: HandleKind, handle: string): string 
         : PHONE_SHAPE.test(phoneDigits(handle))
           ? phoneDigits(handle)
           : null;
-    case 'address':
-      return isZcashAddress(handle) ? handle : null;
+    case 'place': {
+      const place = handle.replace(/\s+/g, ' ');
+      return place.length >= PLACE_LENGTH.min && place.length <= PLACE_LENGTH.max ? place : null;
+    }
     case 'link':
       return handle.length <= PAYMENT_HANDLE_MAX_LENGTH && !/\s/.test(handle) ? handle : null;
     case 'username':
@@ -134,7 +120,10 @@ export function normalizePaymentHandle(method: PaymentMethodId, raw: string): st
   if (!handle || handle.length > PAYMENT_HANDLE_MAX_LENGTH) {
     return null;
   }
-  return normalizeHandleOfKind(kind.handleKind, handle);
+  // Every coin has a checksum of its own, so this one kind is checked by method.
+  return kind.handleKind === 'address'
+    ? checkCoinAddress(method, handle)
+    : normalizeHandleOfKind(kind.handleKind, handle);
 }
 
 /** The handle as a person reads it: an IBAN in groups of four, the rest as is. */
@@ -148,7 +137,7 @@ export function formatPaymentHandle(method: PaymentMethodId, handle: string): st
   if (method === 'venmo') {
     return `@${handle}`;
   }
-  if (method === 'zcash') {
+  if (PAYMENT_METHODS[method].handleKind === 'address') {
     return `${handle.slice(0, 8)}…${handle.slice(-6)}`;
   }
   return handle;
