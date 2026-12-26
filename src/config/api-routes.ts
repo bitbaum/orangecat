@@ -333,6 +333,11 @@ export const API_ROUTES = {
     UPDATES: (id: string) => `${ENTITY_REGISTRY['project'].apiEndpoint}/${id}/updates`,
     FAVORITE: (id: string) => `${ENTITY_REGISTRY['project'].apiEndpoint}/${id}/favorite`,
     FAVORITES: `${ENTITY_REGISTRY['project'].apiEndpoint}/favorites`,
+    /** Fund together or not at all: POST starts, DELETE calls it off. */
+    TOGETHER: (id: string) => `${ENTITY_REGISTRY['project'].apiEndpoint}/${id}/together`,
+    /** PUT joins or changes the sum, DELETE steps back (?promise=<id>: the owner takes one out). */
+    TOGETHER_PROMISE: (id: string) =>
+      `${ENTITY_REGISTRY['project'].apiEndpoint}/${id}/together/promise`,
     ROOM: (id: string) => `${ENTITY_REGISTRY['project'].apiEndpoint}/${id}/room`,
     ROOM_LINKS: (id: string) => `${ENTITY_REGISTRY['project'].apiEndpoint}/${id}/room/links`,
     ROOM_DECK: (id: string) => `${ENTITY_REGISTRY['project'].apiEndpoint}/${id}/room/deck`,
@@ -506,6 +511,8 @@ export const API_ROUTES = {
     BASE: '/api/deals',
     REVIEWS: (dealId: string) => `/api/deals/${dealId}/reviews`,
     TRACK_RECORD: (actorId: string) => `/api/actors/${actorId}/track-record`,
+    /** A seller's record for the person about to pay them, with people they know. */
+    SELLER_TRUST: (userId: string) => `/api/reputation/seller/${userId}`,
     /** The seller's one reply to a public review about them. */
     REVIEW_REPLY: (reviewId: string) => `/api/deal-reviews/${reviewId}/reply`,
     /** Anyone signed in can report a public review to the operator. */

@@ -152,6 +152,9 @@ export const DATABASE_TABLES = {
   RESEARCH_REVIEWS: 'research_reviews',
 
   // Reputation (ADR-0010)
+  // Fund together or not at all (src/domain/together).
+  TOGETHER_ROUNDS: 'together_rounds',
+  TOGETHER_PROMISES: 'together_promises',
   DEALS: 'deals',
   DEAL_REVIEWS: 'deal_reviews',
   DEAL_REVIEW_NUDGES: 'deal_review_nudges',
