@@ -28,7 +28,7 @@ import {
   createOpenAICompatibleServiceWithByok,
 } from '@/services/ai';
 import { servingChain } from '@/services/cat/provider-catalog';
-import { markLinkDown, pruneDownLinks } from '@/services/ai/link-health';
+import { markLinkDown, markLinkServed, pruneDownLinks } from '@/services/ai/link-health';
 import { cappedService } from '@/services/ai/vendor-spend-cap';
 
 import type { AiService } from './types';
@@ -138,7 +138,7 @@ export function buildPlatformProviders(message: string): PlatformProvider[] {
     });
   }
 
-  // Skip links that failed in the last minute (circuit breaker) — but never
+  // Skip links that are sitting out a failure (`link-health`) — but never
   // prune to an empty chain; retrying dead links beats refusing to try.
   return pruneDownLinks(out, p => ({ provider: p.providerId, model: p.defaultModel }));
 }
@@ -211,7 +211,8 @@ function isRequestTooLarge(error: unknown): boolean {
  * The chain is `buildPlatformProviders` — the ONE definition, ordered by
  * capacity with the scarcest pool last. Each link is tried once, in order, on
  * ANY failure: a rate limit, a retired model id, an upstream 5xx. A dead link is
- * remembered for a minute so the next request skips it.
+ * remembered for as long as its failure warrants (`link-health`), so the next
+ * request skips it.
  *
  * This exists because AI-assistant conversations (companions) used to pick
  * OpenRouter FIRST — a free tier of 50 requests a day shared by every app on the
@@ -271,10 +272,11 @@ export async function completeOnPlatform(
         });
         continue;
       }
+      markLinkServed(provider.providerId, provider.defaultModel);
       return { result, provider };
     } catch (error) {
       if (!isRequestTooLarge(error)) {
-        markLinkDown(provider.providerId, provider.defaultModel);
+        markLinkDown(provider.providerId, provider.defaultModel, error);
       }
       failures.push({ provider: provider.providerId, model: provider.defaultModel, error });
     }

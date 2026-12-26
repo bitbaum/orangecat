@@ -55,7 +55,7 @@ import { runExecActions } from '@/services/cat/exec-actions';
 import { getUserActorId } from '@/domain/actors';
 import { AI_MESSAGE_MAX_CHARS } from '@/lib/validation/ai';
 import { PAGE_EXCERPT_MAX_CHARS } from '@/config/cat-page-context';
-import { markLinkDown } from '@/services/ai/link-health';
+import { markLinkDown, markLinkServed } from '@/services/ai/link-health';
 import { getGroqDailyPoolReturnsAt, isGroqDailyPoolSpent } from '@/services/ai/groq-capacity';
 import { EmptyCompletion, hasUsableContent } from '@/services/cat/empty-completion';
 import { promptFitsGroqOnDemand, GROQ_CHAT_MAX_TOKENS } from '@/services/ai/groq';
@@ -224,6 +224,8 @@ export function isAiRateLimitError(error: unknown): boolean {
  */
 function logServed(provider: string, model: string): void {
   recordCatCompletionSuccess();
+  // An answer forgives the link's failures in a row (`link-health`).
+  markLinkServed(provider, model);
   logger.info('Cat chat: model call served', { link: `${provider}/${model}` }, 'cat/chat', {
     always: true,
   });
@@ -1000,7 +1002,7 @@ async function continueAfterBreak(
 function markFailedLink(isPlatform: boolean, provider: string, model: string, err: unknown): void {
   if (isPlatform && !(err instanceof GroqPreflightSkip)) {
     noteRateLimit(provider, err);
-    markLinkDown(provider, model);
+    markLinkDown(provider, model, err);
   }
 }
 
