@@ -11,6 +11,17 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-26
 
+- **A bot's chat is now the same chat as the Cat's.** Until today your own
+  bots had a chat built by hand beside the Cat's, so whatever the Cat's chat
+  learned the bots did not get: several chats side by side, renaming and
+  deleting a chat, a message queued while the bot is still answering, Retry
+  with the reason and the way out under a failed turn. Both now sit on one
+  frame from the shared chat package. On a wide screen an open bot's chats
+  are listed under its row, as the Cat's are; on a phone they are behind the
+  Chats button. A new chat is named by what you asked first.
+  - Not moved yet: group chats and the bots of other products (they keep one
+    thread on this device).
+
 - **Our public pages say what OrangeCat does, in one look.** How it works, Pricing, About, What you can do, Support and the rest now look like the home page: large type, plain rows, one start button. The home page has a new part, Together: ways to use money with other people when nobody holds the pot.
 - **The FAQ is right about payments.** It still said Bitcoin was the only way to be paid. It now says what is true: Twint, PayPal, a bank account, cash, Bitcoin and more, always straight to you. It also answers how savings circles, funding together, matching and a deal gone wrong work.
 - **New on the blog: Nobody Holds the Pot.** Five new ways to use money with other people, how each works and what is still missing.

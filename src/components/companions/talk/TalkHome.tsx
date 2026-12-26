@@ -27,7 +27,7 @@ import { NewRoomSheet } from './NewRoomSheet';
 import { PeopleChatPane } from './PeopleChatPane';
 import { RoomChat } from './RoomChat';
 import { TalkList } from './TalkList';
-import { targetFromParams, type TalkHomeData } from './types';
+import { targetFromParams, type TalkHomeData, type TalkTarget } from './types';
 import { usePeopleChats } from './usePeopleChats';
 
 interface Envelope<T> {
@@ -37,6 +37,10 @@ interface Envelope<T> {
 /** Where the lane sits beside the chat (Tailwind `lg`), and where chatkit's
  *  own rail would have stood: below it the Cat keeps chatkit's drawer. */
 const LANE_QUERY = '(min-width: 64rem)';
+
+/** The list row a bot's chats sit under (TalkList's row keys), or null for anything else. */
+const companionKey = (target: TalkTarget) =>
+  target?.kind === 'companion' ? `c:${target.id}` : null;
 
 /** The lane folded to faces, remembered on this device. */
 function useLaneCollapsed(): [boolean, () => void] {
@@ -80,9 +84,21 @@ export function TalkHome({ userId }: { userId: string }) {
   const wide = useMediaQuery(LANE_QUERY);
   const [collapsedPref, toggleCollapsed] = useLaneCollapsed();
   const collapsed = wide && collapsedPref;
-  // The Cat's chats, drawn in the lane under its row; its handle opens them.
-  const [catChats, setCatChats] = useState<ChatListState | null>(null);
+  // The chats of the open Cat or bot, drawn in the lane under its row; the
+  // handle opens them. One of the two is open at a time, so one state holds,
+  // and it says whose chats it has: a list is never shown under another row.
+  const [chats, setChats] = useState<{ of: string; list: ChatListState } | null>(null);
   const catHandle = useRef<ChatAppHandle | null>(null);
+  const chatsOf = target?.kind === 'cat' ? 'cat' : companionKey(target);
+  const setCatChats = useCallback(
+    (list: ChatListState) => {
+      if (chatsOf) {
+        setChats({ of: chatsOf, list });
+      }
+    },
+    [chatsOf]
+  );
+  const catChats = chats && chats.of === chatsOf ? chats.list : null;
 
   const load = useCallback(async () => {
     try {
@@ -175,6 +191,9 @@ export function TalkHome({ userId }: { userId: string }) {
         row={known ?? null}
         onBack={back}
         onActivity={() => void load()}
+        hostList={wide}
+        onListChange={setCatChats}
+        handleRef={catHandle}
       />
     );
   } else if (target?.kind === 'fleet') {
@@ -222,7 +241,7 @@ export function TalkHome({ userId }: { userId: string }) {
           onNewPeople={() => setSheet('people')}
           onNewCompanion={() => setSheet('companion')}
           onNewRoom={() => setSheet('room')}
-          catChats={wide && target?.kind === 'cat' ? catChats : null}
+          catChats={wide ? catChats : null}
           onOpenCatChat={id => catHandle.current?.openConversation(id)}
           onNewCatChat={() => catHandle.current?.newChat()}
           collapsed={collapsed}

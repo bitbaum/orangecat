@@ -5,6 +5,8 @@ import {
   SHARED_POOL_DOWN_MESSAGE,
   chainFailureSummary,
 } from '@/services/ai/chain-failure-summary';
+import { botTurnFailure } from '@/components/companions/talk/bot-chat';
+import { COMPANION_COPY } from '@/config/companions';
 
 /**
  * 2026-11-12: every bot send on the live site failed for hours. A person read
@@ -59,11 +61,16 @@ describe('a bot turn the shared pool could not answer', () => {
       'utf8'
     );
     expect(route).toMatch(/result\.sharedPool \? \{ sharedPool: true \} : \{\}/);
-    const hook = readFileSync('src/components/companions/useCompanionTalk.ts', 'utf8');
-    expect(hook).toMatch(/res\.status === 502 && pool\.sharedPool && pool\.message/);
-    const chat = readFileSync('src/components/companions/talk/CompanionChat.tsx', 'utf8');
-    expect(chat).toMatch(/const wayOut = talk\.limitReached \|\| talk\.poolDown;/);
-    expect(chat).toMatch(/wayOut \? talk\.error : COMPANION_COPY\.room\.sendFailed/);
+    // The chat shows the server's sentence with the way out (the person's
+    // own key), and "Try again" only where nothing better is known.
+    const down = botTurnFailure(502, {
+      error: { details: { sharedPool: true, message: SHARED_POOL_DOWN_MESSAGE } },
+    });
+    expect(down.message).toBe(SHARED_POOL_DOWN_MESSAGE);
+    expect(down.action?.label).toBe(COMPANION_COPY.room.liftLimit);
+    expect(botTurnFailure(502, { error: { message: 'boom' } }).message).toBe(
+      COMPANION_COPY.room.sendFailed
+    );
     // The diagnostics script reads the same source name the turn writes.
     expect(readFileSync('scripts/diagnose-cat-logs.mjs', 'utf8')).toContain(
       `'${BOT_TURN_LOG_SOURCE}'`

@@ -4,7 +4,7 @@
  * its Bots list and chatkit's chat rail stood side by side and took half the
  * screen. The Cat's chats now sit under its row, and the lane folds to faces.
  */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { TalkList } from '@/components/companions/talk/TalkList';
 import { CAT_CHATS_SHOWN } from '@/components/companions/talk/CatChatList';
 import { COMPANION_COPY } from '@/config/companions';
@@ -97,6 +97,25 @@ describe('the talk list as one lane', () => {
   it('shows no chats under the Cat when another bot is open', () => {
     render(<TalkList {...base} open={{ kind: 'companion', id: 'funes' }} catChats={chats(3)} />);
     expect(screen.queryByRole('button', { name: lane.newChat })).toBeNull();
+  });
+
+  it('draws an open bot’s chats under that bot, as the Cat’s are under the Cat', () => {
+    const onOpenCatChat = vi.fn();
+    render(
+      <TalkList
+        {...base}
+        open={{ kind: 'companion', id: 'funes' }}
+        catChats={chats(3)}
+        onOpenCatChat={onOpenCatChat}
+        onNewCatChat={vi.fn()}
+      />
+    );
+    const lists = screen.getAllByRole('list', { name: lane.chats });
+    expect(lists).toHaveLength(1);
+    // The list sits in the bot's own row, not in the Cat's.
+    expect(lists[0].closest('li')?.textContent).toContain('Funes');
+    fireEvent.click(within(lists[0]).getAllByRole('button')[1]);
+    expect(onOpenCatChat).toHaveBeenCalledTimes(1);
   });
 
   it('folds to faces: every bot by name for a screen reader, the open one marked', () => {
