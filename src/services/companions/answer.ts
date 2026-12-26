@@ -24,6 +24,7 @@ import { fetchAssistant, generateReply } from '@/services/ai/sendMessage-interna
 import type { SendMessageError } from '@/services/ai/sendMessage-types';
 import type { ChatImage } from '@/services/cat/chat-images';
 import { decideConversationAccess } from './access';
+import { isSharedWith } from './shares';
 import { recallCompanionMemories } from './memory';
 import { buildCompanionSystemPrompt } from './system-prompt';
 
@@ -62,8 +63,8 @@ export async function companionAnswer(args: {
     return { error: fetched.error };
   }
   const assistant = fetched.assistant;
-  // The same door as a one-to-one thread: the owner always, a stranger only
-  // while the companion is public and active.
+  // The same door as a one-to-one thread: the owner always, a person the
+  // companion is shared with, and a stranger only while it is public and active.
   const { data: access } = await supabase
     .from('ai_assistants')
     .select('status, is_public, user_id')
@@ -72,7 +73,9 @@ export async function companionAnswer(args: {
   const decision = access
     ? decideConversationAccess(
         access as { status: string | null; is_public: boolean | null; user_id: string },
-        userId
+        userId,
+        (access as { user_id: string }).user_id !== userId &&
+          (await isSharedWith(supabase, assistant.id, userId))
       )
     : ({ allowed: false, reason: 'not_found' } as const);
   if (!decision.allowed) {

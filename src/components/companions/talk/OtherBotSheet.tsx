@@ -1,9 +1,10 @@
 /**
  * Somebody else's bot, in short: who it is, its profile, memory and library,
- * the model, and your chats with it. Your own bot has a page instead
- * (BotPage).
+ * the model, and your chats with it; for a bot shared with you, the way to
+ * take it off your list. Your own bot has a page instead (BotPage).
  */
 
+import { API_ROUTES } from '@/config/api-routes';
 import { COMPANION_COPY } from '@/config/companions';
 import { ROUTES } from '@/config/routes';
 import type { CompanionRow } from '@/services/companions/talk-home';
@@ -65,6 +66,24 @@ export function OtherBotSheet({
             </span>
           </DetailRow>
         ))}
+        {row?.shared && (
+          <DetailRow
+            danger
+            onClick={() => {
+              if (!window.confirm(copy.share.leaveConfirm(name))) {
+                return;
+              }
+              // The list is read again from the start: the bot is no longer on it.
+              void fetch(API_ROUTES.AI_ASSISTANTS.SHARE(id), { method: 'DELETE' }).then(res => {
+                if (res.ok) {
+                  window.location.assign(ROUTES.AI_ASSISTANTS.TALK);
+                }
+              });
+            }}
+          >
+            {copy.share.leave}
+          </DetailRow>
+        )}
       </div>
     </TalkDetailsSheet>
   );
