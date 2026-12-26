@@ -1,0 +1,36 @@
+{
+  "id": "/catbot",
+  "name": "Catbot",
+  "short_name": "Catbot",
+  "description": "Your bots, the people you write to and your groups, in one list.",
+  "start_url": "/catbot?app=catbot",
+  "scope": "/catbot",
+  "display": "standalone",
+  "background_color": "#0a0a0a",
+  "theme_color": "#0a0a0a",
+  "lang": "en",
+  "categories": [
+    "productivity",
+    "communication"
+  ],
+  "icons": [
+    {
+      "src": "/icons/catbot-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/catbot-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/catbot-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

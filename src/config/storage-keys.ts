@@ -39,6 +39,8 @@ export const STORAGE_KEYS = {
   SIDEBAR_COLLAPSED: 'sidebar_collapsed',
   /** The talk home's lane drawn as faces only (wide screens). */
   TALK_LANE_COLLAPSED: 'talk_lane_collapsed',
+  /** "Not now" on the notifications row of Catbot's list (DevicePushRow). */
+  PUSH_ROW_PUT_AWAY: 'push_row_put_away',
   LAST_VISITED_PATH: 'last_visited_path',
   /** The separate app a window was launched as (useLaunchedOwnApp). */
   LAUNCHED_OWN_APP: 'launched_own_app',

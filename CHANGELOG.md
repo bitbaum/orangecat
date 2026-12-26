@@ -11,6 +11,8 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-26
 
+- **Catbot: your bots and the people you write to, in one list.** The bots' list is now an app of its own at orangecat.ch/catbot, with its own icon to put on a phone's home screen. People and groups sit in the same list as the Cat and your bots, and "New message" starts a conversation with a person, or with a person and one of your bots together. Old links to the bots' list still lead there.
+- **A notification when it matters.** Turn it on once per device, in Catbot's list or under Settings, Notifications. Your phone or computer then tells you when a bot is done, when something waits for your yes, and when somebody writes, even when the page is closed. On an iPhone this works once Catbot is on the home screen.
 - **Buy, support or get a ticket with any app the seller takes.** Every page that takes money asks how you want to pay: Bitcoin, Twint, PayPal, a bank account and the rest, side by side. You pay there, tap "I've paid", and the other person checks and taps "It arrived". Then it counts like any payment: the order, the stock, the ticket, the project's total. No account needed. Before, a payment in another app left no trace here.
 - **"Not yet" for the person paid.** When a payment somebody reported is not there, you say so and they are told. Nothing is marked paid until you confirm it.
 - **Zcash works.** Full Zcash addresses, the ones starting with u1, were refused as too long. They are taken now, a mistyped address is caught, and whoever pays you gets a code to scan, the whole address to copy and the amount in ZEC.

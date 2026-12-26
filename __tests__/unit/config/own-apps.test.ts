@@ -1,7 +1,7 @@
 /**
  * OrangeCat's separate apps (owner, 2026-11-15: "OrangeCat is so massive that
- * we need separate apps for some things"): Calendar with To-do and Messages
- * each own their paths, wear their own bar instead of the site's
+ * we need separate apps for some things"): Calendar with To-do, Messages and
+ * Catbot each own their paths, wear their own bar instead of the site's
  * chrome, and install as themselves. These pin the paths, and that the files
  * scripts/generate-own-app-assets.mjs writes still match the config.
  */
@@ -28,6 +28,8 @@ describe('which app a page belongs to', () => {
     [ROUTES.DASHBOARD.TASKS_VIEW('t1'), 'calendar'],
     [ROUTES.MESSAGES, 'messages'],
     ['/messages/abc', 'messages'],
+    [ROUTES.AI_ASSISTANTS.TALK, 'catbot'],
+    ['/catbot', 'catbot'],
   ])('%s is the %s app', (path, id) => {
     expect(ownAppIdFor(path)).toBe(id);
     expect(getRouteChrome(path).ownApp).toBe(id);
@@ -41,6 +43,9 @@ describe('which app a page belongs to', () => {
     '/studio',
     '/studios',
     '/messagesx',
+    '/catbots',
+    // Catbot's old address forwards; it is not the app's own page.
+    '/companions/talk',
     '/dashboard/things',
   ])('%s stays in OrangeCat', path => {
     expect(ownAppIdFor(path)).toBeNull();

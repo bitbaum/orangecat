@@ -220,6 +220,9 @@ export const DATABASE_TABLES = {
   MESSAGE_REACTIONS: 'message_reactions',
   /** Which account speaks for which companion in Messages (service role only; ADR-0015). */
   COMPANION_SEATS: 'companion_seats',
+  /** Devices that asked to be notified, and the key pushes are signed with (service role only; services/push). */
+  PUSH_SUBSCRIPTIONS: 'push_subscriptions',
+  PUSH_IDENTITY: 'push_identity',
   /** Which entities the Cat or a bot made, and which bot (service role only; services/provenance). */
   ENTITY_PROVENANCE: 'entity_provenance',
   CONVERSATION_DETAILS: 'conversation_details',

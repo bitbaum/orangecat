@@ -70,16 +70,36 @@ export const COMPANION_COPY = {
 
   /** The talk home: companions, group chats and the fleet's bots as one list. */
   talk: {
-    title: BOT.namePlural,
+    /** The list is Catbot (config/own-apps.ts): bots, people and groups. */
+    title: 'Catbot',
+    /** Above the list. The app's bar already says Catbot. */
+    listTitle: 'Chats',
     search: 'Search',
+    /** The "+" itself. */
+    newAny: 'New',
     newCompanion: `New ${BOT.name.toLowerCase()}`,
-    newGroup: 'New group chat',
+    newGroup: `New group of ${BOT.namePlural.toLowerCase()}`,
+    /** People on the list: Messages' own conversations, shown beside the bots. */
+    people: {
+      newMessage: 'New message',
+      sheetTitle: 'New message',
+      to: 'To:',
+      search: 'A name, or one of your bots',
+      start: 'Start',
+      starting: 'Opening\u2026',
+      pickOne: 'Pick who to write to. More than one makes a group.',
+      nobody: 'Nobody by that name.',
+      failed: 'That did not open. Try again.',
+      bot: BOT.name,
+      unread: (n: number) => `${n} unread`,
+      title: { self: 'Just you', more: '{names} and {n} more' },
+    },
     /** Under a name, when the companion has no description yet. */
     noJob: 'Tell it what it is for',
     noActivityYet: 'Say hello',
     empty: {
       title: 'Nobody here yet',
-      body: 'The fleet\u2019s specialists, the Cat and your own bots, one list. Talk to any of them, or put a few in a group chat and set them on one thing together.',
+      body: 'The Cat, your own bots, the fleet\u2019s specialists and the people you write to, one list. Talk to any of them, or put a few in a group and set them on one thing together.',
     },
     fleetUnreachable: 'The fleet\u2019s bots are out of reach right now.',
     /**

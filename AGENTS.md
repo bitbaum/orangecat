@@ -202,7 +202,7 @@ question.
 **Every step you ask of the owner carries its link.** Never write "open the
 Cat", "go to Settings → AI" or "look in Cat → Controls" without the full
 address beside it, written out so it can be tapped
-(`https://orangecat.ch/companions/talk?with=cat`,
+(`https://orangecat.ch/catbot?with=cat`,
 `https://orangecat.ch/settings/ai`). The owner reads on a phone and should
 never have to find a page you already know the address of. Take the path from
 `src/config/routes.ts`, not from memory; if a step has no page of its own, say

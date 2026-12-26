@@ -11,6 +11,7 @@ import { SupabaseClient } from '@supabase/supabase-js';
 import { logger } from '@/utils/logger';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import type { InAppNotificationType } from '@/config/notification-types';
+import { tellNotification } from '@/services/push/tell';
 
 // The one list (config/notification-types.ts) — the database CHECK mirrors it.
 type NotificationType = InAppNotificationType;
@@ -83,6 +84,14 @@ export class NotificationService {
         return { success: false, error: error.message };
       }
 
+      // The same words on the person's devices (services/push); never awaited.
+      void tellNotification({
+        userId: options.recipientUserId,
+        type: options.type,
+        title: options.title,
+        message: options.message,
+        actionUrl: options.actionUrl,
+      });
       return { success: true, notificationId: data.id };
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Unknown error';
