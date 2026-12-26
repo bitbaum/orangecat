@@ -39,9 +39,15 @@ interface Envelope<T> {
  *  own rail would have stood: below it the Cat keeps chatkit's drawer. */
 const LANE_QUERY = '(min-width: 64rem)';
 
-/** The list row a bot's chats sit under (TalkList's row keys), or null for anything else. */
-const companionKey = (target: TalkTarget) =>
-  target?.kind === 'companion' ? `c:${target.id}` : null;
+/** The list row an open chat's own chats sit under (TalkList's row keys), or null where there are none. */
+const laneKey = (target: TalkTarget) =>
+  target?.kind === 'cat'
+    ? 'cat'
+    : target?.kind === 'companion'
+      ? `c:${target.id}`
+      : target?.kind === 'fleet'
+        ? `f:${target.slug}`
+        : null;
 
 /** The lane folded to faces, remembered on this device. */
 function useLaneCollapsed(): [boolean, () => void] {
@@ -85,12 +91,12 @@ export function TalkHome({ userId }: { userId: string }) {
   const wide = useMediaQuery(LANE_QUERY);
   const [collapsedPref, toggleCollapsed] = useLaneCollapsed();
   const collapsed = wide && collapsedPref;
-  // The chats of the open Cat or bot, drawn in the lane under its row; the
-  // handle opens them. One of the two is open at a time, so one state holds,
+  // The chats of the open Cat or bot (a fleet bot too), drawn in the lane under its row; the
+  // handle opens them. One chat is open at a time, so one state holds,
   // and it says whose chats it has: a list is never shown under another row.
   const [chats, setChats] = useState<{ of: string; list: ChatListState } | null>(null);
   const catHandle = useRef<ChatAppHandle | null>(null);
-  const chatsOf = target?.kind === 'cat' ? 'cat' : companionKey(target);
+  const chatsOf = laneKey(target);
   const setCatChats = useCallback(
     (list: ChatListState) => {
       if (chatsOf) {
@@ -205,6 +211,9 @@ export function TalkHome({ userId }: { userId: string }) {
         bot={home?.fleet.bots.find(b => b.slug === target.slug) ?? null}
         onBack={back}
         onPreview={onPreview}
+        hostList={wide}
+        onListChange={setCatChats}
+        handleRef={catHandle}
       />
     );
   } else if (target?.kind === 'room') {
