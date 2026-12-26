@@ -11,6 +11,7 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-26
 
+- **Catbot signs you in as Catbot.** Opening Catbot signed out showed a sign-in screen about OrangeCat, and afterwards the window was an OrangeCat page with its menus. The screen now says Catbot, and after signing in you are in Catbot, in the desktop app and in the installed one.
 - **Talk to your Cat.** The Cat's chat has the Talk button your bots already had: press it, speak, and the Cat answers aloud; press again to cut in. What you say and what it answers stand in the chat afterwards, like anything typed. The button now comes from the shared chat itself, so every chat built on it gets it.
 - **Catbot is an app for your computer.** [orangecat.ch/download](https://orangecat.ch/download) has Catbot for Linux, Mac and Windows: a window and icon of its own, the same account and conversations as in the browser. It tells you when a bot is done, needs your yes, or somebody writes, also while the window is closed, and it updates itself. Links to other sites open in your browser. Mac and Windows ask once before opening it, because it is not signed with Apple or Microsoft yet.
 - **Paying takes fewer taps.** A pay page opens the way you most likely use: what you paid with last time, or what people have where you are. Every other way is one tap behind "Other ways". It remembers your choice and your name on your device.
