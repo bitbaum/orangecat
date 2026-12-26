@@ -1,10 +1,15 @@
 'use client';
 
 /**
- * The conversation as the screen, the same for a companion, a fleet bot and
- * a group chat: chatkit's ChatScreen with a frosted header (back on a phone ·
- * the face and the name · details), the thread, and the composer with the
- * microphone. Only the words and the data differ; the frame never does.
+ * A group chat as the screen: chatkit's ChatScreen with a frosted header
+ * (back on a phone · the faces and the name · details), the thread, and the
+ * composer with the microphone.
+ *
+ * The Cat, a person's own bots and the fleet's bots sit on chatkit's whole
+ * `ChatApp` instead. A group chat cannot yet: there one message is answered
+ * by several members in turn, each in its own name, and `ChatApp` takes one
+ * answer for one message. Until it takes several, this is built from the
+ * same parts of the package by hand.
  */
 
 import { useRef, type ReactNode } from 'react';

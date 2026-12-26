@@ -11,6 +11,16 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-26
 
+- **The specialists' chats are the same chat as the Cat's too.** The ready
+  bots from our other products (the list under "Specialists") had the last
+  chat built by hand. They now sit on the same frame: several chats side by
+  side, renaming and deleting, Retry under a failed turn, "Talk" for a spoken
+  conversation, and on a wide screen the open bot's chats under its row. As
+  before, these chats are kept in your browser and nowhere else; what you
+  wrote there so far is now the first chat in the list.
+  - A group chat is the one chat still built by hand: there several members
+    answer one message, which the shared frame cannot show yet.
+
 - **The Cat can use your connections, and a tool that only reads can run
   without asking each time.** A connection is a server you add yourself (on
   a bot's page). Until now only your bots were told which you have; the Cat

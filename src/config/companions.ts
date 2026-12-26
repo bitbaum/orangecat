@@ -12,7 +12,7 @@ import { ENTITY_REGISTRY } from '@/config/entity-registry';
 
 const BOT = ENTITY_REGISTRY.ai_assistant;
 
-/** Where a fleet chat is kept (useFleetTalk): this browser, nowhere else. */
+/** Where a fleet chat is kept (fleet-chat.ts): this browser, nowhere else. */
 const COMPANION_FLEET_SAVED = 'saved on this device only';
 
 export const COMPANION_COPY = {
@@ -104,7 +104,7 @@ export const COMPANION_COPY = {
     fleetUnreachable: 'The fleet\u2019s bots are out of reach right now.',
     /**
      * Under every fleet chat. It used to end "nothing here is kept" while the
-     * chat itself was saved in the browser (useFleetTalk), and the details
+     * chat itself was saved in the browser (fleet-chat.ts), and the details
      * sheet printed both lines together. One true line, one line long from a
      * 360px phone up (measured in the page's own font).
      */

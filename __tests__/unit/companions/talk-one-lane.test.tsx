@@ -118,6 +118,38 @@ describe('the talk list as one lane', () => {
     expect(onOpenCatChat).toHaveBeenCalledTimes(1);
   });
 
+  it('draws an open fleet bot’s chats under that bot too', () => {
+    const withFleet = {
+      ...(home as object),
+      fleet: {
+        mapReachable: true,
+        bots: [
+          {
+            slug: 'diplodoctor',
+            name: 'Diplodoctor',
+            what: null,
+            job: 'answers health questions',
+            url: 'https://diplodoctor.example',
+            mark: 'https://diplodoctor.example/mark.svg',
+          },
+        ],
+      },
+    } as never;
+    render(
+      <TalkList
+        {...base}
+        home={withFleet}
+        open={{ kind: 'fleet', slug: 'diplodoctor' }}
+        catChats={chats(2)}
+        onOpenCatChat={vi.fn()}
+        onNewCatChat={vi.fn()}
+      />
+    );
+    const lists = screen.getAllByRole('list', { name: lane.chats });
+    expect(lists).toHaveLength(1);
+    expect(lists[0].closest('li')?.textContent).toContain('Diplodoctor');
+  });
+
   it('folds to faces: every bot by name for a screen reader, the open one marked', () => {
     const toggle = vi.fn();
     render(

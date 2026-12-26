@@ -177,7 +177,13 @@ function FullList({
   const copy = COMPANION_COPY.talk;
   // The row whose chats these are: the open Cat's or the open bot's.
   const chatsUnder =
-    open?.kind === 'cat' ? 'cat' : open?.kind === 'companion' ? `c:${open.id}` : null;
+    open?.kind === 'cat'
+      ? 'cat'
+      : open?.kind === 'companion'
+        ? `c:${open.id}`
+        : open?.kind === 'fleet'
+          ? `f:${open.slug}`
+          : null;
   const showCatChats = !!chatsUnder && !!catChats && !!onOpenCatChat && !!onNewCatChat;
   // The Cat or bot stays when its chats match, though its name does not.
   const shown = rows.filter(
