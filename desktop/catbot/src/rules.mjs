@@ -121,7 +121,9 @@ export function asNotice(n, home) {
   ) {
     url = home + n.action_url;
   }
-  return { title: title.slice(0, 80), body: n.message.trim().slice(0, 240), url };
+  const body = n.message.trim().slice(0, 240);
+  // Many notifications carry their one sentence as title too: said once, under the app's name.
+  return { title: title === n.message.trim() ? 'Catbot' : title.slice(0, 80), body, url };
 }
 
 /** Window size and place from the last time, if it is still sensible. */

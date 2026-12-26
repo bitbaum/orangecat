@@ -122,6 +122,10 @@ describe('notifications', () => {
     }
     expect(asNotice({ ...base, metadata: { title: 'Probe' } }, HOME).title).toBe('Probe');
   });
+  it('says a sentence once when it is title and text alike', () => {
+    const n = { id: 'a', message: 'Reminder: Stretch', metadata: { title: 'Reminder: Stretch' } };
+    expect(asNotice(n, HOME)).toMatchObject({ title: 'Catbot', body: 'Reminder: Stretch' });
+  });
 });
 
 describe('the window', () => {
