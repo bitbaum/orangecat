@@ -13,9 +13,10 @@ to the map, sub-bullets stay here for the human reader.
 
 - **Our public pages say what OrangeCat does, in one look.** How it works, Pricing, About, What you can do, Support and the rest now look like the home page: large type, plain rows, one start button. The home page has a new part, Together: ways to use money with other people when nobody holds the pot.
 - **The FAQ is right about payments.** It still said Bitcoin was the only way to be paid. It now says what is true: Twint, PayPal, a bank account, cash, Bitcoin and more, always straight to you. It also answers how savings circles, funding together, matching and a deal gone wrong work.
-- **New on the blog: [Nobody Holds the Pot](https://orangecat.ch/blog/nobody-holds-the-pot).** Five new ways to use money with other people, how each works and what is still missing.
+- **New on the blog: Nobody Holds the Pot.** Five new ways to use money with other people, how each works and what is still missing.
 - **Text boxes and chats use our own typeface, and hints in them can be read.** They fell back to whatever font your device had, in a grey that was hard to see.
 - **The changelog and roadmap no longer go missing after an update.** For about five minutes after a release they could say "temporarily unavailable".
+- **Nothing sticks out on a phone.** The donation box on Support and the sign-up under blog posts were wider than the screen, and "Subscribe" was cut off.
 - **When a deal goes wrong.** Under Deals, "Something went wrong?" sends the other side what happened, and they answer. If you do not agree, suggest somebody you both trust: once both of you say yes to that person, they are asked, read both sides and decide. Nobody else sees any of it. We cannot take money back; what they decide is for the two of you to do.
 - **Savings circles.** In a group, under Savings, each of you pays the same sum every week or month, and each time another one of you receives it all. Turns are drawn by chance. You pay each other directly, everybody in it sees who has paid, and on the day you are told whom to pay.
 - **Gifts.** Offer a thing or an hour of help with no price. Those who would like it say so, you choose who gets it, and they can say thank you. No reminders, and nobody counts. In the menu, next to Barter.
