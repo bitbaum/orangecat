@@ -182,6 +182,11 @@ export function createFakeSupabase(
         });
         return builder;
       },
+      // Range filter on timestamps; a NULL never satisfies it.
+      lte: (col: string, val: string) => {
+        predicates.push(r => typeof r[col] === 'string' && (r[col] as string) <= val);
+        return builder;
+      },
       order: (col: string, opts?: { ascending?: boolean }) => {
         orders.push([col, opts?.ascending !== false]);
         return builder;
@@ -194,13 +199,22 @@ export function createFakeSupabase(
         pendingUpdate = patch;
         return builder;
       },
-      // `a.eq.x,b.eq.y` — the only shape our queries pass to `.or()`.
+      // `a.eq.x,b.lte.y,c.not.is.null` — the shapes our queries pass to `.or()`.
       or: (expr: string) => {
         const terms = expr.split(',').map(term => {
           const [col, op, ...rest] = term.split('.');
           return { col, op, val: rest.join('.') };
         });
-        predicates.push(r => terms.some(t => t.op === 'eq' && String(r[t.col]) === t.val));
+        predicates.push(r =>
+          terms.some(({ col, op, val }) => {
+            const v = r[col] ?? null;
+            return (
+              (op === 'eq' && String(r[col]) === val) ||
+              (op === 'lte' && v !== null && String(v) <= val) ||
+              (op === 'not' && val === 'is.null' && v !== null)
+            );
+          })
+        );
         return builder;
       },
       delete: () => {
