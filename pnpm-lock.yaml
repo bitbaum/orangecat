@@ -50,17 +50,17 @@ importers:
         specifier: ^3.1177.0
         version: 3.1177.0
       '@bitbaum/accountkit':
-        specifier: ^0.37.0
-        version: 0.37.0(@bitbaum/mail-kit@0.4.1)(next@16.4.6(@babel/core@7.29.7(supports-color@10.2.2))(@playwright/test@1.64.1)(@types/node@26.6.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        specifier: ^0.40.0
+        version: 0.40.0(@bitbaum/mail-kit@0.4.1)(next@16.4.6(@babel/core@7.29.7(supports-color@10.2.2))(@playwright/test@1.64.1)(@types/node@26.6.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@bitbaum/adminkit':
-        specifier: ^0.8.0
-        version: 0.8.0(@bitbaum/chartkit@0.10.2(react@19.3.1))(react@19.3.1)
+        specifier: ^0.9.1
+        version: 0.9.1(@bitbaum/chartkit@0.10.2(react@19.3.1))(react@19.3.1)
       '@bitbaum/ai-kit':
         specifier: ^1.43.0
         version: 1.43.0(react@19.3.1)
       '@bitbaum/bip-kit':
-        specifier: ^0.12.1
-        version: 0.12.1(katex@0.18.11)(mermaid@11.17.2)(react@19.3.1)(shiki@4.4.3)
+        specifier: ^0.15.0
+        version: 0.15.0(katex@0.18.11)(mermaid@11.17.2)(react@19.3.1)(shiki@4.4.3)
       '@bitbaum/chartkit':
         specifier: ^0.10.2
         version: 0.10.2(react@19.3.1)
@@ -74,8 +74,8 @@ importers:
         specifier: workspace:*
         version: link:packages/deckkit
       '@bitbaum/design-tokens':
-        specifier: ^1.9.1
-        version: 1.9.1
+        specifier: ^1.9.2
+        version: 1.9.2
       '@bitbaum/geo-kit':
         specifier: ^0.8.1
         version: 0.8.1(d3-geo@3.1.1)
@@ -662,8 +662,8 @@ packages:
     resolution: {integrity: sha512-6zABk/ECA/QYSCQ1NGiVwwbQerUCZ+TQbp64Q3AgmfNvurHH0j8TtXa1qbShXA6qqkpAj4V5W8pP6mLe1mcMqA==}
     engines: {node: '>=18'}
 
-  '@bitbaum/accountkit@0.37.0':
-    resolution: {integrity: sha512-N+oJ8qZ2eIeGBDQdkFRZi1sajCJTiB/Mp6UhRQEz0eOPvRMm96tU1eCv3RHIu5VQpNUThEJiEgxIN6H3M5FTQw==}
+  '@bitbaum/accountkit@0.40.0':
+    resolution: {integrity: sha512-bvE8RroO4tYOB3DWl3PG88x6HSBH62crdH+GRKaZNf7dRMXGxdm28iz8n3SJ+HWK2q03QPVA5qgTAWAnPWNnoA==}
     engines: {node: '>=20'}
     hasBin: true
     peerDependencies:
@@ -685,8 +685,8 @@ packages:
       next:
         optional: true
 
-  '@bitbaum/adminkit@0.8.0':
-    resolution: {integrity: sha512-tBaJ7tiM8otqpdlh3YUI5f+Z6h8hzWua2jV9E8AA3fGf8HM9YVss4Y9o0RT8xsobaW3O8sfNpbC7x2w1VXHm8w==}
+  '@bitbaum/adminkit@0.9.1':
+    resolution: {integrity: sha512-2QpQ+bCaunxPc4bmwuiYNPoBE4VSQSkRvWG+8Iiw1fbjHeSTSzX/CI/7N080Wl4uiupRz+1VjqGTH4obol8Gqw==}
     engines: {node: '>=20'}
     peerDependencies:
       '@bitbaum/chartkit': '>=0.10.0'
@@ -705,8 +705,8 @@ packages:
       react:
         optional: true
 
-  '@bitbaum/bip-kit@0.12.1':
-    resolution: {integrity: sha512-ReoZln0CPXkhdXEdYHrMPOsdFtO285/UginhU1SHYzxpejC5N1UwDJNo0HLhlSLXtQ3prjJtNlt8wq5CuyVOng==}
+  '@bitbaum/bip-kit@0.15.0':
+    resolution: {integrity: sha512-WeKbNDFEigj2wfQx5y842/+bAfbxuSDWxUoBXYtdcjnx8v6+IbC2OOitz2fL156r4wPyJHxFsZJCXuJRAQ7pxg==}
     engines: {node: '>=20'}
     peerDependencies:
       katex: ^0.18.2
@@ -734,8 +734,8 @@ packages:
     peerDependencies:
       react: '>=18'
 
-  '@bitbaum/design-tokens@1.9.1':
-    resolution: {integrity: sha512-A+75hdBQG2os6uo9WQBJ6pY2PhBQNQIH2VvJZe3Gbj/R6/Lb1JXDoFyJwMrsmDlzaoZGC5orzx5s63UYrj6vFQ==}
+  '@bitbaum/design-tokens@1.9.2':
+    resolution: {integrity: sha512-RXyHz/WYGj5oyFwHfyFEAvrFir/0MX1UL1ADDEQpDNxzORoM/V6i6pRJFklGMfHYmBfLWMU2goXayapo/0m76A==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -7337,7 +7337,7 @@ snapshots:
 
   '@bcoe/v8-coverage@1.0.2': {}
 
-  '@bitbaum/accountkit@0.37.0(@bitbaum/mail-kit@0.4.1)(next@16.4.6(@babel/core@7.29.7(supports-color@10.2.2))(@playwright/test@1.64.1)(@types/node@26.6.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
+  '@bitbaum/accountkit@0.40.0(@bitbaum/mail-kit@0.4.1)(next@16.4.6(@babel/core@7.29.7(supports-color@10.2.2))(@playwright/test@1.64.1)(@types/node@26.6.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@noble/curves': 2.4.0
       '@scure/base': 2.4.0
@@ -7349,7 +7349,7 @@ snapshots:
       '@bitbaum/mail-kit': 0.4.1
       next: 16.4.6(@babel/core@7.29.7(supports-color@10.2.2))(@playwright/test@1.64.1)(@types/node@26.6.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
 
-  '@bitbaum/adminkit@0.8.0(@bitbaum/chartkit@0.10.2(react@19.3.1))(react@19.3.1)':
+  '@bitbaum/adminkit@0.9.1(@bitbaum/chartkit@0.10.2(react@19.3.1))(react@19.3.1)':
     dependencies:
       react: 19.3.1
     optionalDependencies:
@@ -7365,7 +7365,7 @@ snapshots:
     transitivePeerDependencies:
       - canvas
 
-  '@bitbaum/bip-kit@0.12.1(katex@0.18.11)(mermaid@11.17.2)(react@19.3.1)(shiki@4.4.3)':
+  '@bitbaum/bip-kit@0.15.0(katex@0.18.11)(mermaid@11.17.2)(react@19.3.1)(shiki@4.4.3)':
     dependencies:
       react: 19.3.1
     optionalDependencies:
@@ -7383,7 +7383,7 @@ snapshots:
       pdfjs-dist: 6.4.299
       react: 19.3.1
 
-  '@bitbaum/design-tokens@1.9.1': {}
+  '@bitbaum/design-tokens@1.9.2': {}
 
   '@bitbaum/geo-kit@0.8.1(d3-geo@3.1.1)':
     optionalDependencies:
