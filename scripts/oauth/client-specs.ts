@@ -239,6 +239,28 @@ export const CLIENT_SPECS: Record<string, ClientSpec> = {
     is_confidential: true,
     is_trusted: true,
   },
+  // 2026-12-26: three products whose sign-in page had no OrangeCat button.
+  studio: {
+    name: 'OrangeCat Studio',
+    origins: ['https://studio.orangecat.ch'],
+    scopes: 'openid profile email',
+    is_confidential: true,
+    is_trusted: true,
+  },
+  nerd: {
+    name: 'Nerd',
+    origins: ['https://nerd.orangecat.ch'],
+    scopes: 'openid profile email',
+    is_confidential: true,
+    is_trusted: true,
+  },
+  klangy: {
+    name: 'Klangy',
+    origins: ['https://klangy.orangecat.ch'],
+    scopes: 'openid profile email',
+    is_confidential: true,
+    is_trusted: true,
+  },
   libhaven: {
     name: 'Libhaven',
     origins: ['https://libhaven.orangecat.ch'],
