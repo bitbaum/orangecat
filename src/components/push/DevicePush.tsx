@@ -22,6 +22,7 @@ import {
   turnPushOn,
   type PushState,
 } from '@/lib/push/client';
+import { inCatbotDesktop } from '@/lib/catbot-desktop';
 import { logger } from '@/utils/logger';
 
 /** What to tell the person when the switch did not take. */
@@ -90,7 +91,8 @@ export function DevicePushRow() {
       setPutAway(false);
     }
   }, []);
-  if (putAway || (state !== 'off' && state !== 'needs-install')) {
+  // In the desktop app the app itself notifies (desktop/catbot): nothing to turn on.
+  if (putAway || inCatbotDesktop() || (state !== 'off' && state !== 'needs-install')) {
     return null;
   }
   const copy = PUSH_COPY.row;

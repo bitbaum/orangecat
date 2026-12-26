@@ -149,6 +149,11 @@ export const PUBLIC_PAGES = {
     name: 'Ask the Cat',
     description: 'Ask anything, or tell us what could be better',
   },
+  [ROUTES.DOWNLOAD]: {
+    name: 'Catbot for your computer',
+    description: 'Catbot as an app for Linux, Mac and Windows',
+    keywords: 'download desktop app install linux mac windows catbot',
+  },
   [ROUTES.FAQ]: {
     name: 'FAQ',
     description: 'Frequently asked questions',
@@ -608,6 +613,7 @@ export const footerNavigation = {
     publicPageLink(ROUTES.WAYS_TO_PAY),
     publicPageLink(ROUTES.HOW_IT_WORKS),
     publicPageLink(ROUTES.WHAT_YOU_CAN_DO),
+    publicPageLink(ROUTES.DOWNLOAD),
     // /builders only redirects to bitbaum; say so in the link itself.
     { ...publicPageLink(ROUTES.BUILDERS), href: ECOSYSTEM.studio.buildersUrl, external: true },
     publicPageLink(ROUTES.ROADMAP),

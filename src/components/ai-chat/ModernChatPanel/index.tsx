@@ -350,6 +350,10 @@ export function ModernChatPanel({
             isNewUser={isNewUser}
           />
         }
+        // Talk to the Cat: the header's Talk button, from the chat package, so
+        // the Cat and every bot are spoken to the same way. A spoken turn is a
+        // turn of this chat; the answer is read in the voice Listen uses.
+        talk={{ speaker: listenSpeaker }}
         headerStart={headerStart}
         headerEnd={headerEnd}
         footnote={footnote}
