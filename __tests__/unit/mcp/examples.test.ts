@@ -51,7 +51,11 @@ describe('what the tools say about themselves', () => {
       'orangecat_remove_calendar_entry',
       'orangecat_decide',
     ]);
-    expect(those(t => t.openWorld)).toEqual(['orangecat_give_to_bot', 'orangecat_decide']);
+    expect(those(t => t.openWorld)).toEqual([
+      'orangecat_give_to_bot',
+      'orangecat_talk',
+      'orangecat_decide',
+    ]);
     expect(those(t => t.readOnly)).toEqual([
       'orangecat_agenda',
       'orangecat_todos',
