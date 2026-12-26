@@ -129,6 +129,8 @@ export function ConnectionsPart() {
                         className="min-h-[44px] shrink-0 rounded-xl border border-subtle bg-surface-raised px-3 text-base text-fg-primary"
                       >
                         <option value="ask">{copy.ask}</option>
+                        {/* Only a tool the server marks as reading only. */}
+                        {t.reads && <option value="auto">{copy.alone}</option>}
                         <option value="off">{copy.off}</option>
                       </select>
                     </label>

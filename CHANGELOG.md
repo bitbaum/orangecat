@@ -11,6 +11,26 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-26
 
+- **The Cat can use your connections, and a tool that only reads can run
+  without asking each time.** A connection is a server you add yourself (on
+  a bot's page). Until now only your bots were told which you have; the Cat
+  is now told too, and asks before every call. For a tool the server marks
+  as reading only there is a third switch beside "Ask me" and "Off": "On its
+  own". Your bots then call it without a card, and the chat shows which tool
+  they asked and what they sent. Your own rules for your bots are checked
+  first, as for every step a bot takes alone.
+  - The switch is read again at the moment of each call. A tool that stops
+    saying it only reads goes back to "Ask me". The Cat itself never calls a
+    tool without your yes.
+
+- **Watch your bot use its browser, and take over.** A bot's own browser
+  runs in Loki, which shows it live and lets you click and type in it
+  yourself, for a sign-in for example. While a bot's browser is open, its
+  chat now says so and links there ("Watch it live"). Until now you had to
+  know that the view exists and find it in Loki.
+  - On a phone, a bot's chat header no longer shows one clipped letter of
+    the chat's title beside the bot's name.
+
 - **Heidi Plus and Heidi Max can be paid for here.** Choose the plan in Heidi, pay here the way you like, and it starts in Heidi by itself, with a button on the receipt that takes you back. It is paid once and does not renew.
   - Heidi opens this to everybody when its own sales open.
 - **A paid Loki plan always starts.** The message to Loki was sent once; if Loki was restarting at that moment, the plan did not begin until somebody noticed. It is now sent again until Loki says yes.
