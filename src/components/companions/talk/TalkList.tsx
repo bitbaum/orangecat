@@ -12,19 +12,23 @@
 
 import Link from '@/components/ui/Link';
 import { useMemo, useState } from 'react';
-import { PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
+import { PanelLeftClose, Search } from 'lucide-react';
 import type { ChatListState } from '@bitbaum/chatkit/react';
+import { DevicePushRow } from '@/components/push/DevicePush';
 import { CAT_AGENT } from '@/config/cat-hub';
 import { COMPANION_COPY } from '@/config/companions';
 import { ROUTES } from '@/config/routes';
 import { CatChatList } from './CatChatList';
 import { Face, GroupFaces } from './CompanionFace';
+import { FaceRail, FOLD } from './FaceRail';
 import { matchesQuery, nameWithJob, whenLabel } from './format';
 import { NewMenu } from './NewMenu';
+import { PeopleFaces } from './PersonFace';
+import type { PeopleChat } from './usePeopleChats';
 import type { TalkHomeData, TalkTarget } from './types';
 import { sameTarget } from './types';
 
-interface Row {
+export interface Row {
   key: string;
   href: string;
   target: TalkTarget;
@@ -35,12 +39,18 @@ interface Row {
   face: (size: number) => React.ReactNode;
   /** Stays at the top whatever was said last: the one bot that can act here. */
   pinned?: boolean;
+  /** Messages not read yet (people write when you are not looking). */
+  unread?: number;
 }
 
 /** The OrangeCat app icon, the Cat's face in the list. */
 const CAT_MARK = '/icons/icon-192.png';
 
-export function rowsFor(home: TalkHomeData, fleetPreviews: Record<string, string | null>): Row[] {
+export function rowsFor(
+  home: TalkHomeData,
+  fleetPreviews: Record<string, string | null>,
+  people: readonly PeopleChat[] = []
+): Row[] {
   const rows: Row[] = [
     {
       key: 'cat',
@@ -90,6 +100,19 @@ export function rowsFor(home: TalkHomeData, fleetPreviews: Record<string, string
       face: size => <Face name={b.name} avatarUrl={b.mark} size={size} />,
     });
   }
+  for (const p of people) {
+    rows.push({
+      key: `p:${p.id}`,
+      href: ROUTES.AI_ASSISTANTS.TALK_PEOPLE(p.id),
+      target: { kind: 'people', id: p.id },
+      title: p.title,
+      job: null,
+      preview: p.preview,
+      at: p.at,
+      face: size => <PeopleFaces faces={p.faces} size={size} />,
+      unread: p.unread,
+    });
+  }
   return rows.sort((a, b) => {
     if (a.pinned !== b.pinned) {
       return a.pinned ? -1 : 1;
@@ -101,8 +124,11 @@ export function rowsFor(home: TalkHomeData, fleetPreviews: Record<string, string
   });
 }
 
-interface TalkListProps {
+export interface TalkListProps {
   home: TalkHomeData | null;
+  /** Conversations with people in them (usePeopleChats). */
+  people?: readonly PeopleChat[];
+  onNewPeople?: () => void;
   open: TalkTarget;
   fleetPreviews: Record<string, string | null>;
   onNewCompanion: () => void;
@@ -118,64 +144,15 @@ interface TalkListProps {
 }
 
 export function TalkList(props: TalkListProps) {
-  const { home, fleetPreviews } = props;
-  const rows = useMemo(() => (home ? rowsFor(home, fleetPreviews) : []), [home, fleetPreviews]);
+  const { home, fleetPreviews, people } = props;
+  const rows = useMemo(
+    () => (home ? rowsFor(home, fleetPreviews, people) : []),
+    [home, fleetPreviews, people]
+  );
   return props.collapsed ? (
     <FaceRail {...props} rows={rows} />
   ) : (
     <FullList {...props} rows={rows} />
-  );
-}
-
-const FOLD =
-  'flex h-11 w-11 items-center justify-center rounded-full text-fg-secondary hover:bg-surface-hover hover:text-fg-primary';
-
-/** Faces only: one column of faces, the open one ringed, the name on hover. */
-function FaceRail({
-  open,
-  rows,
-  onNewCompanion,
-  onNewRoom,
-  onToggleCollapsed,
-}: TalkListProps & { rows: Row[] }) {
-  const copy = COMPANION_COPY.talk;
-  return (
-    <nav aria-label={copy.title} className="flex h-full min-h-0 flex-col items-center">
-      <div className="flex flex-col items-center gap-1 pb-2 pt-3">
-        {onToggleCollapsed && (
-          <button
-            type="button"
-            onClick={onToggleCollapsed}
-            aria-label={copy.lane.expand}
-            title={copy.lane.expand}
-            className={FOLD}
-          >
-            <PanelLeftOpen className="h-5 w-5" aria-hidden="true" />
-          </button>
-        )}
-        <NewMenu onNewCompanion={onNewCompanion} onNewRoom={onNewRoom} />
-      </div>
-      <ul className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto py-1">
-        {rows.map(row => {
-          const active = sameTarget(open, row.target);
-          return (
-            <li key={row.key}>
-              <Link
-                href={row.href}
-                aria-label={row.title}
-                title={row.title}
-                aria-current={active ? 'page' : undefined}
-                className={`flex h-12 w-12 items-center justify-center rounded-2xl ${
-                  active ? 'bg-surface-raised ring-2 ring-fg-primary' : 'hover:bg-surface-hover'
-                }`}
-              >
-                {row.face(40)}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
   );
 }
 
@@ -185,6 +162,7 @@ function FullList({
   rows,
   onNewCompanion,
   onNewRoom,
+  onNewPeople,
   catChats,
   onOpenCatChat,
   onNewCatChat,
@@ -206,7 +184,9 @@ function FullList({
   return (
     <nav aria-label={copy.title} className="flex h-full min-h-0 flex-col">
       <div className="flex items-center gap-1 px-4 pb-2 pt-3">
-        <h1 className="mb-0 min-w-0 flex-1 text-xl font-semibold text-fg-primary">{copy.title}</h1>
+        <h1 className="mb-0 min-w-0 flex-1 text-xl font-semibold text-fg-primary">
+          {copy.listTitle}
+        </h1>
         {onToggleCollapsed && (
           <button
             type="button"
@@ -218,9 +198,10 @@ function FullList({
             <PanelLeftClose className="h-5 w-5" aria-hidden="true" />
           </button>
         )}
-        <NewMenu onNewCompanion={onNewCompanion} onNewRoom={onNewRoom} />
+        <NewMenu onNewCompanion={onNewCompanion} onNewRoom={onNewRoom} onNewPeople={onNewPeople} />
       </div>
 
+      <DevicePushRow />
       <ul className="min-h-0 flex-1 overflow-y-auto px-2">
         {home && shown.length === 0 && (
           <li className="px-3 py-10 text-center">
@@ -247,8 +228,20 @@ function FullList({
                     </span>
                     <span className="shrink-0 text-xs text-fg-tertiary">{whenLabel(row.at)}</span>
                   </span>
-                  <span className="block truncate text-sm text-fg-secondary">
-                    {(row.preview ?? (row.job ? '' : copy.noJob)) || copy.noActivityYet}
+                  <span className="flex items-center gap-2">
+                    <span className="min-w-0 flex-1 truncate text-sm text-fg-secondary">
+                      {(row.preview ??
+                        (row.job || row.target?.kind === 'people' ? '' : copy.noJob)) ||
+                        copy.noActivityYet}
+                    </span>
+                    {!!row.unread && (
+                      <span
+                        aria-label={copy.people.unread(row.unread)}
+                        className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-fg-primary px-1.5 text-xs font-semibold text-fg-inverted"
+                      >
+                        {row.unread > 99 ? '99+' : row.unread}
+                      </span>
+                    )}
                   </span>
                 </span>
               </Link>

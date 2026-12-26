@@ -1,9 +1,10 @@
 'use client';
 
 /**
- * The talk home: the list on the left, the open chat on the right; on a phone
- * one or the other, the address deciding which. The list is loaded once and
- * refreshed after every turn, so the last line and the order stay true.
+ * Catbot: the list on the left, the open chat on the right; on a phone one or
+ * the other, the address deciding which. Bots, people and groups are one
+ * list. It is loaded once and refreshed after every turn, so the last line
+ * and the order stay true.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -21,10 +22,13 @@ import { CatChat } from './CatChat';
 import { CompanionChat } from './CompanionChat';
 import { FleetChat } from './FleetChat';
 import { NewCompanionSheet } from './NewCompanionSheet';
+import { NewPeopleSheet } from './NewPeopleSheet';
 import { NewRoomSheet } from './NewRoomSheet';
+import { PeopleChatPane } from './PeopleChatPane';
 import { RoomChat } from './RoomChat';
 import { TalkList } from './TalkList';
 import { targetFromParams, type TalkHomeData } from './types';
+import { usePeopleChats } from './usePeopleChats';
 
 interface Envelope<T> {
   data?: T;
@@ -57,13 +61,14 @@ function useLaneCollapsed(): [boolean, () => void] {
   return [collapsed, toggle];
 }
 
-export function TalkHome() {
+export function TalkHome({ userId }: { userId: string }) {
   const router = useRouter();
   const params = useSearchParams();
   const target = targetFromParams(params);
   const [home, setHome] = useState<TalkHomeData | null>(null);
   const [fleetPreviews, setFleetPreviews] = useState<Record<string, string | null>>({});
-  const [sheet, setSheet] = useState<'companion' | 'room' | null>(null);
+  const [sheet, setSheet] = useState<'companion' | 'room' | 'people' | null>(null);
+  const people = usePeopleChats(userId);
   // "Make a bot" from anywhere else lands here with the sheet already open.
   const wantsNew = params?.get('new') === 'bot';
   useEffect(() => {
@@ -145,7 +150,12 @@ export function TalkHome() {
     };
   }, [companionId, home, known]);
 
-  const back = useCallback(() => router.push(ROUTES.AI_ASSISTANTS.TALK), [router]);
+  const reloadPeople = people.reload;
+  const back = useCallback(() => {
+    // What was read in the open chat is no longer unread on the list.
+    reloadPeople();
+    router.push(ROUTES.AI_ASSISTANTS.TALK);
+  }, [router, reloadPeople]);
   const onPreview = useCallback(
     (slug: string, preview: string | null) =>
       setFleetPreviews(p => (p[slug] === preview ? p : { ...p, [slug]: preview })),
@@ -191,6 +201,10 @@ export function TalkHome() {
         }}
       />
     );
+  } else if (target?.kind === 'people') {
+    conversation = (
+      <PeopleChatPane key={target.id} userId={userId} conversationId={target.id} onBack={back} />
+    );
   }
 
   return (
@@ -202,8 +216,10 @@ export function TalkHome() {
       >
         <TalkList
           home={home}
+          people={people.chats}
           open={target}
           fleetPreviews={fleetPreviews}
+          onNewPeople={() => setSheet('people')}
           onNewCompanion={() => setSheet('companion')}
           onNewRoom={() => setSheet('room')}
           catChats={wide && target?.kind === 'cat' ? catChats : null}
@@ -234,6 +250,12 @@ export function TalkHome() {
         fleet={home?.fleet.bots}
       />
       <NewRoomSheet open={sheet === 'room'} home={home} onClose={() => setSheet(null)} />
+      <NewPeopleSheet
+        open={sheet === 'people'}
+        transport={people.transport}
+        onClose={() => setSheet(null)}
+        onOpened={people.reload}
+      />
     </div>
   );
 }

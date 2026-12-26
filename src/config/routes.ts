@@ -26,6 +26,7 @@ export const ROUTE_CONTEXTS = {
     '/profile',
     '/settings',
     '/messages',
+    '/catbot',
     '/timeline',
     '/project',
     '/onboarding',
@@ -117,6 +118,7 @@ export type RouteSurface = 'app' | 'public' | 'auth';
 
 const APP_SURFACES = [
   '/dashboard',
+  '/catbot',
   '/discover',
   '/profile',
   '/profiles',
@@ -252,7 +254,13 @@ export interface RouteChrome {
   ownApp: OwnAppId | null;
 }
 
-export type OwnAppId = 'calendar' | 'messages';
+export type OwnAppId = 'calendar' | 'messages' | 'catbot';
+
+/**
+ * Catbot's address: the one list of bots, people and groups, and the open
+ * chat. It was /companions/talk, which forwards here.
+ */
+export const CATBOT_PATH = '/catbot';
 
 /**
  * Which separate app owns a path. The paths live here, beside the routes;
@@ -265,6 +273,9 @@ export function ownAppIdFor(pathname: string): OwnAppId | null {
   }
   if (under(ROUTES.MESSAGES)) {
     return 'messages';
+  }
+  if (under(CATBOT_PATH)) {
+    return 'catbot';
   }
   return null;
 }
@@ -286,13 +297,14 @@ export function isCatHubPath(pathname: string): boolean {
 }
 
 /**
- * True on the talk home (/companions/talk) and in a companion's old room
- * address (/companions/<id>/talk, which now forwards there): the conversation
- * is the page.
+ * True in Catbot (/catbot) and at its old addresses, which forward there
+ * (/companions/talk, /companions/<id>/talk): the conversation is the page.
  */
 export function isCompanionTalkPath(pathname: string): boolean {
   return (
-    /^\/companions\/talk\/?$/.test(pathname) || /^\/companions\/[^/]+\/talk\/?$/.test(pathname)
+    /^\/catbot\/?$/.test(pathname) ||
+    /^\/companions\/talk\/?$/.test(pathname) ||
+    /^\/companions\/[^/]+\/talk\/?$/.test(pathname)
   );
 }
 
@@ -569,18 +581,18 @@ export const ROUTES = {
   },
   AI_ASSISTANTS: {
     VIEW: (id: string) => `${ENTITY_REGISTRY['ai_assistant'].publicBasePath}/${id}`,
-    /** The talk home: every companion, group chat and fleet bot in one list, and the open chat beside it. */
-    TALK: `${ENTITY_REGISTRY['ai_assistant'].publicBasePath}/talk`,
-    /** The Cat, as the first row of the bots list. */
-    TALK_CAT: `${ENTITY_REGISTRY['ai_assistant'].publicBasePath}/talk?with=cat`,
-    TALK_WITH: (id: string) =>
-      `${ENTITY_REGISTRY['ai_assistant'].publicBasePath}/talk?with=${encodeURIComponent(id)}`,
-    /** The list of bots with the sheet that makes one already open: a name, a picture, done. */
-    TALK_NEW: `${ENTITY_REGISTRY['ai_assistant'].publicBasePath}/talk?new=bot`,
-    TALK_ROOM: (roomId: string) =>
-      `${ENTITY_REGISTRY['ai_assistant'].publicBasePath}/talk?room=${encodeURIComponent(roomId)}`,
-    TALK_FLEET: (slug: string) =>
-      `${ENTITY_REGISTRY['ai_assistant'].publicBasePath}/talk?with=fleet:${encodeURIComponent(slug)}`,
+    /** Catbot: every bot, person and group in one list, and the open chat beside it. */
+    TALK: CATBOT_PATH,
+    /** The Cat, as the first row of the list. */
+    TALK_CAT: `${CATBOT_PATH}?with=cat`,
+    TALK_WITH: (id: string) => `${CATBOT_PATH}?with=${encodeURIComponent(id)}`,
+    /** The list with the sheet that makes a bot already open: a name, a picture, done. */
+    TALK_NEW: `${CATBOT_PATH}?new=bot`,
+    TALK_ROOM: (roomId: string) => `${CATBOT_PATH}?room=${encodeURIComponent(roomId)}`,
+    TALK_FLEET: (slug: string) => `${CATBOT_PATH}?with=fleet:${encodeURIComponent(slug)}`,
+    /** A conversation with a person, or a group with people in it. */
+    TALK_PEOPLE: (conversationId: string) =>
+      `${CATBOT_PATH}?c=${encodeURIComponent(conversationId)}`,
   },
   ASSETS: {
     VIEW: (id: string) => `${ENTITY_REGISTRY['asset'].publicBasePath}/${id}`,

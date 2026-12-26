@@ -28,9 +28,15 @@ for (const [path, name] of [
   ['TalkList', 'TalkList'],
   ['NewCompanionSheet', 'NewCompanionSheet'],
   ['NewRoomSheet', 'NewRoomSheet'],
+  ['NewPeopleSheet', 'NewPeopleSheet'],
+  ['PeopleChatPane', 'PeopleChatPane'],
 ] as const) {
   vi.doMock(`@/components/companions/talk/${path}`, () => ({ [name]: () => null }));
 }
+// The people on the list are Messages' own (usePeopleChats); not this test's.
+vi.doMock('@/components/companions/talk/usePeopleChats', () => ({
+  usePeopleChats: () => ({ chats: [], transport: {}, reload: () => undefined }),
+}));
 
 const home = (companions: unknown[]) => ({
   success: true,
@@ -60,7 +66,7 @@ describe('the talk home, opened on a bot it does not know yet', () => {
       })
     );
     const { TalkHome } = await import('@/components/companions/talk/TalkHome');
-    render(<TalkHome />);
+    render(<TalkHome userId="me" />);
     await waitFor(() => expect(seen.rows.at(-1)?.mine).toBe(true));
     // It never had to fall back to the by-id read, which knows no owner.
     expect(calls.filter(u => !u.endsWith('/talk'))).toEqual([]);
@@ -76,7 +82,7 @@ describe('the talk home, opened on a bot it does not know yet', () => {
       )
     );
     const { TalkHome } = await import('@/components/companions/talk/TalkHome');
-    render(<TalkHome />);
+    render(<TalkHome userId="me" />);
     await waitFor(() => expect(seen.rows.at(-1)?.id).toBe('bot-new'));
     expect(seen.rows.at(-1)?.mine).toBe(false);
   });

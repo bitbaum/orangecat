@@ -21,6 +21,7 @@
 
 import { fromTable } from '@/lib/supabase/untyped';
 import { DATABASE_TABLES } from '@/config/database-tables';
+import { tellConversation } from '@/services/push/tell';
 import { logger } from '@/utils/logger';
 import type { Json } from '@/types/database';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -94,6 +95,14 @@ export async function writeMessage(
   if (readError) {
     logger.warn('Failed to update sender read time:', readError);
   }
+
+  // The others' devices are told (services/push). Not awaited: it never
+  // throws, and a phone that cannot be reached does not hold a message up.
+  void tellConversation(admin, {
+    conversationId,
+    senderId,
+    words: content || input.preview || '',
+  });
 
   return message.id as string;
 }

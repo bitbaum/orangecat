@@ -124,7 +124,7 @@ describe('an owner writing to their own bot', () => {
     expect(said).toContain('I can do that.');
     expect(said).not.toContain('[task');
     expect(said).toContain('I need your yes for this: Add "milk" to your to-dos');
-    expect(said).toContain('/companions/talk?with=a1');
+    expect(said).toContain('/catbot?with=a1');
   });
 
   it('anybody else gets words only', async () => {

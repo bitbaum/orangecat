@@ -90,7 +90,7 @@ it('a new bot is ready for its owner, and becomes public only when asked', async
   expect(share()).toBeNull();
   expect(screen.getByRole('link', { name: 'Talk to Lamp' })).toHaveAttribute(
     'href',
-    '/companions/talk?with=id-1'
+    '/catbot?with=id-1'
   );
   expect(screen.getByRole('link', { name: 'Hand it a to-do' })).toHaveAttribute(
     'href',

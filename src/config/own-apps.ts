@@ -16,7 +16,7 @@
 
 import type { Metadata } from 'next';
 import { APP_NAME } from './brand';
-import { CALENDAR_MARK, MESSAGES_MARK } from './app-marks';
+import { CALENDAR_MARK, CATBOT_MARK, MESSAGES_MARK } from './app-marks';
 import { ROUTES, type OwnAppId } from './routes';
 import type { MarkDefinition } from './marks/types';
 
@@ -29,6 +29,8 @@ export interface OwnApp {
   id: OwnAppId;
   /** On the home screen and in the app's bar. */
   name: string;
+  /** A name that stands without OrangeCat's in front of it ("Catbot"). */
+  ownName?: boolean;
   description: string;
   mark: MarkDefinition;
   /** Where the installed app opens. */
@@ -67,6 +69,17 @@ export const OWN_APPS: Record<OwnAppId, OwnApp> = {
     sections: [],
     categories: ['social', 'communication'],
   },
+  catbot: {
+    id: 'catbot',
+    name: 'Catbot',
+    ownName: true,
+    description: 'Your bots, the people you write to and your groups, in one list.',
+    mark: CATBOT_MARK,
+    startUrl: ROUTES.AI_ASSISTANTS.TALK,
+    scope: ROUTES.AI_ASSISTANTS.TALK,
+    sections: [],
+    categories: ['productivity', 'communication'],
+  },
 };
 
 /**
@@ -102,5 +115,5 @@ export function ownAppMetadata(id: OwnAppId): Pick<Metadata, 'manifest' | 'icons
   };
 }
 
-/** The app's full name, for a manifest: "OrangeCat Studio". */
-export const ownAppFullName = (app: OwnApp) => `${APP_NAME} ${app.name}`;
+/** The app's full name, for a manifest: "OrangeCat Messages", or "Catbot". */
+export const ownAppFullName = (app: OwnApp) => (app.ownName ? app.name : `${APP_NAME} ${app.name}`);

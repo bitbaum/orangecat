@@ -12,6 +12,10 @@ describe('companion room chrome', () => {
     expect(isCompanionTalkPath('/companions/abc/talk/')).toBe(true);
     expect(isCompanionTalkPath('/companions/talk')).toBe(true);
     expect(isCompanionTalkPath('/companions/talk/')).toBe(true);
+    // Catbot's own address; the two above forward to it.
+    expect(isCompanionTalkPath('/catbot')).toBe(true);
+    expect(isCompanionTalkPath('/catbot/')).toBe(true);
+    expect(isCompanionTalkPath('/catbots')).toBe(false);
     expect(isCompanionTalkPath('/companions/abc')).toBe(false);
     expect(isCompanionTalkPath('/companions/abc/memory')).toBe(false);
     expect(isCompanionTalkPath('/companions')).toBe(false);
@@ -63,6 +67,8 @@ describe('companion room chrome', () => {
     expect(getRouteSurface('/companions/abc/talk')).toBe('app');
     expect(getRouteSurface('/companions/talk')).toBe('app');
     expect(getRouteChrome('/companions/talk').hideMobileBottomNav).toBe(true);
+    expect(getRouteSurface('/catbot')).toBe('app');
+    expect(getRouteChrome('/catbot').hideMobileBottomNav).toBe(true);
   });
 });
 
