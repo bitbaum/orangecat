@@ -58,6 +58,7 @@ export const POST = withAuth(async (request: AuthenticatedRequest) => {
       is_anonymous: validated.is_anonymous,
       shipping_address_id: validated.shipping_address_id,
       buyer_note: validated.buyer_note,
+      cookies: request.headers.get('cookie'),
     });
 
     return apiSuccess(paymentResult, { status: 201 });

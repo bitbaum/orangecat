@@ -34,8 +34,11 @@ vi.mock('@/lib/email/send-seller-notification', () => ({
 }));
 vi.mock('@/domain/events/tickets', () => ({ issuePaidTicket: vi.fn() }));
 vi.mock('@/domain/events/notify', () => ({ notifyTicketIssued: vi.fn() }));
+vi.mock('@/services/plans/deliveries', () => ({
+  startPaidPlan: vi.fn(),
+  boughtPlan: async () => null,
+}));
 vi.mock('@/services/loki/entitlement-notify', () => ({
-  notifyLokiEntitlement: vi.fn(),
   notifyLokiProjectFunding: vi.fn(),
 }));
 vi.mock('@/services/supporter/grant', () => ({ grantSupporterPlan: vi.fn() }));

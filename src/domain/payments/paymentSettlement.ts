@@ -17,10 +17,8 @@ import { issuePaidGuestTicket, issuePaidTicket } from '@/domain/events/tickets';
 import { notifyTicketIssued } from '@/domain/events/notify';
 import { sendSellerPaymentNotification } from '@/lib/email/send-seller-notification';
 import { NotificationDispatcher } from '@/services/notifications/dispatcher';
-import {
-  notifyLokiEntitlement,
-  notifyLokiProjectFunding,
-} from '@/services/loki/entitlement-notify';
+import { notifyLokiProjectFunding } from '@/services/loki/entitlement-notify';
+import { startPaidPlan } from '@/services/plans/deliveries';
 import { grantSupporterPlan } from '@/services/supporter/grant';
 import { enqueuePaymentSettledWebhook } from '@/services/webhooks/paymentSettledWebhook';
 import { settlePaymentRequest } from './paymentRequestService';
@@ -269,12 +267,10 @@ export async function handlePaymentConfirmed(paymentIntent: PaymentIntent): Prom
     );
   }
 
-  // Grant a Loki pass if this payment was for one — fire-and-forget,
-  // never blocks settlement. No-op for normal sales / when unconfigured.
+  // A plan of another of our apps starts there (src/services/plans). Not
+  // waited for, and it never throws; what does not get through is sent again.
   if (paymentIntent.intent_kind === 'purchase') {
-    void notifyLokiEntitlement(paymentIntent).catch(err =>
-      logger.warn('Loki entitlement notify failed', { err }, 'paymentFlowService')
-    );
+    void startPaidPlan(paymentIntent);
   }
 
   // Funding on a Loki-linked project → activity signal for the fleet.

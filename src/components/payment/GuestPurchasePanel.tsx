@@ -22,6 +22,7 @@ import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Textarea from '@/components/ui/Textarea';
 import { MoneyReceipt } from '@/components/money/MoneyReceipt';
+import { OpenPlan } from './PlanOrder';
 import { PublicPaymentProgress } from './PublicPaymentProgress';
 import { usePublicPayment } from '@/hooks/usePublicPayment';
 import { useDisplayCurrency } from '@/hooks/useDisplayCurrency';
@@ -204,7 +205,9 @@ export function GuestPurchasePanel({
             counterparty={recipientName?.trim() || null}
             note={receiptNote(entityTitle, recipientName)}
             footnote={GUEST_PURCHASE_COPY.receipt(orderRef, seller, note.trim().length > 0)}
-          />
+          >
+            <OpenPlan productId={entityId} />
+          </MoneyReceipt>
         )}
       </CardContent>
     </Card>

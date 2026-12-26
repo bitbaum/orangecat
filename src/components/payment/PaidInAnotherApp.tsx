@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
 import Textarea from '@/components/ui/Textarea';
 import { MoneyReceipt } from '@/components/money/MoneyReceipt';
+import { OpenPlan } from './PlanOrder';
 import { API_ROUTES } from '@/config/api-routes';
 import type { EntityType } from '@/config/entity-registry';
 import { GUEST_ORDER_NOTE_MAX, ORDER_COPY } from '@/config/orders';
@@ -103,7 +104,9 @@ export function PaidInAnotherApp({
       <MoneyReceipt
         title={DIRECT_COPY.confirmed(recipientName)}
         footnote={orderRef ? ORDER_COPY.ref(orderRef) : null}
-      />
+      >
+        {listing && <OpenPlan productId={listing.entityId} />}
+      </MoneyReceipt>
     );
   }
   if (payment.phase !== 'choose') {

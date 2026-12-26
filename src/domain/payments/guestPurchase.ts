@@ -28,6 +28,8 @@ import { GUEST_NAME_MAX } from '@/domain/events/tickets';
 import { resolveSellerWallet, getSellerUserId } from './walletResolutionService';
 import { generateInvoice } from './invoiceGenerationService';
 import { resolveIntentExpiry, expiresInSecondsFrom } from './intentExpiry';
+import { planPurchase } from './planPurchase';
+import { PlanNeedsOrderError } from './knownPaymentErrors';
 import {
   METHOD_LABELS,
   hashPublicStatusToken,
@@ -43,6 +45,8 @@ export interface GuestPurchaseInput {
   name: string;
   /** How to reach the buyer, or where to send it. Only the seller reads it. */
   note?: string | null;
+  /** The request's cookies: a plan for another app is bought for the order in them. */
+  cookies?: string | null;
 }
 
 export class GuestPurchaseError extends Error {
@@ -134,6 +138,10 @@ export async function initiateGuestPurchase(
     );
   }
 
+  const plan = await planPurchase(entityType, entityId, sellerId, input.cookies).catch(error => {
+    throw error instanceof PlanNeedsOrderError ? new GuestPurchaseError(error.message, 409) : error;
+  });
+
   const title = await getEntityTitle(publicSupabase, entityType, entityId);
   const description = `${meta.name}: ${title}`;
   const invoice = await generateInvoice(wallet, amountBtc, description);
@@ -172,6 +180,8 @@ export async function initiateGuestPurchase(
     logger.error('Failed to create guest purchase payment intent', { entityId, error });
     throw new Error('Failed to create guest purchase payment intent');
   }
+
+  await plan?.note(intent.id);
 
   // The order is the point. An invoice with no order behind it is the bare
   // address again, so if the order cannot be written the invoice is withdrawn
