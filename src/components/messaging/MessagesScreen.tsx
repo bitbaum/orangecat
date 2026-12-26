@@ -19,17 +19,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { Messenger, type MessengerAgent, type MessengerPerson } from '@bitbaum/chatkit/messenger';
+import { Messenger, type MessengerPerson } from '@bitbaum/chatkit/messenger';
 import '@bitbaum/chatkit/styles/messenger.css';
 import MentionSuggestions from '@/components/mentions/MentionSuggestions';
 import { textareaSurface } from '@/components/mentions/caret';
 import { BrandMarkIcon } from '@/components/shell/BrandMarkIcon';
-import {
-  CAT_AVATAR_SRC,
-  CAT_DISPLAY_NAME,
-  CAT_MENTION,
-  isCatUsername,
-} from '@/config/cat-identity';
+import { CAT_DISPLAY_NAME, isCatUsername } from '@/config/cat-identity';
+import { catAsAgent } from '@/features/messaging/lib/cat-agent';
 import { APP_CONTENT_HEIGHT_CLASS, IMMERSIVE_CHAT_ATTR } from '@/config/layout-chrome';
 import {
   MESSAGE_ATTACHMENT_POLICY,
@@ -63,12 +59,18 @@ interface MessagesScreenProps {
   /** The open conversation, from the URL (so a link and Back work). */
   conversationId: string | null;
   onConversationChange: (id: string | null) => void;
+  /** Inside Catbot: no list of its own, and that frame gives the height. */
+  embedded?: boolean;
+  /** With `embedded`: where the arrow in the top bar leads. */
+  onBack?: () => void;
 }
 
 export default function MessagesScreen({
   userId,
   conversationId,
   onConversationChange,
+  embedded = false,
+  onBack,
 }: MessagesScreenProps) {
   const keyboardOpen = useSoftKeyboard();
   const { actors, agent, personalActor, groupActors } = useMessagingActors();
@@ -149,22 +151,7 @@ export default function MessagesScreen({
     [userId, currency, router]
   );
 
-  const agents = useMemo<MessengerAgent[]>(
-    () =>
-      agent
-        ? [
-            {
-              id: agent.id,
-              name: agent.name || CAT_DISPLAY_NAME,
-              mention: CAT_MENTION,
-              // One face for the Cat: list, picker and thread all draw this picture.
-              avatarUrl: CAT_AVATAR_SRC,
-              hint: 'Everyone in the conversation sees its answer',
-            },
-          ]
-        : [],
-    [agent]
-  );
+  const agents = useMemo(() => catAsAgent(agent), [agent]);
 
   // The @mention menu is a combobox on the box the package draws. Picking a
   // bot there calls it into this conversation: its handle → its companion.
@@ -234,7 +221,7 @@ export default function MessagesScreen({
   return (
     <div
       className={cn(
-        APP_CONTENT_HEIGHT_CLASS,
+        embedded ? 'min-h-0 flex-1' : APP_CONTENT_HEIGHT_CLASS,
         'oc-messages oc-interface',
         // The list shares the screen with the tab bar; an open conversation
         // on a phone does not (globals.css, "A chat that owns the phone").
@@ -255,6 +242,7 @@ export default function MessagesScreen({
           agents={agents}
           actions={actions}
           listHeader={<WritingAs />}
+          {...(embedded ? { list: false, onBack } : {})}
           agentMark={<BrandMarkIcon size={16} />}
           conversationId={conversationId}
           onConversationChange={onConversationChange}

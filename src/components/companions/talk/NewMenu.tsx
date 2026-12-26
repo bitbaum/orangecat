@@ -1,6 +1,6 @@
 'use client';
 
-/** The list's one "+": New bot · New group chat. */
+/** The list's one "+": New bot · New message · New group of bots. */
 
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
@@ -9,9 +9,12 @@ import { COMPANION_COPY } from '@/config/companions';
 export function NewMenu({
   onNewCompanion,
   onNewRoom,
+  onNewPeople,
 }: {
   onNewCompanion: () => void;
   onNewRoom: () => void;
+  /** Write to a person, or start a group with people in it. */
+  onNewPeople?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const copy = COMPANION_COPY.talk;
@@ -20,8 +23,8 @@ export function NewMenu({
     <div className="relative">
       <button
         type="button"
-        aria-label={copy.newCompanion}
-        title={copy.newCompanion}
+        aria-label={copy.newAny}
+        title={copy.newAny}
         aria-expanded={open}
         onClick={() => setOpen(v => !v)}
         className="flex h-11 w-11 items-center justify-center rounded-full bg-surface-raised text-fg-primary hover:bg-surface-hover"
@@ -44,6 +47,19 @@ export function NewMenu({
           >
             {copy.newCompanion}
           </button>
+          {onNewPeople && (
+            <button
+              type="button"
+              role="menuitem"
+              className={item}
+              onClick={() => {
+                setOpen(false);
+                onNewPeople();
+              }}
+            >
+              {copy.people.newMessage}
+            </button>
+          )}
           <button
             type="button"
             role="menuitem"

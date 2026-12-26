@@ -2,7 +2,7 @@
  * The marks of OrangeCat's separate apps (config/own-apps.ts). Each is the
  * OrangeCat cat head (generators/cat-rotorelief.ts) with its own face: a spark
  * for the Studio, a page with a tick for Calendar and To-do, a speech bubble
- * for Messages. On a home screen they read as one family beside OrangeCat.
+ * for Messages, a bot's eyes and antenna for Catbot. On a home screen they read as one family beside OrangeCat.
  * Not in MARKS: that index is one mark per fleet project.
  *
  * Icons: node scripts/generate-own-app-assets.mjs
@@ -74,4 +74,21 @@ export const MESSAGES_MARK = appMark('messages', 'OrangeCat Messages', [
       circlePathD(cx + 8.5, cy - 1, 2.6),
     ].join(' '),
   },
+]);
+
+/** Catbot: two upright eyes, the way a bot's are drawn, and an antenna
+ *  between the ears. */
+export const CATBOT_MARK = appMark('catbot', 'Catbot', [
+  {
+    paint: 'fill',
+    d: [
+      roundedRectPathD(cx - 14, cy - 10, 8.5, 18, 4.25),
+      roundedRectPathD(cx + 5.5, cy - 10, 8.5, 18, 4.25),
+    ].join(' '),
+  },
+  {
+    paint: 'fill',
+    d: roundedRectPathD(cx - 1.75, cy - headRadius - 7, 3.5, 8, 1.5),
+  },
+  { paint: 'fill', d: circlePathD(cx, cy - headRadius - 10.5, 4) },
 ]);

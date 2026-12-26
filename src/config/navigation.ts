@@ -288,11 +288,11 @@ export const everydayNavItems: Array<
     requiresAuth: true,
   },
   {
-    // The bots list (the Cat, the fleet's specialists, your own).
+    // Catbot: the Cat, your bots, the fleet's specialists, people and groups.
     name: COMPANION_COPY.talk.title,
     href: ROUTES.AI_ASSISTANTS.TALK,
     icon: ENTITY_REGISTRY['ai_assistant'].icon,
-    description: 'The Cat, the fleet’s specialists and your own bots, one list',
+    description: 'Your bots, the people you write to and your groups, one list',
     requiresAuth: true,
   },
 ];
