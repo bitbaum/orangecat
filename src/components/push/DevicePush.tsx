@@ -15,13 +15,27 @@ import Button from '@/components/ui/Button';
 import { SettingToggleRow } from '@/components/ui/SettingToggleRow';
 import { PUSH_COPY } from '@/config/push';
 import { STORAGE_KEYS } from '@/config/storage-keys';
-import { pushState, turnPushOff, turnPushOn, type PushState } from '@/lib/push/client';
+import {
+  PushServiceOff,
+  pushState,
+  turnPushOff,
+  turnPushOn,
+  type PushState,
+} from '@/lib/push/client';
 import { logger } from '@/utils/logger';
+
+/** What to tell the person when the switch did not take. */
+function whyNot(error: unknown): string {
+  if (error instanceof PushServiceOff) {
+    return error.brave ? PUSH_COPY.serviceOffBrave : PUSH_COPY.serviceOff;
+  }
+  return PUSH_COPY.failed;
+}
 
 function useDevicePush() {
   const [state, setState] = useState<PushState | null>(null);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -37,12 +51,12 @@ function useDevicePush() {
 
   const set = useCallback(async (on: boolean) => {
     setBusy(true);
-    setFailed(false);
+    setFailed(null);
     try {
       setState(await (on ? turnPushOn() : turnPushOff()));
     } catch (error) {
       logger.error('device push did not switch', error, 'DevicePush');
-      setFailed(true);
+      setFailed(whyNot(error));
       setState(await pushState().catch(() => 'off' as const));
     } finally {
       setBusy(false);
@@ -53,9 +67,9 @@ function useDevicePush() {
 }
 
 /** Why the switch cannot be used here, if it cannot. */
-function reason(state: PushState | null, failed: boolean): string | null {
+function reason(state: PushState | null, failed: string | null): string | null {
   if (failed) {
-    return PUSH_COPY.failed;
+    return failed;
   }
   if (state === 'needs-install') {
     return PUSH_COPY.needsInstall;

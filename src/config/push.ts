@@ -57,4 +57,8 @@ export const PUSH_COPY = {
     'Notifications are blocked for this site in the browser. Allow them in the site settings of the browser, then turn this on.',
   unsupported: 'This browser cannot show notifications.',
   failed: 'That did not work. Try again.',
+  serviceOff:
+    'This browser has its notification service switched off, so nothing can reach it here. Another browser on this device will do.',
+  serviceOffBrave:
+    'Brave keeps notifications from websites switched off. Open brave://settings/privacy, turn on "Use Google services for push messaging", restart Brave, then turn this on.',
 } as const;
