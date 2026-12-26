@@ -52,10 +52,7 @@ export interface ClaimedMention {
  *   expected outcome of an at-least-once producer, and the unique constraint is
  *   what makes it harmless.
  */
-export async function enqueueMention(
-  admin: SupabaseClient,
-  input: EnqueueInput
-): Promise<boolean> {
+export async function enqueueMention(admin: SupabaseClient, input: EnqueueInput): Promise<boolean> {
   const { error } = await admin.from(MENTION_QUEUE_TABLE).insert({
     source_type: input.sourceType,
     source_id: input.sourceId,
@@ -93,10 +90,7 @@ export async function claimMentions(
 }
 
 /** Mark a claimed mention answered. */
-export async function completeMention(
-  admin: SupabaseClient,
-  id: string
-): Promise<void> {
+export async function completeMention(admin: SupabaseClient, id: string): Promise<void> {
   await admin
     .from(MENTION_QUEUE_TABLE)
     .update({ status: 'done', finished_at: new Date().toISOString(), last_error: null })

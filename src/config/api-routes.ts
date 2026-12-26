@@ -418,6 +418,11 @@ export const API_ROUTES = {
   PUSH: {
     SUBSCRIPTION: '/api/push/subscription',
   },
+  /** A person's own connections: MCP servers their bots may use. */
+  CONNECTIONS: {
+    BASE: '/api/connections',
+    ONE: (id: string) => `/api/connections/${id}`,
+  },
   AI_ASSISTANTS: {
     BASE: ENTITY_REGISTRY['ai_assistant'].apiEndpoint,
     BY_ID: (id: string) => `${ENTITY_REGISTRY['ai_assistant'].apiEndpoint}/${id}`,

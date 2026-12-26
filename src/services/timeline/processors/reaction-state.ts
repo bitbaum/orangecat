@@ -94,7 +94,11 @@ export async function fetchReactionState(
       .select('event_id, like_count, dislike_count, comment_count, share_count')
       .in('event_id', ids),
     userId
-      ? db.from(DATABASE_TABLES.TIMELINE_LIKES).select('event_id').in('event_id', ids).eq('user_id', userId)
+      ? db
+          .from(DATABASE_TABLES.TIMELINE_LIKES)
+          .select('event_id')
+          .in('event_id', ids)
+          .eq('user_id', userId)
       : Promise.resolve({ data: [], error: null }),
     userId
       ? db

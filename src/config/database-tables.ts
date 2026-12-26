@@ -223,6 +223,8 @@ export const DATABASE_TABLES = {
   /** Devices that asked to be notified, and the key pushes are signed with (service role only; services/push). */
   PUSH_SUBSCRIPTIONS: 'push_subscriptions',
   PUSH_IDENTITY: 'push_identity',
+  /** MCP servers a person connected for their bots (service role only; services/connections). */
+  BOT_CONNECTIONS: 'bot_connections',
   /** Which entities the Cat or a bot made, and which bot (service role only; services/provenance). */
   ENTITY_PROVENANCE: 'entity_provenance',
   CONVERSATION_DETAILS: 'conversation_details',

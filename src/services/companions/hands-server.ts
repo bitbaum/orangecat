@@ -23,6 +23,8 @@ import { CatPermissionService } from '@/services/cat/permission-service';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { CONNECTOR_HAND_PROVIDER } from '@/services/connectors/hands';
 import { connectedProviders } from '@/services/connectors/token-store';
+import { connectionsSection, usable } from '@/services/connections/prompt';
+import { listConnections } from '@/services/connections/store';
 import { logger } from '@/utils/logger';
 import { canRunOnItsOwn, getHandGrants, handMode } from './hand-grants';
 import {
@@ -60,7 +62,7 @@ export async function handsFor(
   // the same time. One read per hand, one after another, was a dozen round
   // trips to the database before the model was even asked: most of the wait
   // on a bare "Hi" (the set grew with every hand added).
-  const [stored, grants, connected] = await Promise.all([
+  const [stored, grants, connected, own] = await Promise.all([
     permissions.getUserPermissions(userId).catch(error => {
       logger.warn('hands permissions could not be read', { error }, 'CompanionHands');
       return null;
@@ -72,6 +74,13 @@ export async function handsFor(
       logger.warn('connections could not be read', { error }, 'CompanionHands');
       return new Set<string>();
     }),
+    // The servers the person added themselves, with the tools left switched on.
+    listConnections(getAdminClient() as unknown as AnySupabaseClient, userId)
+      .then(usable)
+      .catch(error => {
+        logger.warn('own connections could not be read', { error }, 'CompanionHands');
+        return [];
+      }),
   ]);
   if (!stored) {
     return { section: undefined, allowed: [] };
@@ -80,6 +89,9 @@ export async function handsFor(
     handsActions().map(async (action): Promise<Hands['allowed'][number] | null> => {
       const mode = handMode(grants, action.id);
       if (mode === 'off') {
+        return null;
+      }
+      if (action.id === 'use_connection' && own.length === 0) {
         return null;
       }
       const provider = CONNECTOR_HAND_PROVIDER[action.id];
@@ -113,9 +125,15 @@ export async function handsFor(
   const allowed = checked.filter((a): a is Hands['allowed'][number] => a !== null);
   const actions = allowed.map(a => a.action);
   const autoIds = allowed.filter(a => a.auto).map(a => a.action.id);
+  // Which connections there are is said only to a bot that may use them.
+  const connections = actions.some(a => a.id === 'use_connection')
+    ? connectionsSection(own)
+    : undefined;
+  const withConnections = (section: string | undefined) =>
+    section && connections ? `${section}\n\n${connections}` : section;
   return {
-    section: handsSection(actions, autoIds),
-    nativeSection: nativeHandsSection(actions, autoIds),
+    section: withConnections(handsSection(actions, autoIds)),
+    nativeSection: withConnections(nativeHandsSection(actions, autoIds)),
     allowed,
   };
 }

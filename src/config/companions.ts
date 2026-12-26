@@ -305,6 +305,7 @@ export const COMPANION_COPY = {
         loki_finding_status: 'Read where a finding is',
         walk_site: 'Walk a live site and say what is wrong',
         use_browser: 'Use a browser of its own',
+        use_connection: 'Use the connections you added',
         github_read: 'Read your GitHub: repositories, issues, pull requests, a file',
         gmail_read: 'Search and read your mail',
         calendar_read: 'Read your calendar',
