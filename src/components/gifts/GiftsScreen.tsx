@@ -39,7 +39,7 @@ export function GiftsScreen({ lists }: { lists: GiftLists }) {
 
 const List = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="space-y-3">
-    <h2 className="mb-0 text-lg font-semibold text-fg-primary">{title}</h2>
+    <h2 className="mb-2 text-lg font-semibold text-fg-primary">{title}</h2>
     {children}
   </section>
 );

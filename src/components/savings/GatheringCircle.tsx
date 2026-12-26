@@ -1,10 +1,13 @@
 'use client';
 
+import { APP_LOCALE } from '@/utils/locale';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { SAVINGS, type SavingsStep, type SavingsView } from '@/config/savings';
 import { formatCurrency } from '@/services/currency/formatting';
+
+const LIST = new Intl.ListFormat(APP_LOCALE, { type: 'conjunction' });
 
 /** Before it starts: who is in, joining, and for whoever made it, the first day. */
 export function GatheringCircle({
@@ -23,7 +26,7 @@ export function GatheringCircle({
   return (
     <div className="space-y-4">
       <p className="text-sm text-fg-primary">
-        {circle.people.map(p => p.name).join(', ')}
+        {LIST.format(circle.people.map(p => p.name))}
         {circle.people.length === 1 ? ' is in.' : ' are in.'}
       </p>
       {!circle.joined && (

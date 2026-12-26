@@ -45,7 +45,7 @@ export function whatNow(view: DealProblemView): string {
 function Story({ title, text, empty }: { title: string; text: string | null; empty: string }) {
   return (
     <section className="space-y-1">
-      <h2 className="mb-0 text-base font-medium text-fg-primary">{title}</h2>
+      <h2 className="mb-2 text-base font-medium text-fg-primary">{title}</h2>
       <p className="whitespace-pre-wrap break-words text-sm text-fg-secondary">{text ?? empty}</p>
     </section>
   );
