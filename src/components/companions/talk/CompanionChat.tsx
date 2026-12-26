@@ -1,172 +1,259 @@
 'use client';
 
 /**
- * One companion, one to one — the old room, inside the talk home. The turns
- * are the companion's own threads (useCompanionTalk: resume, 402 → top up),
- * drawn by chatkit. A companion made in a minute asks what it is for; that
- * question and its choices are the starters of its first chat.
+ * One bot, one to one, on the same chat frame as the Cat (chatkit's ChatApp):
+ * its chats in the lane or behind the Chats button, a new chat, rename and
+ * delete, Stop, Retry, a message queued while it answers, and Talk. The
+ * turns are the bot's own stored threads (bot-chat.ts). A bot made in a
+ * minute asks what it is for; that question and its choices are the starters
+ * of its first chat.
  */
 
-import { useState } from 'react';
-import type { ChatMessageData } from '@bitbaum/chatkit/react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, SlidersHorizontal } from 'lucide-react';
+import type { ConversationSummary } from '@bitbaum/chatkit';
+import { ChatApp, type ChatAppHandle, type ChatListState } from '@bitbaum/chatkit/react';
+import '@bitbaum/chatkit/styles.css';
 import { COMPANION_COPY } from '@/config/companions';
 import { ROUTES } from '@/config/routes';
-import Button from '@/components/ui/Button';
 import { useDisplayCurrency } from '@/hooks/useDisplayCurrency';
-import { VoiceMode } from '@bitbaum/chatkit/react';
+import { useDisplayDate } from '@/hooks/useDisplayDate';
 import { CHAT_VOICE } from '@/hooks/useDictation';
-import { visibleReply } from '@/services/companions/memory-lines';
+import { useListenSpeaker } from '@/hooks/useListenSpeaker';
+import { ATTACHMENT_UNSUPPORTED_COPY } from '@/components/ai-chat/ModernChatPanel/attachments';
+import type { PendingAction } from '@/components/ai-chat/usePendingActions';
 import type { CompanionRow } from '@/services/companions/talk-home';
-import { useCompanionTalk } from '../useCompanionTalk';
-import { DoItCard } from './DoItCard';
-import { useSuggestionChips } from './SuggestionChips';
-import { ModelRow } from './ModelRow';
-import { outgoing, shownUserTurn } from './attachments';
-import { ChatFrame } from './ChatFrame';
-import { Face } from './CompanionFace';
+import { waitingActions } from '@/stores/waiting';
+import { COMPANION_ATTACH } from './attachments';
+import { botConversationStore, botTransport } from './bot-chat';
 import { BotPage } from './BotPage';
+import { readChosenModel } from './chosen-model';
+import { Face } from './CompanionFace';
+import { DoItCard } from './DoItCard';
+import { ModelRow } from './ModelRow';
+import { SuggestionChips, useSuggestionChips } from './SuggestionChips';
 import { DetailRow, TalkDetailsSheet } from './TalkDetailsSheet';
 import { whenLabel } from './format';
+
+const at = (c: ConversationSummary) =>
+  typeof c.updatedAt === 'number' ? new Date(c.updatedAt).toISOString() : c.updatedAt;
 
 export function CompanionChat({
   id,
   row,
   onBack,
   onActivity,
+  hostList,
+  onListChange,
+  handleRef,
 }: {
   id: string;
   row: CompanionRow | null;
   onBack: () => void;
   onActivity: () => void;
+  /** The talk list draws this bot's chats under its row (wide screens). */
+  hostList?: boolean;
+  onListChange?: (list: ChatListState) => void;
+  handleRef?: { current: ChatAppHandle | null };
 }) {
-  const talk = useCompanionTalk(id);
-  // A failed send whose server line carries the way out (the day's free
-  // messages spent, or the shared pool down): shown as written, with the key.
-  const wayOut = talk.limitReached || talk.poolDown;
-  const { formatAmountBtc } = useDisplayCurrency();
-  const [details, setDetails] = useState(false);
-  const [talking, setTalking] = useState(false);
-  const chips = useSuggestionChips(row?.mine ? id : null);
   const copy = COMPANION_COPY.talk;
   const name = row?.title ?? '…';
+  const { formatAmountBtc } = useDisplayCurrency();
+  const { locale } = useDisplayDate();
+  const speaker = useListenSpeaker();
+  const chips = useSuggestionChips(row?.mine ? id : null);
+  const [details, setDetails] = useState(false);
+  const chat = useRef<ChatAppHandle | null>(null);
+  const [list, setList] = useState<ChatListState | null>(null);
+  // What the bot asked and nobody answered, by conversation.
+  const [waiting, setWaiting] = useState<Record<string, PendingAction | null>>({});
+  // A card that ran wrote its outcome into the stored thread: the chat is
+  // opened again from the server so the line shows where it was asked for.
+  const [reread, setReread] = useState(0);
 
-  const messages: ChatMessageData[] = talk.messages.map(m => ({
-    id: m.id,
-    role: m.role,
-    ...(m.role === 'assistant' ? { content: visibleReply(m.content) } : shownUserTurn(m.content)),
+  const later = useRef({ onActivity, formatAmountBtc });
+  later.current = { onActivity, formatAmountBtc };
+  const { store, transport } = useMemo(() => {
+    const hooks = {
+      onWaiting: (conversationId: string, action: PendingAction | null) => {
+        setWaiting(w => ({ ...w, [conversationId]: action }));
+        if (action) {
+          void waitingActions.refresh();
+        }
+      },
+      onAnswered: () => later.current.onActivity(),
+      model: () => readChosenModel(id),
+      amount: (btc: number) => later.current.formatAmountBtc(btc),
+    };
+    return { store: botConversationStore(id, hooks), transport: botTransport(id, hooks) };
+  }, [id]);
+
+  // A bot is one ongoing conversation: it opens on its latest chat, not on an
+  // empty one. `undefined` = not known yet; `null` = a new chat.
+  const [open, setOpen] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    store
+      .list()
+      .then(rows => live && setOpen(o => (o === undefined ? (rows[0]?.id ?? null) : o)))
+      .catch(() => live && setOpen(o => (o === undefined ? null : o)));
+    return () => {
+      live = false;
+    };
+  }, [store]);
+
+  const setChat = useCallback(
+    (h: ChatAppHandle | null) => {
+      chat.current = h;
+      if (handleRef) {
+        handleRef.current = h;
+      }
+    },
+    [handleRef]
+  );
+  const onList = useCallback(
+    (next: ChatListState) => {
+      setList(next);
+      onListChange?.(next);
+    },
+    [onListChange]
+  );
+
+  const threads = (list?.conversations ?? []).map(c => ({
+    id: c.id,
+    title: c.title,
+    last_message_at: at(c),
+    created_at: at(c),
   }));
-  if (messages.length === 0 && row?.welcomeMessage && !talk.loading) {
-    messages.unshift({ id: 'opening', role: 'assistant', content: row.welcomeMessage });
-  }
-  // Still waiting for its job: the starters ask it. A shelf bot has a job
-  // from the start, so it never asks.
-  const fresh = Boolean(row?.mine && !row.description);
+  const openThread = (threadId: string | null) => {
+    setOpen(threadId);
+    setDetails(false);
+  };
 
   // The person's own bot has a page; somebody else's has the short sheet.
   if (details && row?.mine) {
     return (
       <BotPage
         row={row}
-        threads={talk.threads}
-        activeThreadId={talk.activeId}
+        threads={threads}
+        activeThreadId={open ?? null}
         onBack={() => setDetails(false)}
         onSaved={onActivity}
-        onNewThread={() => {
-          talk.startNewThread();
-          setDetails(false);
-        }}
-        onThread={threadId => {
-          void talk.loadThread(threadId);
-          setDetails(false);
-        }}
+        onNewThread={() => openThread(null)}
+        onThread={openThread}
       />
     );
   }
+  if (open === undefined) {
+    return <div className="min-h-0 flex-1" aria-busy="true" />;
+  }
+
+  // Still waiting for its job: the starters ask it. A shelf bot has a job
+  // from the start, so it never asks.
+  const fresh = Boolean(row?.mine && !row.description);
+  const card = open ? waiting[open] : null;
+  const above =
+    card || (!fresh && chips.length > 0) ? (
+      <>
+        {card && (
+          // Keyed by the action: a second card in the same chat starts clean
+          // instead of inheriting the first one's failure line.
+          <DoItCard
+            key={card.id}
+            action={card}
+            asker={name}
+            onDone={() => setWaiting(w => ({ ...w, [open as string]: null }))}
+            onOutcome={() => {
+              void waitingActions.refresh();
+              setReread(n => n + 1);
+            }}
+          />
+        )}
+        {!fresh && chips.length > 0 && (
+          <SuggestionChips chips={chips} onPick={draft => chat.current?.fill(draft)} />
+        )}
+      </>
+    ) : undefined;
 
   return (
     <>
-      <ChatFrame
-        title={name}
-        face={<Face name={name} avatarUrl={row?.avatarUrl} size={32} working={talk.sending} />}
-        onBack={onBack}
-        onDetails={() => setDetails(true)}
-        onTalk={() => setTalking(true)}
-        placeholder={copy.companion.placeholder(name)}
-        messages={messages}
-        live={talk.sending ? { status: copy.companion.working(name) } : null}
-        sending={talk.sending}
-        loading={talk.loading}
-        onSend={(text, attachments) => {
-          if ((!text.trim() && attachments.length === 0) || talk.sending) {
-            return false;
+      <div className="oc-chat-app min-h-0 min-w-0 flex-1" data-fc-place="hidden">
+        <ChatApp
+          key={`${id}:${reread}`}
+          ref={setChat}
+          name={name}
+          store={store}
+          transport={transport}
+          fill="parent"
+          // The open chat is held here, so the bot's page can open one too.
+          rememberKey={null}
+          conversationId={open}
+          onConversationChange={setOpen}
+          // A bot keeps what it is told: it has no chat that keeps nothing.
+          temporaryChats={false}
+          locale={locale}
+          hostList={hostList}
+          onListChange={onList}
+          placeholder={copy.companion.placeholder(name)}
+          talk={{ speaker }}
+          starters={fresh ? copy.starters.firstOptions : undefined}
+          startersTitle={
+            <div className="flex flex-col gap-1">
+              {fresh ? (
+                <p className="mb-0 text-base text-fg-primary">{copy.starters.firstQuestion}</p>
+              ) : (
+                row?.welcomeMessage && (
+                  <p className="mb-0 text-base text-fg-primary">{row.welcomeMessage}</p>
+                )
+              )}
+              <p className="mb-0 text-xs text-fg-tertiary">{COMPANION_COPY.disclosure(name)}</p>
+            </div>
           }
-          const { content, images } = outgoing(text.trim(), attachments);
-          // A send that did not go through leaves the words in the box: the
-          // person retries with a tap, or takes the way out the chat offers.
-          return talk.send(content, images).then(ok => {
-            onActivity();
-            return ok;
-          });
-        }}
-        chips={fresh ? undefined : chips}
-        starters={fresh ? copy.starters.firstOptions : undefined}
-        startersTitle={
-          <div className="flex flex-col gap-1">
-            {fresh && (
-              <p className="mb-0 text-base text-fg-primary">{copy.starters.firstQuestion}</p>
-            )}
-            <p className="mb-0 text-xs text-fg-tertiary">{COMPANION_COPY.disclosure(name)}</p>
-          </div>
-        }
-        aboveComposer={
-          <>
-            {talk.pendingAction && (
-              // Keyed by the action: a second card in the same thread starts
-              // clean instead of inheriting the first one's failure line.
-              <DoItCard
-                key={talk.pendingAction.id}
-                action={talk.pendingAction}
-                asker={name}
-                onDone={talk.clearPendingAction}
-                onOutcome={talk.showOutcome}
-              />
-            )}
-            {talk.creditsNeeded && (
-              <div className="mb-2 rounded-2xl border border-subtle bg-surface-raised p-3 text-sm">
-                <p className="mb-2 text-fg-primary">
-                  {COMPANION_COPY.room.notEnoughCredits} You need{' '}
-                  {formatAmountBtc(talk.creditsNeeded.required)} and have{' '}
-                  {formatAmountBtc(talk.creditsNeeded.balance)}.
-                </p>
-                <Button href={ROUTES.SETTINGS_AI} variant="primary" size="sm">
-                  {COMPANION_COPY.room.topUp}
-                </Button>
-              </div>
-            )}
-            {talk.error && (
-              <div className="mb-2 rounded-2xl border border-subtle bg-surface-raised p-3 text-sm">
-                <p className={`mb-0 ${wayOut ? 'text-fg-primary' : 'text-status-negative'}`}>
-                  {wayOut ? talk.error : COMPANION_COPY.room.sendFailed}
-                </p>
-                {wayOut && (
-                  <Button href={ROUTES.SETTINGS_AI} variant="primary" size="sm" className="mt-2">
-                    {COMPANION_COPY.room.liftLimit}
-                  </Button>
-                )}
-              </div>
-            )}
-          </>
-        }
-      />
-      <VoiceMode
-        open={talking}
-        onClose={() => setTalking(false)}
-        name={name}
-        dictation={CHAT_VOICE}
-        // The same send as typing: the turn is in the thread, with its cards
-        // and steps. What is read aloud is what the thread shows.
-        onTurn={async said => visibleReply(await talk.ask(said))}
-      />
+          headerStart={
+            <>
+              <button
+                type="button"
+                className="ck-glass lg:hidden"
+                aria-label={copy.back}
+                onClick={onBack}
+              >
+                <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="ck-glass"
+                onClick={() => setDetails(true)}
+                aria-label={`${name} · ${copy.details}`}
+              >
+                <Face name={name} avatarUrl={row?.avatarUrl} size={32} />
+              </button>
+            </>
+          }
+          headerEnd={
+            <button
+              type="button"
+              className="ck-glass"
+              aria-label={copy.details}
+              title={copy.details}
+              onClick={() => setDetails(true)}
+            >
+              <SlidersHorizontal className="h-5 w-5" aria-hidden="true" />
+            </button>
+          }
+          composer={{
+            attach: COMPANION_ATTACH,
+            attachmentOnlyText: copy.attach.only,
+            voice: CHAT_VOICE,
+            above,
+            labels: { attachNotes: { wrongType: () => ATTACHMENT_UNSUPPORTED_COPY } },
+          }}
+          thread={{
+            speaker,
+            share: false,
+            labels: { working: copy.companion.working(name) },
+          }}
+        />
+      </div>
       <TalkDetailsSheet
         open={details && !row?.mine}
         onClose={() => setDetails(false)}
@@ -183,29 +270,18 @@ export function CompanionChat({
             {COMPANION_COPY.library.row}
           </DetailRow>
           <ModelRow assistantId={id} />
-          <DetailRow
-            onClick={() => {
-              talk.startNewThread();
-              setDetails(false);
-            }}
-          >
+          <DetailRow onClick={() => openThread(null)}>
             {COMPANION_COPY.room.newConversation}
           </DetailRow>
-          {talk.threads.length > 0 && (
+          {threads.length > 0 && (
             <p className="mb-0 mt-3 px-4 text-xs uppercase tracking-wide text-fg-tertiary">
               {COMPANION_COPY.room.pastConversations}
             </p>
           )}
-          {talk.threads.map(t => (
-            <DetailRow
-              key={t.id}
-              onClick={() => {
-                void talk.loadThread(t.id);
-                setDetails(false);
-              }}
-            >
-              <span className={t.id === talk.activeId ? 'text-fg-primary' : 'text-fg-secondary'}>
-                {whenLabel(t.last_message_at ?? t.created_at)}
+          {threads.map(t => (
+            <DetailRow key={t.id} onClick={() => openThread(t.id)}>
+              <span className={t.id === open ? 'text-fg-primary' : 'text-fg-secondary'}>
+                {whenLabel(t.last_message_at)}
                 {t.title ? ` · ${t.title}` : ''}
               </span>
             </DetailRow>
