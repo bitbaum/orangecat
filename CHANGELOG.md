@@ -11,6 +11,7 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-26
 
+- **Talk to your Cat or a bot from another program.** A program you connected (Virgil on Tlonix, an assistant on your computer) can now say something to your Cat or to one of your bots and get the answer back. It is the same conversation you see in Catbot, and what needs your yes still waits for your yes. You allow it by name when you connect the program: "Talk to your Cat and your bots, and give them work".
 - **Notifications in Brave say why they do not switch on.** Brave keeps notifications from websites off until you allow them in its settings. Catbot now says so and names the switch, where it used to say "That did not work. Try again."
 - **Catbot: your bots and the people you write to, in one list.** The bots' list is now an app of its own at orangecat.ch/catbot, with its own icon to put on a phone's home screen. People and groups sit in the same list as the Cat and your bots, and "New message" starts a conversation with a person, or with a person and one of your bots together. Old links to the bots' list still lead there.
 - **A notification when it matters.** Turn it on once per device, in Catbot's list or under Settings, Notifications. Your phone or computer then tells you when a bot is done, when something waits for your yes, and when somebody writes, even when the page is closed. On an iPhone this works once Catbot is on the home screen.
