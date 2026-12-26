@@ -22,10 +22,17 @@ interface Envelope {
   error?: { message?: string };
 }
 
-export function AbilitiesRow({ assistantId }: { assistantId: string }) {
+export function AbilitiesRow({
+  assistantId,
+  startOpen = false,
+}: {
+  assistantId: string;
+  /** On the bot's page the list is the point, so it is open from the start. */
+  startOpen?: boolean;
+}) {
   const copy = COMPANION_COPY.talk.abilities;
   const [hands, setHands] = useState<HandRow[]>([]);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -71,11 +78,13 @@ export function AbilitiesRow({ assistantId }: { assistantId: string }) {
 
   return (
     <>
-      <DetailRow onClick={() => setOpen(v => !v)}>
-        {own > 0 ? copy.rowOwn(own) : copy.row}
-      </DetailRow>
+      {!startOpen && (
+        <DetailRow onClick={() => setOpen(v => !v)}>
+          {own > 0 ? copy.rowOwn(own) : copy.row}
+        </DetailRow>
+      )}
       {open && (
-        <div className="flex flex-col gap-3 px-4 pb-3">
+        <div className={`flex flex-col gap-3 px-4 pb-3 ${startOpen ? 'pt-3' : ''}`}>
           <p className="mb-0 text-sm text-fg-secondary">{copy.intro}</p>
           <ul className="flex flex-col gap-2">
             {hands.map(hand => (

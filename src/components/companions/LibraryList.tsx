@@ -16,9 +16,11 @@ import { logger } from '@/utils/logger';
 interface LibraryListProps {
   companionId: string;
   name: string;
+  /** Inside the bot's page: no heading and no page margins of its own. */
+  embedded?: boolean;
 }
 
-export function LibraryList({ companionId, name }: LibraryListProps) {
+export function LibraryList({ companionId, name, embedded = false }: LibraryListProps) {
   const copy = COMPANION_COPY.library;
   const [items, setItems] = useState<LibraryItem[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -49,8 +51,8 @@ export function LibraryList({ companionId, name }: LibraryListProps) {
   }, [companionId]);
 
   return (
-    <section className="mx-auto w-full max-w-2xl px-4 py-8">
-      <h1 className="text-lg font-semibold text-fg-primary">{copy.title(name)}</h1>
+    <section className={embedded ? 'w-full' : 'mx-auto w-full max-w-2xl px-4 py-8'}>
+      {!embedded && <h1 className="text-lg font-semibold text-fg-primary">{copy.title(name)}</h1>}
       <p className="mb-0 mt-1 text-sm text-fg-tertiary">{copy.privacy}</p>
 
       {failed && <p className="mb-0 mt-8 text-sm text-status-negative">{copy.failed}</p>}
