@@ -25,6 +25,7 @@ import { API_ROUTES } from '@/config/api-routes';
 import { ROUTES } from '@/config/routes';
 import Loading from '@/components/Loading';
 import Button from '@/components/ui/Button';
+import { DevicePushSetting } from '@/components/push/DevicePush';
 import { SettingToggleRow } from '@/components/ui/SettingToggleRow';
 import { logger } from '@/utils/logger';
 import type { DigestFrequency, NotificationPreferences } from '@/types/notification-preferences';
@@ -193,6 +194,8 @@ export default function NotificationSettingsPage() {
           )}
         </div>
       )}
+
+      <DevicePushSetting />
 
       {loading ? (
         <div className="rounded-lg border border-subtle p-6 text-sm text-fg-secondary">

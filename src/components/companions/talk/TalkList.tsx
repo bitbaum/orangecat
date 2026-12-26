@@ -14,6 +14,7 @@ import Link from '@/components/ui/Link';
 import { useMemo, useState } from 'react';
 import { PanelLeftClose, Search } from 'lucide-react';
 import type { ChatListState } from '@bitbaum/chatkit/react';
+import { DevicePushRow } from '@/components/push/DevicePush';
 import { CAT_AGENT } from '@/config/cat-hub';
 import { COMPANION_COPY } from '@/config/companions';
 import { ROUTES } from '@/config/routes';
@@ -183,7 +184,9 @@ function FullList({
   return (
     <nav aria-label={copy.title} className="flex h-full min-h-0 flex-col">
       <div className="flex items-center gap-1 px-4 pb-2 pt-3">
-        <h1 className="mb-0 min-w-0 flex-1 text-xl font-semibold text-fg-primary">{copy.title}</h1>
+        <h1 className="mb-0 min-w-0 flex-1 text-xl font-semibold text-fg-primary">
+          {copy.listTitle}
+        </h1>
         {onToggleCollapsed && (
           <button
             type="button"
@@ -198,6 +201,7 @@ function FullList({
         <NewMenu onNewCompanion={onNewCompanion} onNewRoom={onNewRoom} onNewPeople={onNewPeople} />
       </div>
 
+      <DevicePushRow />
       <ul className="min-h-0 flex-1 overflow-y-auto px-2">
         {home && shown.length === 0 && (
           <li className="px-3 py-10 text-center">

@@ -72,6 +72,8 @@ export const COMPANION_COPY = {
   talk: {
     /** The list is Catbot (config/own-apps.ts): bots, people and groups. */
     title: 'Catbot',
+    /** Above the list. The app's bar already says Catbot. */
+    listTitle: 'Chats',
     search: 'Search',
     /** The "+" itself. */
     newAny: 'New',

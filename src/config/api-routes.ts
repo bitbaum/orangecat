@@ -414,6 +414,10 @@ export const API_ROUTES = {
   MANAGE_ME: '/api/manage/me',
   HEALTH: '/api/health',
   WAITLIST: '/api/waitlist',
+  /** Web push: this site's public key, and this device's yes or no. */
+  PUSH: {
+    SUBSCRIPTION: '/api/push/subscription',
+  },
   AI_ASSISTANTS: {
     BASE: ENTITY_REGISTRY['ai_assistant'].apiEndpoint,
     BY_ID: (id: string) => `${ENTITY_REGISTRY['ai_assistant'].apiEndpoint}/${id}`,

@@ -71,7 +71,7 @@ describe('a routine on the owner’s Telegram', () => {
     expect(body.title).toBe('Day Planner');
     expect(body.body).toContain('Three things today');
     expect(body.actions).toEqual([
-      { label: 'Open the chat', url: 'https://orangecat.ch/companions/talk?with=a1' },
+      { label: 'Open the chat', url: 'https://orangecat.ch/catbot?with=a1' },
     ]);
     expect(body.urgency).toBe('today');
     expect(body.actions[0].label.length).toBeLessThanOrEqual(24);

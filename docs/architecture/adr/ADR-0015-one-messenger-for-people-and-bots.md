@@ -131,6 +131,22 @@ company is not a confidence between one person and one bot.
 - Not built: the bot's own memory of what is said in Messages; the bot rooms'
   move onto conversations (build order 6).
 
+## As built (2026-12-26): Catbot
+
+- The bots' list is its own app, Catbot, at `/catbot` (`src/config/own-apps.ts`);
+  `/companions/talk` forwards there with what was open.
+- People are on that list. A conversation with at least one other person in
+  it, alone or in a group, with or without bots, is a row beside the bots
+  (`src/components/companions/talk/usePeopleChats.ts`) and opens beside the
+  list as Messages' own screen without its list. A conversation with only a
+  bot in it is not a row: that bot is on the list already.
+- "New message" picks people, and any of the viewer's bots to sit with them.
+- A device can be told (web push, `src/services/push`): every message written
+  into a conversation, and every notification row except a like, a follow and
+  a match.
+- Still two kinds of bot chat: the bot's own (routines, what it may do) and
+  its seat in Messages. Build order 6 is what joins them.
+
 ## What this replaces
 
 `/companions/talk` and its three room tables stay until D1–D3 carry every

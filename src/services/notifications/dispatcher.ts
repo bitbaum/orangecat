@@ -20,6 +20,7 @@ import { SITE_URL } from '@/config/brand';
 import { logger } from '@/utils/logger';
 import { NotificationEmailService } from './emailService';
 import { resolveRecipientEmail } from './recipientEmail';
+import { tellNotification } from '@/services/push/tell';
 
 const LOG_SOURCE = 'NotificationDispatcher';
 
@@ -173,6 +174,15 @@ export class NotificationDispatcher {
     if (error) {
       throw new Error(`Supabase insert failed: ${error.message}`);
     }
+
+    // The same words on the person's devices (services/push); never awaited.
+    void tellNotification({
+      userId: params.userId,
+      type: params.type,
+      title: params.title,
+      message: params.message,
+      actionUrl: params.actionUrl,
+    });
 
     logger.debug(
       'In-app notification created',
