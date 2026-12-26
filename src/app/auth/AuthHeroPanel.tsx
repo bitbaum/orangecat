@@ -41,6 +41,18 @@ export interface AuthHeroClient {
   home: string | null;
 }
 
+/** One of our own apps that has a name of its own (config/own-apps.ts). */
+export interface AuthHeroOwnApp {
+  name: string;
+  description: string;
+}
+
+const ownAppHighlights = (name: string) =>
+  [
+    { icon: UserRound, label: `One account for ${name} and ${APP_NAME}` },
+    { icon: KeyRound, label: 'A password, a code by email or a passkey: whichever you have' },
+  ] as const;
+
 const clientHighlights = (name: string) =>
   [
     { icon: UserRound, label: `One account for ${name}, ${APP_NAME} and the apps built with it` },
@@ -48,8 +60,18 @@ const clientHighlights = (name: string) =>
     { icon: CornerDownLeft, label: `Once you are in, you go straight back to ${name}` },
   ] as const;
 
-export function AuthHeroPanel({ client = null }: { client?: AuthHeroClient | null }) {
-  const highlights = client ? clientHighlights(client.name) : HIGHLIGHTS;
+export function AuthHeroPanel({
+  client = null,
+  ownApp = null,
+}: {
+  client?: AuthHeroClient | null;
+  ownApp?: AuthHeroOwnApp | null;
+}) {
+  const highlights = client
+    ? clientHighlights(client.name)
+    : ownApp
+      ? ownAppHighlights(ownApp.name)
+      : HIGHLIGHTS;
   return (
     <div className="relative hidden flex-1 flex-col justify-between border-r border-default bg-surface-base p-10 lg:flex lg:p-12">
       {/* The home fold's depth, so signing in feels like the same place. */}
@@ -65,7 +87,7 @@ export function AuthHeroPanel({ client = null }: { client?: AuthHeroClient | nul
       <div className="relative max-w-lg">
         <div className="mb-8 text-fg-primary">
           <BrandMarkIcon size={88} animated />
-          <p className="ui-kicker mt-6">{client ? 'Your account' : APP_KICKER}</p>
+          <p className="ui-kicker mt-6">{client || ownApp ? 'Your account' : APP_KICKER}</p>
           <span className="block text-lg font-medium tracking-tight text-fg-primary">
             {APP_NAME}
           </span>
@@ -74,13 +96,15 @@ export function AuthHeroPanel({ client = null }: { client?: AuthHeroClient | nul
         {/* A paragraph, not a heading: the page's h1 is the form title beside
             it, the only one a phone renders. */}
         <p className="mb-5 font-heading text-4xl font-bold leading-tight tracking-display text-fg-primary lg:text-5xl">
-          {client ? `Continue to ${client.name}` : APP_PROMISE}
+          {client ? `Continue to ${client.name}` : ownApp ? ownApp.name : APP_PROMISE}
         </p>
 
         <p className="mb-10 text-lg leading-relaxed text-fg-secondary">
           {client
             ? `${client.name} uses your ${APP_NAME} account, so there is only one account and one password to remember.`
-            : APP_PROMISE_HOW}
+            : ownApp
+              ? ownApp.description
+              : APP_PROMISE_HOW}
         </p>
 
         <ul className="space-y-3">

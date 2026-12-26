@@ -8,7 +8,7 @@ import Button from '@/components/ui/Button';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import Loading from '@/components/Loading';
 import { MFAVerify } from '@/components/auth/MFAVerify';
-import { AuthHeroPanel } from './AuthHeroPanel';
+import { AuthHeroPanel, type AuthHeroOwnApp } from './AuthHeroPanel';
 import { AnonymousEntry, AuthNotices } from './AuthNotices';
 import { AuthTitle } from './AuthTitle';
 import { KeptSentence } from './KeptSentence';
@@ -36,12 +36,15 @@ const MODE_ITEMS = [
 export default function AuthPageClient({
   clientName,
   clientHome = null,
+  ownApp = null,
   emailCodeAvailable,
   passkeysAvailable = false,
 }: {
   clientName: string | null;
   /** Where "Back" leads when another app sent the person: that app, not OrangeCat's home. */
   clientHome?: string | null;
+  /** One of our own apps with its own name (Catbot) that the person is signing in to. */
+  ownApp?: AuthHeroOwnApp | null;
   emailCodeAvailable: boolean;
   /** Whether the auth server has passkeys switched on; the button is hidden otherwise. */
   passkeysAvailable?: boolean;
@@ -110,7 +113,10 @@ export default function AuthPageClient({
 
   return (
     <div className="min-h-screen bg-surface-page flex flex-col lg:flex-row">
-      <AuthHeroPanel client={clientName ? { name: clientName, home: clientHome } : null} />
+      <AuthHeroPanel
+        client={clientName ? { name: clientName, home: clientHome } : null}
+        ownApp={ownApp}
+      />
 
       <div className="flex-1 flex flex-col justify-center items-center p-8 max-[359px]:pt-4 lg:p-12 bg-surface-page">
         {/* Mobile-only back link — the desktop hero panel hosts the same
@@ -137,9 +143,13 @@ export default function AuthPageClient({
                   ? mode === 'login'
                     ? `Sign in to continue to ${clientName}`
                     : `Create your account for ${clientName}`
-                  : mode === 'login'
-                    ? 'Welcome back'
-                    : 'Get started'
+                  : ownApp
+                    ? mode === 'login'
+                      ? `Sign in to ${ownApp.name}`
+                      : `Create your account for ${ownApp.name}`
+                    : mode === 'login'
+                      ? 'Welcome back'
+                      : 'Get started'
             }
             lede={
               mode === 'forgot'

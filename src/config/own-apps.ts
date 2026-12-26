@@ -17,7 +17,7 @@
 import type { Metadata } from 'next';
 import { APP_NAME } from './brand';
 import { CALENDAR_MARK, CATBOT_MARK, MESSAGES_MARK } from './app-marks';
-import { ROUTES, type OwnAppId } from './routes';
+import { ROUTES, ownAppIdFor, type OwnAppId } from './routes';
 import type { MarkDefinition } from './marks/types';
 
 export interface OwnAppSection {
@@ -91,6 +91,21 @@ export const OWN_APP_LAUNCH_PARAM = 'app';
 
 /** Where the installed app opens: its start page, marked as the app. */
 export const ownAppLaunchUrl = (app: OwnApp) => `${app.startUrl}?${OWN_APP_LAUNCH_PARAM}=${app.id}`;
+
+/**
+ * The separate app a sign-in leads back to, if it has a name of its own
+ * (Catbot): its sign-in screen then says that name, so a person who opened
+ * Catbot is not asked to sign in to something else. `from` is the return
+ * path the sign-in page was given; only a path on this site counts.
+ */
+export function ownAppForReturnPath(from: string | null | undefined): OwnApp | null {
+  if (!from || !from.startsWith('/') || from.startsWith('//')) {
+    return null;
+  }
+  const id = ownAppIdFor(from.split(/[?#]/)[0] ?? '');
+  const app = id ? OWN_APPS[id] : null;
+  return app?.ownName ? app : null;
+}
 
 export const isOwnAppId = (value: string | null | undefined): value is OwnAppId =>
   !!value && Object.prototype.hasOwnProperty.call(OWN_APPS, value);

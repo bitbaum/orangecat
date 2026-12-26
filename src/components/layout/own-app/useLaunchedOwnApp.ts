@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { isOwnAppId, OWN_APP_LAUNCH_PARAM } from '@/config/own-apps';
+import { isOwnAppId, OWN_APP_LAUNCH_PARAM, OWN_APPS } from '@/config/own-apps';
+import { inCatbotDesktop } from '@/lib/catbot-desktop';
 import type { OwnAppId } from '@/config/routes';
 import { STORAGE_KEYS } from '@/config/storage-keys';
 
@@ -19,7 +20,11 @@ export function useLaunchedOwnApp(): OwnAppId | null {
   const [launched, setLaunched] = useState<OwnAppId | null>(null);
   useEffect(() => {
     try {
-      const marked = new URLSearchParams(window.location.search).get(OWN_APP_LAUNCH_PARAM);
+      // Catbot's desktop app (desktop/catbot) is Catbot in every page of its
+      // window, also after a sign-in that dropped the mark from the address.
+      const marked = inCatbotDesktop()
+        ? OWN_APPS.catbot.id
+        : new URLSearchParams(window.location.search).get(OWN_APP_LAUNCH_PARAM);
       if (isOwnAppId(marked)) {
         window.sessionStorage.setItem(STORAGE_KEYS.LAUNCHED_OWN_APP, marked);
       }

@@ -12,6 +12,7 @@
 
 import { redirect } from 'next/navigation';
 import { createServerClient } from '@/lib/supabase/server';
+import { OWN_APP_LAUNCH_PARAM } from '@/config/own-apps';
 import { ROUTES } from '@/config/routes';
 import { TalkHome } from '@/components/companions/talk/TalkHome';
 
@@ -27,7 +28,8 @@ export default async function CatbotPage({ searchParams }: PageProps) {
   if (!user) {
     const params = new URLSearchParams();
     const sp = await searchParams;
-    for (const key of ['with', 'room', 'c']) {
+    // `app` too: the installed app stays the app after signing in.
+    for (const key of ['with', 'room', 'c', OWN_APP_LAUNCH_PARAM]) {
       const v = sp[key];
       if (typeof v === 'string') {
         params.set(key, v);

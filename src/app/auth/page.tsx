@@ -8,6 +8,7 @@ import { getClient } from '@/services/auth/oauthProvider';
 import { readHandoff } from '@/lib/oauth/handoff';
 import { isEmailConfigured } from '@/lib/email/client';
 import { arePasskeysEnabled } from '@/lib/auth/passkeys-availability';
+import { ownAppForReturnPath } from '@/config/own-apps';
 import AuthPageClient from './AuthPageClient';
 
 export default async function AuthPage({
@@ -23,12 +24,15 @@ export default async function AuthPage({
     },
   });
   const found = client ? await getClient(client) : null;
+  const from = Array.isArray(sp.from) ? sp.from[0] : sp.from;
+  const ownApp = found ? null : ownAppForReturnPath(from);
   // Offer sign-in by emailed code only where this deployment can actually send
   // the email — a button that can never deliver is a dead end.
   // Same rule for passkeys: offered only where the auth server has them on.
   return (
     <AuthPageClient
       clientName={found?.name ?? null}
+      ownApp={ownApp ? { name: ownApp.name, description: ownApp.description } : null}
       clientHome={found?.redirect_uris[0] ? new URL(found.redirect_uris[0]).origin : null}
       emailCodeAvailable={isEmailConfigured()}
       passkeysAvailable={await arePasskeysEnabled()}
