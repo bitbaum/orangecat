@@ -181,3 +181,4 @@ post-*.png
 
 # pdf.js runtime files, copied from @bitbaum/chatkit on dev/build (chatkit-copy-pdf-assets)
 /public/pdfjs/
+/desktop/catbot/dist

@@ -11,6 +11,7 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-26
 
+- **Catbot is an app for your computer.** [orangecat.ch/download](https://orangecat.ch/download) has Catbot for Linux, Mac and Windows: a window and icon of its own, the same account and conversations as in the browser. It tells you when a bot is done, needs your yes, or somebody writes, also while the window is closed, and it updates itself. Links to other sites open in your browser. Mac and Windows ask once before opening it, because it is not signed with Apple or Microsoft yet.
 - **Connect a server of your own to your bots.** On a bot's page, under Connections, add a server that speaks MCP by its address and, if it needs one, an access token. Your bots can then use its tools. Every call asks you first and shows what it will send; each tool has its own switch. The token is kept sealed and is never shown again.
 - **A connected program can read a conversation.** A program you connected can now show the last turns you had with your Cat or a bot, so a window elsewhere shows what was said here too. It only reads.
 - **Each of your bots has a page.** Tap a bot's name in Catbot: its job, what it may do alone and what it asks you first, when it writes first, its files, what it remembers, how it answers and its conversations are on one page. Before, they were rows in a sheet and three separate pages.
