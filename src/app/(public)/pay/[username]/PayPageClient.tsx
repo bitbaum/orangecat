@@ -9,20 +9,20 @@
  * its amount and renders a blank form is the failure mode that makes people
  * distrust payment links.
  *
- * Every way the recipient takes is offered as an equal: the payer picks Bitcoin
- * (the invoice is minted from the recipient's own wallet), Twint, PayPal or
- * another, and the amount follows them between ways. The page is only a dead
+ * The way this payer most likely uses is open from the start and every other one
+ * the recipient takes is a tap behind it: Bitcoin (the invoice is minted from
+ * their own wallet), Twint, PayPal. The amount follows them between ways. The page is only a dead
  * end when there is no way at all.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { AddWalletNudge } from '@/components/money/AddWalletNudge';
 import { AmountField } from '@/components/money/AmountField';
 import { OtherWaysToPay } from '@/components/payment/OtherWaysToPay';
 import { PayClaimedStep } from '@/components/payment/PaySteps';
-import { BITCOIN_WAY, WayChooser } from '@/components/payment/WayChooser';
+import { WayChooser } from '@/components/payment/WayChooser';
 import { ClaimButton } from '@/components/requests/ClaimButton';
 import { PaidInAnotherApp, waitingWay } from '@/components/payment/PaidInAnotherApp';
 import { PayFlow } from '@/components/payment/PayFlow';
@@ -30,6 +30,8 @@ import { Button } from '@/components/ui/Button';
 import { parsePayPrefill, PAY_COPY, PAY_MAX_BTC, PAY_MIN_BTC } from '@/config/pay';
 import { ROUTES } from '@/config/routes';
 import { useAuth } from '@/hooks/useAuth';
+import { useWayToPay } from '@/hooks/useWayToPay';
+import { BITCOIN_WAY } from '@/lib/payments/best-way';
 import { useTypedAmount } from '@/hooks/useTypedAmount';
 import type { PayerRequest } from '@/domain/payments/requestAnswers';
 import type { PublicPaymentMethod } from '@/domain/payments/paymentMethodsService';
@@ -68,20 +70,15 @@ export function PayPageClient({
   // PayFlow starts over when its first amount changes, so it is given the figure
   // from the moment Bitcoin was picked, never the one being typed.
   const [bitcoinStartBtc, setBitcoinStartBtc] = useState(amountBtc);
-  // One way needs no question. With several, the payer chooses; nothing is chosen for them.
   const wayCount = methods.length + (canReceive ? 1 : 0);
-  const [way, setWay] = useState<string | null>(
-    wayCount === 1 ? (canReceive ? BITCOIN_WAY : methods[0].id) : null
-  );
+  // One way is open from the start; the others are a tap away (WayChooser).
+  const [way, chooseWay] = useWayToPay({
+    bitcoin: canReceive,
+    methods,
+    findWaiting: () => (payerRequest ? null : waitingWay({ recipientId }, methods)),
+  });
 
   const typed = useTypedAmount(amountBtc);
-  // A payment reported here earlier is still waiting: open on it, not on the question.
-  useEffect(() => {
-    const waiting = waitingWay({ recipientId }, methods);
-    if (waiting && !payerRequest) {
-      setWay(waiting);
-    }
-  }, [recipientId, methods, payerRequest]);
 
   const noteSlot = prefill.note ? (
     <p className="rounded-md border border-subtle bg-surface-raised/40 px-3 py-2 text-center text-sm text-fg-secondary">
@@ -142,7 +139,7 @@ export function PayPageClient({
 
   const choose = (next: string) => {
     setBitcoinStartBtc(amountBtc);
-    setWay(next);
+    chooseWay(next);
   };
   const method = methods.find(row => row.id === way);
   const whereToPay = (row: PublicPaymentMethod) => (
@@ -158,6 +155,8 @@ export function PayPageClient({
         recipientName={recipientName}
         recipientId={recipientId}
         methods={[row]}
+        purpose={prefill.note}
+        named={wayCount > 1}
         amountBtc={amountBtc}
         afterBitcoin={false}
       />

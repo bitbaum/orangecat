@@ -65,10 +65,16 @@ export const DIRECT_COPY = {
   noteLabel: 'A note for the seller (optional)',
   noteHint: 'How to reach you, or where to send it. Only they see this.',
   amountFirst: 'Enter the amount first.',
-  hint: (payee: string, app: string) =>
-    `Pay in ${app}, then tap this. ${payee} checks and confirms.`,
-  waiting: (payee: string, app: string) =>
-    `${payee} was told and checks ${app}. You do not need to pay again. This page shows the answer, also when you come back to it on this device.`,
+  hint: (payee: string) => `Tap this once you have paid. ${payee} checks and confirms.`,
+  /** Cash and gold: the payment is a handshake, not an app. */
+  handedOver: 'I handed it over',
+  hintInPerson: (payee: string) => `Tap this once ${payee} has it in their hand.`,
+  waitingInPerson: (payee: string) =>
+    `${payee} was told and confirms it. This page shows the answer, also when you come back to it on this device.`,
+  notSeenInPerson: (payee: string) =>
+    `${payee} says they did not get it. Speak to them. If you did hand it over, report it again.`,
+  waiting: (payee: string) =>
+    `${payee} was told and checks that it arrived. You do not need to pay again. This page shows the answer, also when you come back to it on this device.`,
   confirmed: (payee: string) => `${payee} got your payment`,
   notSeen: (payee: string, app: string) =>
     `${payee} did not find it. Check the payment in ${app}. If it went through, report it again.`,

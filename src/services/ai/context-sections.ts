@@ -765,7 +765,7 @@ export function renderPaymentCapabilities(
     );
   } else {
     capLines.push(
-      '❌ **No NWC wallet** — cannot auto-send payments; if the user asks to send Bitcoin, ask them to paste a nostr+walletconnect:// string and run connect_wallet'
+      "❌ **No NWC wallet** — do not run send_payment. When they want to pay a person here, give them that person's pay page, filled in, as one link: `[Pay @username](/pay/username?amount=<BTC>&for=<what it is for>)`. It opens the easiest way for them (Twint, PayPal, a bank, Bitcoin, cash) and they need no wallet. Say that nothing has been sent yet. Only if they want you to pay for them in future: ask for a nostr+walletconnect:// string and run connect_wallet"
     );
   }
   if (lightningAddress) {

@@ -17,6 +17,7 @@ import BottomSheet from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { AccountHolderFields } from '@/components/receive/AccountHolderFields';
 import { StatusNote } from '@/components/money/StatusNote';
 import {
   PAYMENT_LABEL_MAX_LENGTH,
@@ -29,6 +30,7 @@ import {
   paymentMethodsIn,
   type PaymentMethodId,
   type PaymentMethodKind,
+  type AccountHolder,
   type PaymentVisibility,
 } from '@/config/payment-methods';
 import { normalizePaymentHandle } from '@/lib/payments/payment-handle';
@@ -54,9 +56,9 @@ const VISIBILITY_ITEMS = PAYMENT_VISIBILITIES.map(value => ({
   label: PAYMENT_METHODS_COPY.visibility[value].label,
 }));
 
-/** Phone-shaped rails default to on request: a number is the thing people regret printing. */
+/** A phone number and a place to meet default to on request: the things people regret printing. */
 const defaultVisibility = (kind: PaymentMethodKind): PaymentVisibility =>
-  kind.reveals.includes('phone') ? 'on_request' : 'public';
+  kind.reveals.includes('phone') || kind.reveals.includes('place') ? 'on_request' : 'public';
 
 export function AddWayToPaySheet({
   isOpen,
@@ -67,6 +69,7 @@ export function AddWayToPaySheet({
   const [method, setMethod] = useState<PaymentMethodId | null>(null);
   const [handle, setHandle] = useState('');
   const [label, setLabel] = useState('');
+  const [holder, setHolder] = useState<AccountHolder>({ name: '' });
   const [visibility, setVisibility] = useState<PaymentVisibility>('public');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -75,6 +78,7 @@ export function AddWayToPaySheet({
     setMethod(null);
     setHandle('');
     setLabel('');
+    setHolder({ name: '' });
     setError(null);
   };
 
@@ -112,6 +116,7 @@ export function AddWayToPaySheet({
         handle,
         label: label.trim() || undefined,
         visibility,
+        holder: method === 'bank' && holder.name.trim() ? holder : undefined,
       });
       haptic('success');
       onAdded(row);
@@ -172,14 +177,17 @@ export function AddWayToPaySheet({
             value={handle}
             onChange={e => setHandle(e.target.value)}
             placeholder={kind.handlePlaceholder}
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
+            autoCapitalize={kind.handleKind === 'place' ? 'sentences' : 'none'}
+            autoCorrect={kind.handleKind === 'place' ? 'on' : 'off'}
+            spellCheck={kind.handleKind === 'place'}
             inputMode={kind.handleKind === 'phone' ? 'tel' : 'text'}
             className="min-h-11"
             description={kind.handleHint}
             autoFocus
           />
+          {kind.id === 'bank' && (
+            <AccountHolderFields iban={handle} holder={holder} onChange={setHolder} />
+          )}
           <Input
             label={PAYMENT_METHODS_COPY.labelField}
             value={label}

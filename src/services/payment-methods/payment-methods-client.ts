@@ -5,7 +5,7 @@
 import { API_ROUTES } from '@/config/api-routes';
 import { unwrapApiResponse } from '@/lib/api/client-response';
 import type { PaymentMethodRow } from '@/domain/payments/paymentMethodsService';
-import type { PaymentMethodId, PaymentVisibility } from '@/config/payment-methods';
+import type { AccountHolder, PaymentMethodId, PaymentVisibility } from '@/config/payment-methods';
 
 export type { PaymentMethodRow };
 
@@ -23,6 +23,7 @@ export async function addPaymentMethod(input: {
   handle: string;
   label?: string;
   visibility: PaymentVisibility;
+  holder?: AccountHolder;
 }): Promise<PaymentMethodRow> {
   const res = await fetch(API_ROUTES.PAYMENT_METHODS.BASE, {
     method: 'POST',

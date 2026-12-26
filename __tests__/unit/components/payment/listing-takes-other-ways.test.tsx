@@ -54,6 +54,7 @@ afterEach(() => {
   cleanup();
   viewer = null;
   ownerHasWallet = false;
+  window.localStorage.clear();
 });
 
 const PAYPAL: PublicPaymentMethod = {
@@ -104,19 +105,26 @@ describe('a listing whose owner has PayPal and no Bitcoin wallet', () => {
 });
 
 describe('a listing whose owner has both', () => {
-  it('asks how to pay and chooses nothing itself', () => {
+  it('opens one way and keeps the others a tap behind it', () => {
     render(
       section('project', { sellerReceive: { method: 'lightning_address', address: 'a@b.c' } })
     );
-    const ways = screen.getAllByRole('radio') as HTMLInputElement[];
-    expect(ways).toHaveLength(2);
-    expect(ways.some(w => w.checked)).toBe(false);
-    expect(screen.queryByTestId('bitcoin')).toBeNull();
+    // PayPal opens with the amount in it, so it takes the fewest steps.
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    expect(screen.getByRole('button', { name: PAYMENT_FLOW_COPY.iPaid })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: PAYMENT_METHODS_COPY.otherWays(1) }));
+    expect(screen.getAllByRole('radio')).toHaveLength(2);
     fireEvent.click(screen.getByRole('radio', { name: /Bitcoin/ }));
     expect(screen.getByTestId('bitcoin')).toBeTruthy();
-    fireEvent.click(screen.getByRole('radio', { name: /PayPal/ }));
-    expect(screen.queryByTestId('bitcoin')).toBeNull();
-    expect(screen.getByRole('button', { name: PAYMENT_FLOW_COPY.iPaid })).toBeTruthy();
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+  });
+
+  it('opens what was paid with last time', () => {
+    window.localStorage.setItem('oc:pay:last-way', 'bitcoin');
+    render(
+      section('project', { sellerReceive: { method: 'lightning_address', address: 'a@b.c' } })
+    );
+    expect(screen.getByTestId('bitcoin')).toBeTruthy();
   });
 });
 
@@ -130,7 +138,6 @@ describe('which listings can be paid another way', () => {
         sellerReceive: { method: 'lightning_address', address: 'a@b.c' },
       })
     );
-    fireEvent.click(screen.getByRole('radio', { name: /PayPal/ }));
     // The door needs a name to scan, so a guest gives one before saying they paid.
     const paid = screen.getByRole('button', { name: PAYMENT_FLOW_COPY.iPaid });
     expect((paid as HTMLButtonElement).disabled).toBe(true);
