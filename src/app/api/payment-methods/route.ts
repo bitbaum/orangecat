@@ -19,6 +19,7 @@ import {
 import { rateLimitWriteAsync, retryAfterSeconds } from '@/lib/rate-limit';
 import { addPaymentMethod, listOwnPaymentMethods } from '@/domain/payments/paymentMethodsService';
 import {
+  ACCOUNT_HOLDER_MAX,
   PAYMENT_HANDLE_MAX_LENGTH,
   PAYMENT_LABEL_MAX_LENGTH,
   PAYMENT_METHOD_IDS,
@@ -34,6 +35,14 @@ const createSchema = z.object({
     .max(PAYMENT_HANDLE_MAX_LENGTH + 40),
   label: z.string().max(PAYMENT_LABEL_MAX_LENGTH).optional(),
   visibility: z.enum(PAYMENT_VISIBILITIES).optional(),
+  holder: z
+    .object({
+      name: z.string().max(ACCOUNT_HOLDER_MAX.name),
+      street: z.string().max(ACCOUNT_HOLDER_MAX.street).optional(),
+      postalCode: z.string().max(ACCOUNT_HOLDER_MAX.postalCode).optional(),
+      town: z.string().max(ACCOUNT_HOLDER_MAX.town).optional(),
+    })
+    .optional(),
 });
 
 export const GET = withAuth(async (request: AuthenticatedRequest) => {

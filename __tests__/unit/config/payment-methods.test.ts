@@ -46,6 +46,8 @@ describe('PAYMENT_METHODS', () => {
       const kind = PAYMENT_METHODS[id];
       if (kind.reveals.includes('handle_only')) {
         expect(kind.custody).toBe('self');
+      } else if (kind.region === 'in_person') {
+        expect(kind.reveals).toEqual(['place']);
       } else {
         expect(kind.reveals).toContain('name');
       }
@@ -86,6 +88,13 @@ describe('paymentMethodUrl', () => {
     );
     expect(paymentMethodUrl('upi', 'lena@upi', { value: 5, currency: 'CHF' }, 'Lena')).toBe(
       'upi://pay?pa=lena%40upi&pn=Lena&cu=INR'
+    );
+    // USDC on Base, in its smallest unit: 5.43 dollars are 5430000.
+    expect(paymentMethodUrl('usdc', '0xabc', { value: 5.43, currency: 'USDC' })).toMatch(
+      /^ethereum:0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913@8453\/transfer\?address=0xabc&uint256=5430000$/
+    );
+    expect(paymentMethodUrl('monero', '4x', { value: 0.05, currency: 'XMR' })).toBe(
+      'monero:4x?tx_amount=0.05'
     );
     const zec = 't1' + 'A'.repeat(33);
     expect(paymentMethodUrl('zcash', zec)).toBe(`zcash:${zec}`);
