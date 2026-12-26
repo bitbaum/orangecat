@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { Bitcoin } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import { Z_INDEX_CLASSES } from '@/constants/z-index';
+import type { TogetherView } from '@/config/together';
 import { formatCurrency } from '@/services/currency';
 import { useMobileActionBar } from '@/hooks/useMobileActionBar';
 import { scrollBehavior } from '@/lib/scroll-behavior';
@@ -42,10 +43,19 @@ export function useMobileFundBar(eligible: boolean): boolean {
   return visible;
 }
 
-export function ProjectMobileFundBar({ project }: { project: FundBarProject }) {
-  const progressPercentage = project.goal_amount
-    ? Math.min(((project.raised_amount || 0) / project.goal_amount) * 100, 100)
-    : 0;
+export function ProjectMobileFundBar({
+  project,
+  round = null,
+}: {
+  project: FundBarProject;
+  round?: TogetherView | null;
+}) {
+  // While people are only saying they're in, the bar counts promises and asks for one.
+  const joining = round?.state === 'open' ? round : null;
+  const goal = joining?.target ?? project.goal_amount;
+  const have = joining?.promised ?? project.raised_amount ?? 0;
+  const currency = joining?.currency ?? project.currency;
+  const progressPercentage = goal ? Math.min((have / goal) * 100, 100) : 0;
 
   // The payment section. This used to target #bitcoin-support-section, which
   // only existed on projects with a legacy address — on every other project
@@ -62,13 +72,13 @@ export function ProjectMobileFundBar({ project }: { project: FundBarProject }) {
         <div className="flex items-center justify-between gap-3">
           <div className="flex-1 min-w-0">
             {/* No goal: no "Goal: CHF 0.00" and no empty bar (QA 2026-11-10). */}
-            {project.goal_amount ? (
+            {goal ? (
               <>
                 <div className="text-xs text-fg-secondary">
-                  Goal: {formatCurrency(project.goal_amount, project.currency)}
+                  {joining ? 'Promised of' : 'Goal:'} {formatCurrency(goal, currency)}
                 </div>
                 <div className="text-lg font-bold text-fg-primary truncate">
-                  {formatCurrency(project.raised_amount ?? 0, project.currency)}
+                  {formatCurrency(have, currency)}
                 </div>
                 <div className="h-1.5 bg-surface-raised rounded-full mt-1">
                   <div
@@ -90,8 +100,14 @@ export function ProjectMobileFundBar({ project }: { project: FundBarProject }) {
             variant="accent"
             className="flex-shrink-0 px-6 py-3 shadow-sm"
           >
-            <Bitcoin className="w-4 h-4 mr-2" aria-hidden="true" />
-            Fund
+            {joining ? (
+              'Join in'
+            ) : (
+              <>
+                <Bitcoin className="w-4 h-4 mr-2" aria-hidden="true" />
+                Fund
+              </>
+            )}
           </Button>
         </div>
       </div>

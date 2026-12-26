@@ -6,12 +6,15 @@ import dynamic from 'next/dynamic';
 import { Breadcrumb, PUBLIC_BREADCRUMB_ROOT } from '@/components/ui/Breadcrumb';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
 import { ROUTES } from '@/config/routes';
+import { STATUS } from '@/config/database-constants';
 import { useState, type ReactNode } from 'react';
 import { getStatusInfo } from '@/config/status-config';
 import { PublicEntityPaymentSection } from '@/components/payment';
 import type { PublicPaymentMethod } from '@/domain/payments/paymentMethodsService';
 import type { SellerReceiveInfo } from '@/domain/payments';
 import type { LokiProjectLink } from '@/services/loki/project-link';
+import type { TogetherView } from '@/config/together';
+import { TogetherSection } from '@/components/together/TogetherSection';
 import type { FleetTile } from '@/components/ecosystem/studio-fleet';
 import { WishlistDonationTiers } from '@/components/wishlist/WishlistDonationTiers';
 import { ProjectMobileFundBar, useMobileFundBar } from './ProjectMobileFundBar';
@@ -88,6 +91,8 @@ interface ProjectPageClientProps {
   studio?: FleetTile | null;
   /** Canonical product identity, roadmap and changelog rendered on the server. */
   productRecord?: ReactNode;
+  /** Fund together or not at all: the running round, as this viewer may see it. */
+  together?: TogetherView | null;
   /** The receiving wallet whose ledger is public, if any (services/wallets/entityOpenLedger). */
   causeLedger?: { payments: number; sharing: CauseLedgerSharing } | null;
 }
@@ -106,6 +111,7 @@ export default function ProjectPageClient({
   lokiBuild,
   studio,
   productRecord,
+  together = null,
   causeLedger,
 }: ProjectPageClientProps) {
   const { user } = useAuth();
@@ -114,6 +120,7 @@ export default function ProjectPageClient({
   const isOwner = canManage ?? project.user_id === user?.id;
   const projectId = project.id;
 
+  const recipientName = project.profiles?.name ?? project.profiles?.username ?? null;
   // Payable by Bitcoin, or by another way the owner listed.
   const payable = !!sellerReceive || otherMethods.length > 0;
   const showMobileFundBar = useMobileFundBar(!isOwner && payable);
@@ -192,17 +199,36 @@ export default function ProjectPageClient({
           </div>
           <div className="contents lg:block lg:space-y-6">
             <div id="pay" className="order-2 scroll-mt-24">
-              <PublicEntityPaymentSection
-                entityType="project"
-                entityId={project.id}
-                entityTitle={project.title}
-                recipientName={project.profiles?.name ?? project.profiles?.username ?? null}
-                sellerProfileId={project.user_id}
-                sellerUserId={project.user_id}
-                sellerReceive={sellerReceive}
-                otherMethods={otherMethods}
-                signInRedirect={ROUTES.PROJECTS.VIEW(project.id)}
-              />
+              <TogetherSection
+                view={together}
+                project={{
+                  id: project.id,
+                  goal: project.goal_amount,
+                  currency: project.currency,
+                  payee: recipientName ?? 'the person collecting',
+                  payeeId: project.user_id,
+                }}
+                isOwner={isOwner}
+                canStart={payable && project.status === STATUS.PROJECTS.ACTIVE}
+                onShare={() => setShowShareDialog(true)}
+              >
+                <PublicEntityPaymentSection
+                  entityType="project"
+                  entityId={project.id}
+                  entityTitle={project.title}
+                  recipientName={recipientName}
+                  sellerProfileId={project.user_id}
+                  sellerUserId={project.user_id}
+                  sellerReceive={sellerReceive}
+                  otherMethods={otherMethods}
+                  signInRedirect={ROUTES.PROJECTS.VIEW(project.id)}
+                  openingAmount={
+                    together?.mine?.state === 'unpaid'
+                      ? { value: together.mine.amount, currency: together.currency }
+                      : undefined
+                  }
+                />
+              </TogetherSection>
             </div>
 
             <div className="order-4 space-y-6">
@@ -266,7 +292,7 @@ export default function ProjectPageClient({
 
       {/* Floating CTA - Mobile Only. Position + z sourced from SSOT
           so this bar consistently sits above MobileBottomNav. */}
-      {showMobileFundBar && <ProjectMobileFundBar project={project} />}
+      {showMobileFundBar && <ProjectMobileFundBar project={project} round={together} />}
     </div>
   );
 }

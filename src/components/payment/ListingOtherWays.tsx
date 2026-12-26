@@ -40,6 +40,8 @@ export interface ListingWays {
   methods: PublicPaymentMethod[];
   /** What an investment states as its smallest and largest amount. */
   bounds?: ContributionBoundsBtc | null;
+  /** The sum the amount field opens at, in BTC; the payer can change it. */
+  openingBtc?: number;
   /** The listing's own path, for the message an Ask opens. */
   askPath: string;
 }
@@ -61,7 +63,9 @@ export function ListingWaysToPay({
   bitcoin?: ReactNode;
 }) {
   const { priceAmount, priceCurrency, sellerUserId, bounds } = ways;
-  const [amountBtc, setAmountBtc] = useState(0);
+  // Null until the payer types, so the opening sum follows the rate as it lands.
+  const [chosenBtc, setAmountBtc] = useState<number | null>(null);
+  const amountBtc = chosenBtc ?? ways.openingBtc ?? 0;
   const typed = useTypedAmount(amountBtc);
   const target: DirectTarget = useMemo(
     () => ({

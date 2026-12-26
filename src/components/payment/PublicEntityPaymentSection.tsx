@@ -20,6 +20,8 @@
 
 import { Card, CardContent } from '@/components/ui/Card';
 import { useAuth } from '@/hooks/useAuth';
+import { useCurrencyConversion } from '@/hooks/useCurrencyConversion';
+import { SellerRecord } from '@/components/reputation/SellerRecord';
 import { useSellerPaymentMethods } from '@/hooks/useSellerPaymentMethods';
 import { PaymentButton } from './PaymentButton';
 import { PaymentExpectationNote } from './PaymentExpectationNote';
@@ -69,11 +71,27 @@ interface PublicEntityPaymentSectionProps {
   purchaseNeedsAccount?: boolean;
   /** The support card's title when the entity itself is supported ("Support Mira"). */
   supportTitle?: string;
+  /** The sum this person is asked for (they promised it); they can change it. */
+  openingAmount?: { value: number; currency: string };
   /** The owner's other ways to be paid, resolved server-side like their pay page's. */
   otherMethods?: PublicPaymentMethod[];
 }
 
-export function PublicEntityPaymentSection({
+/** The way to pay, and above it what is known about the person who gets the money. */
+export function PublicEntityPaymentSection(props: PublicEntityPaymentSectionProps) {
+  const { user, isLoading } = useAuth();
+  const { sellerUserId } = props;
+  return (
+    <div className="space-y-4">
+      {sellerUserId && !isLoading && user?.id !== sellerUserId && (
+        <SellerRecord key={user?.id} sellerUserId={sellerUserId} />
+      )}
+      <PaymentSection {...props} />
+    </div>
+  );
+}
+
+function PaymentSection({
   entityType,
   entityId,
   entityTitle,
@@ -87,6 +105,7 @@ export function PublicEntityPaymentSection({
   signInRedirect,
   purchaseNeedsAccount = false,
   supportTitle,
+  openingAmount,
   otherMethods = [],
 }: PublicEntityPaymentSectionProps) {
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
@@ -94,6 +113,12 @@ export function PublicEntityPaymentSection({
   // Use sellerUserId (auth.users ID) for wallet lookup — wallets are keyed by profile_id = auth user ID
   // sellerProfileId may be an actor ID for actor-owned entities, which won't match wallet.profile_id
   const { hasWallet, loading: walletLoading } = useSellerPaymentMethods(sellerUserId);
+  const { convertToBTC } = useCurrencyConversion();
+  // Without a rate there is no figure to open at (0), and the field opens as it always does.
+  const openingBtc =
+    (openingAmount &&
+      Number(convertToBTC(openingAmount.value, openingAmount.currency).toFixed(8))) ||
+    undefined;
   // A ticket needs a holder the door can scan. Paying the organizer's bare
   // address would take the money and leave no ticket, so a priced event never
   // shows it: signed out, the guest buys by name (the invoice carries it and
@@ -111,6 +136,7 @@ export function PublicEntityPaymentSection({
     recipientName,
     sellerUserId,
     methods: otherMethods,
+    openingBtc,
     askPath: signInRedirect,
   };
   const noWalletNotice = <ListingWithoutBitcoin ways={ways} />;
@@ -237,6 +263,7 @@ export function PublicEntityPaymentSection({
                 recipientName={recipientName}
                 sellerHasWallet={hasWallet}
                 contributionBounds={contributionBounds}
+                defaultAmount={openingBtc}
                 className="w-full min-h-11"
               />
               <PaymentExpectationNote />
