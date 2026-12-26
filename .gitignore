@@ -104,6 +104,13 @@ lerna-debug.log*
 ehthumbs.db
 Thumbs.db
 
+# Private material. This repository is public: a folder name does not make a file
+# private. Such notes are kept outside the repository, and
+# __tests__/unit/ci/no-private-folders.test.ts fails if one is tracked anyway.
+non-public/
+internal-only/
+confidential/
+
 # Logs — nothing under here belongs in a public repo.
 # This rule (2025-10-18) postdates an audit log already committed inside logs/
 # (2025-10-13), so it never applied to it: the file stayed in main, carrying 14
