@@ -190,6 +190,12 @@ export const COMPANION_COPY = {
       members: 'In this chat',
       open: 'Open',
     },
+    /** Under a thread in which the bot's own browser is open (BrowserWatch). */
+    browser: {
+      open: (name: string) => `${name}'s browser is open.`,
+      where: 'It runs in Loki: there you see what it does and can click and type yourself.',
+      watch: 'Watch it live',
+    },
     attach: {
       only: 'Sent with an attachment',
       noPhotos: (name: string) =>

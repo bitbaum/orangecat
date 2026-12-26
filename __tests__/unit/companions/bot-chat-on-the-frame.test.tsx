@@ -45,9 +45,12 @@ const row = {
 const ok = (data: unknown) => new Response(JSON.stringify({ success: true, data }));
 let asked: { key: string; body?: unknown }[] = [];
 let threads: unknown[] = [];
+/** Lines after the two every test starts with. */
+let more: unknown[] = [];
 
 beforeEach(() => {
   asked = [];
+  more = [];
   threads = [
     { id: CONV, title: 'Books', last_message_at: '2026-12-26T10:00:00Z', created_at: 'x' },
   ];
@@ -81,6 +84,7 @@ beforeEach(() => {
           messages: [
             { id: '1', role: 'user', content: 'What did I spend?', created_at: 't1' },
             { id: '2', role: 'assistant', content: 'Forty francs.', created_at: 't2' },
+            ...more,
           ],
         });
       }
@@ -134,6 +138,42 @@ describe("a bot's chat on the shared frame", () => {
     threads = [];
     render(<CompanionChat id={BOT} row={row} onBack={() => {}} onActivity={() => {}} />);
     expect(await screen.findByText('What shall I remember?')).toBeTruthy();
+  });
+
+  it('opens the short sheet for somebody else’s bot, with your chats with it', async () => {
+    render(
+      <CompanionChat
+        id={BOT}
+        row={{ ...row, mine: false }}
+        onBack={() => {}}
+        onActivity={() => {}}
+      />
+    );
+    await screen.findByText('Forty francs.');
+    fireEvent.click(screen.getByRole('button', { name: `Funes · ${COMPANION_COPY.talk.details}` }));
+    expect(await screen.findByText(COMPANION_COPY.talk.companion.profile)).toBeTruthy();
+    expect(screen.getByText(/· Books$/)).toBeTruthy();
+    expect(screen.queryByTestId('bot-page')).toBeNull();
+  });
+
+  it('offers no live view in a chat without a browser', async () => {
+    render(<CompanionChat id={BOT} row={row} onBack={() => {}} onActivity={() => {}} />);
+    await screen.findByText('Forty francs.');
+    expect(screen.queryByRole('link', { name: COMPANION_COPY.talk.browser.watch })).toBeNull();
+  });
+
+  it('and links to it once a step has opened a page', async () => {
+    more = [
+      {
+        id: '3',
+        role: 'assistant',
+        content: 'Now on: “Prices” https://example.com/prices\n\nIt says: Three plans.',
+        created_at: 't3',
+      },
+    ];
+    render(<CompanionChat id={BOT} row={row} onBack={() => {}} onActivity={() => {}} />);
+    const link = await screen.findByRole('link', { name: COMPANION_COPY.talk.browser.watch });
+    expect(link.getAttribute('href')).toContain('/terminal?view=browser');
   });
 
   it('hands the bot’s page the same chats the frame lists', async () => {

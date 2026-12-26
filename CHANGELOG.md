@@ -11,6 +11,12 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-26
 
+- **Watch your bot use its browser, and take over.** A bot's own browser
+  runs in Loki, which shows it live and lets you click and type in it
+  yourself, for a sign-in for example. While a bot's browser is open, its
+  chat now says so and links there ("Watch it live"). Until now you had to
+  know that the view exists and find it in Loki.
+
 - **A bot's chat says whose it is again.** After today's move to the shared
   chat frame, a bot's chat on a phone showed only its face in the header. The
   name is back beside the face, and a tap on it still opens the bot's page.

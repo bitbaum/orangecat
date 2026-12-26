@@ -134,6 +134,12 @@ export const LOKI_PAGES = {
   today: '/today',
   /** Their projects; whoever is not signed in signs in first and lands there. */
   projects: '/sign-in?callbackUrl=%2Fprojects',
+  /**
+   * A bot's browser, live: watch it and take the wheel. Loki's own deep link
+   * (its `useTerminalView`); whoever is not signed in signs in first and
+   * lands there with the view kept.
+   */
+  botBrowser: '/terminal?view=browser',
 } as const;
 
 /** An absolute Loki page URL, off the configured Loki origin. */

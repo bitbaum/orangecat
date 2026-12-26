@@ -10,6 +10,7 @@
  */
 import { ECOSYSTEM, LOKI_ENDPOINTS } from '@/config/ecosystem';
 import { logger } from '@/utils/logger';
+import { BROWSER_CLOSED_LINE, BROWSER_NOW_ON } from './browser-words';
 import { postSignedToLoki } from './signed-post';
 
 export const BROWSER_STEPS = [
@@ -208,7 +209,7 @@ export function viewLines(view: BrowserView): string[] {
   if (view.screenshotUrl) {
     lines.push(`![The page](${view.screenshotUrl})`);
   }
-  lines.push(`Now on: ${view.title ? `“${view.title}” ` : ''}${view.url}`);
+  lines.push(`${BROWSER_NOW_ON}${view.title ? `“${view.title}” ` : ''}${view.url}`);
   const text = view.text.replace(/\s*\n\s*/g, ' · ').trim();
   if (text) {
     lines.push(`It says: ${text.length > TEXT_SHOWN ? `${text.slice(0, TEXT_SHOWN)}…` : text}`);
@@ -227,7 +228,7 @@ export function viewLines(view: BrowserView): string[] {
 /** The lines the thread keeps for one step. */
 export function browserMessage(o: Extract<BrowserOutcome, { ok: true }>): string {
   if (o.done && o.closed) {
-    return 'The browser is closed.';
+    return BROWSER_CLOSED_LINE;
   }
   const head = o.done ? null : o.detail;
   const view = o.view ? viewLines(o.view) : [];
