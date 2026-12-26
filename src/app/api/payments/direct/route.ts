@@ -50,6 +50,7 @@ export async function POST(request: Request) {
         amount: amount && currency ? { value: amount, currency } : undefined,
         name,
         note,
+        cookies: request.headers.get('cookie'),
       },
       async (kind, id) => (await rateLimitPaymentClaim(kind, id)).success
     );

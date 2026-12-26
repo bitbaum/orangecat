@@ -39,6 +39,7 @@ const post = (entityType: string) =>
   (POST as unknown as (req: unknown) => Promise<{ status: number; json(): Promise<any> }>)({
     user: { id: 'buyer-1' },
     supabase: {},
+    headers: new Headers(),
     json: async () => ({ entity_type: entityType, entity_id: ENTITY_ID }),
   });
 

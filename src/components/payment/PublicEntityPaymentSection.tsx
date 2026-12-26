@@ -36,6 +36,7 @@ import {
 } from './ListingOtherWays';
 import { SignedOutPayment } from './SignedOutPayment';
 import { OptionalSupportPanel } from './OptionalSupportPanel';
+import { PlanStartCard, usePlanOrder } from './PlanOrder';
 import type { ContributionBoundsBtc } from '@/config/contribution-terms';
 import { getEntityMetadata, type EntityType } from '@/config/entity-registry';
 import { isBookedBeforePaid } from '@/config/payment-flow';
@@ -69,6 +70,11 @@ interface PublicEntityPaymentSectionProps {
    * cannot be bought without one: signed out, the way forward is signing in.
    */
   purchaseNeedsAccount?: boolean;
+  /**
+   * Set when this is a plan of another of our apps (src/config/plan-products.ts).
+   * `start` is where such a purchase begins, when it needs an order made there.
+   */
+  plan?: { start: string | null } | null;
   /** The support card's title when the entity itself is supported ("Support Mira"). */
   supportTitle?: string;
   /** The sum this person is asked for (they promised it); they can change it. */
@@ -104,6 +110,7 @@ function PaymentSection({
   contributionBounds = null,
   signInRedirect,
   purchaseNeedsAccount = false,
+  plan = null,
   supportTitle,
   openingAmount,
   otherMethods = [],
@@ -114,6 +121,7 @@ function PaymentSection({
   // sellerProfileId may be an actor ID for actor-owned entities, which won't match wallet.profile_id
   const { hasWallet, loading: walletLoading } = useSellerPaymentMethods(sellerUserId);
   const { convertToBTC } = useCurrencyConversion();
+  const planOrder = usePlanOrder(entityId);
   // Without a rate there is no figure to open at (0), and the field opens as it always does.
   const openingBtc =
     (openingAmount &&
@@ -152,6 +160,10 @@ function PaymentSection({
     );
   }
 
+  if (plan?.start && !planOrder) {
+    return <PlanStartCard href={plan.start} />;
+  }
+
   // Not logged in — permissionless by default (SignedOutPayment).
   if (!isAuthenticated) {
     return (
@@ -186,7 +198,8 @@ function PaymentSection({
   // Logged in, IS the seller — show the owner-facing collect panel.
   // Prompts to connect a wallet when none is set; otherwise shows which address
   // receives funds plus share/QR so the owner can get paid.
-  const isOwner = !!sellerUserId && user?.id === sellerUserId;
+  // Whoever sells our plans can buy one for themselves.
+  const isOwner = !plan && !!sellerUserId && user?.id === sellerUserId;
   if (isOwner) {
     if (!hasWallet) {
       return (

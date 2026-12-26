@@ -21,6 +21,7 @@ import {
 import { Button } from '@/components/ui/Button';
 import { Textarea } from '@/components/ui/Textarea';
 import { PaymentFlowSteps } from './PaymentFlowSteps';
+import { OpenPlan } from './PlanOrder';
 import { AmountField } from '@/components/money/AmountField';
 import { usePaymentFlow } from '@/hooks/usePaymentFlow';
 import { getEntityMetadata, type EntityType } from '@/config/entity-registry';
@@ -212,6 +213,7 @@ export function PaymentDialog({
             payeeName={recipientName}
             forWhat={entityTitle}
           >
+            {state.phase === 'success' && <OpenPlan productId={entityId} />}
             {!isContribution && state.phase === 'success' && (
               // A purchase is an order: the receipt leads to the record of it.
               <Button variant="outline" href={ROUTES.DASHBOARD.ORDERS}>
