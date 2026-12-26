@@ -28,6 +28,7 @@ export const PLANNER_TOOL_LIST = [
   { name: 'orangecat_bots', title: 'See the person’s bots', scope: 'bots.read' },
   { name: 'orangecat_give_to_bot', title: 'Give work to a bot', scope: 'bots.run' },
   { name: 'orangecat_job', title: 'See how a bot’s work stands', scope: 'bots.read' },
+  { name: 'orangecat_talk', title: 'Talk to the Cat or a bot', scope: 'bots.run' },
   { name: 'orangecat_waiting', title: 'See what waits for a yes', scope: 'approvals.read' },
   { name: 'orangecat_decide', title: 'Answer yes or no', scope: 'approvals.decide' },
 ] as const;
