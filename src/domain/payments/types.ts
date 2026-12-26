@@ -124,6 +124,8 @@ export interface InitiatePaymentInput {
   shipping_address_id?: string;
   /** Optional buyer note */
   buyer_note?: string;
+  /** The request's cookies: a plan for another app is bought for the order in them. */
+  cookies?: string | null;
 }
 
 export interface InitiatePaymentResult {

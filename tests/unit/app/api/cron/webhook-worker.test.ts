@@ -36,6 +36,8 @@ vi.mock('@/services/webhooks/signing', () => ({
   signWebhookPayload: vi.fn(() => 't=1700000000,v1=stub'),
 }));
 
+vi.mock('@/services/plans/deliveries', () => ({ runPlanDeliveries: vi.fn() }));
+
 vi.mock('@/lib/api/standardResponse', () => ({
   apiSuccess: vi.fn((payload: unknown) => ({ ok: true, data: payload, status: 200 })),
   apiError: vi.fn((msg: string, code: string, status: number) => ({
@@ -58,6 +60,7 @@ import {
   getEndpointSigningContext,
   touchEndpointLastDelivery,
 } from '@/services/webhooks/webhookEndpointsService';
+import { runPlanDeliveries } from '@/services/plans/deliveries';
 import { signWebhookPayload } from '@/services/webhooks/signing';
 import { apiSuccess, apiUnauthorized } from '@/lib/api/standardResponse';
 
@@ -103,6 +106,7 @@ beforeEach(() => {
   process.env.CRON_SECRET = CRON_SECRET;
   // Default to "auth + empty batch" so tests opt into delivery rows.
   (pickDueDeliveries as Mock).mockResolvedValue([]);
+  (runPlanDeliveries as Mock).mockResolvedValue({ due: 0, done: 0 });
   (claimDelivery as Mock).mockResolvedValue(true);
   (getEndpointSigningContext as Mock).mockResolvedValue(goodCtx);
   (markDelivered as Mock).mockResolvedValue(undefined);
@@ -134,6 +138,22 @@ describe('GET /api/cron/webhook-worker — auth', () => {
     const res = (await GET(makeRequest('Bearer wrong'))) as { status: number };
     expect(res.status).toBe(401);
     expect(pickDueDeliveries).not.toHaveBeenCalled();
+  });
+});
+
+describe('GET /api/cron/webhook-worker — paid plans', () => {
+  it('starts them in the same minute, even when the webhooks fail', async () => {
+    (pickDueDeliveries as Mock).mockRejectedValue(new Error('db'));
+    const res = (await GET(makeRequest(`Bearer ${CRON_SECRET}`))) as { status: number };
+    expect(runPlanDeliveries).toHaveBeenCalledTimes(1);
+    expect(res.status).toBe(500);
+  });
+
+  it('a failure there is reported, and the webhooks still went out', async () => {
+    (runPlanDeliveries as Mock).mockRejectedValue(new Error('db'));
+    const res = (await GET(makeRequest(`Bearer ${CRON_SECRET}`))) as { status: number };
+    expect(pickDueDeliveries).toHaveBeenCalledTimes(1);
+    expect(res.status).toBe(500);
   });
 });
 

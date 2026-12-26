@@ -7,15 +7,15 @@
  *
  *     loki-plan:<personal|pro|team>   loki-days:<n>
  *
- * On a settled payment for such a product, notifyLokiEntitlement()
- * (src/services/loki/entitlement-notify.ts) POSTs a signed grant to
- * Loki, which flips users.plan for `periodDays` — Bitcoin has no native
- * recurring, so a pass is a renewable time-box.
+ * On a settled payment for such a product, sold by our own account
+ * (src/config/plan-products.ts), src/services/plans/deliveries.ts has Loki
+ * start the plan for `periodDays` — Bitcoin has no native recurring, so a pass
+ * is a renewable time-box.
  *
  * This file is the ONE place that knows the plan set, the tag format, the
  * parser, and the canonical pass catalogue:
  *   - services/loki/passes.ts WRITES the product, tags via passTags()
- *   - the notifier READS them via parseLokiPass()
+ *   - planOf() READS them via parseLokiPass(), together with the seller
  * Same source → they cannot drift (guarded by __tests__/unit/loki).
  *
  * Prices mirror Loki's /pricing (src/config/plans.ts there, and what its owner
@@ -82,14 +82,6 @@ export interface LokiPass {
 
 /** Where Loki's plan buttons send a buyer: `/loki-pass/<plan>`. */
 export const isLokiPlan = (value: string): value is LokiPlan => PLAN_SET.has(value);
-
-/**
- * The account that sells the passes; its wallet receives the BTC. There is no
- * dedicated "Loki" account: the founder's own already owns the OrangeCat and
- * Loki projects. Its handle, not an actor slug: a slug kept the old name after
- * the handle changed, and the passes had no seller.
- */
-export const SELLER_USERNAME = 'cato';
 
 interface PassSpec {
   plan: LokiPlan;
