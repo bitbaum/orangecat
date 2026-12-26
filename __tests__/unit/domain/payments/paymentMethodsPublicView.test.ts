@@ -23,7 +23,14 @@ describe('toPublicPaymentMethod', () => {
       handle: '+41791234567',
       label: null,
       visibility: 'public',
+      holder: null,
     });
+  });
+
+  it('shows whose bank account it is only with the account itself', () => {
+    const bank = { ...row, method: 'bank' as const, holder: { name: 'Anna' } };
+    expect(toPublicPaymentMethod({ ...bank, visibility: 'public' }).holder).toEqual(bank.holder);
+    expect(toPublicPaymentMethod({ ...bank, visibility: 'on_request' }).holder).toBeNull();
   });
 
   it('strips the handle of a row shared on request', () => {

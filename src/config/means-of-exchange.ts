@@ -7,6 +7,7 @@
  *   - Bitcoin and Lightning  → BITCOIN_RAIL (payment-methods.ts)
  *   - wallets                → WALLET_PROVIDERS (wallet-providers.ts)
  *   - apps and banks         → PAYMENT_METHODS (payment-methods.ts)
+ *   - cash and gold          → the PAYMENT_METHODS rows paid in person
  *   - other coins            → the PAYMENT_METHODS rows that hold themselves
  *   - national currencies    → CURRENCY_CODES (currencies.ts)
  *   - barter                 → BARTER_COPY (barter.ts)
@@ -39,6 +40,7 @@ export const EXCHANGE_FAMILY_IDS = [
   'wallets',
   'rails',
   'currencies',
+  'in_person',
   'coins',
   'barter',
 ] as const;
@@ -109,12 +111,14 @@ function railEntry(kind: PaymentMethodKind, family: ExchangeFamilyId): ExchangeE
       {
         label: 'On OrangeCat',
         value:
-          'Paid in their own app, straight to you. OrangeCat shows it; it cannot see it arrive.',
+          kind.region === 'in_person'
+            ? 'Handed over when you meet. The payer says so and you confirm it, and it counts like any payment.'
+            : 'Paid in their own app, straight to you. OrangeCat cannot see it arrive, so you confirm it.',
       },
     ],
     // Worldwide and Europe up front (the platform prices in francs by default);
     // every other region folds under its own heading.
-    lead: kind.region === 'worldwide' || kind.region === 'europe',
+    lead: ['worldwide', 'europe', 'in_person'].includes(kind.region),
     railId: kind.id,
     region: kind.region,
     keywords: [currenciesOf(kind), kind.runBy, PAYMENT_REGIONS[kind.region]].join(' '),
@@ -255,12 +259,24 @@ export const EXCHANGE_FAMILIES: readonly ExchangeFamily[] = [
     ),
   },
   {
+    id: 'in_person',
+    title: 'Cash and gold',
+    oneLiner:
+      'Value you can hold. It changes hands when you meet, and nobody stands between you. Cash is a promise from a central bank; gold is only itself.',
+    startHere: { label: 'Say where people can pay you', href: ROUTES.RECEIVE },
+    entries: railKinds
+      .filter(kind => kind.region === 'in_person')
+      .map(k => railEntry(k, 'in_person')),
+  },
+  {
     id: 'coins',
     title: 'Other digital coins',
     oneLiner:
       'Besides Bitcoin there are thousands of digital coins. Each has its own rules, and its own people who can change them. Ask who that is before you hold one.',
     startHere: { label: 'Add a coin address', href: ROUTES.RECEIVE },
-    entries: railKinds.filter(kind => kind.custody === 'self').map(k => railEntry(k, 'coins')),
+    entries: railKinds
+      .filter(kind => kind.custody === 'self' && kind.region !== 'in_person')
+      .map(k => railEntry(k, 'coins')),
   },
   {
     id: 'barter',

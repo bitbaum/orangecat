@@ -64,7 +64,19 @@ describe('cat send_payment', () => {
     const result = await send({ amount_btc: 0.0001, recipient: 'bob' });
 
     expect(result.success).toBe(false);
-    expect(result.error).toBe("@bob can't receive Bitcoin payments right now.");
+    expect(result.error).toMatch(/^@bob can't receive Bitcoin payments right now\./);
+    // Another way still works: the answer ends on his pay page, amount filled in.
+    expect(result.error).toMatch(/Nothing was sent.*\/pay\/bob\?amount=0\.0001$/);
+  });
+
+  it('offers no second way to pay when the first may have gone through', async () => {
+    sendToRecipientMock.mockResolvedValue({
+      ok: false,
+      reason: 'payment_unconfirmed',
+      message: 'It may still go through.',
+    });
+    const result = await send({ amount_btc: 0.0001, recipient: 'bob' });
+    expect(result.error).toBe('It may still go through.');
   });
 
   it('refuses an amount the model did not fill in, without calling the service', async () => {

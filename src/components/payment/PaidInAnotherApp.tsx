@@ -9,7 +9,7 @@
  * reference or their ticket after closing the page.
  */
 
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
@@ -19,10 +19,11 @@ import { API_ROUTES } from '@/config/api-routes';
 import type { EntityType } from '@/config/entity-registry';
 import { GUEST_ORDER_NOTE_MAX, ORDER_COPY } from '@/config/orders';
 import { DIRECT_COPY, PAYMENT_FLOW_COPY } from '@/config/payment-flow';
-import { PAYMENT_METHODS, type PayAmount } from '@/config/payment-methods';
+import { PAYMENT_METHODS, paymentMethodUrl, type PayAmount } from '@/config/payment-methods';
 import { GUEST_NAME_MAX } from '@/domain/events/tickets';
 import type { PublicPaymentMethod } from '@/domain/payments/paymentMethodsService';
 import { useAuth } from '@/hooks/useAuth';
+import { recall, remember } from '@/lib/payments/payer-memory';
 import { usePublicPayment } from '@/hooks/usePublicPayment';
 import { PublicPaymentProgress } from './PublicPaymentProgress';
 
@@ -65,6 +66,12 @@ export function PaidInAnotherApp({
   const [note, setNote] = useState('');
   const [orderRef, setOrderRef] = useState<string | null>(null);
   const app = PAYMENT_METHODS[way.method].name;
+  const inPerson = PAYMENT_METHODS[way.method].region === 'in_person';
+  const linked =
+    PAYMENT_METHODS[way.method].handleKind !== 'address' &&
+    !!way.handle &&
+    !!paymentMethodUrl(way.method, way.handle);
+  useEffect(() => setName(recall('name') ?? ''), []);
 
   const listing = 'entityType' in to ? to : null;
   const buying = !!listing?.hasPrice;
@@ -86,7 +93,9 @@ export function PaidInAnotherApp({
   const payment = usePublicPayment({
     resumeKey: waitingKey(to, way.id),
     onPaid,
-    failedMessage: DIRECT_COPY.notSeen(recipientName, app),
+    failedMessage: inPerson
+      ? DIRECT_COPY.notSeenInPerson(recipientName)
+      : DIRECT_COPY.notSeen(recipientName, app),
   });
 
   if (payment.phase === 'paid') {
@@ -101,7 +110,9 @@ export function PaidInAnotherApp({
     return (
       <PublicPaymentProgress
         payment={payment}
-        confirmationNote={DIRECT_COPY.waiting(recipientName, app)}
+        confirmationNote={
+          inPerson ? DIRECT_COPY.waitingInPerson(recipientName) : DIRECT_COPY.waiting(recipientName)
+        }
       />
     );
   }
@@ -109,8 +120,12 @@ export function PaidInAnotherApp({
   const nameMissing = buying && !user && !name.trim();
   const amountMissing = !buying && !(amount && amount.value > 0);
   const report = () =>
-    payment.start(() =>
-      fetch(API_ROUTES.PAYMENTS.DIRECT, {
+    payment.start(() => {
+      remember('way', way.method);
+      if (name.trim()) {
+        remember('name', name.trim());
+      }
+      return fetch(API_ROUTES.PAYMENTS.DIRECT, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -122,8 +137,8 @@ export function PaidInAnotherApp({
           name: name.trim() || undefined,
           note: note.trim() || undefined,
         }),
-      })
-    );
+      });
+    });
 
   return (
     <form
@@ -158,14 +173,19 @@ export function PaidInAnotherApp({
       )}
       <Button
         type="submit"
-        variant="primary"
+        // Where a tap opens the app, that is the first step and the loud button.
+        variant={linked ? 'outline' : 'primary'}
         className="w-full"
         disabled={nameMissing || amountMissing}
       >
-        {PAYMENT_FLOW_COPY.iPaid}
+        {inPerson ? DIRECT_COPY.handedOver : PAYMENT_FLOW_COPY.iPaid}
       </Button>
       <p className="mb-0 text-center text-xs text-fg-tertiary">
-        {amountMissing ? DIRECT_COPY.amountFirst : DIRECT_COPY.hint(recipientName, app)}
+        {amountMissing
+          ? DIRECT_COPY.amountFirst
+          : inPerson
+            ? DIRECT_COPY.hintInPerson(recipientName)
+            : DIRECT_COPY.hint(recipientName)}
       </p>
     </form>
   );

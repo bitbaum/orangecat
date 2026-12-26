@@ -21,7 +21,7 @@ import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
 export function CoinToScan({
   method,
   address,
-  coins,
+  coins: exact,
 }: {
   method: PaymentMethodId;
   address: string;
@@ -29,7 +29,10 @@ export function CoinToScan({
   coins: number;
 }) {
   const { copied, copy } = useCopyToClipboard();
-  const code = PAYMENT_METHODS[method].currencies[0];
+  const { currencies, warning, decimals = 8 } = PAYMENT_METHODS[method];
+  const code = currencies[0];
+  // Rounded up: a hair too much is paid, a hair too little is an argument.
+  const coins = Math.ceil(Number((exact * 10 ** decimals).toFixed(4))) / 10 ** decimals;
   const url = paymentMethodUrl(
     method,
     address,
@@ -45,6 +48,7 @@ export function CoinToScan({
       <div className="flex justify-center">
         <ScanCode value={url} size={208} />
       </div>
+      {warning && <p className="mb-0 text-sm font-medium text-status-warning">{warning}</p>}
       <p className="mb-0 text-sm text-fg-secondary">{PAYMENT_METHODS_COPY.scanHint}</p>
       <div className="grid grid-cols-2 gap-2">
         <Button variant="outline" onClick={() => void copy(address)}>
