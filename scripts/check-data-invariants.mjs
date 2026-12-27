@@ -554,6 +554,9 @@ const MAY_RUN_WITH_FULL_RIGHTS = new Set([
   'like_timeline_event',
   'lookup_public_documents',
   'owns_private_parent_event',
+  // Answers for auth.uid() only: a count of the people the caller and they
+  // follow both ways, zero under three.
+  'people_i_know_dealt_with',
   'places_i_can_list_events_at',
   'public_counts',
   'public_deal_reviews',
