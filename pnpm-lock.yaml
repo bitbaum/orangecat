@@ -50,17 +50,17 @@ importers:
         specifier: ^3.1177.0
         version: 3.1177.0
       '@bitbaum/accountkit':
-        specifier: ^0.44.0
-        version: 0.44.0(@bitbaum/mail-kit@0.4.1)(next@16.4.6(@babel/core@7.29.7(supports-color@10.2.2))(@playwright/test@1.64.1)(@types/node@26.6.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        specifier: ^0.45.0
+        version: 0.45.0(@bitbaum/mail-kit@0.4.1)(next@16.4.6(@babel/core@7.29.7(supports-color@10.2.2))(@playwright/test@1.64.1)(@types/node@26.6.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@bitbaum/adminkit':
         specifier: ^0.10.0
         version: 0.10.0(@bitbaum/chartkit@0.10.2(react@19.3.1))(react@19.3.1)
       '@bitbaum/ai-kit':
-        specifier: ^1.44.0
+        specifier: ^1.44.1
         version: 1.44.1(react@19.3.1)
       '@bitbaum/bip-kit':
-        specifier: ^0.16.0
-        version: 0.16.0(katex@0.18.11)(mermaid@11.17.2)(react@19.3.1)(shiki@4.4.3)
+        specifier: ^0.17.0
+        version: 0.17.0(katex@0.18.11)(mermaid@11.17.2)(react@19.3.1)(shiki@4.4.3)
       '@bitbaum/chartkit':
         specifier: ^0.10.2
         version: 0.10.2(react@19.3.1)
@@ -668,8 +668,8 @@ packages:
     resolution: {integrity: sha512-6zABk/ECA/QYSCQ1NGiVwwbQerUCZ+TQbp64Q3AgmfNvurHH0j8TtXa1qbShXA6qqkpAj4V5W8pP6mLe1mcMqA==}
     engines: {node: '>=18'}
 
-  '@bitbaum/accountkit@0.44.0':
-    resolution: {integrity: sha512-2NQmGNgHDpSNmPv5idJV5XfG35BvUsK56/DZq76gexaTtiW93Wp+53Hdwm/SydambZRRXlrTU0QFYvHj+cOulw==}
+  '@bitbaum/accountkit@0.45.0':
+    resolution: {integrity: sha512-JFWP6IY9SQK/YR2w6N2hW6/8D9iubPmiERyemXZSRtThnFmzhvriYaFhDh05UgUw2TrDh6wmsL5higOgtiQOtg==}
     engines: {node: '>=20'}
     hasBin: true
     peerDependencies:
@@ -711,8 +711,8 @@ packages:
       react:
         optional: true
 
-  '@bitbaum/bip-kit@0.16.0':
-    resolution: {integrity: sha512-AhtQg9/p43JV+9YftMzit5lW1DwW/tYuUl25K8y1JzM7sAYczXCVYK/QNdZU5GRL3bMJQYecKR/wp1SWmUMyyA==}
+  '@bitbaum/bip-kit@0.17.0':
+    resolution: {integrity: sha512-Aa2yw3CoDNT5VhC8Gqcbf6SZJ+t0VAanq6gtZGlg+et9luaDcLN2rjfJLv8ZhazTD6X7I+LRMYXZ3dwpdSfbXA==}
     engines: {node: '>=20'}
     hasBin: true
     peerDependencies:
@@ -7385,7 +7385,7 @@ snapshots:
 
   '@bcoe/v8-coverage@1.0.2': {}
 
-  '@bitbaum/accountkit@0.44.0(@bitbaum/mail-kit@0.4.1)(next@16.4.6(@babel/core@7.29.7(supports-color@10.2.2))(@playwright/test@1.64.1)(@types/node@26.6.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
+  '@bitbaum/accountkit@0.45.0(@bitbaum/mail-kit@0.4.1)(next@16.4.6(@babel/core@7.29.7(supports-color@10.2.2))(@playwright/test@1.64.1)(@types/node@26.6.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@noble/curves': 2.4.0
       '@scure/base': 2.4.0
@@ -7413,7 +7413,7 @@ snapshots:
     transitivePeerDependencies:
       - canvas
 
-  '@bitbaum/bip-kit@0.16.0(katex@0.18.11)(mermaid@11.17.2)(react@19.3.1)(shiki@4.4.3)':
+  '@bitbaum/bip-kit@0.17.0(katex@0.18.11)(mermaid@11.17.2)(react@19.3.1)(shiki@4.4.3)':
     dependencies:
       react: 19.3.1
     optionalDependencies:
