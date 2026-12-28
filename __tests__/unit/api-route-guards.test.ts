@@ -78,6 +78,11 @@ const AUTH_ALLOWLIST: Record<string, string> = {
   // the account yet. The hand-over link is the whole credential (256 bits,
   // stored only as a hash, one use, seven days); limited per IP.
   'identities/handover/accept/route.ts': 'hand-over-link-gated acceptance by design',
+  // Catbot's desktop app has no session yet: that is what it comes for. The
+  // code a signed-in browser granted (signed, two minutes) together with the
+  // secret only that app holds is the whole credential; limited per IP, and
+  // answered only to the app (same origin, JSON, its mark, its own header).
+  'auth/desktop/exchange/route.ts': 'code-and-secret-gated sign-in of the desktop app by design',
   // Machine-to-machine webhook: HMAC-verified (SOLON_WEBHOOK_SECRET, timing
   // safe) rather than session-authed, and a doorbell only — the decision is
   // re-fetched and every signature re-verified before anything activates.
