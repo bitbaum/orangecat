@@ -131,7 +131,7 @@ export function FleetChat({
               </button>
               <button
                 type="button"
-                className="ck-glass flex min-w-0 items-center gap-2 pl-1 pr-3"
+                className="ck-glass oc-chat-who flex min-w-0 items-center gap-2 pl-1 pr-3"
                 onClick={() => setDetails(true)}
                 aria-label={`${name} · ${copy.details}`}
               >
@@ -143,6 +143,7 @@ export function FleetChat({
             </>
           }
           composer={{
+            layout: 'inline',
             attach: fleetAttach(name),
             attachmentOnlyText: copy.attach.only,
             voice: CHAT_VOICE,

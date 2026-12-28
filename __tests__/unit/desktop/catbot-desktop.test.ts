@@ -10,6 +10,7 @@ import {
   HOME_URL,
   PROTOCOL,
   SIGN_IN,
+  SIGN_IN_HEADER,
   SIGN_IN_WAIT_MS,
   asNotice,
   homeOrigin,
@@ -22,7 +23,9 @@ import {
   signInCode,
   signInFinishUrl,
   whereItGoes,
+  withSignInSecret,
 } from '../../../desktop/catbot/src/rules.mjs';
+import { API_ROUTES } from '@/config/api-routes';
 import { desktopSignsInByBrowser } from '@/lib/catbot-desktop';
 import {
   CATBOT_DESKTOP_AGENT_MARK,
@@ -128,14 +131,28 @@ describe('signing in through the browser', () => {
     expect(signInCode(`catbot://signin?code=${'a'.repeat(700)}.b`)).toBeNull();
   });
 
-  it('opens the finishing page with the code and its own secret after the #', () => {
+  it('opens the finishing page with the code after the #, and without the secret', () => {
     const url = signInFinishUrl(HOME, CODE, pending, pending.at + 5_000);
-    expect(url?.startsWith(`${HOME}${SIGN_IN.finish}#`)).toBe(true);
-    const said = new URLSearchParams(url?.split('#')[1]);
-    expect(said.get('code')).toBe(CODE);
-    expect(said.get('verifier')).toBe(pending.verifier);
+    expect(url).toBe(`${HOME}${SIGN_IN.finish}#code=${CODE}`);
+    expect(url).not.toContain(pending.verifier);
     // Nothing of it is in the part a server is sent.
     expect(new URL(url ?? '').search).toBe('');
+  });
+
+  it('adds its secret to the exchange itself, and takes off what a page put there', () => {
+    const fromPage = {
+      'Content-Type': 'application/json',
+      'X-Catbot-Signin': 'a-secret-of-theirs',
+    };
+    expect(withSignInSecret(fromPage, pending, pending.at + 5_000)).toEqual({
+      'Content-Type': 'application/json',
+      [SIGN_IN_HEADER]: pending.verifier,
+    });
+    // With no sign-in under way (a link somebody posted), the request has no secret at all.
+    expect(withSignInSecret(fromPage, null)).toEqual({ 'Content-Type': 'application/json' });
+    expect(withSignInSecret(fromPage, pending, pending.at + SIGN_IN_WAIT_MS + 1)).toEqual({
+      'Content-Type': 'application/json',
+    });
   });
 
   it('opens nothing for a code this app did not ask for, or asked for too long ago', () => {
@@ -208,6 +225,8 @@ describe('the website and the app agree', () => {
     expect(CATBOT_DESKTOP_SIGN_IN.start).toBe(SIGN_IN.start);
     expect(CATBOT_DESKTOP_SIGN_IN.ask).toBe(SIGN_IN.ask);
     expect(CATBOT_DESKTOP_SIGN_IN.finish).toBe(SIGN_IN.finish);
+    expect(CATBOT_DESKTOP_SIGN_IN.header).toBe(SIGN_IN_HEADER);
+    expect(API_ROUTES.AUTH.DESKTOP_EXCHANGE).toBe(SIGN_IN.exchange);
     const pkg = JSON.parse(
       readFileSync(join(process.cwd(), 'desktop/catbot/package.json'), 'utf8')
     ) as { version: string };

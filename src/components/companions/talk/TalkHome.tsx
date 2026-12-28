@@ -234,7 +234,7 @@ export function TalkHome({ userId }: { userId: string }) {
   }
 
   return (
-    <div className={`flex min-h-0 ${APP_CONTENT_HEIGHT_CLASS}`}>
+    <div className={`oc-talk-home flex min-h-0 ${APP_CONTENT_HEIGHT_CLASS}`}>
       <aside
         className={`${target ? 'hidden lg:flex' : 'flex'} min-h-0 w-full flex-col border-subtle lg:shrink-0 lg:border-r ${
           collapsed ? 'lg:w-[72px]' : 'lg:w-80'

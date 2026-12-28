@@ -33,10 +33,12 @@ import {
   newToShow,
   pageForLink,
   saneBounds,
+  SIGN_IN,
   signInAskUrl,
   signInCode,
   signInFinishUrl,
   whereItGoes,
+  withSignInSecret,
 } from './rules.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -181,6 +183,7 @@ function guardPermissions() {
       return false;
     }
   };
+  guardSignInExchange();
   session.defaultSession.setPermissionRequestHandler((wc, permission, done, details) => {
     const video = permission === 'media' && details.mediaTypes?.includes('video');
     done(ours(details.requestingUrl ?? wc.getURL()) && allowed.has(permission) && !video);
@@ -295,14 +298,28 @@ function signInWithBrowser() {
   void shell.openExternal(signInAskUrl(HOME, challenge));
 }
 
+/**
+ * The one request that exchanges the code gets the secret from the app, once.
+ * No page ever holds it, so no page (and no link to one) can sign this window
+ * in as somebody else.
+ */
+function guardSignInExchange() {
+  session.defaultSession.webRequest.onBeforeSendHeaders(
+    { urls: [`${HOME}${SIGN_IN.exchange}`] },
+    (details, done) => {
+      done({ requestHeaders: withSignInSecret(details.requestHeaders, signingIn) });
+      signingIn = null;
+    }
+  );
+}
+
 /** A `catbot://` link: the browser's answer to a sign-in, or a chat to open. */
 function openLink(link) {
   const code = signInCode(link);
   if (code) {
-    const finish = signInFinishUrl(HOME, code, signingIn);
-    signingIn = null;
-    // A code nobody here asked for opens nothing: the window comes forward as it is.
-    show(finish ?? undefined);
+    // A code nobody here asked for opens nothing: the window comes forward as
+    // it is. The secret stays until the request that needs it (onSignInExchange).
+    show(signInFinishUrl(HOME, code, signingIn) ?? undefined);
     return;
   }
   show(pageForLink(link, HOME));

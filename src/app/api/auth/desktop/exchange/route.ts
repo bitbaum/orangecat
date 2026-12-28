@@ -3,8 +3,12 @@
  * browser handed it, with the secret only it holds, and its window is signed
  * in (services/auth/desktop-handover.ts).
  *
- * Body: { code, verifier }. No session is needed: the two together are the
- * credential.
+ * Body: { code }; the secret comes in a header that the app itself adds to
+ * this one request and that no page inside it can set (desktop/catbot,
+ * rules.mjs). No session is needed: the two together are the credential.
+ * So a link somebody posted in a chat cannot sign the app in as them: their
+ * code would arrive without a secret, or with this app's own, which it does
+ * not fit.
  *
  * Only the app may ask. A web page that posted somebody else's code here
  * would sign its visitor in to an account the page's owner chose, so the
@@ -23,7 +27,11 @@ import {
 import { createRateLimitResponse, rateLimitEmailCodeByIp } from '@/lib/rate-limit';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { createServerClient } from '@/lib/supabase/server';
-import { CATBOT_DESKTOP_AGENT_MARK, CATBOT_DESKTOP_COPY } from '@/config/catbot-desktop';
+import {
+  CATBOT_DESKTOP_AGENT_MARK,
+  CATBOT_DESKTOP_COPY,
+  CATBOT_DESKTOP_SIGN_IN,
+} from '@/config/catbot-desktop';
 import { desktopKey, readDesktopCode } from '@/services/auth/desktop-handover';
 import { logger } from '@/utils/logger';
 
@@ -55,15 +63,13 @@ export async function POST(request: NextRequest) {
     if (!fromTheApp(request)) {
       return apiForbidden(CATBOT_DESKTOP_COPY.signIn.failed);
     }
-    const body = (await request.json().catch(() => null)) as {
-      code?: unknown;
-      verifier?: unknown;
-    } | null;
+    const body = (await request.json().catch(() => null)) as { code?: unknown } | null;
+    const verifier = request.headers.get(CATBOT_DESKTOP_SIGN_IN.header);
     const key = desktopKey();
     if (!key) {
       return apiServiceUnavailable(CATBOT_DESKTOP_COPY.signIn.failed);
     }
-    const grant = readDesktopCode(body?.code, body?.verifier, key);
+    const grant = readDesktopCode(body?.code, verifier, key);
     if (!grant) {
       return apiBadRequest(CATBOT_DESKTOP_COPY.signIn.staleLink);
     }

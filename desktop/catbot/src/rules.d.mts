@@ -3,7 +3,8 @@ export const START_PATH: string;
 export const PROTOCOL: string;
 export const AGENT_MARK: string;
 export const NOTIFY_EVERY_MS: number;
-export const SIGN_IN: { start: string; ask: string; finish: string };
+export const SIGN_IN: { start: string; ask: string; finish: string; exchange: string };
+export const SIGN_IN_HEADER: string;
 export const SIGN_IN_WAIT_MS: number;
 export type Where = 'window' | 'browser' | 'refuse';
 export type UnreadRow = {
@@ -40,3 +41,8 @@ export function signInFinishUrl(
   pending: { verifier: string; at: number } | null,
   now?: number
 ): string | null;
+export function withSignInSecret(
+  headers: Record<string, string | string[]> | undefined,
+  pending: { verifier: string; at: number } | null,
+  now?: number
+): Record<string, string | string[]>;

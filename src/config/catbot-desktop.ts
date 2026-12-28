@@ -25,6 +25,11 @@ export const CATBOT_DESKTOP_SIGN_IN = {
   start: '/auth/desktop/start',
   ask: '/auth/desktop',
   finish: '/auth/desktop/finish',
+  /**
+   * The header the app adds to the request that exchanges the code: its
+   * secret. No page can set it (the app takes off whatever a page put there).
+   */
+  header: 'x-catbot-signin',
   /** Where a signed-in app window goes: the same page the app starts on. */
   home: '/catbot?app=catbot',
 } as const;

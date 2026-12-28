@@ -10,8 +10,9 @@ export const metadata: Metadata = {
 /**
  * /auth/desktop/finish — inside Catbot's desktop app: the code the browser
  * handed over is exchanged and this window is signed in
- * (services/auth/desktop-handover.ts). The code and the app's secret come
- * after the `#`, which is never sent to a server by itself.
+ * (services/auth/desktop-handover.ts). The code comes after the `#`, which
+ * is never sent to a server by itself; the app's secret never reaches this
+ * page at all.
  */
 export default function DesktopSignInFinishPage() {
   return <DesktopFinish />;
