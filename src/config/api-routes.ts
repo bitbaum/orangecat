@@ -438,6 +438,8 @@ export const API_ROUTES = {
   CONNECTIONS: {
     BASE: '/api/connections',
     ONE: (id: string) => `/api/connections/${id}`,
+    /** Where a server sends the person back after they signed in there. */
+    SIGN_IN_CALLBACK: '/api/connections/sign-in/callback',
   },
   AI_ASSISTANTS: {
     BASE: ENTITY_REGISTRY['ai_assistant'].apiEndpoint,

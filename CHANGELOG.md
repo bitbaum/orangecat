@@ -9,8 +9,27 @@ reads, and [orangecat.ch/changelog](https://orangecat.ch/changelog) renders
 it from there. One `## YYYY-MM-DD` heading per day; bullets under it travel
 to the map, sub-bullets stay here for the human reader.
 
+## 2026-12-28
+
+- **Make your own copy of a bot, in one tap.** A bot somebody shared with
+  you, or a public one, is theirs: you can talk to it, not change it. Its
+  sheet in Catbot (tap its name) now has "Make my own copy". You get a bot
+  of your own with the same job, name and face, open in the chat at once.
+  Nobody's memories or chats come with it, and the original stays as it is.
+  (The copy existed before, two screens away on the old profile page, and
+  landed in the old edit form.)
+
 ## 2026-12-26
 
+- **Connect a server by signing in there.** Until now a connection (a
+  server you add on a bot's page) needed an access token you paste in. Most
+  hosted servers give out none: they ask you to sign in. Leave the token
+  empty, and if the server works that way the page says where you will go.
+  You sign in there, say yes, and come back to your bot with the server's
+  tools listed. The keys from that sign-in are kept sealed, and renewed by
+  themselves when they run out.
+  - You are sent there only by your own tap, and the page names the server
+    first. A sign-in you do not finish leaves nothing behind.
 - **Share a bot with the people you choose.** Until now a bot was yours
   alone or public for everybody. On your bot's page, under "Who can use it",
   you can make an invite link and send it to whom you like. Whoever opens it

@@ -108,7 +108,7 @@ export function BotPage({
           </Part>
 
           <Part title={COMPANION_COPY.talk.connections.title}>
-            <ConnectionsPart />
+            <ConnectionsPart from={row.id} />
           </Part>
 
           <Part title={COMPANION_COPY.talk.share.title}>

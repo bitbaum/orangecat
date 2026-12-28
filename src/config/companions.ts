@@ -364,6 +364,10 @@ export const COMPANION_COPY = {
       keep: 'Keep',
       someone: 'Someone',
       failed: 'That did not work. Try again.',
+      /** In the sheet of a bot that is not yours: one tap makes your own from it. */
+      ownCopy: 'Make my own copy',
+      ownCopyBusy: 'Making your copy…',
+      ownCopyHint: 'Yours to change. Its job comes with it; memories and chats do not.',
       /** For the person who opened an invite link. */
       join: {
         title: (bot: string) => `Add ${bot}?`,
@@ -391,7 +395,8 @@ export const COMPANION_COPY = {
       url: 'Address',
       urlPlaceholder: 'https://example.com/mcp',
       token: 'Access token, if it needs one',
-      tokenHint: 'Kept sealed. It is never shown again, and it is sent only to this address.',
+      tokenHint:
+        'Kept sealed. It is never shown again, and it is sent only to this address. Leave it empty for a server you sign in at.',
       save: 'Connect',
       cancel: 'Cancel',
       remove: 'Remove',
@@ -399,6 +404,16 @@ export const COMPANION_COPY = {
       keep: 'Keep it',
       ask: 'Ask me',
       alone: 'On its own',
+      /** A server that wants the person to sign in there instead of a pasted token. */
+      signInNeeded: (host: string) =>
+        `This server asks you to sign in. You go to ${host}, say yes there, and come back here.`,
+      signIn: (host: string) => `Sign in at ${host}`,
+      /** In the desktop app another site opens in the browser, which cannot come back into the app. */
+      signInInBrowser:
+        'This step needs your browser. Open Catbot there, add this connection, and it is in this app too.',
+      signedIn: 'Connected. Its tools are on your bot\u2019s page.',
+      signInDenied: 'Not connected: the sign-in was not completed.',
+      signInFailed: 'Not connected: the sign-in did not work. Try again from your bot\u2019s page.',
       off: 'Off',
       reads: 'reads only',
       noTools: 'This server offers no tools.',

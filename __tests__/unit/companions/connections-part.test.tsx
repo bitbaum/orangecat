@@ -6,6 +6,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConnectionsPart } from '@/components/companions/talk/ConnectionsPart';
+import { CATBOT_DESKTOP_AGENT_MARK } from '@/config/catbot-desktop';
 import { COMPANION_COPY } from '@/config/companions';
 
 const copy = COMPANION_COPY.talk.connections;
@@ -66,5 +67,70 @@ describe('the switch of one tool', () => {
   it('says in the introduction what "On its own" means', () => {
     expect(copy.intro).toContain('On its own');
     expect(copy.intro).toContain('the chat shows what they sent');
+  });
+});
+
+describe('a server that wants a sign-in', () => {
+  it('says where the person will go, and sends them only by their own tap', async () => {
+    const go = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign: go });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+        sent.push({
+          url: String(url),
+          method: init?.method ?? 'GET',
+          body: init?.body ? JSON.parse(String(init.body)) : undefined,
+        });
+        const data =
+          init?.method === 'POST'
+            ? { signIn: { url: 'https://login.example/authorize?x=1', host: 'login.example' } }
+            : { connections: [] };
+        return new Response(JSON.stringify({ success: true, data }));
+      })
+    );
+    render(<ConnectionsPart from="9ab72dc0-9ad8-4f1e-a496-cfa4ccbfafea" />);
+    fireEvent.click(await screen.findByRole('button', { name: copy.add }));
+    fireEvent.change(screen.getByPlaceholderText(copy.namePlaceholder), {
+      target: { value: 'Notes' },
+    });
+    fireEvent.change(screen.getByPlaceholderText(copy.urlPlaceholder), {
+      target: { value: 'https://notes.example/mcp' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: copy.save }));
+    expect(await screen.findByText(copy.signInNeeded('login.example'))).toBeTruthy();
+    // The bot's page is where the person comes back to.
+    expect(sent.at(-1)).toMatchObject({
+      method: 'POST',
+      body: { name: 'Notes', from: '9ab72dc0-9ad8-4f1e-a496-cfa4ccbfafea' },
+    });
+    expect(go).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: copy.signIn('login.example') }));
+    expect(go).toHaveBeenCalledWith('https://login.example/authorize?x=1');
+  });
+
+  it('in the desktop app says the step needs the browser, and offers no way out of the app', async () => {
+    vi.stubGlobal('navigator', { ...navigator, userAgent: `x ${CATBOT_DESKTOP_AGENT_MARK}/0.1.1` });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+        const data =
+          init?.method === 'POST'
+            ? { signIn: { url: 'https://login.example/authorize?x=1', host: 'login.example' } }
+            : { connections: [] };
+        return new Response(JSON.stringify({ success: true, data }));
+      })
+    );
+    render(<ConnectionsPart />);
+    fireEvent.click(await screen.findByRole('button', { name: copy.add }));
+    fireEvent.change(screen.getByPlaceholderText(copy.namePlaceholder), {
+      target: { value: 'Notes' },
+    });
+    fireEvent.change(screen.getByPlaceholderText(copy.urlPlaceholder), {
+      target: { value: 'https://notes.example/mcp' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: copy.save }));
+    expect(await screen.findByText(copy.signInInBrowser)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: copy.signIn('login.example') })).toBeNull();
   });
 });
