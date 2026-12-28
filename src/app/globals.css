@@ -2565,7 +2565,9 @@ body:has(.oc-messages) {
   max-width: min(85%, 42rem);
   padding: 0.625rem 1rem;
   border-radius: calc(var(--ck-radius) * 1.25);
-  background: var(--ck-raised);
+  /* A step off the page in both themes. The frame's own raised tone is one
+     point from the page in the light theme, and the bubble did not show. */
+  background: color-mix(in srgb, var(--ck-fg) 7%, var(--ck-page));
 }
 .oc-talk-home .oc-chat-app .ck-turn-answer > .ck-md:has(table, pre) {
   max-width: 100%;

@@ -205,6 +205,18 @@ describe('the talk list as one lane', () => {
     );
   });
 
+  it('closes the "+" menu on Escape and on a click elsewhere', () => {
+    render(<TalkList {...base} open={null} />);
+    const plus = screen.getByRole('button', { name: COMPANION_COPY.talk.newAny });
+    fireEvent.click(plus);
+    expect(screen.getByRole('menu')).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    fireEvent.click(plus);
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
   it('offers the fold button only where the page passes one (wide screens)', () => {
     render(<TalkList {...base} open={null} />);
     expect(screen.queryByRole('button', { name: lane.collapse })).toBeNull();

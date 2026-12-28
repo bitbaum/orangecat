@@ -2,9 +2,9 @@
 
 /** The list's one "+": New bot · New message · New group of bots. */
 
-import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { COMPANION_COPY } from '@/config/companions';
+import { useDismissableMenu } from '@/hooks/useDismissableMenu';
 
 export function NewMenu({
   onNewCompanion,
@@ -16,12 +16,13 @@ export function NewMenu({
   /** Write to a person, or start a group with people in it. */
   onNewPeople?: () => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const { isOpen: open, setIsOpen: setOpen, rootRef, triggerRef, onBlur } = useDismissableMenu();
   const copy = COMPANION_COPY.talk;
   const item = 'block w-full px-4 py-3 text-left text-base text-fg-primary hover:bg-surface-hover';
   return (
-    <div className="relative">
+    <div ref={rootRef} onBlur={onBlur} className="relative">
       <button
+        ref={triggerRef}
         type="button"
         aria-label={copy.newAny}
         title={copy.newAny}

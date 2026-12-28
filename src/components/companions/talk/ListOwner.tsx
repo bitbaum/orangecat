@@ -7,7 +7,6 @@
  * needs no bar above the list.
  */
 
-import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChevronUp } from 'lucide-react';
 import Link from '@/components/ui/Link';
@@ -16,6 +15,7 @@ import { brand } from '@/config/brand';
 import { COMPANION_COPY } from '@/config/companions';
 import { ROUTES } from '@/config/routes';
 import { useAuth } from '@/hooks/useAuth';
+import { useDismissableMenu } from '@/hooks/useDismissableMenu';
 import { bylineName } from '@/utils/byline';
 import { PeopleFaces } from './PersonFace';
 
@@ -23,7 +23,7 @@ export function ListOwner() {
   const { user, profile, signOut } = useAuth();
   const install = useInstallPrompt();
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const { isOpen: open, setIsOpen: setOpen, rootRef, triggerRef, onBlur } = useDismissableMenu();
   const copy = COMPANION_COPY.talk.owner;
   if (!user) {
     return null;
@@ -32,13 +32,18 @@ export function ListOwner() {
   const item =
     'flex min-h-11 w-full items-center px-4 text-left text-base text-fg-primary hover:bg-surface-hover';
   return (
-    <div className="relative">
+    <div ref={rootRef} onBlur={onBlur} className="relative">
       {open && (
         <div
           role="menu"
           className="absolute inset-x-0 bottom-full z-20 mb-1 overflow-hidden rounded-2xl border border-subtle bg-surface-base shadow-lg"
         >
-          <Link href={ROUTES.SETTINGS} role="menuitem" className={item}>
+          <Link
+            href={ROUTES.SETTINGS}
+            role="menuitem"
+            className={item}
+            onClick={() => setOpen(false)}
+          >
             {copy.settings}
           </Link>
           <Link href={ROUTES.DASHBOARD.HOME} role="menuitem" className={item}>
@@ -71,6 +76,7 @@ export function ListOwner() {
         </div>
       )}
       <button
+        ref={triggerRef}
         type="button"
         aria-label={copy.menu(name)}
         aria-expanded={open}
