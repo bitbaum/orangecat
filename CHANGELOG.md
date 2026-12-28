@@ -11,6 +11,21 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-28
 
+- **A message to a group is stored once, whatever you press.** Found on the
+  live site: Stop right after sending, then "Try again", stored the message
+  a second time and the first bot answered it twice (the page showed one,
+  a reload showed two). Each message now carries an id of its own and the
+  server keeps a message with that id once. A group also answers one request
+  at a time, so "Try again" pressed while a bot is still writing does not
+  ask that bot again.
+  - "Try again" also reaches a bot that another bot had handed the floor to
+    with @name. Before, it did nothing for that bot and its failed line just
+    went away.
+  - Over each answer in a group stands the bot's name; a job that is a whole
+    sentence is left out there. A failure reads "Causius did not answer in
+    time." once, not with the name twice. The hint in the message box fits
+    a phone.
+
 - **Talk to your own bot without pressing anything.** With your own xAI or
   OpenAI key saved under Settings, AI, the Talk button of a bot you made
   opens a call: the microphone stays open, the answer starts at once, and

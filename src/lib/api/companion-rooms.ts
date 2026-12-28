@@ -24,6 +24,8 @@ import {
   apiServiceUnavailable,
 } from './standardResponse';
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 export const ROOM_TITLE_MAX = 100;
 
 export const roomMemberSchema = z.union([
@@ -57,6 +59,12 @@ export const roundStateSchema = z.object({
 });
 
 export const roomMessageSchema = z.object({
+  /**
+   * The line's id, made by the page. A message that comes a second time with
+   * the same id (the page never heard that the first one arrived) is not
+   * stored twice: the round it opened goes on where it stood.
+   */
+  id: z.string().regex(UUID).optional(),
   content: z.string().trim().min(1).max(AI_MESSAGE_MAX_CHARS),
   /** Photos on this line — the Cat's wire shape (services/cat/chat-images.ts). */
   images: z.array(chatImageSchema).max(CHAT_IMAGE_MAX_COUNT).optional(),

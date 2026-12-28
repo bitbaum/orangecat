@@ -22,6 +22,7 @@ import { getValidationError, validateUUID } from '@/lib/api/validation';
 import { roomTurnSchema } from '@/lib/api/companion-rooms';
 import { sanitizeRound } from '@/services/companions/rooms/plan';
 import { reopenRound, stepRound } from '@/services/companions/rooms/round';
+import { inRoomOrder } from '@/services/companions/rooms/order';
 import { getRoom } from '@/services/companions/rooms/store';
 import { logger } from '@/utils/logger';
 
@@ -48,26 +49,30 @@ export const POST = withAuth(async (request: AuthenticatedRequest, context: Rout
     if (!parsed.success) {
       return apiBadRequest('Validation failed', parsed.error.flatten());
     }
-    const room = await getRoom(supabase, roomId);
-    if (!room) {
-      return apiNotFound('Group chat not found');
-    }
-    const state =
-      'again' in parsed.data
-        ? sanitizeRound(await reopenRound(room), room.members)
-        : sanitizeRound(parsed.data.round, room.members);
-    if (state.queue.length === 0) {
-      return apiSuccess({ messages: [], failed: null, round: { queue: [], turnsLeft: 0 } });
-    }
-    const step = await stepRound({ supabase, userId: user.id, room, state });
-    return applyRateLimitHeaders(
-      apiSuccess({
-        messages: step.message ? [step.message] : [],
-        failed: step.failed,
-        round: step.state,
-      }),
-      rl
-    );
+    // In the group's order: "Try again" waits for a line that is still being
+    // written before it reads who has answered.
+    return await inRoomOrder(roomId, async () => {
+      const room = await getRoom(supabase, roomId);
+      if (!room) {
+        return apiNotFound('Group chat not found');
+      }
+      const state =
+        'again' in parsed.data
+          ? sanitizeRound(await reopenRound(room), room.members)
+          : sanitizeRound(parsed.data.round, room.members);
+      if (state.queue.length === 0) {
+        return apiSuccess({ messages: [], failed: null, round: { queue: [], turnsLeft: 0 } });
+      }
+      const step = await stepRound({ supabase, userId: user.id, room, state });
+      return applyRateLimitHeaders(
+        apiSuccess({
+          messages: step.message ? [step.message] : [],
+          failed: step.failed,
+          round: step.state,
+        }),
+        rl
+      );
+    });
   } catch (error) {
     logger.error('room turn failed', error, 'CompanionRoomsAPI');
     return apiInternalError();

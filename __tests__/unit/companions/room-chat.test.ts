@@ -114,6 +114,15 @@ describe('the group as the one conversation of its chat', () => {
     expect((shown[1].speaker as { id?: string }).id).toBe('a');
   });
 
+  it('leaves a job that is a whole sentence out of the name over a line', () => {
+    const cau = member('c', 'Causius', 'Bring the letter: it finds the rules, keeps the deadline');
+    const shown = shownRoomLines({
+      ...view([line('1', 'assistant', 'Here.', cau)]),
+      members: [cau],
+    } as RoomView);
+    expect((shown[0].speaker as { name?: string }).name).toBe('Causius');
+  });
+
   it('is listed alone, opens by its own id only, and writes nothing itself', async () => {
     const again = vi.fn(async () =>
       view([line('1', 'user', 'hello'), line('2', 'assistant', 'Hi.', ada)])
@@ -218,7 +227,7 @@ describe('one message to a group', () => {
     const again = turn('go', { retry: true });
     await send(again.t);
     expect(asked.map(a => [a.url, a.body])).toEqual([
-      [API_ROUTES.AI_ASSISTANTS.ROOM_MESSAGES(ROOM), { content: 'go' }],
+      [API_ROUTES.AI_ASSISTANTS.ROOM_MESSAGES(ROOM), { id: asked[0].body.id, content: 'go' }],
       [API_ROUTES.AI_ASSISTANTS.ROOM_TURN(ROOM), { round: { queue: ['l'], turnsLeft: 5 } }],
       [API_ROUTES.AI_ASSISTANTS.ROOM_TURN(ROOM), { again: true }],
     ]);
@@ -235,6 +244,25 @@ describe('one message to a group', () => {
       { url: API_ROUTES.AI_ASSISTANTS.ROOM_TURN(ROOM), body: { again: true } },
     ]);
     expect(answers).toEqual([{ content: 'Late.', who: 'Lex' }]);
+  });
+
+  it('a reason that names the member already is not given the name twice', async () => {
+    const { fetcher } = server([
+      {
+        messages: [line('u', 'user', 'go')],
+        failed: {
+          memberId: 'l',
+          speaker: 'Lex',
+          error: { code: 'AI_ERROR', message: 'Lex did not answer in time.' },
+        },
+        round: done,
+      },
+    ]);
+    const { t, answers } = turn('go');
+    await roomTransport(ROOM, { members: () => [ada, lex] }, fetcher)(t);
+    expect(answers).toEqual([
+      { content: '', who: 'Lex', failed: true, why: 'Lex did not answer in time.' },
+    ]);
   });
 
   it('a message that never reached the server is sent again by Try again', async () => {
@@ -258,8 +286,47 @@ describe('one message to a group', () => {
       API_ROUTES.AI_ASSISTANTS.ROOM_MESSAGES(ROOM),
     ]);
     expect(again.answers).toEqual([{ content: 'One.', who: 'Ada · reads letters' }]);
+    // Under the same id: had the first one arrived after all, the server
+    // would keep the line once.
+    expect(asked[0].body.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(asked[1].body.id).toBe(asked[0].body.id);
     // The list is told after a failed round too: its row may have changed.
     expect(rounds).toHaveBeenCalledTimes(2);
+  });
+
+  it('Stop before the server answered, then Try again: the same line, not a second one', async () => {
+    // Found on the live site (28 Dec): the page gave up waiting, the server
+    // had the message already, and Try again stored it a second time.
+    const stop = new AbortController();
+    const asked: Record<string, unknown>[] = [];
+    const fetcher = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      asked.push(JSON.parse(String(init?.body)));
+      if (asked.length === 1) {
+        stop.abort();
+        throw new DOMException('Aborted', 'AbortError');
+      }
+      return new Response(
+        JSON.stringify({
+          success: true,
+          data: { messages: [line('1', 'assistant', 'One.', ada)], failed: null, round: done },
+        })
+      );
+    }) as unknown as typeof fetch;
+    const send = roomTransport(ROOM, { members: () => [ada, lex] }, fetcher);
+    await send(turn('go', { signal: stop.signal }).t).catch(() => undefined);
+    const again = turn('go', { retry: true });
+    await send(again.t);
+    expect(asked[1].id).toBe(asked[0].id);
+    expect(again.answers).toEqual([{ content: 'One.', who: 'Ada · reads letters' }]);
+    // The next message is a new line with an id of its own.
+    fetcher.mockImplementationOnce(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      asked.push(JSON.parse(String(init?.body)));
+      return new Response(
+        JSON.stringify({ success: true, data: { messages: [], failed: null, round: done } })
+      );
+    });
+    await send(turn('and now?').t);
+    expect(asked[2].id).not.toBe(asked[0].id);
   });
 
   it("a refusal without words says the product's own sentence, never a status code", async () => {

@@ -254,6 +254,8 @@ export async function appendRoomMessage(
   supabase: AnySupabaseClient,
   roomId: string,
   message: {
+    /** The page's own id for the person's line; the database makes one otherwise. */
+    id?: string;
     role: 'user' | 'assistant';
     memberId?: string | null;
     speaker?: string | null;
@@ -262,6 +264,7 @@ export async function appendRoomMessage(
 ): Promise<RoomMessage> {
   const { data, error } = await fromTable(supabase, DATABASE_TABLES.COMPANION_ROOM_MESSAGES)
     .insert({
+      ...(message.id ? { id: message.id } : {}),
       room_id: roomId,
       role: message.role,
       member_id: message.memberId ?? null,
