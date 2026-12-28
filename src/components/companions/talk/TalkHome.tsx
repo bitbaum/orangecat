@@ -30,6 +30,7 @@ import { PeopleChatPane } from './PeopleChatPane';
 import { RoomChat } from './RoomChat';
 import { TalkList } from './TalkList';
 import { targetFromParams, type TalkHomeData, type TalkTarget } from './types';
+import { useFleetPreviews } from './useFleetPreviews';
 import { usePeopleChats } from './usePeopleChats';
 
 interface Envelope<T> {
@@ -78,7 +79,7 @@ export function TalkHome({ userId }: { userId: string }) {
   const params = useSearchParams();
   const target = targetFromParams(params);
   const [home, setHome] = useState<TalkHomeData | null>(null);
-  const [fleetPreviews, setFleetPreviews] = useState<Record<string, string | null>>({});
+  const [fleetPreviews, onPreview] = useFleetPreviews(home?.fleet.bots.map(b => b.slug) ?? []);
   const [sheet, setSheet] = useState<'companion' | 'room' | 'people' | null>(null);
   const people = usePeopleChats(userId);
   // "Make a bot" from anywhere else lands here with the sheet already open.
@@ -180,11 +181,6 @@ export function TalkHome({ userId }: { userId: string }) {
     reloadPeople();
     router.push(ROUTES.AI_ASSISTANTS.TALK);
   }, [router, reloadPeople]);
-  const onPreview = useCallback(
-    (slug: string, preview: string | null) =>
-      setFleetPreviews(p => (p[slug] === preview ? p : { ...p, [slug]: preview })),
-    []
-  );
 
   let conversation: React.ReactNode = null;
   if (target?.kind === 'cat') {

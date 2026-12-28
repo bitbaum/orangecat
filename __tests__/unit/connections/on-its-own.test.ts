@@ -31,7 +31,13 @@ vi.mock('@/lib/crypto/webhookSecretCipher', () => ({
 }));
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: () => admin }));
 
-import { askedLine, callRunsAlone, callToolAlone } from '@/services/connections/alone';
+import {
+  RESULT_CUT,
+  askedLine,
+  callRunsAlone,
+  callToolAlone,
+  shownResult,
+} from '@/services/connections/alone';
 import { connectionsSection } from '@/services/connections/prompt';
 import {
   callConnection,
@@ -216,5 +222,26 @@ describe('who is told that a tool runs without asking', () => {
     const section = connectionsSection(own) ?? '';
     expect(section).not.toContain('[runs without asking]');
     expect(section).toContain("Every call waits for the person's yes");
+  });
+});
+
+describe('what came back, as the thread shows it', () => {
+  it('a short result is shown whole', () => {
+    expect(shownResult('  three notes found\n')).toBe('three notes found');
+  });
+
+  it('a long one is shown from its beginning, cut at the end of a line, and says so', () => {
+    const lines = Array.from({ length: 80 }, (_, i) => `line ${i}: some text of the page`);
+    const shown = shownResult(lines.join('\n'));
+    expect(shown.length).toBeLessThan(700);
+    expect(shown.startsWith('line 0: some text of the page\nline 1:')).toBe(true);
+    expect(shown.endsWith(RESULT_CUT)).toBe(true);
+    const kept = shown.slice(0, -RESULT_CUT.length).trimEnd().split('\n');
+    expect(lines).toContain(kept.at(-1));
+  });
+
+  it('one endless line is cut where the room ends', () => {
+    const shown = shownResult('x'.repeat(5000));
+    expect(shown).toBe(`${'x'.repeat(600)}\n${RESULT_CUT}`);
   });
 });
