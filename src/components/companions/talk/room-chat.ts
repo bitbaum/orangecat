@@ -37,6 +37,11 @@ interface Envelope<T> {
 /** What the server answers to a message and to every next turn of its round. */
 export interface RoomTurnReply {
   messages: RoomMessage[];
+  /**
+   * In the answer to a round opened again: every answer the person's message
+   * has, in the order spoken. The page shows the ones it does not have yet.
+   */
+  since?: RoomMessage[];
   failed: { memberId: string; speaker: string; error: { code: string; message?: string } } | null;
   round: RoundState;
 }
@@ -180,9 +185,13 @@ export function roomTransport(
   // goes again under the same id, and the server keeps it once.
   let unsent: string | null = null;
 
-  const hand = (turn: ChatTurn, reply: RoomTurnReply) => {
+  const hand = (turn: ChatTurn, reply: RoomTurnReply, shown = -1) => {
     const members = options.members();
-    for (const line of reply.messages) {
+    // A round opened again: past the answers the page has, show the rest. One
+    // of them may have been finished on the server after the person pressed
+    // Stop, and the page never saw it.
+    const lines = shown >= 0 && reply.since ? reply.since.slice(shown) : reply.messages;
+    for (const line of lines) {
       if (line.role === 'assistant') {
         turn.answer({
           content: line.content,
@@ -224,8 +233,10 @@ export function roomTransport(
         );
         unsent = null;
       }
+      let shown = turn.retry ? turn.answered.filter(a => !a.failed).length : -1;
       for (;;) {
-        hand(turn, reply);
+        hand(turn, reply, shown);
+        shown = -1;
         const nextId = reply.round.queue[0];
         if (!nextId || turn.signal.aborted) {
           break;

@@ -22,7 +22,13 @@ import {
 import { applyRateLimitHeaders, rateLimitWriteAsync, retryAfterSeconds } from '@/lib/rate-limit';
 import { getValidationError, validateUUID } from '@/lib/api/validation';
 import { roomMessageSchema } from '@/lib/api/companion-rooms';
-import { alreadySaid, openRound, reopenRound, stepRound } from '@/services/companions/rooms/round';
+import {
+  alreadySaid,
+  answersSoFar,
+  openRound,
+  reopenRound,
+  stepRound,
+} from '@/services/companions/rooms/round';
 import { inRoomOrder } from '@/services/companions/rooms/order';
 import { sanitizeRound } from '@/services/companions/rooms/plan';
 import { appendRoomMessage, getRoom } from '@/services/companions/rooms/store';
@@ -62,10 +68,14 @@ export const POST = withAuth(async (request: AuthenticatedRequest, context: Rout
       if (alreadySaid(room, id)) {
         // The same line a second time: stored once, its round goes on.
         const state = sanitizeRound(await reopenRound(room), room.members);
+        const before = answersSoFar(room);
         const step = await stepRound({ supabase, userId: user.id, room, state });
+        const messages = step.message ? [step.message] : [];
         return applyRateLimitHeaders(
           apiSuccess({
-            messages: step.message ? [step.message] : [],
+            messages,
+            // Every answer the line has: the page shows the ones it missed.
+            since: [...before, ...messages],
             failed: step.failed,
             round: step.state,
           }),

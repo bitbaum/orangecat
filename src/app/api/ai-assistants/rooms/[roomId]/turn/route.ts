@@ -21,7 +21,7 @@ import { applyRateLimitHeaders, rateLimitWriteAsync, retryAfterSeconds } from '@
 import { getValidationError, validateUUID } from '@/lib/api/validation';
 import { roomTurnSchema } from '@/lib/api/companion-rooms';
 import { sanitizeRound } from '@/services/companions/rooms/plan';
-import { reopenRound, stepRound } from '@/services/companions/rooms/round';
+import { answersSoFar, reopenRound, stepRound } from '@/services/companions/rooms/round';
 import { inRoomOrder } from '@/services/companions/rooms/order';
 import { getRoom } from '@/services/companions/rooms/store';
 import { logger } from '@/utils/logger';
@@ -56,17 +56,28 @@ export const POST = withAuth(async (request: AuthenticatedRequest, context: Rout
       if (!room) {
         return apiNotFound('Group chat not found');
       }
+      const asked = parsed.data;
       const state =
-        'again' in parsed.data
+        'again' in asked
           ? sanitizeRound(await reopenRound(room), room.members)
-          : sanitizeRound(parsed.data.round, room.members);
+          : sanitizeRound(asked.round, room.members);
+      // A round opened again hands back every answer the message has: the
+      // page shows the ones it missed (a line finished after Stop).
+      const before = 'again' in asked ? answersSoFar(room) : null;
       if (state.queue.length === 0) {
-        return apiSuccess({ messages: [], failed: null, round: { queue: [], turnsLeft: 0 } });
+        return apiSuccess({
+          messages: [],
+          ...(before ? { since: before } : {}),
+          failed: null,
+          round: { queue: [], turnsLeft: 0 },
+        });
       }
       const step = await stepRound({ supabase, userId: user.id, room, state });
+      const messages = step.message ? [step.message] : [];
       return applyRateLimitHeaders(
         apiSuccess({
-          messages: step.message ? [step.message] : [],
+          messages,
+          ...(before ? { since: [...before, ...messages] } : {}),
           failed: step.failed,
           round: step.state,
         }),

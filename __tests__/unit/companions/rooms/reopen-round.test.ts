@@ -15,7 +15,7 @@ vi.mock('@/services/companions/rooms/router', () => ({
 }));
 vi.mock('@/services/companions/rooms/respond', () => ({ speakInRoom: vi.fn() }));
 
-import { alreadySaid, reopenRound } from '@/services/companions/rooms/round';
+import { alreadySaid, answersSoFar, reopenRound } from '@/services/companions/rooms/round';
 import { roomMessageSchema } from '@/lib/api/companion-rooms';
 
 const member = (id: string, name: string, position: number): RoomMember => ({
@@ -182,5 +182,23 @@ describe('a message that comes a second time', () => {
     expect(roomMessageSchema.safeParse({ id: ID, content: 'hello' }).success).toBe(true);
     expect(roomMessageSchema.safeParse({ content: 'hello' }).success).toBe(true);
     expect(roomMessageSchema.safeParse({ id: 'mine', content: 'hello' }).success).toBe(false);
+  });
+});
+
+describe('the answers a message has so far', () => {
+  it('are the lines spoken after the last message of the person, in order', () => {
+    const lines = [
+      said('user', 'first'),
+      said('assistant', 'Old.', ada),
+      said('user', 'second'),
+      said('assistant', 'One.', ada),
+      said('assistant', 'Two.', lex),
+    ];
+    expect(answersSoFar(room(lines)).map(m => m.content)).toEqual(['One.', 'Two.']);
+  });
+
+  it('are none right after the message, and none in an empty group', () => {
+    expect(answersSoFar(room([said('user', 'hello')]))).toEqual([]);
+    expect(answersSoFar(room([]))).toEqual([]);
   });
 });
