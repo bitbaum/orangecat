@@ -11,6 +11,22 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-28
 
+- **Catbot's desktop app signs in through your browser.** The app showed
+  Google's sign-in inside its own window, which Google refuses, and a passkey
+  lives in the browser, not in the app. The sign-in screen of the app now has
+  "Sign in with your browser": the browser you already use asks "sign Catbot
+  in as you?", you say yes, and the app is signed in. Needs version 0.2 of the
+  app, which older versions update to by themselves.
+  - The browser hands the app a code that is good for two minutes and only
+    together with a secret that never left the app (PKCE, RFC 8252).
+
+- **Catbot looks like a messenger.** On top of the list are the search and
+  the one "+", then the three you spoke to last as faces with a name, then a
+  short row for everybody else, and at the foot your own name with settings
+  and sign-out. In a chat both sides are bubbles, the bot's name stands in
+  the middle of the header, and the message box is one row. Catbot's own
+  window has no bar above the list any more.
+
 - **"Try again" in a group shows every answer there is.** A bot that finished
   its answer after you pressed Stop had it stored, but the page did not show
   it until a reload, and "Try again" seemed to do nothing. A round opened

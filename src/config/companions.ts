@@ -72,7 +72,7 @@ export const COMPANION_COPY = {
   talk: {
     /** The list is Catbot (config/own-apps.ts): bots, people and groups. */
     title: 'Catbot',
-    /** Above the list. The app's bar already says Catbot. */
+    /** The list's heading, for a screen reader: the search and the faces say the rest. */
     listTitle: 'Chats',
     search: 'Search',
     /** The "+" itself. */
@@ -93,6 +93,13 @@ export const COMPANION_COPY = {
       bot: BOT.name,
       unread: (n: number) => `${n} unread`,
       title: { self: 'Just you', more: '{names} and {n} more' },
+    },
+    /** The foot of the list: whose it is, and what the row opens. */
+    owner: {
+      menu: (name: string) => `${name}: settings and more`,
+      settings: 'Settings',
+      install: 'Install as an app',
+      signOut: 'Sign out',
     },
     /** Under a name, when the companion has no description yet. */
     noJob: 'Tell it what it is for',

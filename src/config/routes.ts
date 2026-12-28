@@ -492,6 +492,10 @@ export const ROUTES = {
   AUTH_REGISTER: '/auth?mode=register',
   AUTH_FORGOT_PASSWORD: '/auth?mode=forgot',
   AUTH_RESET_PASSWORD: '/auth/reset-password',
+  /** Catbot's desktop app signing in through the browser (config/catbot-desktop.ts). */
+  AUTH_DESKTOP: '/auth/desktop',
+  AUTH_DESKTOP_START: '/auth/desktop/start',
+  AUTH_DESKTOP_FINISH: '/auth/desktop/finish',
   /** The recovery branch for a person who cannot reach their inbox. */
   AUTH_NO_EMAIL: '/auth/cant-get-email',
   AUTH_CALLBACK: '/auth/callback',

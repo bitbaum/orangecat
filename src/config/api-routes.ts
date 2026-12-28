@@ -268,6 +268,9 @@ export const API_ROUTES = {
     VERIFY_CAPTCHA: '/api/auth/verify-captcha',
     OAUTH_PROVIDERS: '/api/auth/oauth-providers',
     EMAIL_CODE: '/api/auth/email-code',
+    /** Catbot's desktop app signing in through the browser. */
+    DESKTOP_GRANT: '/api/auth/desktop/grant',
+    DESKTOP_EXCHANGE: '/api/auth/desktop/exchange',
     /** Revoke the OAuth refresh tokens every connected app holds for the caller. */
     SIGNOUT_EVERYWHERE: '/api/auth/signout-everywhere',
     /** Whether the auth server has passkeys switched on (public fact). */

@@ -2556,6 +2556,58 @@ body:has(.oc-messages) {
     gap: 0.25rem;
   }
 }
+/* Catbot (TalkHome, `.oc-talk-home`): a messenger, so both sides of a chat
+   are bubbles. The bot's is quiet and on the left, the person's is the
+   strongest thing on the page and on the right. A table or code keeps the
+   full width: a bubble that scrolls sideways hides what it holds. */
+.oc-talk-home .oc-chat-app .ck-turn-answer > .ck-md {
+  align-self: flex-start;
+  max-width: min(85%, 42rem);
+  padding: 0.625rem 1rem;
+  border-radius: calc(var(--ck-radius) * 1.25);
+  background: var(--ck-raised);
+}
+.oc-talk-home .oc-chat-app .ck-turn-answer > .ck-md:has(table, pre) {
+  max-width: 100%;
+}
+.oc-talk-home .oc-chat-app .ck-turn-user > .ck-bubble {
+  background: var(--ck-fg);
+  color: var(--ck-page);
+}
+/* On a wide screen the face and name stand in the middle of the header, as
+   the one thing that says whose chat this is; the chat's own title is in the
+   list beside it. Their place in the row stays as the gap before the buttons. */
+@media (min-width: 64rem) {
+  .oc-talk-home .oc-chat-app.oc-chat-named .ck-screen-header-row {
+    position: relative;
+  }
+  .oc-talk-home .oc-chat-app.oc-chat-named .ck-screen-header-row > .oc-chat-who {
+    position: absolute;
+    left: 50%;
+    max-width: calc(100% - 22rem);
+    transform: translateX(-50%);
+  }
+  .oc-talk-home .oc-chat-app.oc-chat-named .ck-app-title-text {
+    display: none;
+  }
+}
+/* Catbot in its own window (the desktop app, the installed app) has no bar
+   above the list: the list's foot carries what the bar did (ListOwner). The
+   same three lines as "A chat that owns the phone", at every width. */
+.oc-own-app[data-own-app='catbot']:has(.oc-talk-home) .app-header {
+  display: none;
+}
+.oc-own-app[data-own-app='catbot'] .app-header-offset:has(.oc-talk-home) {
+  padding-top: 0;
+}
+.oc-own-app[data-own-app='catbot'] .oc-talk-home.app-content-height {
+  height: var(--app-viewport-height, 100dvh);
+}
+/* With no bar, the list clears the status bar of a home-screen app itself. */
+.oc-own-app[data-own-app='catbot'] .oc-talk-home > aside {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
 /* The Cat's own places in the chat drawer (CatDrawerPlaces): rows, not links
    in a sentence, set off from the conversations under them. */
 .oc-chat-app .ck-history-slot .oc-chat-places {

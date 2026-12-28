@@ -166,6 +166,45 @@ describe('the talk list as one lane', () => {
     expect(toggle).toHaveBeenCalled();
   });
 
+  it('puts the first three on top as faces with a name, the rest in rows with their last line', () => {
+    const many = {
+      ...(home as object),
+      companions: ['Funes', 'Averroes', 'Menard', 'Zahir'].map((title, i) => ({
+        id: title.toLowerCase(),
+        title,
+        description: `job of ${title}`,
+        avatarUrl: null,
+        welcomeMessage: null,
+        mine: true,
+        lastAt: `2026-12-2${8 - i}T10:00:00Z`,
+        preview: `last line of ${title}`,
+      })),
+    } as never;
+    render(<TalkList {...base} home={many} open={null} />);
+    // The words of a row, without the letter its face draws.
+    const words = (a: HTMLElement) =>
+      [...a.querySelectorAll('span.truncate')].map(x => x.textContent).join(' | ');
+    const [faces, rows] = screen.getAllByRole('list');
+    // The Cat stays first, then whoever was spoken to last.
+    expect(within(faces).getAllByRole('link').map(words)).toEqual(['Cat', 'Funes', 'Averroes']);
+    expect(within(rows).getAllByRole('link').map(words)).toEqual([
+      'Menard | last line of Menard',
+      'Zahir | last line of Zahir',
+    ]);
+    // A search is one plain list: a match is never in two places.
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Funes' } });
+    expect(screen.getAllByRole('link', { name: /Funes/ })).toHaveLength(1);
+    expect(screen.getAllByRole('list')).toHaveLength(1);
+  });
+
+  it('says what a bot is for until something was said', () => {
+    render(<TalkList {...base} open={null} />);
+    // Funes is one of the three faces; its job is its tooltip there.
+    expect(screen.getByRole('link', { name: 'Funes' }).getAttribute('title')).toBe(
+      'Funes \u00b7 keeps the books'
+    );
+  });
+
   it('offers the fold button only where the page passes one (wide screens)', () => {
     render(<TalkList {...base} open={null} />);
     expect(screen.queryByRole('button', { name: lane.collapse })).toBeNull();

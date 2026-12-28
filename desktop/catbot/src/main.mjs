@@ -17,6 +17,7 @@ import {
   session,
   shell,
 } from 'electron';
+import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,11 +28,17 @@ import {
   START_PATH,
   asNotice,
   homeOrigin,
+  isSignInStart,
   linkIn,
   newToShow,
   pageForLink,
   saneBounds,
+  SIGN_IN,
+  signInAskUrl,
+  signInCode,
+  signInFinishUrl,
   whereItGoes,
+  withSignInSecret,
 } from './rules.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -49,6 +56,8 @@ let win = null;
 let tray = null;
 let quitting = false;
 let seen = null;
+/** The secret of a sign-in this app started in the browser, until the answer comes. */
+let signingIn = null;
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -113,6 +122,12 @@ function open(url) {
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (event, to) => {
+    // "Sign in with your browser": the page stays, the browser opens.
+    if (isSignInStart(to, HOME)) {
+      event.preventDefault();
+      signInWithBrowser();
+      return;
+    }
     const where = whereItGoes(to, HOME, { from: win?.webContents.getURL() });
     if (where === 'window') {
       return;
@@ -168,6 +183,7 @@ function guardPermissions() {
       return false;
     }
   };
+  guardSignInExchange();
   session.defaultSession.setPermissionRequestHandler((wc, permission, done, details) => {
     const video = permission === 'media' && details.mediaTypes?.includes('video');
     done(ours(details.requestingUrl ?? wc.getURL()) && allowed.has(permission) && !video);
@@ -270,13 +286,56 @@ async function smoke() {
   }, 60_000);
 }
 
+/**
+ * The person's browser is asked to sign this app in. The secret stays here;
+ * the browser sees its SHA-256 and answers with a code that is worth
+ * something only together with the secret (PKCE).
+ */
+function signInWithBrowser() {
+  const verifier = randomBytes(32).toString('base64url');
+  signingIn = { verifier, at: Date.now() };
+  const challenge = createHash('sha256').update(verifier).digest('base64url');
+  void shell.openExternal(signInAskUrl(HOME, challenge));
+}
+
+/**
+ * The one request that exchanges the code gets the secret from the app, once.
+ * No page ever holds it, so no page (and no link to one) can sign this window
+ * in as somebody else.
+ */
+function guardSignInExchange() {
+  session.defaultSession.webRequest.onBeforeSendHeaders(
+    { urls: [`${HOME}${SIGN_IN.exchange}`] },
+    (details, done) => {
+      done({ requestHeaders: withSignInSecret(details.requestHeaders, signingIn) });
+      signingIn = null;
+    }
+  );
+}
+
+/** A `catbot://` link: the browser's answer to a sign-in, or a chat to open. */
+function openLink(link) {
+  const code = signInCode(link);
+  if (code) {
+    // A code nobody here asked for opens nothing: the window comes forward as
+    // it is. The secret stays until the request that needs it (onSignInExchange).
+    show(signInFinishUrl(HOME, code, signingIn) ?? undefined);
+    return;
+  }
+  show(pageForLink(link, HOME));
+}
+
 app.on('second-instance', (_e, argv) => {
   const link = linkIn(argv);
-  show(link ? pageForLink(link, HOME) : undefined);
+  if (link) {
+    openLink(link);
+  } else {
+    show();
+  }
 });
 app.on('open-url', (event, link) => {
   event.preventDefault();
-  show(pageForLink(link, HOME));
+  openLink(link);
 });
 app.on('before-quit', () => {
   quitting = true;
@@ -300,7 +359,8 @@ void app.whenReady().then(() => {
     ])
   );
   const link = linkIn(process.argv);
-  open(link ? pageForLink(link, HOME) : undefined);
+  // A sign-in code cannot start the app: the secret it goes with is gone.
+  open(link && !signInCode(link) ? pageForLink(link, HOME) : undefined);
   if (SMOKE) {
     void smoke();
     return;

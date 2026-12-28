@@ -160,7 +160,7 @@ test.describe('bots rehearsal (live)', () => {
         .innerText()
         .catch(() => '')
     ).trim();
-    const rows = page.locator('nav a').filter({ hasText: /·/ });
+    const rows = page.locator('nav a');
     const firstRow = (
       await rows
         .first()
@@ -170,7 +170,7 @@ test.describe('bots rehearsal (live)', () => {
     await shot(page, '1-list');
     // Value: one list, one word, and the bot that can act on OrangeCat is the first thing seen.
     expect(h1).toBe('Chats');
-    expect(firstRow).toMatch(/^Cat · money, pages and your account/);
+    expect(firstRow).toMatch(/^Cat\b/);
   });
 
   test('2. the shelf: a ready bot reads a real letter and keeps the thread', async () => {

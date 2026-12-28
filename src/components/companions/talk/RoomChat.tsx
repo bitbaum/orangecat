@@ -109,7 +109,7 @@ export function RoomChat({
               </button>
               <button
                 type="button"
-                className="ck-glass flex min-w-0 items-center gap-2 pl-1 pr-3"
+                className="ck-glass oc-chat-who flex min-w-0 items-center gap-2 pl-1 pr-3"
                 onClick={() => setDetails(true)}
                 aria-label={`${name} · ${COMPANION_COPY.talk.details}`}
               >
@@ -128,6 +128,7 @@ export function RoomChat({
             </>
           }
           composer={{
+            layout: 'inline',
             attach: COMPANION_ATTACH,
             attachmentOnlyText: COMPANION_COPY.talk.attach.only,
             voice: CHAT_VOICE,
