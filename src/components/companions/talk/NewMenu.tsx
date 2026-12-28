@@ -34,7 +34,7 @@ export function NewMenu({
       {open && (
         <div
           role="menu"
-          className="absolute left-0 top-12 z-20 w-56 overflow-hidden rounded-2xl border border-subtle bg-surface-base shadow-lg lg:left-auto lg:right-0"
+          className="absolute right-0 top-12 z-20 w-56 overflow-hidden rounded-2xl border border-subtle bg-surface-base shadow-lg"
         >
           <button
             type="button"

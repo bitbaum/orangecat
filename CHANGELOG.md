@@ -11,6 +11,19 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-28
 
+- **An invitation to a bot survives signing in.** If you opened an invite
+  link while signed out, you were sent to sign in and came back to Catbot
+  without the invitation: no "Add this bot?", nothing. The link now comes
+  back with you. Found by walking the whole thing through on the live site
+  with two accounts, which also turned up three smaller faults, fixed here:
+  - On a phone the "+" menu of the list opened past the right edge, with its
+    words cut off ("New b…"). It opens inside the screen now.
+  - A ready-made specialist you had talked to said "Say hello" in the list
+    until you opened its chat again. Its row shows what was said last.
+  - A tool set to "On its own" printed everything it got back into the chat,
+    pages of it for a search. The chat now shows what was asked and the
+    beginning of the answer; the bot still reads all of it.
+
 - **Make your own copy of a bot, in one tap.** A bot somebody shared with
   you, or a public one, is theirs: you can talk to it, not change it. Its
   sheet in Catbot (tap its name) now has "Make my own copy". You get a bot

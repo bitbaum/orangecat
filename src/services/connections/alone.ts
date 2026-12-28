@@ -7,7 +7,8 @@
  * owner has since turned back.
  *
  * Nothing here is hidden from the owner: the line the thread keeps says which
- * tool was asked and with which arguments, before what came back.
+ * tool was asked and with which arguments, before the beginning of what came
+ * back.
  */
 
 import { getAdminClient } from '@/lib/supabase/admin';
@@ -16,6 +17,9 @@ import { NAME_MAX, callConnection, mayRunAlone, oneLine, type Connection } from 
 
 /** As much of the arguments as the thread shows. */
 const ARGS_SHOWN = 300;
+/** As much of what came back as the thread shows; the bot gets all of it. */
+const RESULT_SHOWN = 600;
+export const RESULT_CUT = '… (shortened here; the bot read all of it)';
 
 /**
  * Would this call go through without a yes? Read from the list the turn
@@ -43,6 +47,22 @@ export function askedLine(params: Record<string, unknown>): string {
   return args ? `Asked ${who}, sending ${args}` : `Asked ${who}`;
 }
 
+/**
+ * What came back, for the thread: its beginning, cut at a line's end where
+ * one is near. A search can return pages of text; printed whole it buried the
+ * bot's own answer (seen live, 2026-12-28). Pure.
+ */
+export function shownResult(text: string): string {
+  const all = text.trim();
+  if (all.length <= RESULT_SHOWN) {
+    return all;
+  }
+  const head = all.slice(0, RESULT_SHOWN);
+  const lineEnd = head.lastIndexOf('\n');
+  const kept = lineEnd > RESULT_SHOWN / 2 ? head.slice(0, lineEnd) : head;
+  return `${kept.trimEnd()}\n${RESULT_CUT}`;
+}
+
 export async function callToolAlone(
   userId: string,
   params: Record<string, unknown>
@@ -60,7 +80,10 @@ export async function callToolAlone(
   return called.ok
     ? {
         success: true,
-        data: { text: called.text, displayMessage: `${askedLine(params)}\n\n${called.text}` },
+        data: {
+          text: called.text,
+          displayMessage: `${askedLine(params)}\n\n${shownResult(called.text)}`,
+        },
       }
     : { success: false, error: called.error };
 }
