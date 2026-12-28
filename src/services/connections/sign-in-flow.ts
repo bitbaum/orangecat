@@ -15,6 +15,7 @@
  */
 
 import { randomBytes, timingSafeEqual } from 'crypto';
+import { API_ROUTES } from '@/config/api-routes';
 import { decryptWebhookSecret, encryptWebhookSecret } from '@/lib/crypto/webhookSecretCipher';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { pinnedFetch } from './pinned-fetch';
@@ -29,7 +30,8 @@ import {
 import { addConnection } from './store';
 
 export const SIGN_IN_COOKIE = 'oc_connection_sign_in';
-export const SIGN_IN_COOKIE_PATH = '/api/connections/sign-in';
+/** The cookie goes to the one address that reads it, the way back, and nowhere else. */
+export const SIGN_IN_COOKIE_PATH = API_ROUTES.CONNECTIONS.SIGN_IN_CALLBACK;
 export const SIGN_IN_SECONDS = 600;
 const COOKIE_MAX = 3500;
 
