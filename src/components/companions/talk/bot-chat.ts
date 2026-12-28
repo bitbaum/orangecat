@@ -133,8 +133,21 @@ export function botConversationStore(
       return { id: row.id, title, updatedAt: row.created_at ?? new Date().toISOString() };
     },
 
-    // The message route already stored the turn.
-    async append() {},
+    // A typed turn is stored by the message route itself. A line said in a
+    // live call is stored by nothing else: it is handed over here.
+    async append(id, message) {
+      if (!message.spoken) {
+        return;
+      }
+      const res = await fetcher(API_ROUTES.AI_ASSISTANTS.SPOKEN(assistantId, id), {
+        method: 'POST',
+        headers: json,
+        body: JSON.stringify({ role: message.role, content: message.content }),
+      });
+      if (!res.ok) {
+        throw new Error(`Spoken line: ${res.status}`);
+      }
+    },
 
     async rename(id, title) {
       await read(

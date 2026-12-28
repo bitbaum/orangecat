@@ -11,6 +11,21 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-28
 
+- **Talk to your own bot without pressing anything.** With your own xAI or
+  OpenAI key saved under Settings, AI, the Talk button of a bot you made
+  opens a call: the microphone stays open, the answer starts at once, and
+  you can speak over it. What was said is in the chat afterwards.
+  - The call runs on your key and the provider bills you for it (xAI: about
+    8 cents a minute). The screen says so for the whole call, and a call in
+    which nobody speaks for three minutes ends by itself.
+  - Without such a key nothing changes: Talk takes turns as before, and the
+    bot's page says what a key would add.
+  - In a call the bot has its instructions, what it remembers of you and
+    your rules. It does not use its connections or your calendar there;
+    that stays in the typed chat, where each step is shown.
+  - Not yet tried against a provider: the first real call needs a key that
+    pays.
+
 - **A group chat is the same chat as every other one.** A group of bots had
   a chat window built by hand, because the shared one took one answer for
   one message and a group gives several. The shared chat now takes several

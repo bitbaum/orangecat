@@ -33,6 +33,7 @@ import { Face } from './CompanionFace';
 import { DoItCard } from './DoItCard';
 import { OtherBotSheet } from './OtherBotSheet';
 import { SuggestionChips, useSuggestionChips } from './SuggestionChips';
+import { useLiveCall } from './useLiveCall';
 
 /**
  * Hidden where the list stands beside the chat. Forced: the chat package's
@@ -67,6 +68,8 @@ export function CompanionChat({
   const { locale } = useDisplayDate();
   const speaker = useListenSpeaker();
   const chips = useSuggestionChips(row?.mine ? id : null);
+  // A call instead of turns, where this is the person's own bot and they have a key for one.
+  const live = useLiveCall(row?.mine ? id : null);
   const [details, setDetails] = useState(false);
   const chat = useRef<ChatAppHandle | null>(null);
   const [list, setList] = useState<ChatListState | null>(null);
@@ -204,7 +207,7 @@ export function CompanionChat({
           hostList={hostList}
           onListChange={onList}
           placeholder={copy.companion.placeholder(name)}
-          talk={{ speaker }}
+          talk={{ speaker, live }}
           starters={fresh ? copy.starters.firstOptions : undefined}
           startersTitle={
             <div className="flex flex-col gap-1">

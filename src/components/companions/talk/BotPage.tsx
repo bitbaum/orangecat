@@ -20,6 +20,7 @@ import { MemoryList } from '../MemoryList';
 import { AbilitiesRow } from './AbilitiesRow';
 import { BotPictureRow } from './BotPictureRow';
 import { ConnectionsPart } from './ConnectionsPart';
+import { LiveCallRow } from './LiveCallRow';
 import { SharePart } from './SharePart';
 import { Face } from './CompanionFace';
 import { ModelRow } from './ModelRow';
@@ -133,6 +134,7 @@ export function BotPage({
 
           <Part title={copy.answers}>
             <ModelRow assistantId={row.id} />
+            <LiveCallRow />
             <RulesRow />
           </Part>
 
