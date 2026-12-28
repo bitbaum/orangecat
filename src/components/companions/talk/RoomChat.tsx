@@ -87,7 +87,7 @@ export function RoomChat({
           rememberKey={null}
           fill="parent"
           locale={locale}
-          placeholder={copy.placeholder(name)}
+          placeholder={copy.placeholder}
           startersTitle={
             room ? (
               <p className="mb-0 text-base text-fg-secondary">

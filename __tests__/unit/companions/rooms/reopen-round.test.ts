@@ -15,7 +15,8 @@ vi.mock('@/services/companions/rooms/router', () => ({
 }));
 vi.mock('@/services/companions/rooms/respond', () => ({ speakInRoom: vi.fn() }));
 
-import { reopenRound } from '@/services/companions/rooms/round';
+import { alreadySaid, reopenRound } from '@/services/companions/rooms/round';
+import { roomMessageSchema } from '@/lib/api/companion-rooms';
 
 const member = (id: string, name: string, position: number): RoomMember => ({
   id,
@@ -105,5 +106,81 @@ describe('what the turn route takes', () => {
     expect(roomTurnSchema.safeParse({ again: true }).success).toBe(true);
     expect(roomTurnSchema.safeParse({ again: false }).success).toBe(false);
     expect(roomTurnSchema.safeParse({}).success).toBe(false);
+  });
+});
+
+describe('a round in which members hand each other the floor', () => {
+  it('asks the member another one addressed, when it could not answer', async () => {
+    // The router chose Ada alone; her line handed Lex the floor; Lex timed out.
+    routed.pick = [ada];
+    const state = await reopenRound(
+      room([said('user', 'what now?'), said('assistant', 'Plan it. @Lex', ada)])
+    );
+    expect(state.queue).toEqual(['l']);
+    expect(state.turnsLeft).toBeGreaterThanOrEqual(1);
+  });
+
+  it('does not ask a member again because the round is opened in another order', async () => {
+    // Opened anew, the router names Lex first; in the round Ada had spoken first.
+    routed.pick = [lex, ada];
+    const state = await reopenRound(
+      room([said('user', 'what now?'), said('assistant', 'Plan it.', ada)])
+    );
+    expect(state.queue).toEqual(['l']);
+  });
+
+  it('asks a member a second time when a later line addressed it again', async () => {
+    routed.pick = [ada, lex];
+    const state = await reopenRound(
+      room([
+        said('user', 'what now?'),
+        said('assistant', 'Plan it.', ada),
+        said('assistant', '@Ada which plan?', lex),
+      ])
+    );
+    expect(state.queue).toEqual(['a']);
+  });
+
+  it('asks nobody once every hand-over was answered', async () => {
+    routed.pick = [ada];
+    const state = await reopenRound(
+      room([
+        said('user', 'what now?'),
+        said('assistant', 'Plan it. @Lex', ada),
+        said('assistant', 'Agreed.', lex),
+      ])
+    );
+    expect(state.queue).toEqual([]);
+  });
+});
+
+describe('a message that comes a second time', () => {
+  const ID = '0b8f3c1e-5a52-4d0b-9a57-3c1f2a7e9d10';
+  const mine = { ...said('user', 'hello'), id: ID };
+
+  it('is known by the id the page gave it', () => {
+    expect(alreadySaid(room([mine, said('assistant', 'Hi.', ada)]), ID)).toBe(true);
+  });
+
+  it('is new when the group has no such line, or when the page gave no id', () => {
+    expect(alreadySaid(room([said('user', 'hello')]), ID)).toBe(false);
+    expect(alreadySaid(room([mine]), undefined)).toBe(false);
+  });
+
+  it("is never mistaken for a member's line with that id", () => {
+    expect(alreadySaid(room([{ ...said('assistant', 'Hi.', ada), id: ID }]), ID)).toBe(false);
+  });
+
+  it('opens the round where it stood: whoever answered does not answer again', async () => {
+    const state = await reopenRound(
+      room([{ ...said('user', '@everyone hello'), id: ID }, said('assistant', 'Hi.', ada)])
+    );
+    expect(state.queue).toEqual(['l', 'd']);
+  });
+
+  it('takes an id only in the shape of one', () => {
+    expect(roomMessageSchema.safeParse({ id: ID, content: 'hello' }).success).toBe(true);
+    expect(roomMessageSchema.safeParse({ content: 'hello' }).success).toBe(true);
+    expect(roomMessageSchema.safeParse({ id: 'mine', content: 'hello' }).success).toBe(false);
   });
 });

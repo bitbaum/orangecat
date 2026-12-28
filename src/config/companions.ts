@@ -170,7 +170,8 @@ export const COMPANION_COPY = {
       searchBots: 'Search bots',
       next: 'Start',
       needTwo: 'Pick two to six.',
-      placeholder: (title: string) => `Message ${title} — @ a name to hand it the floor`,
+      /** Short enough for a phone: the group's name is in the header already. */
+      placeholder: 'Message all, or @ a name',
       remove: 'Remove',
       addMember: 'Add member',
       nobodyToAdd: 'Everyone you can seat is already here.',

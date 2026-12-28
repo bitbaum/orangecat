@@ -36,11 +36,17 @@ export async function openRound(room: RoomView, text: string): Promise<RoundStat
 }
 
 /**
- * The round of the person's last message, opened again: whoever is asked by
- * it and has not answered it yet. For "Try again": after a member could not
+ * The round of the person's last message, opened again: whoever is asked in
+ * it and has not answered yet. For "Try again": after a member could not
  * answer, after the person stopped the round, or after the page was closed
  * in the middle of it. The message itself is not stored a second time, and a
  * member that has answered does not answer twice.
+ *
+ * The round is walked through as it went: the members the message asked,
+ * then each line that was spoken, which takes its speaker off the list and
+ * puts on it whoever that line addressed with @. So a member that another
+ * one handed the floor to, and that then could not answer, is asked again
+ * (found on the live site, 28 Dec: Try again did nothing for it).
  */
 export async function reopenRound(room: RoomView): Promise<RoundState> {
   let at = room.messages.length - 1;
@@ -52,10 +58,34 @@ export async function reopenRound(room: RoomView): Promise<RoundState> {
   }
   const opened = await openRound(room, room.messages[at].content);
   const since = room.messages.slice(at + 1);
-  const spoke = new Set(since.map(m => m.memberId));
-  const queue = opened.queue.filter(id => !spoke.has(id));
-  // The lines already spoken count against the round's bound, as they did.
+  let queue = [...opened.queue];
+  for (const line of since) {
+    const speaker = room.members.find(m => m.id === line.memberId);
+    if (!speaker) {
+      continue;
+    }
+    // It spoke, wherever the list had it: the order a round is opened in is
+    // decided anew each time and need not be the order it went in.
+    const was = queue.indexOf(speaker.id);
+    queue = [speaker.id, ...queue.filter((_, i) => i !== was)];
+    queue = nextQueue({
+      state: { queue, turnsLeft: Number.MAX_SAFE_INTEGER },
+      speaker,
+      reply: line.content,
+      members: room.members,
+    }).queue;
+  }
+  // The lines already spoken count against the round's bound, as they did;
+  // whoever is still owed an answer gets its one turn.
   return { queue, turnsLeft: Math.max(queue.length, opened.turnsLeft - since.length) };
+}
+
+/**
+ * Whether the group already holds the person's line with this id: the page
+ * sent it before and never heard back (Stop, or the connection dropped).
+ */
+export function alreadySaid(room: RoomView, id: string | undefined): boolean {
+  return Boolean(id) && room.messages.some(m => m.role === 'user' && m.id === id);
 }
 
 /** Let the next member in the queue speak, and say who is next after it. */

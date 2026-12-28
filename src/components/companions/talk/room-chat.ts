@@ -41,14 +41,24 @@ export interface RoomTurnReply {
   round: RoundState;
 }
 
-/** A member as the thread names it over its lines: "Ada · reads your letters". */
+/** A job longer than this is a sentence: over every line it reads as noise. */
+const SPEAKER_JOB_MAX = 24;
+
+/**
+ * A member as the thread names it over its lines: "Ada · reads letters". A
+ * job that is a whole sentence (a product's own line about itself) is left
+ * out there: the name tells the voices apart, the member list has the rest.
+ */
 export function roomSpeaker(
   members: readonly RoomMember[],
   memberId: string | null,
   name: string
 ): ChatSpeaker {
-  const member = members.find(m => m.id === memberId);
-  return { name: nameWithJob(name, member?.job), ...(memberId ? { id: memberId } : {}) };
+  const job = (members.find(m => m.id === memberId)?.job ?? '').trim();
+  return {
+    name: nameWithJob(name, job.length <= SPEAKER_JOB_MAX ? job : null),
+    ...(memberId ? { id: memberId } : {}),
+  };
 }
 
 /** The stored transcript as the thread shows it. */
@@ -166,8 +176,9 @@ export function roomTransport(
   fetcher: typeof fetch = fetch
 ): ChatTransport {
   const copy = COMPANION_COPY.talk.room;
-  // True while the person's last message is not known to be stored.
-  let unsent = false;
+  // The person's last message while the page does not know it is stored: it
+  // goes again under the same id, and the server keeps it once.
+  let unsent: string | null = null;
 
   const hand = (turn: ChatTurn, reply: RoomTurnReply) => {
     const members = options.members();
@@ -181,10 +192,12 @@ export function roomTransport(
     }
     if (reply.failed) {
       const { memberId, speaker, error } = reply.failed;
+      // A reason that names the member already is the whole sentence.
+      const why = memberFailure(error);
       turn.answer({
         content: '',
         failed: true,
-        failure: { message: copy.failedTurn(speaker, memberFailure(error)) },
+        failure: { message: why.startsWith(speaker) ? why : copy.failedTurn(speaker, why) },
         speaker: roomSpeaker(members, memberId, speaker),
       });
     }
@@ -193,7 +206,7 @@ export function roomTransport(
   return async turn => {
     try {
       let reply: RoomTurnReply;
-      if (turn.retry && !unsent) {
+      if (turn.retry && unsent === null) {
         reply = await post(
           API_ROUTES.AI_ASSISTANTS.ROOM_TURN(roomId),
           { again: true },
@@ -201,15 +214,15 @@ export function roomTransport(
           fetcher
         );
       } else {
-        unsent = true;
+        unsent = turn.retry && unsent ? unsent : crypto.randomUUID();
         const { content, images } = outgoing(turn.text.trim(), turn.attachments);
         reply = await post(
           API_ROUTES.AI_ASSISTANTS.ROOM_MESSAGES(roomId),
-          { content, images },
+          { id: unsent, content, images },
           turn.signal,
           fetcher
         );
-        unsent = false;
+        unsent = null;
       }
       for (;;) {
         hand(turn, reply);
