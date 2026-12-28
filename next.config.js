@@ -318,7 +318,11 @@ const nextConfig = {
                     "style-src 'self' 'unsafe-inline'",
                     "img-src 'self' data: blob: https:",
                     "font-src 'self' data:",
-                    "connect-src 'self' https://supabase.orangecat.ch wss://supabase.orangecat.ch https://*.cloudflarestorage.com",
+                    // The two wss hosts are where a live call goes (chatkit's
+                    // LiveVoice): the browser hands the sound straight to the
+                    // provider of the person's own key, with a token that opens
+                    // one call. Kept in step with services/voice/live-call-key.ts.
+                    "connect-src 'self' https://supabase.orangecat.ch wss://supabase.orangecat.ch https://*.cloudflarestorage.com wss://api.x.ai wss://api.openai.com",
                     "frame-ancestors 'none'",
                     "base-uri 'self'",
                     // Saying yes on /oauth/authorize is a form whose answer

@@ -25,6 +25,8 @@ to the map, sub-bullets stay here for the human reader.
     that stays in the typed chat, where each step is shown.
   - Not yet tried against a provider: the first real call needs a key that
     pays.
+  - The site's content policy names the two providers a call goes to, so
+    calls keep working the day that policy is enforced.
 
 - **A group chat is the same chat as every other one.** A group of bots had
   a chat window built by hand, because the shared one took one answer for
