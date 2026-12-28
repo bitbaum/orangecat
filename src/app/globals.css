@@ -2501,6 +2501,11 @@ body:has(.oc-messages) {
     display: none;
   }
 }
+/* A group is one conversation, and its header already says its name beside
+   its faces: the chat's own title would say the same name a second time. */
+.oc-chat-app.oc-chat-one .ck-app-title-text {
+  display: none;
+}
 .oc-chat-app .ck-glass {
   background: var(--ck-bg);
   -webkit-backdrop-filter: none;

@@ -176,6 +176,7 @@ export const COMPANION_COPY = {
       nobodyToAdd: 'Everyone you can seat is already here.',
       working: (name: string) => `${name} is writing`,
       failedTurn: (name: string, why: string) => `${name} could not answer: ${why}`,
+      notFound: 'This group chat is gone, or it is not yours.',
       rename: 'Rename',
       /** The group's own face: a shape and a colour, or its members' faces. */
       face: {

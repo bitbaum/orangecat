@@ -35,6 +35,29 @@ export async function openRound(room: RoomView, text: string): Promise<RoundStat
   return planResponders({ text, members, routed });
 }
 
+/**
+ * The round of the person's last message, opened again: whoever is asked by
+ * it and has not answered it yet. For "Try again": after a member could not
+ * answer, after the person stopped the round, or after the page was closed
+ * in the middle of it. The message itself is not stored a second time, and a
+ * member that has answered does not answer twice.
+ */
+export async function reopenRound(room: RoomView): Promise<RoundState> {
+  let at = room.messages.length - 1;
+  while (at >= 0 && room.messages[at].role !== 'user') {
+    at--;
+  }
+  if (at < 0) {
+    return { queue: [], turnsLeft: 0 };
+  }
+  const opened = await openRound(room, room.messages[at].content);
+  const since = room.messages.slice(at + 1);
+  const spoke = new Set(since.map(m => m.memberId));
+  const queue = opened.queue.filter(id => !spoke.has(id));
+  // The lines already spoken count against the round's bound, as they did.
+  return { queue, turnsLeft: Math.max(queue.length, opened.turnsLeft - since.length) };
+}
+
 /** Let the next member in the queue speak, and say who is next after it. */
 export async function stepRound(args: {
   supabase: AnySupabaseClient;

@@ -11,6 +11,18 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-28
 
+- **A group chat is the same chat as every other one.** A group of bots had
+  a chat window built by hand, because the shared one took one answer for
+  one message and a group gives several. The shared chat now takes several
+  (chatkit 0.68), so the group sits on it and has what the others have:
+  "Try again" under a line that failed, a message you can queue while the
+  bots still answer, and the same buttons under each answer.
+  - "Try again" does not send your message a second time. The bots that
+    have answered are left alone; only the ones still owed answer. This
+    also holds after you pressed Stop or closed the page in the middle.
+  - A group that is gone, or not yours, says so instead of showing an
+    empty chat.
+
 - **An invitation to a bot survives signing in.** If you opened an invite
   link while signed out, you were sent to sign in and came back to Catbot
   without the invitation: no "Add this bot?", nothing. The link now comes
