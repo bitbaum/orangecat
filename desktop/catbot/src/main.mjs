@@ -17,6 +17,7 @@ import {
   session,
   shell,
 } from 'electron';
+import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,10 +28,14 @@ import {
   START_PATH,
   asNotice,
   homeOrigin,
+  isSignInStart,
   linkIn,
   newToShow,
   pageForLink,
   saneBounds,
+  signInAskUrl,
+  signInCode,
+  signInFinishUrl,
   whereItGoes,
 } from './rules.mjs';
 
@@ -49,6 +54,8 @@ let win = null;
 let tray = null;
 let quitting = false;
 let seen = null;
+/** The secret of a sign-in this app started in the browser, until the answer comes. */
+let signingIn = null;
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -113,6 +120,12 @@ function open(url) {
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (event, to) => {
+    // "Sign in with your browser": the page stays, the browser opens.
+    if (isSignInStart(to, HOME)) {
+      event.preventDefault();
+      signInWithBrowser();
+      return;
+    }
     const where = whereItGoes(to, HOME, { from: win?.webContents.getURL() });
     if (where === 'window') {
       return;
@@ -270,13 +283,42 @@ async function smoke() {
   }, 60_000);
 }
 
+/**
+ * The person's browser is asked to sign this app in. The secret stays here;
+ * the browser sees its SHA-256 and answers with a code that is worth
+ * something only together with the secret (PKCE).
+ */
+function signInWithBrowser() {
+  const verifier = randomBytes(32).toString('base64url');
+  signingIn = { verifier, at: Date.now() };
+  const challenge = createHash('sha256').update(verifier).digest('base64url');
+  void shell.openExternal(signInAskUrl(HOME, challenge));
+}
+
+/** A `catbot://` link: the browser's answer to a sign-in, or a chat to open. */
+function openLink(link) {
+  const code = signInCode(link);
+  if (code) {
+    const finish = signInFinishUrl(HOME, code, signingIn);
+    signingIn = null;
+    // A code nobody here asked for opens nothing: the window comes forward as it is.
+    show(finish ?? undefined);
+    return;
+  }
+  show(pageForLink(link, HOME));
+}
+
 app.on('second-instance', (_e, argv) => {
   const link = linkIn(argv);
-  show(link ? pageForLink(link, HOME) : undefined);
+  if (link) {
+    openLink(link);
+  } else {
+    show();
+  }
 });
 app.on('open-url', (event, link) => {
   event.preventDefault();
-  show(pageForLink(link, HOME));
+  openLink(link);
 });
 app.on('before-quit', () => {
   quitting = true;
@@ -300,7 +342,8 @@ void app.whenReady().then(() => {
     ])
   );
   const link = linkIn(process.argv);
-  open(link ? pageForLink(link, HOME) : undefined);
+  // A sign-in code cannot start the app: the secret it goes with is gone.
+  open(link && !signInCode(link) ? pageForLink(link, HOME) : undefined);
   if (SMOKE) {
     void smoke();
     return;

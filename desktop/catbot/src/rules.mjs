@@ -14,6 +14,22 @@ export const PROTOCOL = 'catbot';
 /** How the website knows it runs inside this app (`CatbotDesktop/<version>`). */
 export const AGENT_MARK = 'CatbotDesktop';
 export const NOTIFY_EVERY_MS = 60_000;
+/**
+ * Signing in through the person's browser. The sign-in page moves the window
+ * to START; the app catches that, opens ASK in the browser with the SHA-256
+ * of a secret it just made, and the browser answers with
+ * `catbot://signin?code=…`. The window then opens FINISH with the code and
+ * the secret after the `#`, where the site exchanges them for a session.
+ * The same paths as CATBOT_DESKTOP_SIGN_IN in src/config/catbot-desktop.ts
+ * (a test holds them together).
+ */
+export const SIGN_IN = {
+  start: '/auth/desktop/start',
+  ask: '/auth/desktop',
+  finish: '/auth/desktop/finish',
+};
+/** A code is good for two minutes; a secret older than this is forgotten. */
+export const SIGN_IN_WAIT_MS = 10 * 60_000;
 
 /** The site this app shows. Another address only for development, and only a local one. */
 export function homeOrigin(given) {
@@ -65,6 +81,49 @@ function isSignInPage(url, home) {
   } catch {
     return false;
   }
+}
+
+/** Whether the window is being moved to the address that means "sign in with the browser". */
+export function isSignInStart(url, home) {
+  try {
+    const u = new URL(url);
+    return u.origin === home && u.pathname === SIGN_IN.start;
+  } catch {
+    return false;
+  }
+}
+
+/** The page the browser opens: it is shown the secret's SHA-256, never the secret. */
+export function signInAskUrl(home, challenge) {
+  return `${home}${SIGN_IN.ask}?challenge=${encodeURIComponent(challenge)}`;
+}
+
+/** The code in a `catbot://signin?code=…` link, or null for any other link. */
+export function signInCode(link) {
+  let u;
+  try {
+    u = new URL(link);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== `${PROTOCOL}:` || u.hostname !== 'signin') {
+    return null;
+  }
+  const code = u.searchParams.get('code');
+  return code && /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(code) && code.length <= 600 ? code : null;
+}
+
+/**
+ * Where the window goes with a code: the page that exchanges it. Only when
+ * this app asked for one and still holds the secret; a code that arrives
+ * unasked (a link somebody sent) opens nothing.
+ */
+export function signInFinishUrl(home, code, pending, now = Date.now()) {
+  if (!code || !pending || now - pending.at > SIGN_IN_WAIT_MS) {
+    return null;
+  }
+  const said = new URLSearchParams({ code, verifier: pending.verifier });
+  return `${home}${SIGN_IN.finish}#${said.toString()}`;
 }
 
 /** The page a `catbot://` link opens; anything unknown opens the list. */

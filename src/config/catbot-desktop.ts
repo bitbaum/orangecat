@@ -12,6 +12,22 @@ import { brand } from '@/config/brand';
 
 /** The same word as AGENT_MARK in desktop/catbot/src/rules.mjs (a test holds them together). */
 export const CATBOT_DESKTOP_AGENT_MARK = 'CatbotDesktop';
+/** The same word as PROTOCOL there: the links that open the app (`catbot://…`). */
+export const CATBOT_DESKTOP_PROTOCOL = 'catbot';
+/**
+ * Signing the app in through the person's browser
+ * (services/auth/desktop-handover.ts). The app catches a move to START and
+ * opens the browser instead; an app older than this version does not, so
+ * the button is offered from this version on.
+ */
+export const CATBOT_DESKTOP_SIGN_IN = {
+  since: [0, 2, 0] as const,
+  start: '/auth/desktop/start',
+  ask: '/auth/desktop',
+  finish: '/auth/desktop/finish',
+  /** Where a signed-in app window goes: the same page the app starts on. */
+  home: '/catbot?app=catbot',
+} as const;
 
 /**
  * Every installer and every update is asked for at this site's own address
@@ -80,4 +96,24 @@ export const CATBOT_DESKTOP_COPY = {
   source: `The app is open source, like the rest of ${brand.name}.`,
   /** The quiet line under Catbot's list, in a browser on a computer. */
   listLink: 'Get the desktop app',
+  signIn: {
+    /** On the app's sign-in screen. */
+    button: 'Sign in with your browser',
+    why: 'Uses the browser where you are signed in already. Google and passkeys work there.',
+    waiting: 'Finish in your browser. This window signs in by itself.',
+    /** In the browser. */
+    askTitle: 'Sign in to the Catbot app?',
+    askAs: (name: string) => `The app on this computer will be signed in as ${name}.`,
+    yes: 'Open Catbot',
+    notMe: 'Use another account',
+    opened: 'Catbot is opening. You can close this tab.',
+    notOpened: 'Nothing opened? Start Catbot and press the button there again.',
+    /** In the app, while the code is exchanged. */
+    finishing: 'Signing in…',
+    staleLink:
+      'This sign-in link is too old or was not started by this app. Start again in Catbot.',
+    noAddress: 'This account has no email address yet. Add one in Settings, then try again.',
+    failed: 'Signing the app in did not work. Try again.',
+    again: 'Back to sign in',
+  },
 } as const;

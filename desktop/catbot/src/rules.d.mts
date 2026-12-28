@@ -3,6 +3,8 @@ export const START_PATH: string;
 export const PROTOCOL: string;
 export const AGENT_MARK: string;
 export const NOTIFY_EVERY_MS: number;
+export const SIGN_IN: { start: string; ask: string; finish: string };
+export const SIGN_IN_WAIT_MS: number;
 export type Where = 'window' | 'browser' | 'refuse';
 export type UnreadRow = {
   id: string;
@@ -29,3 +31,12 @@ export function saneBounds(saved: unknown): {
   x?: number;
   y?: number;
 };
+export function isSignInStart(url: string, home: string): boolean;
+export function signInAskUrl(home: string, challenge: string): string;
+export function signInCode(link: string): string | null;
+export function signInFinishUrl(
+  home: string,
+  code: string | null,
+  pending: { verifier: string; at: number } | null,
+  now?: number
+): string | null;

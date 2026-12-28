@@ -8,16 +8,26 @@ import { describe, expect, it } from 'vitest';
 import {
   AGENT_MARK,
   HOME_URL,
+  PROTOCOL,
+  SIGN_IN,
+  SIGN_IN_WAIT_MS,
   asNotice,
   homeOrigin,
+  isSignInStart,
   linkIn,
   newToShow,
   pageForLink,
   saneBounds,
+  signInAskUrl,
+  signInCode,
+  signInFinishUrl,
   whereItGoes,
 } from '../../../desktop/catbot/src/rules.mjs';
+import { desktopSignsInByBrowser } from '@/lib/catbot-desktop';
 import {
   CATBOT_DESKTOP_AGENT_MARK,
+  CATBOT_DESKTOP_PROTOCOL,
+  CATBOT_DESKTOP_SIGN_IN,
   CATBOT_DOWNLOADS,
   CATBOT_DOWNLOAD_PATH,
   CATBOT_RELEASE_FILE,
@@ -93,6 +103,52 @@ describe('catbot:// links', () => {
   });
 });
 
+describe('signing in through the browser', () => {
+  const pending = { verifier: 'v'.repeat(43), at: 1_000_000 };
+  const CODE = 'eyJ1IjoiYSJ9.c2lnbmVk';
+
+  it('catches the one address that means it, on this site only', () => {
+    expect(isSignInStart(`${HOME}${SIGN_IN.start}`, HOME)).toBe(true);
+    expect(isSignInStart(`${HOME}${SIGN_IN.start}?x=1`, HOME)).toBe(true);
+    expect(isSignInStart(`${HOME}/auth`, HOME)).toBe(false);
+    expect(isSignInStart(`https://evil.example${SIGN_IN.start}`, HOME)).toBe(false);
+    expect(isSignInStart('not an address', HOME)).toBe(false);
+  });
+
+  it('shows the browser the challenge and nothing else', () => {
+    expect(signInAskUrl(HOME, 'abc_-')).toBe(`${HOME}${SIGN_IN.ask}?challenge=abc_-`);
+  });
+
+  it('reads the code from the answer, and from no other link', () => {
+    expect(signInCode(`catbot://signin?code=${CODE}`)).toBe(CODE);
+    expect(signInCode(`catbot://open?with=${BOT}`)).toBeNull();
+    expect(signInCode('catbot://signin')).toBeNull();
+    expect(signInCode('catbot://signin?code=has spaces.x')).toBeNull();
+    expect(signInCode(`https://signin/?code=${CODE}`)).toBeNull();
+    expect(signInCode(`catbot://signin?code=${'a'.repeat(700)}.b`)).toBeNull();
+  });
+
+  it('opens the finishing page with the code and its own secret after the #', () => {
+    const url = signInFinishUrl(HOME, CODE, pending, pending.at + 5_000);
+    expect(url?.startsWith(`${HOME}${SIGN_IN.finish}#`)).toBe(true);
+    const said = new URLSearchParams(url?.split('#')[1]);
+    expect(said.get('code')).toBe(CODE);
+    expect(said.get('verifier')).toBe(pending.verifier);
+    // Nothing of it is in the part a server is sent.
+    expect(new URL(url ?? '').search).toBe('');
+  });
+
+  it('opens nothing for a code this app did not ask for, or asked for too long ago', () => {
+    expect(signInFinishUrl(HOME, CODE, null)).toBeNull();
+    expect(signInFinishUrl(HOME, null, pending, pending.at)).toBeNull();
+    expect(signInFinishUrl(HOME, CODE, pending, pending.at + SIGN_IN_WAIT_MS + 1)).toBeNull();
+  });
+
+  it('a sign-in answer is not mistaken for a chat to open', () => {
+    expect(pageForLink(`catbot://signin?code=${CODE}`, HOME)).toBe(`${HOME}/catbot?app=catbot`);
+  });
+});
+
 describe('notifications', () => {
   const row = (id: string, message = 'Probe is done') => ({ id, message });
   it('shows nothing for what was unread before the app opened', () => {
@@ -146,6 +202,19 @@ describe('the website and the app agree', () => {
   const pkg = JSON.parse(readFileSync(join(root, 'desktop/catbot/package.json'), 'utf8'));
   it('on the word that marks the app', () => {
     expect(CATBOT_DESKTOP_AGENT_MARK).toBe(AGENT_MARK);
+    expect(CATBOT_DESKTOP_PROTOCOL).toBe(PROTOCOL);
+  });
+  it('on the addresses of signing in through the browser, and on the version that can', () => {
+    expect(CATBOT_DESKTOP_SIGN_IN.start).toBe(SIGN_IN.start);
+    expect(CATBOT_DESKTOP_SIGN_IN.ask).toBe(SIGN_IN.ask);
+    expect(CATBOT_DESKTOP_SIGN_IN.finish).toBe(SIGN_IN.finish);
+    const pkg = JSON.parse(
+      readFileSync(join(process.cwd(), 'desktop/catbot/package.json'), 'utf8')
+    ) as { version: string };
+    // The app that ships this code is at least the version the site offers the button to.
+    expect(desktopSignsInByBrowser(`x CatbotDesktop/${pkg.version}`)).toBe(true);
+    expect(desktopSignsInByBrowser('x CatbotDesktop/0.1.1')).toBe(false);
+    expect(desktopSignsInByBrowser('Mozilla/5.0 Chrome/150')).toBe(false);
   });
   it('on the names of the files that are downloaded', () => {
     expect(pkg.build.artifactName).toBe('Catbot-${os}-${arch}.${ext}');

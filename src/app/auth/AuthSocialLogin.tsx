@@ -2,6 +2,7 @@
 
 import Button from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
+import { AppBrowserSignIn, useAppBrowserSignIn } from './AppBrowserSignIn';
 import { AuthDivider } from './AuthDivider';
 import { OAUTH_PROVIDERS } from './OAuthIcons';
 import { useEnabledOAuthProviders } from './oauthProviders';
@@ -23,6 +24,7 @@ export function AuthSocialLogin({ mode, setMode, loading, onOAuthSignIn }: AuthS
   // Only show providers the server actually has enabled — never a button that fails.
   const { enabled } = useEnabledOAuthProviders();
   const providers = OAUTH_PROVIDERS.filter(p => enabled.has(p.id));
+  const byBrowser = useAppBrowserSignIn();
 
   if (mode === 'forgot') {
     return (
@@ -37,6 +39,13 @@ export function AuthSocialLogin({ mode, setMode, loading, onOAuthSignIn }: AuthS
         </button>
       </div>
     );
+  }
+
+  // In the desktop app the other accounts are reached through the person's
+  // browser: Google refuses a sign-in page inside an app window, and a button
+  // that ends in a refusal is worse than none.
+  if (byBrowser) {
+    return <AppBrowserSignIn disabled={loading} />;
   }
 
   // Four across from `sm` leaves no room for a name, so only then is the
