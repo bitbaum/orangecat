@@ -11,6 +11,12 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-28
 
+- **Catbot's small menus close the way you expect, and a bot's bubble
+  shows in the light theme.** The "+" menu and the menu on your own name
+  stayed open until you pressed their button again; Escape or a click
+  anywhere else closes them now. The bot's bubble was one shade from the
+  page in the light theme and could not be seen.
+
 - **Catbot's desktop app signs in through your browser.** The app showed
   Google's sign-in inside its own window, which Google refuses, and a passkey
   lives in the browser, not in the app. The sign-in screen of the app now has
