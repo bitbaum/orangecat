@@ -86,13 +86,16 @@ export async function fetchRoom(
 }
 
 /**
- * The group as the one conversation of its chat. `read` hands over the group
- * as it was loaded for the header, so opening a group asks the server once.
+ * The group as the one conversation of its chat. `first` is the group as it
+ * was loaded for the header: the list and the first opening read that, so
+ * opening a group asks the server once. Every later opening reads `again`.
  */
 export function roomConversationStore(
   roomId: string,
-  read: () => Promise<RoomView | null>
+  first: Promise<RoomView | null>,
+  again: () => Promise<RoomView | null> = () => fetchRoom(roomId).catch(() => null)
 ): ConversationStore {
+  let opened = false;
   const summary = (view: RoomView | null) => ({
     id: roomId,
     title: view?.title ?? '',
@@ -100,14 +103,18 @@ export function roomConversationStore(
   });
   return {
     list: async () => {
-      const view = await read();
+      const view = await first;
       return view ? [summary(view)] : [];
     },
     get: async id => {
-      const view = id === roomId ? await read() : null;
+      if (id !== roomId) {
+        return null;
+      }
+      const view = await (opened ? again() : first);
+      opened = true;
       return view ? { ...summary(view), messages: shownRoomLines(view) } : null;
     },
-    create: async () => summary(await read()),
+    create: async () => summary(await first),
     // The server writes every line of a round as it is spoken.
     append: async () => undefined,
     // Renaming and deleting a group are done on its details sheet.

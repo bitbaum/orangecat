@@ -25,7 +25,7 @@ import { Face, GroupFaces } from './CompanionFace';
 import { RoomFaceRow } from './RoomFaceRow';
 import { RoomMembers } from './RoomMembers';
 import { DetailRow, TalkDetailsSheet } from './TalkDetailsSheet';
-import { fetchRoom, roomConversationStore, roomTransport } from './room-chat';
+import { roomConversationStore, roomTransport } from './room-chat';
 import type { TalkHomeData } from './types';
 import { useRoom } from './useRoom';
 
@@ -58,24 +58,18 @@ export function RoomChat({
   const told = useRef(onActivity);
   told.current = onActivity;
   const first = group.first;
-  const { store, transport } = useMemo(() => {
-    let used = false;
-    return {
-      // The group as the header loaded it, then fresh from the server.
-      store: roomConversationStore(id, () => {
-        if (!used) {
-          used = true;
-          return first;
-        }
-        return fetchRoom(id).catch(() => null);
-      }),
+  const { store, transport } = useMemo(
+    () => ({
+      // The group as the header loaded it; fresh from the server after that.
+      store: roomConversationStore(id, first),
       transport: roomTransport(id, {
         members: () => members.current,
         onWriting: setWriter,
         onRound: () => told.current(),
       }),
-    };
-  }, [id, first]);
+    }),
+    [id, first]
+  );
 
   return (
     <>

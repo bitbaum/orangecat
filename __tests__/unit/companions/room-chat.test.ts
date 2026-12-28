@@ -115,17 +115,27 @@ describe('the group as the one conversation of its chat', () => {
   });
 
   it('is listed alone, opens by its own id only, and writes nothing itself', async () => {
-    const read = vi.fn(async () => view([line('1', 'user', 'hello')]));
-    const store = roomConversationStore(ROOM, read);
+    const again = vi.fn(async () =>
+      view([line('1', 'user', 'hello'), line('2', 'assistant', 'Hi.', ada)])
+    );
+    const store = roomConversationStore(
+      ROOM,
+      Promise.resolve(view([line('1', 'user', 'hello')])),
+      again
+    );
     expect((await store.list()).map(c => [c.id, c.title])).toEqual([[ROOM, 'Two']]);
     expect((await store.get(ROOM))?.messages).toHaveLength(1);
     expect(await store.get('another')).toBeNull();
+    // The list and the first opening are one read; the server is not asked again.
+    expect(again).not.toHaveBeenCalled();
     await store.append(ROOM, { id: 'x', role: 'user', content: 'again' });
-    expect((await store.get(ROOM))?.messages).toHaveLength(1);
+    // Opened again, it is read fresh: the store itself wrote nothing.
+    expect((await store.get(ROOM))?.messages).toHaveLength(2);
+    expect(again).toHaveBeenCalledTimes(1);
   });
 
   it('a group that is gone is no conversation', async () => {
-    const store = roomConversationStore(ROOM, async () => null);
+    const store = roomConversationStore(ROOM, Promise.resolve(null), async () => null);
     expect(await store.list()).toEqual([]);
     expect(await store.get(ROOM)).toBeNull();
   });
