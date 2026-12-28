@@ -22,7 +22,13 @@ import {
 import { applyRateLimitHeaders, rateLimitWriteAsync, retryAfterSeconds } from '@/lib/rate-limit';
 import { getValidationError, validateUUID } from '@/lib/api/validation';
 import { roomMessageSchema } from '@/lib/api/companion-rooms';
-import { alreadySaid, openRound, reopenRound, stepRound } from '@/services/companions/rooms/round';
+import {
+  alreadySaid,
+  answersSoFar,
+  openRound,
+  reopenRound,
+  stepRound,
+} from '@/services/companions/rooms/round';
 import { inRoomOrder } from '@/services/companions/rooms/order';
 import { sanitizeRound } from '@/services/companions/rooms/plan';
 import { appendRoomMessage, getRoom } from '@/services/companions/rooms/store';
