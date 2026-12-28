@@ -65,8 +65,8 @@ importers:
         specifier: ^0.10.2
         version: 0.10.2(react@19.3.1)
       '@bitbaum/chatkit':
-        specifier: ^0.67.1
-        version: 0.67.1(react@19.3.1)
+        specifier: ^0.69.0
+        version: 0.69.0(react@19.3.1)
       '@bitbaum/collective-kinds':
         specifier: workspace:*
         version: link:packages/collective-kinds
@@ -102,7 +102,7 @@ importers:
         version: 0.3.4(react@19.3.1)
       '@bitbaum/writingkit':
         specifier: ^0.6.1
-        version: 0.6.1(@bitbaum/chartkit@0.10.2(react@19.3.1))(@bitbaum/chatkit@0.67.1(react@19.3.1))(react@19.3.1)
+        version: 0.6.1(@bitbaum/chartkit@0.10.2(react@19.3.1))(@bitbaum/chatkit@0.69.0(react@19.3.1))(react@19.3.1)
       '@hono/node-server':
         specifier: ^2.1.6
         version: 2.1.13(hono@4.13.28)
@@ -734,8 +734,8 @@ packages:
     peerDependencies:
       react: '>=18'
 
-  '@bitbaum/chatkit@0.67.1':
-    resolution: {integrity: sha512-QRvzz1JNPDpWAaWPIyvzwJF4DU25bjB5+GLyY4KEVE9paVVpTDMlItSa6varBplqNjwC17oRpojax5bHCUdtMg==}
+  '@bitbaum/chatkit@0.69.0':
+    resolution: {integrity: sha512-xn956AagjbMfcPvyGl/5oVwMqDgZljpLm64X/xyhNbtG7isd9KvpLjxU13GnGNU93wWSbOMVMSRAIILEPaRdUA==}
     engines: {node: '>=20'}
     hasBin: true
     peerDependencies:
@@ -7425,7 +7425,7 @@ snapshots:
     dependencies:
       react: 19.3.1
 
-  '@bitbaum/chatkit@0.67.1(react@19.3.1)':
+  '@bitbaum/chatkit@0.69.0(react@19.3.1)':
     dependencies:
       '@bitbaum/threadkit': 0.1.3
       pdfjs-dist: 6.4.299
@@ -7462,10 +7462,10 @@ snapshots:
     dependencies:
       react: 19.3.1
 
-  '@bitbaum/writingkit@0.6.1(@bitbaum/chartkit@0.10.2(react@19.3.1))(@bitbaum/chatkit@0.67.1(react@19.3.1))(react@19.3.1)':
+  '@bitbaum/writingkit@0.6.1(@bitbaum/chartkit@0.10.2(react@19.3.1))(@bitbaum/chatkit@0.69.0(react@19.3.1))(react@19.3.1)':
     optionalDependencies:
       '@bitbaum/chartkit': 0.10.2(react@19.3.1)
-      '@bitbaum/chatkit': 0.67.1(react@19.3.1)
+      '@bitbaum/chatkit': 0.69.0(react@19.3.1)
       react: 19.3.1
 
   '@braintree/sanitize-url@7.1.2': {}

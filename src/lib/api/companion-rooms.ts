@@ -62,7 +62,15 @@ export const roomMessageSchema = z.object({
   images: z.array(chatImageSchema).max(CHAT_IMAGE_MAX_COUNT).optional(),
 });
 
-export const roomTurnSchema = z.object({ round: roundStateSchema });
+/**
+ * The next turn: the round the last answer handed back, or `again` for the
+ * round of the person's last message opened once more (Try again after a
+ * member failed, a stopped round or a reload).
+ */
+export const roomTurnSchema = z.union([
+  z.object({ round: roundStateSchema }),
+  z.object({ again: z.literal(true) }),
+]);
 
 export const fleetAskSchema = z.object({
   messages: z

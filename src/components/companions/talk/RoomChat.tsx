@@ -1,26 +1,33 @@
 'use client';
 
 /**
- * A group chat. Every bot line says who said it (chatkit `speaker`), the
- * status line says who is writing now, and a member that could not answer
- * shows a failed line in its own name rather than silence. The sheet lists
- * who is in the chat and lets the person rename it or delete it.
+ * A group chat, on the shared chat frame (chatkit's ChatApp) like every
+ * other chat here. Every bot line says who said it, the line being written
+ * says who is writing, and a member that could not answer shows a failed line
+ * in its own name, with "Try again" for whoever has not answered. The sheet
+ * lists who is in the chat and lets the person rename it or delete it.
  */
 
-import { useState } from 'react';
-import type { ChatMessageData } from '@bitbaum/chatkit/react';
+import { useMemo, useRef, useState } from 'react';
+import { ChevronLeft } from 'lucide-react';
+import { ChatApp } from '@bitbaum/chatkit/react';
+import '@bitbaum/chatkit/styles.css';
 import { COMPANION_COPY } from '@/config/companions';
+import { useDisplayDate } from '@/hooks/useDisplayDate';
+import { CHAT_VOICE } from '@/hooks/useDictation';
+import { useListenSpeaker } from '@/hooks/useListenSpeaker';
+import { ATTACHMENT_UNSUPPORTED_COPY } from '@/components/ai-chat/ModernChatPanel/attachments';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
-import { outgoing, shownTurn } from './attachments';
-import { ChatFrame } from './ChatFrame';
+import type { RoomMember } from '@/services/companions/rooms/types';
+import { COMPANION_ATTACH } from './attachments';
 import { Face, GroupFaces } from './CompanionFace';
 import { RoomFaceRow } from './RoomFaceRow';
 import { RoomMembers } from './RoomMembers';
 import { DetailRow, TalkDetailsSheet } from './TalkDetailsSheet';
-import { nameWithJob } from './format';
+import { roomConversationStore, roomTransport } from './room-chat';
 import type { TalkHomeData } from './types';
-import { useRoomTalk } from './useRoomTalk';
+import { useRoom } from './useRoom';
 
 export function RoomChat({
   id,
@@ -35,72 +42,100 @@ export function RoomChat({
   onActivity: () => void;
   onDeleted: () => void;
 }) {
-  const talk = useRoomTalk(id);
+  const group = useRoom(id);
   const [details, setDetails] = useState(false);
   const [title, setTitle] = useState<string | null>(null);
+  const [writer, setWriter] = useState<RoomMember | null>(null);
   const copy = COMPANION_COPY.talk.room;
-  const room = talk.room;
+  const { locale } = useDisplayDate();
+  const speaker = useListenSpeaker();
+  const room = group.room;
   const name = room?.title ?? '…';
 
-  const messages: ChatMessageData[] = talk.lines.map(l => ({
-    id: l.id,
-    role: l.role,
-    ...shownTurn(l.role, l.content),
-    speaker:
-      l.role === 'assistant' && l.speaker
-        ? {
-            name: nameWithJob(l.speaker, room?.members.find(m => m.id === l.memberId)?.job),
-            id: l.memberId ?? undefined,
-          }
-        : undefined,
-    failed: l.failed,
-    failure: l.failure ? { message: l.failure } : undefined,
-  }));
-
-  const writer = talk.writing ? room?.members.find(m => m.name === talk.writing) : undefined;
+  // The transport is made once for a group; it reads who is in it now.
+  const members = useRef<readonly RoomMember[]>([]);
+  members.current = room?.members ?? [];
+  const told = useRef(onActivity);
+  told.current = onActivity;
+  const first = group.first;
+  const { store, transport } = useMemo(
+    () => ({
+      // The group as the header loaded it; fresh from the server after that.
+      store: roomConversationStore(id, first),
+      transport: roomTransport(id, {
+        members: () => members.current,
+        onWriting: setWriter,
+        onRound: () => told.current(),
+      }),
+    }),
+    [id, first]
+  );
 
   return (
     <>
-      <ChatFrame
-        title={name}
-        face={
-          room && writer ? (
-            // The one answering wears the header while it writes, its disc turning.
-            <Face name={writer.name} avatarUrl={writer.avatarUrl} size={32} working />
-          ) : room ? (
-            <GroupFaces members={room.members} avatarUrl={room.avatarUrl} size={32} />
-          ) : (
-            <Face name="?" size={32} />
-          )
-        }
-        onBack={onBack}
-        onDetails={() => setDetails(true)}
-        placeholder={copy.placeholder(name)}
-        messages={messages}
-        live={talk.writing !== null ? { status: copy.working(talk.writing || '…') } : null}
-        sending={talk.writing !== null}
-        loading={talk.loading}
-        onSend={(text, attachments) => {
-          if (!text.trim() && attachments.length === 0) {
-            return false;
+      <div
+        className="oc-chat-app oc-chat-named oc-chat-one min-h-0 min-w-0 flex-1"
+        data-fc-place="hidden"
+      >
+        <ChatApp
+          key={id}
+          single
+          name={name}
+          store={store}
+          transport={transport}
+          conversationId={id}
+          rememberKey={null}
+          fill="parent"
+          locale={locale}
+          placeholder={copy.placeholder(name)}
+          startersTitle={
+            room ? (
+              <p className="mb-0 text-base text-fg-secondary">
+                {room.members.map(m => `@${m.name.replace(/\s+/g, '')}`).join(' · ')}
+              </p>
+            ) : group.error ? (
+              <p className="mb-0 text-base text-status-negative">{group.error}</p>
+            ) : null
           }
-          const { content, images } = outgoing(text.trim(), attachments);
-          void talk.send(content, images).then(onActivity);
-          return true;
-        }}
-        onStop={talk.stop}
-        showSpeakers
-        startersTitle={
-          room && (
-            <p className="mb-0 text-base text-fg-secondary">
-              {room.members.map(m => `@${m.name.replace(/\s+/g, '')}`).join(' · ')}
-            </p>
-          )
-        }
-        aboveComposer={
-          talk.error ? <p className="mb-2 text-sm text-status-negative">{talk.error}</p> : null
-        }
-      />
+          headerStart={
+            <>
+              <button
+                type="button"
+                className="ck-glass lg:!hidden"
+                aria-label={COMPANION_COPY.talk.back}
+                onClick={onBack}
+              >
+                <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="ck-glass flex min-w-0 items-center gap-2 pl-1 pr-3"
+                onClick={() => setDetails(true)}
+                aria-label={`${name} · ${COMPANION_COPY.talk.details}`}
+              >
+                {room && writer ? (
+                  // The one answering wears the header while it writes, its disc turning.
+                  <Face name={writer.name} avatarUrl={writer.avatarUrl} size={32} working />
+                ) : room ? (
+                  <GroupFaces members={room.members} avatarUrl={room.avatarUrl} size={32} />
+                ) : (
+                  <Face name="?" size={32} />
+                )}
+                <span className="max-w-[40vw] truncate text-base font-medium lg:max-w-64">
+                  {name}
+                </span>
+              </button>
+            </>
+          }
+          composer={{
+            attach: COMPANION_ATTACH,
+            attachmentOnlyText: COMPANION_COPY.talk.attach.only,
+            voice: CHAT_VOICE,
+            labels: { attachNotes: { wrongType: () => ATTACHMENT_UNSUPPORTED_COPY } },
+          }}
+          thread={{ speaker, share: false, showSpeakers: true }}
+        />
+      </div>
       <TalkDetailsSheet
         open={details}
         onClose={() => setDetails(false)}
@@ -116,7 +151,7 @@ export function RoomChat({
             e.preventDefault();
             const next = (title ?? name).trim();
             if (next && next !== name) {
-              void talk.rename(next).then(onActivity);
+              void group.rename(next).then(onActivity);
             }
           }}
         >
@@ -130,12 +165,17 @@ export function RoomChat({
             {copy.rename}
           </Button>
         </form>
+        {room && group.error && (
+          <p className="mb-0 text-sm text-status-negative" role="status">
+            {group.error}
+          </p>
+        )}
         {room && (
           <RoomMembers
             members={room.members}
             home={home}
-            onAdd={member => talk.addMember(member).then(onActivity)}
-            onRemove={memberId => talk.removeMember(memberId).then(onActivity)}
+            onAdd={member => group.addMember(member).then(onActivity)}
+            onRemove={memberId => group.removeMember(memberId).then(onActivity)}
           />
         )}
         <div className="flex flex-col">
@@ -146,7 +186,7 @@ export function RoomChat({
               title={name}
               avatarUrl={room.avatarUrl}
               onSet={face =>
-                talk.setFace(face).then(ok => {
+                group.setFace(face).then(ok => {
                   onActivity();
                   return ok;
                 })
@@ -157,7 +197,7 @@ export function RoomChat({
             danger
             onClick={() => {
               if (window.confirm(copy.leaveConfirm)) {
-                void talk.remove().then(ok => {
+                void group.remove().then(ok => {
                   if (ok) {
                     setDetails(false);
                     onDeleted();

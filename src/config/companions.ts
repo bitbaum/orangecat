@@ -176,6 +176,7 @@ export const COMPANION_COPY = {
       nobodyToAdd: 'Everyone you can seat is already here.',
       working: (name: string) => `${name} is writing`,
       failedTurn: (name: string, why: string) => `${name} could not answer: ${why}`,
+      notFound: 'This group chat is gone, or it is not yours.',
       rename: 'Rename',
       /** The group's own face: a shape and a colour, or its members' faces. */
       face: {
@@ -209,6 +210,28 @@ export const COMPANION_COPY = {
     cat: {
       job: 'money, pages and your account',
       preview: 'Say what you want done on OrangeCat',
+    },
+    /**
+     * A live call with your own bot: the microphone stays open and you can
+     * speak over the answer. It runs on the person's own xAI or OpenAI key.
+     */
+    live: {
+      notePerMinute: (provider: string, cents: number) =>
+        `On your own ${provider} key. ${provider} bills you about ${cents} cents a minute.`,
+      noteByUse: (provider: string) =>
+        `On your own ${provider} key. ${provider} bills you for what the call uses.`,
+      theProvider: 'The provider',
+      noKey: 'A live call runs on your own xAI or OpenAI key. Add one under Settings, AI.',
+      keyRefused: (provider: string) =>
+        `${provider} did not accept your key. Check it under Settings, AI.`,
+      noFunds: (provider: string) =>
+        `Your ${provider} account has no credit left for a call. Top it up there and try again.`,
+      notYours: 'A live call works with your own bots.',
+      failed: 'The call could not be started. Try again in a moment.',
+      rowOn: 'Live calls: on',
+      rowOff: 'Live calls: add your own key',
+      rowOffHint:
+        'With your own xAI or OpenAI key, Talk becomes a call: no button to press, and you can speak over the answer. Without one, Talk takes turns, as now.',
     },
     /** The owner's own rules for all their bots, and their time zone: a row in a bot's details. */
     rules: {

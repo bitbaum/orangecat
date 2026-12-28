@@ -3,7 +3,8 @@
  *
  * Takes the `round` the last answer handed back, re-checks it against the
  * room (a forged queue cannot seat a stranger), lets one member speak and
- * returns the round that is left. An empty queue is a finished round, 200 with
+ * returns the round that is left. With `again` instead, the round of the
+ * person's last message is opened once more for whoever has not answered it. An empty queue is a finished round, 200 with
  * no message, so the client never has to guess whether to call again.
  */
 
@@ -20,7 +21,7 @@ import { applyRateLimitHeaders, rateLimitWriteAsync, retryAfterSeconds } from '@
 import { getValidationError, validateUUID } from '@/lib/api/validation';
 import { roomTurnSchema } from '@/lib/api/companion-rooms';
 import { sanitizeRound } from '@/services/companions/rooms/plan';
-import { stepRound } from '@/services/companions/rooms/round';
+import { reopenRound, stepRound } from '@/services/companions/rooms/round';
 import { getRoom } from '@/services/companions/rooms/store';
 import { logger } from '@/utils/logger';
 
@@ -51,7 +52,10 @@ export const POST = withAuth(async (request: AuthenticatedRequest, context: Rout
     if (!room) {
       return apiNotFound('Group chat not found');
     }
-    const state = sanitizeRound(parsed.data.round, room.members);
+    const state =
+      'again' in parsed.data
+        ? sanitizeRound(await reopenRound(room), room.members)
+        : sanitizeRound(parsed.data.round, room.members);
     if (state.queue.length === 0) {
       return apiSuccess({ messages: [], failed: null, round: { queue: [], turnsLeft: 0 } });
     }

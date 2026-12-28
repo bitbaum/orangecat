@@ -139,6 +139,8 @@ export const API_ROUTES = {
   VOICE: {
     /** One spoken sentence → which thing they meant to create. */
     INTENT: '/api/voice/intent',
+    /** Is there a live call to offer this person (their own key), and what does it cost. */
+    LIVE: '/api/voice/live',
   },
   RECEIVE: {
     REQUEST: '/api/receive/request',
@@ -451,6 +453,11 @@ export const API_ROUTES = {
     CONVERSATION_MESSAGES: (assistantId: string, conversationId: string) =>
       `${ENTITY_REGISTRY['ai_assistant'].apiEndpoint}/${assistantId}/conversations/${conversationId}/messages`,
     CLONE: (id: string) => `${ENTITY_REGISTRY['ai_assistant'].apiEndpoint}/${id}/clone`,
+    /** Open a live call with the person's own bot, on their own key. */
+    LIVE_CALL: (id: string) => `${ENTITY_REGISTRY['ai_assistant'].apiEndpoint}/${id}/live-call`,
+    /** A line said in a live call, kept in the conversation. */
+    SPOKEN: (assistantId: string, conversationId: string) =>
+      `${ENTITY_REGISTRY['ai_assistant'].apiEndpoint}/${assistantId}/conversations/${conversationId}/spoken`,
     MEMORIES: (id: string) => `${ENTITY_REGISTRY['ai_assistant'].apiEndpoint}/${id}/memories`,
     /** The bot's routine: when it writes first, and what it is asked. */
     ROUTINE: (id: string) => `${ENTITY_REGISTRY['ai_assistant'].apiEndpoint}/${id}/routine`,
