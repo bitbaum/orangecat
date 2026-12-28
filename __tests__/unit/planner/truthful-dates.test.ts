@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const saved = vi.hoisted(() => ({ zone: null as string | null }));
 vi.mock('@/services/companions/rules', async orig => ({
@@ -207,6 +207,17 @@ describe('a row the old reader stored in 2001', () => {
 });
 
 describe('the clock a hand uses', () => {
+  // These handlers read the real clock, and a reminder in the past is refused.
+  // So the day is held still: with the real one, this case failed for every
+  // pull request from the morning of 28 December 2026 on, the day it names.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(now);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   const add = async (turnZone?: string) => {
     const db = fakeDb();
     const entry = { title: 'Dentist', start: '2026-12-28T10:00' };
