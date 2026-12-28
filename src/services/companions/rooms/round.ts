@@ -81,6 +81,19 @@ export async function reopenRound(room: RoomView): Promise<RoundState> {
 }
 
 /**
+ * The answers the person's last message has so far, in the order spoken. A
+ * round opened again hands them all back: the page may have missed one that
+ * a member finished after the person pressed Stop.
+ */
+export function answersSoFar(room: RoomView): RoomMessage[] {
+  let at = room.messages.length - 1;
+  while (at >= 0 && room.messages[at].role !== 'user') {
+    at--;
+  }
+  return room.messages.slice(at + 1).filter(m => m.role === 'assistant');
+}
+
+/**
  * Whether the group already holds the person's line with this id: the page
  * sent it before and never heard back (Stop, or the connection dropped).
  */

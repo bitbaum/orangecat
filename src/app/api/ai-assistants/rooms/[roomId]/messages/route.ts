@@ -62,10 +62,14 @@ export const POST = withAuth(async (request: AuthenticatedRequest, context: Rout
       if (alreadySaid(room, id)) {
         // The same line a second time: stored once, its round goes on.
         const state = sanitizeRound(await reopenRound(room), room.members);
+        const before = answersSoFar(room);
         const step = await stepRound({ supabase, userId: user.id, room, state });
+        const messages = step.message ? [step.message] : [];
         return applyRateLimitHeaders(
           apiSuccess({
-            messages: step.message ? [step.message] : [],
+            messages,
+            // Every answer the line has: the page shows the ones it missed.
+            since: [...before, ...messages],
             failed: step.failed,
             round: step.state,
           }),

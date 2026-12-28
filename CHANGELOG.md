@@ -11,6 +11,12 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-28
 
+- **"Try again" in a group shows every answer there is.** A bot that finished
+  its answer after you pressed Stop had it stored, but the page did not show
+  it until a reload, and "Try again" seemed to do nothing. A round opened
+  again now hands back all answers to your message, and the page adds the
+  ones it does not have. Found by repeating the steps on the live site.
+
 - **A message to a group is stored once, whatever you press.** Found on the
   live site: Stop right after sending, then "Try again", stored the message
   a second time and the first bot answered it twice (the page showed one,

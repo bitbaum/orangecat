@@ -246,6 +246,35 @@ describe('one message to a group', () => {
     expect(answers).toEqual([{ content: 'Late.', who: 'Lex' }]);
   });
 
+  it('Try again shows an answer that was finished after Stop, and none a second time', async () => {
+    // Found on the live site (28 Dec): Lex finished on the server after the
+    // person pressed Stop; Try again asked nobody and the page showed nothing.
+    const one = line('1', 'assistant', 'One.', ada);
+    const two = line('2', 'assistant', 'Two.', lex);
+    const { asked, fetcher } = server([
+      { messages: [], since: [one, two], failed: null, round: done },
+    ]);
+    const again = turn('go', {
+      retry: true,
+      answered: [{ id: 'a1', role: 'assistant', content: 'One.' }] as ChatTurn['answered'],
+    });
+    await roomTransport(ROOM, { members: () => [ada, lex] }, fetcher)(again.t);
+    expect(asked[0].body).toEqual({ again: true });
+    expect(again.answers).toEqual([{ content: 'Two.', who: 'Lex' }]);
+  });
+
+  it('after the first answer of a round opened again, each next answer comes once', async () => {
+    const one = line('1', 'assistant', 'One.', ada);
+    const two = line('2', 'assistant', 'Two.', lex);
+    const { fetcher } = server([
+      { messages: [one], since: [one], failed: null, round: { queue: ['l'], turnsLeft: 4 } },
+      { messages: [two], failed: null, round: done },
+    ]);
+    const again = turn('go', { retry: true });
+    await roomTransport(ROOM, { members: () => [ada, lex] }, fetcher)(again.t);
+    expect(again.answers.map(a => a.content)).toEqual(['One.', 'Two.']);
+  });
+
   it('a reason that names the member already is not given the name twice', async () => {
     const { fetcher } = server([
       {
