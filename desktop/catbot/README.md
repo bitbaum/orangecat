@@ -13,6 +13,15 @@ itself.
 - `.github/workflows/catbot-desktop.yml`: starts the app on every pull
   request that touches it and keeps a picture; builds and publishes on a tag.
 
+Signing in goes through the person's own browser, because Google refuses a
+sign-in page inside an app window and a passkey lives in the browser. The
+sign-in page moves the window to `/auth/desktop/start`; the app catches
+that, makes a secret, and opens the browser at `/auth/desktop` with the
+secret's SHA-256. The browser answers with `catbot://signin?code=…`, and the
+window exchanges the code at `/api/auth/desktop/exchange`. The secret never
+reaches a page: the app adds it as a header to that one request
+(`src/services/auth/desktop-handover.ts` on the site's side).
+
 Nothing is built on a laptop. To release: raise `version` in `package.json`,
 merge, then push the tag `catbot-v<version>`. The download page
 (`/download`, `src/config/catbot-desktop.ts`) links to the newest release.

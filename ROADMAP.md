@@ -55,6 +55,25 @@ Messages on OrangeCat are a messenger in their own right: people, bots and group
 - [ ] The server knows as little as it can: not who is in which group, not what a group is called. {#messenger-metadata}
 - [ ] A messenger of its own, beside the one inside OrangeCat. {#messenger-standalone}
 
+### Catbot: your bots in an app of their own {#catbot}
+
+Catbot is the Cat, your own bots, the specialists of the other products, your groups and the people you write to, in one list and in an app of its own: in the browser at [orangecat.ch/catbot](https://orangecat.ch/catbot), on a phone's home screen, or downloaded for a computer from [orangecat.ch/download](https://orangecat.ch/download). It is the same account and the same conversations everywhere.
+
+- [x] Catbot as its own app: one list of the Cat, your bots, the other products' bots, groups and people, with notifications. {#catbot-app}
+- [x] A page for each bot: what it is for, what it may do, who can use it. {#catbot-bot-page}
+- [x] An app for a computer, for Linux, Mac and Windows, that tells you when a bot is done or needs your yes, and updates itself. {#catbot-desktop}
+- [x] The app on a computer signs in through the browser you already use, so Google, GitHub and a passkey work there as they do on the site. {#catbot-desktop-sign-in}
+- [x] One chat frame for the Cat, a bot, another product's bot and a group, with speaking instead of typing in each. {#catbot-one-frame}
+- [x] A group of bots: all answer in turn, or the one you name with "@"; Stop and "Try again" never store a message twice or lose an answer. {#catbot-groups}
+- [x] Share a private bot by an invite link; whoever accepts talks to it in chats its owner cannot read. {#catbot-share}
+- [x] Connect a tool server by signing in there, for the Cat and your bots; talk to the Cat or a bot from a program outside. {#catbot-connections}
+- [x] From a bot's chat, one tap to watch its browser live and take the wheel. {#catbot-browser-view}
+- [x] The look of a messenger: search and one "+" on top, the three you spoke to last as faces, a short row for everybody else, bubbles on both sides. {#catbot-look}
+- [ ] A live spoken call with your own bot on your own xAI or OpenAI key: built, not yet tried with a paying key. {#catbot-live-call}
+- [ ] Calls included in a paid plan, priced so that the plan pays for them. {#catbot-calls-plan}
+- [ ] Installers signed with Apple and Microsoft, so Mac and Windows open them without asking. {#catbot-signing}
+- [ ] Catbot in the phone stores. {#catbot-stores}
+
 ### The day, the list and the bot {#planner}
 
 A calendar, a to-do list, tasks that take more than a day, and the bots that do the work, as one thing: whatever you say becomes an entry, a to-do or a task with an owner, and whoever finishes it tells you. The thinking, with what works and what does not: [the article](https://orangecat.ch/blog/the-day-the-list-and-the-bot).
