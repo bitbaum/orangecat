@@ -93,7 +93,7 @@ export const CATBOT_DOWNLOADS: readonly CatbotDownload[] = [
 export const CATBOT_DESKTOP_COPY = {
   title: 'Catbot on your computer',
   lede: 'Your bots and the people you write to, in a window of their own. It tells you when a bot is done, needs your yes, or somebody writes, also while the window is closed.',
-  same: 'It is the same Catbot as in the browser: the same account, the same conversations, and it updates itself.',
+  same: 'It is the same Catbot as in the browser: the same account, the same conversations, and it updates itself. You sign in through the browser you already use.',
   phoneTitle: 'On a phone',
   phone:
     'Open Catbot in the browser and add it to the home screen. It then opens like an app and can notify you.',

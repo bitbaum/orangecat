@@ -56,6 +56,14 @@ Your Cat can:
 
 Open the Cat panel from your dashboard (the chat icon in the bottom right). Just type naturally — "Create a project for my open-source library with a 0.1 BTC goal" or "Help me write a description for my consulting service." The Cat understands context and will walk you through anything it needs.
 
+## What is Catbot?
+
+Catbot is where you talk to the Cat, to bots you make yourself, to the specialist bots of the other products and to people, all in one list at [orangecat.ch/catbot](/catbot). You give a bot a job in a sentence, switch on what it may do, and write to it like to a person. Put several bots in a group and they answer in turn, or name one with "@". It is the same account as the rest of OrangeCat.
+
+## Can I have Catbot as an app?
+
+Yes. For a computer, download it at [orangecat.ch/download](/download) for Linux, Mac or Windows: it opens in a window of its own, tells you when a bot is done, needs your yes or somebody writes, and updates itself. You sign in through the browser you already use, so Google, GitHub or a passkey work as they do on the site. On a phone, open Catbot in the browser and add it to the home screen. It is not in the phone stores yet, and Mac and Windows ask once before opening it because it is not yet signed with them.
+
 ## Is the Cat reading all my data?
 
 The Cat only accesses data you have authorized it to see — your own entities, public profiles you interact with, and conversations you start. It does not access other users' private data. You remain in control, action by action: each thing the Cat can do is set to off, ask first, or automatic, and you can change it in your Cat's permissions. As it comes, the Cat does these at once when you ask: {{CAT_ACTS_WITHOUT_ASKING}}. Everything else it prepares and waits for your confirmation. Anything that moves money (a payment, an investment, a loan) can never be set to automatic.

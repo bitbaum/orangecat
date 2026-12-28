@@ -11,6 +11,11 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-28
 
+- **The roadmap and the questions page tell of Catbot.** Catbot was built
+  over three days and neither page said a word of it. The roadmap now has
+  Catbot as a step of its own, with what is built and what is still open,
+  and the questions page says what Catbot is and how to get it as an app.
+
 - **Catbot's small menus close the way you expect, and a bot's bubble
   shows in the light theme.** The "+" menu and the menu on your own name
   stayed open until you pressed their button again; Escape or a click
@@ -22,7 +27,7 @@ to the map, sub-bullets stay here for the human reader.
   lives in the browser, not in the app. The sign-in screen of the app now has
   "Sign in with your browser": the browser you already use asks "sign Catbot
   in as you?", you say yes, and the app is signed in. Needs version 0.2 of the
-  app, which older versions update to by themselves.
+  app, which older versions update to by themselves. {#catbot-desktop-sign-in}
   - The browser hands the app a code that is good for two minutes and only
     together with a secret that never left the app (PKCE, RFC 8252).
 
@@ -31,7 +36,7 @@ to the map, sub-bullets stay here for the human reader.
   short row for everybody else, and at the foot your own name with settings
   and sign-out. In a chat both sides are bubbles, the bot's name stands in
   the middle of the header, and the message box is one row. Catbot's own
-  window has no bar above the list any more.
+  window has no bar above the list any more. {#catbot-look}
 
 - **"Try again" in a group shows every answer there is.** A bot that finished
   its answer after you pressed Stop had it stored, but the page did not show
@@ -76,7 +81,7 @@ to the map, sub-bullets stay here for the human reader.
   one message and a group gives several. The shared chat now takes several
   (chatkit 0.68), so the group sits on it and has what the others have:
   "Try again" under a line that failed, a message you can queue while the
-  bots still answer, and the same buttons under each answer.
+  bots still answer, and the same buttons under each answer. {#catbot-groups}
   - "Try again" does not send your message a second time. The bots that
     have answered are left alone; only the ones still owed answer. This
     also holds after you pressed Stop or closed the page in the middle.
@@ -112,7 +117,7 @@ to the map, sub-bullets stay here for the human reader.
   empty, and if the server works that way the page says where you will go.
   You sign in there, say yes, and come back to your bot with the server's
   tools listed. The keys from that sign-in are kept sealed, and renewed by
-  themselves when they run out.
+  themselves when they run out. {#catbot-connections}
   - You are sent there only by your own tap, and the page names the server
     first. A sign-in you do not finish leaves nothing behind.
 - **Share a bot with the people you choose.** Until now a bot was yours
@@ -123,7 +128,7 @@ to the map, sub-bullets stay here for the human reader.
   a copy. They cannot change it, and it never acts for you when they talk to
   it. You see who has it, can take it away from anybody, make a new link (the
   old one stops working) or stop the link. Somebody who has your bot can
-  remove it from their list.
+  remove it from their list. {#catbot-share}
 
 - **The specialists' chats are the same chat as the Cat's too.** The ready
   bots from our other products (the list under "Specialists") had the last
@@ -151,7 +156,7 @@ to the map, sub-bullets stay here for the human reader.
   runs in Loki, which shows it live and lets you click and type in it
   yourself, for a sign-in for example. While a bot's browser is open, its
   chat now says so and links there ("Watch it live"). Until now you had to
-  know that the view exists and find it in Loki.
+  know that the view exists and find it in Loki. {#catbot-browser-view}
   - On a phone, a bot's chat header no longer shows one clipped letter of
     the chat's title beside the bot's name.
 
@@ -173,7 +178,7 @@ to the map, sub-bullets stay here for the human reader.
   with the reason and the way out under a failed turn. Both now sit on one
   frame from the shared chat package. On a wide screen an open bot's chats
   are listed under its row, as the Cat's are; on a phone they are behind the
-  Chats button. A new chat is named by what you asked first.
+  Chats button. A new chat is named by what you asked first. {#catbot-one-frame}
   - Not moved yet: group chats and the bots of other products (they keep one
     thread on this device).
 
@@ -193,7 +198,7 @@ to the map, sub-bullets stay here for the human reader.
 - **Catbot's notifications say it once.** A reminder showed its sentence twice on the desktop, as title and as text. Catbot 0.1.1 shows it once, under the name Catbot; the app updates itself.
 - **Catbot signs you in as Catbot.** Opening Catbot signed out showed a sign-in screen about OrangeCat, and afterwards the window was an OrangeCat page with its menus. The screen now says Catbot, and after signing in you are in Catbot, in the desktop app and in the installed one.
 - **Talk to your Cat.** The Cat's chat has the Talk button your bots already had: press it, speak, and the Cat answers aloud; press again to cut in. What you say and what it answers stand in the chat afterwards, like anything typed. The button now comes from the shared chat itself, so every chat built on it gets it.
-- **Catbot is an app for your computer.** [orangecat.ch/download](https://orangecat.ch/download) has Catbot for Linux, Mac and Windows: a window and icon of its own, the same account and conversations as in the browser. It tells you when a bot is done, needs your yes, or somebody writes, also while the window is closed, and it updates itself. Links to other sites open in your browser. Mac and Windows ask once before opening it, because it is not signed with Apple or Microsoft yet.
+- **Catbot is an app for your computer.** [orangecat.ch/download](https://orangecat.ch/download) has Catbot for Linux, Mac and Windows: a window and icon of its own, the same account and conversations as in the browser. It tells you when a bot is done, needs your yes, or somebody writes, also while the window is closed, and it updates itself. Links to other sites open in your browser. Mac and Windows ask once before opening it, because it is not signed with Apple or Microsoft yet. {#catbot-desktop}
 - **Paying takes fewer taps.** A pay page opens the way you most likely use: what you paid with last time, or what people have where you are. Every other way is one tap behind "Other ways". It remembers your choice and your name on your device.
 - **Scan a bank transfer.** Add the name on your account, and a Swiss account's address, and whoever pays you scans a code with their banking app: account, amount and purpose are already in it. On a phone they share the code into the app.
 - **Cash and gold.** Say where and when people can pay you by hand. For gold the page shows how much the amount weighs today. You both confirm it here and it counts like any payment.
@@ -201,10 +206,10 @@ to the map, sub-bullets stay here for the human reader.
 - **"Pay Anna 20" works without a wallet.** The Cat gives you her pay page with the amount filled in, and you pay the way you like.
 - **Connect a server of your own to your bots.** On a bot's page, under Connections, add a server that speaks MCP by its address and, if it needs one, an access token. Your bots can then use its tools. Every call asks you first and shows what it will send; each tool has its own switch. The token is kept sealed and is never shown again.
 - **A connected program can read a conversation.** A program you connected can now show the last turns you had with your Cat or a bot, so a window elsewhere shows what was said here too. It only reads.
-- **Each of your bots has a page.** Tap a bot's name in Catbot: its job, what it may do alone and what it asks you first, when it writes first, its files, what it remembers, how it answers and its conversations are on one page. Before, they were rows in a sheet and three separate pages.
+- **Each of your bots has a page.** Tap a bot's name in Catbot: its job, what it may do alone and what it asks you first, when it writes first, its files, what it remembers, how it answers and its conversations are on one page. Before, they were rows in a sheet and three separate pages. {#catbot-bot-page}
 - **Talk to your Cat or a bot from another program.** A program you connected (Virgil on Tlonix, an assistant on your computer) can now say something to your Cat or to one of your bots and get the answer back. It is the same conversation you see in Catbot, and what needs your yes still waits for your yes. You allow it by name when you connect the program: "Talk to your Cat and your bots, and give them work".
 - **Notifications in Brave say why they do not switch on.** Brave keeps notifications from websites off until you allow them in its settings. Catbot now says so and names the switch, where it used to say "That did not work. Try again."
-- **Catbot: your bots and the people you write to, in one list.** The bots' list is now an app of its own at orangecat.ch/catbot, with its own icon to put on a phone's home screen. People and groups sit in the same list as the Cat and your bots, and "New message" starts a conversation with a person, or with a person and one of your bots together. Old links to the bots' list still lead there.
+- **Catbot: your bots and the people you write to, in one list.** The bots' list is now an app of its own at orangecat.ch/catbot, with its own icon to put on a phone's home screen. People and groups sit in the same list as the Cat and your bots, and "New message" starts a conversation with a person, or with a person and one of your bots together. Old links to the bots' list still lead there. {#catbot-app}
 - **A notification when it matters.** Turn it on once per device, in Catbot's list or under Settings, Notifications. Your phone or computer then tells you when a bot is done, when something waits for your yes, and when somebody writes, even when the page is closed. On an iPhone this works once Catbot is on the home screen.
 - **Buy, support or get a ticket with any app the seller takes.** Every page that takes money asks how you want to pay: Bitcoin, Twint, PayPal, a bank account and the rest, side by side. You pay there, tap "I've paid", and the other person checks and taps "It arrived". Then it counts like any payment: the order, the stock, the ticket, the project's total. No account needed. Before, a payment in another app left no trace here.
 - **"Not yet" for the person paid.** When a payment somebody reported is not there, you say so and they are told. Nothing is marked paid until you confirm it.
