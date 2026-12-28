@@ -131,7 +131,7 @@
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^9.1.0",
     "@aws-sdk/client-s3": "^3.1177.0",
-    "@bitbaum/accountkit": "^0.47.0",
+    "@bitbaum/accountkit": "^0.48.0",
     "@bitbaum/adminkit": "^0.10.0",
     "@bitbaum/ai-kit": "^1.46.1",
     "@bitbaum/bip-kit": "^0.18.0",
@@ -145,7 +145,7 @@
     "@bitbaum/mail-kit": "^0.4.1",
     "@bitbaum/paykit": "^0.7.0",
     "@bitbaum/searchkit": "^0.2.5",
-    "@bitbaum/sitekit": "^0.16.0",
+    "@bitbaum/sitekit": "^0.16.1",
     "@bitbaum/tax-model": "workspace:*",
     "@bitbaum/whenkit": "^0.3.4",
     "@bitbaum/writingkit": "^0.6.1",
