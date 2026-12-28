@@ -364,6 +364,10 @@ export const COMPANION_COPY = {
       keep: 'Keep',
       someone: 'Someone',
       failed: 'That did not work. Try again.',
+      /** In the sheet of a bot that is not yours: one tap makes your own from it. */
+      ownCopy: 'Make my own copy',
+      ownCopyBusy: 'Making your copy…',
+      ownCopyHint: 'Yours to change. Its job comes with it; memories and chats do not.',
       /** For the person who opened an invite link. */
       join: {
         title: (bot: string) => `Add ${bot}?`,
