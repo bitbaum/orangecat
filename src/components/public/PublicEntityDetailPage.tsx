@@ -17,7 +17,10 @@ import { generateEntityJsonLd, JsonLdScript } from '@/lib/seo/structured-data';
 import EntityShare from '@/components/sharing/EntityShare';
 import PublicEntityOwnerCard from '@/components/public/PublicEntityOwnerCard';
 import PublicEntityHero from '@/components/public/PublicEntityHero';
-import PublicEntityGlance, { fitsGlance } from '@/components/public/PublicEntityGlance';
+import PublicEntityGlance, {
+  firstLinesBeforePay,
+  fitsGlance,
+} from '@/components/public/PublicEntityGlance';
 import { entityCoverImages } from '@/lib/entities/cover';
 import { PublicEntityPaymentSection } from '@/components/payment';
 import { resolveSellerReceiveInfo, type SellerReceiveInfo } from '@/domain/payments';
@@ -197,6 +200,7 @@ export default async function PublicEntityDetailPage({
   const showPayment = hasPaymentSurface && (isOwner || payable || !config.paymentNeedsWallet);
   // On a phone the pay form comes right after what the thing is; see the grid below.
   const payEarly = showPayment && !config.payLastOnPhone;
+  const glance = firstLinesBeforePay(payEarly, config.entityType);
 
   const jsonLd = generateEntityJsonLd({
     type: config.entityType,
@@ -296,12 +300,12 @@ export default async function PublicEntityDetailPage({
                   {config.renderLead(entity, isOwner, !!user)}
                 </div>
               )}
-              {payEarly && <PublicEntityGlance description={entity.description} owner={owner} />}
+              {glance && <PublicEntityGlance description={entity.description} owner={owner} />}
               {entity.description && (
                 <Card
                   // Said whole in the lines above the pay form: not twice on a phone.
                   className={
-                    payEarly && fitsGlance(entity.description) ? 'hidden lg:block' : undefined
+                    glance && fitsGlance(entity.description) ? 'hidden lg:block' : undefined
                   }
                 >
                   <CardHeader>

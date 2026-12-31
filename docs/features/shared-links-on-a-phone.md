@@ -23,6 +23,10 @@ columns of the page become one list, in this order:
 5. The pay block (`id="pay"`).
 6. The whole description, the details, the owner's card, Share.
 
+The first lines are shown only where a pay form follows them
+(`firstLinesBeforePay`): not on a project nobody can pay yet, and not on a
+service, which is booked first. There the full text follows the title at once.
+
 A description that fits the four lines is not shown a second time on a phone
 (`fitsGlance`). A wide screen is unchanged: there the text stands beside the
 form.
