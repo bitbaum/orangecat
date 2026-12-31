@@ -86,6 +86,8 @@ export default function DashboardPage() {
     needsRows && pendingActionsLoaded
       ? pendingActions.length + needsRows.filter(item => item.group !== 'offer').length
       : undefined;
+  // The Cat's offers stand in the same list: the header line names them as suggestions.
+  const suggestionCount = needsRows?.filter(item => item.group === 'offer').length ?? 0;
 
   // One column, in the order a person asks: does anything need me (the
   // header line and the "Needs you" list), what do I want to do (the
@@ -100,7 +102,12 @@ export default function DashboardPage() {
       <div className="oc-page-container pb-8">
         <div className="mx-auto max-w-2xl space-y-8">
           <div className="space-y-5">
-            <DashboardHeader profile={profile} waiting={needsCount} ownsNothing={ownsNothing} />
+            <DashboardHeader
+              profile={profile}
+              waiting={needsCount}
+              ownsNothing={ownsNothing}
+              suggestions={suggestionCount}
+            />
             {/* A name before anything else, while others still see `user_<hex>`. */}
             <DashboardNameCard profile={profile} />
             {/* The door: one sentence in, the right thing out. The Cat answers

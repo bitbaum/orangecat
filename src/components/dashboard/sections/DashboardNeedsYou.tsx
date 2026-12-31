@@ -26,6 +26,10 @@ interface DashboardNeedsYouProps {
  * from the one source (GET /api/needs-you). Somebody waiting comes first,
  * then what has a time, then what is theirs alone, then the Cat's offers.
  * With nothing waiting it says so in one calm line and takes no more room.
+ *
+ * What waits and what the Cat suggests are two groups, drawn apart: the
+ * header line counts each by its name ("1 thing needs you, and your Cat has 2
+ * suggestions"), and a reader should find one row and then two, not three.
  */
 export function DashboardNeedsYou({
   items,
@@ -40,6 +44,9 @@ export function DashboardNeedsYou({
   const waiting = rows.filter(item => item.group !== 'offer');
   const shown = all ? rows : rows.slice(0, NEEDS_YOU_ROWS);
   const hidden = rows.length - shown.length;
+  // The list is sorted with the offers last, so each group keeps its order.
+  const shownWaiting = shown.filter(item => item.group !== 'offer');
+  const shownOffers = shown.filter(item => item.group === 'offer');
 
   return (
     <DashboardSection id="dashboard-needs-you" title={NEEDS_YOU_COPY.title}>
@@ -64,9 +71,22 @@ export function DashboardNeedsYou({
         {items !== null && waiting.length === 0 && cards === 0 && (
           <p className="mb-0 text-sm text-fg-secondary">{NEEDS_YOU_COPY.empty}</p>
         )}
-        {shown.length > 0 && (
-          <ul className="divide-y divide-subtle rounded-lg border border-default bg-surface-base">
-            {shown.map(item => (
+        {shownWaiting.length > 0 && (
+          <ul
+            aria-label={NEEDS_YOU_COPY.title}
+            className="divide-y divide-subtle rounded-lg border border-default bg-surface-base"
+          >
+            {shownWaiting.map(item => (
+              <NeedsYouRow key={item.key} item={item} onSettled={onSettled} />
+            ))}
+          </ul>
+        )}
+        {shownOffers.length > 0 && (
+          <ul
+            aria-label={NEEDS_YOU_COPY.suggestions}
+            className="divide-y divide-subtle rounded-lg border border-default bg-surface-base"
+          >
+            {shownOffers.map(item => (
               <NeedsYouRow key={item.key} item={item} onSettled={onSettled} />
             ))}
           </ul>

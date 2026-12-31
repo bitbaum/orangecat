@@ -11,6 +11,31 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-31
 
+- **The home page and Discover show what people made, not one seller's row.**
+  The row of listings on the home page opened with seven passes of one seller,
+  and Discover showed an event that had ended in September. Now an event that
+  is over leaves Discover and the search, a listing with a picture stands
+  before one without, and one seller has at most two listings in "Just
+  listed". Nobody's listing was changed or removed. {#shop-window}
+  - A price more than 20 times what its kind usually costs (the median of the
+    other listings of that kind, in the same currency) is not put in front. It
+    stays in its kind's list, in search and on its own page.
+
+- **"Update from source" reads your website too, and no longer offers a
+  thinner text.** A project with a repository and a website was compared with
+  the README alone, and the suggestion was to replace a full description with
+  two sentences. Now both are read. A suggestion is offered only when the source
+  contradicts your text or holds something new, and it says where that comes
+  from. When nothing does, the page says "Nothing in the source contradicts your
+  text" and you can confirm. {#project-source-union}
+  - If a suggestion leaves out sentences of yours, they are listed under it.
+  - A note meant for the program stood under a suggestion ("Description
+    contains facts not in source_text."). Nothing of that kind is shown any more.
+
+- **Home counts what it shows.** It said "1 thing needs you" above three rows,
+  two of them suggestions. It now says "1 thing needs you, and your Cat has 2
+  suggestions", and the two groups are drawn apart.
+
 - **Home says what is waiting for you, in one list.** "Needs you" now holds
   everything that waits for your answer: somebody pressed "I've paid" and you
   have not said whether it arrived, a message you have not answered, a paid

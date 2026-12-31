@@ -161,8 +161,19 @@ export const NEEDS_YOU_COPY = {
   /** The tag on an offer, so an idea is not read as a duty. */
   fromCat: 'Your Cat suggests',
   retry: 'Try again',
-  /** The header line on Home. */
-  headline: (n: number) => `${n} ${plural(n, 'thing needs', 'things need')} you`,
+  /**
+   * The header line on Home. It counts what the list shows, in the list's own
+   * two groups: what waits for the person, and the Cat's suggestions. "1 thing
+   * needs you" above three rows, two of them suggestions, read as a miscount
+   * (seen 2026-12-31).
+   */
+  headline: (n: number, suggestions = 0) =>
+    `${n} ${plural(n, 'thing needs', 'things need')} you` +
+    (suggestions > 0
+      ? `, and your Cat has ${suggestions} ${plural(suggestions, 'suggestion', 'suggestions')}`
+      : ''),
+  /** For a screen reader: the second group of the list. */
+  suggestions: 'Suggestions from your Cat',
   /** In the bell's panel. */
   bellRow: (n: number) => `${n} ${plural(n, 'thing is', 'things are')} waiting for you`,
   bellOpen: 'Open the list',

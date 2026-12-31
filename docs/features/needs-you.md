@@ -49,8 +49,11 @@ effect: live for days and nothing has come in.
 ## Where it is shown
 
 - **Home** (`DashboardNeedsYou`): the list under "Needs you", with the header line
-  counting it. With nothing waiting it says "Nothing is waiting for you." and
-  takes no more room.
+  counting it. What waits and what the Cat suggests are drawn as two groups, and
+  the line counts each by its name: "1 thing needs you, and your Cat has 2
+  suggestions". The two numbers are the rows shown. With nothing waiting it says
+  "Nothing is waiting for you." and takes no more room; suggestions alone leave
+  the header line empty.
 - **The Cat's today lines** (`services/cat/today-lines.ts`): a claim, an order and
   a booking request right after what Loki marks urgent; an event, a ticket or a
   booking on its day.

@@ -21,6 +21,8 @@ No fiat, privacy-coin, or smart-contract controls are presented as if they work 
 - [x] A project names the source of its facts; its owner compares the page with it and accepts or rejects each new text. {#project-source}
 - [x] An app with the owner's permission changes a project's text, links and pictures, never where money goes. {#project-update-api}
 - [x] A project's source is read again, at most once a day, when its owner opens Home or the project, and Home says when the page may be out of date. {#project-source-watch}
+- [x] A project's website is read with its source, and a suggested text is offered only when it brings something from them: never a thinner text for a fuller one. {#project-source-union}
+- [x] The shop window follows rules: no event that is over, pictures first, two per seller in the newest row, no price far outside its kind in front. {#shop-window}
 - [x] One list of what waits for you, on Home, in the Cat's lines, in the morning message and on the bell: a payment to confirm, a buyer to answer, a paid order to send, a booking, an event coming up. {#needs-you}
 - [x] You are told once by email, and reminded once, when somebody waits for you; reminders the day before an event or a booking. Each can be switched off. {#needs-you-told}
 - [x] A seller marks a paid order as sent, and the buyer is told. {#order-sent}
