@@ -264,7 +264,6 @@ export const API_ROUTES = {
   },
   AUTH: {
     CALLBACK: '/api/auth/callback',
-    SYNC: '/api/auth/sync',
     VERIFY_CAPTCHA: '/api/auth/verify-captcha',
     OAUTH_PROVIDERS: '/api/auth/oauth-providers',
     EMAIL_CODE: '/api/auth/email-code',

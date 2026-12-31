@@ -51,7 +51,8 @@ export function ToolsSection() {
         <li>
           Call <code>orangecat_decide</code> only when the person clicked yes or no for that one
           item. A yes runs the action at once. A second answer runs nothing and says what the first
-          one did.
+          one did. A yes that pays from the person’s wallet is not taken from a program: it is
+          refused with the page where they give it themselves.
         </li>
         <li>What your program adds to the calendar carries its name.</li>
       </ul>
