@@ -388,6 +388,8 @@ export const API_ROUTES = {
     MANAGERS: (eventId: string) => `${ENTITY_REGISTRY['event'].apiEndpoint}/${eventId}/managers`,
     ROLE: (roleId: string) => `/api/event-roles/${roleId}`,
     PAY_CREW: (roleId: string) => `/api/event-roles/${roleId}/pay`,
+    /** The organizer says whether a payment that could not be confirmed arrived. */
+    PAYOUT_OUTCOME: (payoutId: string) => `/api/event-payouts/${payoutId}/outcome`,
     REFUNDS: (eventId: string) => `${ENTITY_REGISTRY['event'].apiEndpoint}/${eventId}/refunds`,
     /** The event as an .ics file — what "Add to calendar" opens. */
     CALENDAR: (eventId: string) => `${ENTITY_REGISTRY['event'].apiEndpoint}/${eventId}/calendar`,

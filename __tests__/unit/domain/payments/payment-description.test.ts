@@ -17,6 +17,7 @@ import { findOpenRequestFor } from '@/domain/payments/paymentRequestService';
 import { resolveUserWallet } from '@/domain/payments/walletResolutionService';
 import { getAdminClient } from '@/lib/supabase/admin';
 import type { ResolvedWallet } from '@/domain/payments/types';
+import { testInvoice } from '../../../../test-utils/bolt11';
 
 import type { Mock } from 'vitest';
 
@@ -24,6 +25,8 @@ vi.mock('@/utils/logger', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: vi.fn() }));
+// The provider is asked through the guarded fetch; here the test's own stub answers.
+vi.mock('@/lib/security/public-json', () => import('../../../../test-utils/publicJsonOverFetch'));
 vi.mock('@/domain/payments/invoiceGenerationService', () => ({ generateInvoice: vi.fn() }));
 vi.mock('@/domain/payments/walletResolutionService', () => ({
   resolveUserWallet: vi.fn(),
@@ -173,7 +176,7 @@ describe('a Lightning address provider', () => {
         };
       }
       callbacks.push(new URL(href));
-      return { ok: true, json: async () => ({ pr: 'lnbc1example' }) };
+      return { ok: true, json: async () => ({ pr: testInvoice({ sats: 20_000 }) }) };
     });
     vi.stubGlobal('fetch', fetchMock);
 

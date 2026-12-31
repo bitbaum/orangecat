@@ -12,15 +12,27 @@ import { generateInvoice } from '@/domain/payments/invoiceGenerationService';
 import { getAdminClient } from '@/lib/supabase/admin';
 import { NWCClient } from '@/lib/nostr/nwc';
 import { logger } from '@/utils/logger';
+import { testInvoice } from '../../../test-utils/bolt11';
 
 import type { Mock } from 'vitest';
 
 vi.mock('@/utils/logger', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
-vi.mock('@/domain/payments/sendPaymentService', () => ({
+// The paying itself is the real one (payOverNwc): this handler must reach the
+// wallet through it, so the invoice check runs here as it does for Send.
+vi.mock('@/domain/payments/sendPaymentService', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/domain/payments/sendPaymentService')>()),
   resolveSenderNwcUri: vi.fn(),
   sendToRecipient: vi.fn(),
+}));
+vi.mock('@/lib/api/auditLog', () => ({
+  auditLog: vi.fn(),
+  AUDIT_ACTIONS: {
+    PAYMENT_SENT: 'PAYMENT_SENT',
+    PAYMENT_SEND_FAILED: 'PAYMENT_SEND_FAILED',
+    PAYMENT_SEND_UNCONFIRMED: 'PAYMENT_SEND_UNCONFIRMED',
+  },
 }));
 vi.mock('@/domain/payments/walletResolutionService', () => ({
   resolveSellerWallet: vi.fn(),
@@ -69,8 +81,11 @@ function adminRecorder({ failIntent = false } = {}) {
   return { client, inserts };
 }
 
+const payInvoiceSpy = vi.fn();
+
 beforeEach(() => {
   vi.clearAllMocks();
+  payInvoiceSpy.mockResolvedValue({ payment_hash: 'hash-fund' });
   (resolveSenderNwcUri as Mock).mockResolvedValue('nostr+walletconnect://sender');
   (resolveSellerWallet as Mock).mockResolvedValue({
     method: 'lightning_address',
@@ -80,13 +95,13 @@ beforeEach(() => {
   (getSellerUserId as Mock).mockResolvedValue('owner-1');
   (generateInvoice as Mock).mockResolvedValue({
     method: 'lightning_address',
-    bolt11: 'lnbc1pfund',
+    bolt11: testInvoice({ sats: 50_000 }),
   });
   // function (not arrow): vitest constructs mock implementations with `new`.
   (NWCClient as unknown as Mock).mockImplementation(function () {
     return {
       connect: vi.fn().mockResolvedValue(undefined),
-      payInvoice: vi.fn().mockResolvedValue({ payment_hash: 'hash-fund' }),
+      payInvoice: payInvoiceSpy,
       disconnect: vi.fn(),
     };
   });
@@ -126,5 +141,34 @@ describe('fund_project records the payment through the server', () => {
       expect.objectContaining({ paymentHash: 'hash-fund' }),
       'CatPayments'
     );
+  });
+});
+
+describe('fund_project pays only the invoice that asks for what was said', () => {
+  it.each([
+    ['more than was said', testInvoice({ sats: 5_000_000 })],
+    ['no amount at all', testInvoice()],
+  ])('pays nothing and records nothing when the invoice names %s', async (_label, bolt11) => {
+    const admin = adminRecorder();
+    (getAdminClient as Mock).mockReturnValue(admin.client);
+    (generateInvoice as Mock).mockResolvedValue({ method: 'lightning_address', bolt11 });
+
+    const result = await paymentHandlers.fund_project(userClient as never, 'user-1', null, params);
+
+    expect(result.success).toBe(false);
+    expect(payInvoiceSpy).not.toHaveBeenCalled();
+    expect(admin.inserts).toEqual([]);
+  });
+
+  it('does not record a payment the wallet could not confirm', async () => {
+    const admin = adminRecorder();
+    (getAdminClient as Mock).mockReturnValue(admin.client);
+    payInvoiceSpy.mockRejectedValue(new Error('NWC request timed out: pay_invoice'));
+
+    const result = await paymentHandlers.fund_project(userClient as never, 'user-1', null, params);
+
+    expect(result.success).toBe(false);
+    expect(result.error).toMatch(/may still go through/i);
+    expect(admin.inserts).toEqual([]);
   });
 });

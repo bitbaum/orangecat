@@ -30,11 +30,17 @@ vi.mock('@/lib/nostr/nwc', () => ({
   }),
 }));
 
+// The provider is asked through the guarded fetch; here the stub below answers.
+vi.mock('@/lib/security/public-json', () => import('../../../../test-utils/publicJsonOverFetch'));
+
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { generateInvoice } from '@/domain/payments/invoiceGenerationService';
 import type { ResolvedWallet } from '@/domain/payments/types';
+import { testInvoice } from '../../../../test-utils/bolt11';
 
-const LN_INVOICE = 'lnbc20n1pexamplefallbackinvoice';
+// 0.0000002 BTC is 20 satoshis: what the tests below ask for.
+const LN_INVOICE = testInvoice({ sats: 20 });
+const NWC_INVOICE = testInvoice({ sats: 20, expirySeconds: 3600 });
 
 /** A lightning-address provider that mints invoices happily. */
 function stubLnurlProvider() {
@@ -87,7 +93,7 @@ describe('send-only NWC falls back to the lightning address', () => {
   });
 
   it('still prefers NWC when it works — the fallback is not a downgrade', async () => {
-    makeInvoice.mockResolvedValue({ invoice: 'lnbc_from_nwc', payment_hash: 'abc' });
+    makeInvoice.mockResolvedValue({ invoice: NWC_INVOICE, payment_hash: 'abc' });
 
     const invoice = await generateInvoice(
       {
@@ -100,7 +106,7 @@ describe('send-only NWC falls back to the lightning address', () => {
       'test'
     );
 
-    expect(invoice.bolt11).toBe('lnbc_from_nwc');
+    expect(invoice.bolt11).toBe(NWC_INVOICE);
     expect(invoice.method).toBe('nwc');
   });
 

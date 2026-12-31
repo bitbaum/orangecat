@@ -15,6 +15,8 @@ import { DATABASE_TABLES } from '@/config/database-tables';
 import { checkAddressPayment, type OnchainPaymentCheck } from '@/lib/bitcoin/mempool';
 import { decrypt } from './encryptionService';
 import { logger } from '@/utils/logger';
+import { getPublicJson } from '@/lib/security/public-json';
+import { assertPublicRelay } from '@/lib/security/public-relay';
 import { bitcoinToSats } from '@/services/currency';
 import type { PaymentIntent } from './types';
 
@@ -68,6 +70,7 @@ export async function checkNWCPaymentStatus(paymentIntent: PaymentIntent): Promi
   const client = new NWCClient(nwcUri);
 
   try {
+    await assertPublicRelay(nwcUri);
     await client.connect();
     const invoice = await client.lookupInvoice(paymentIntent.payment_hash);
 
@@ -98,23 +101,19 @@ export async function checkLnurlVerifyPaymentStatus(
     return false;
   }
 
-  try {
-    const response = await fetch(paymentIntent.lnurl_verify_url, {
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!response.ok) {
-      return false;
+  // The link was given by the recipient's provider when the invoice was made,
+  // and this runs again from the reconcile job: asked through the guarded
+  // fetch (public addresses only), which answers `ok: false`
+  // rather than throwing.
+  const answer = await getPublicJson(paymentIntent.lnurl_verify_url, { timeoutMs: 5000 });
+  if (!answer.ok) {
+    if (answer.status === 0) {
+      logger.warn('LNURL-verify check failed', { paymentIntentId: paymentIntent.id });
     }
-
-    const data = (await response.json()) as { status?: string; settled?: boolean };
-    return data.status === 'OK' && data.settled === true;
-  } catch (error) {
-    logger.warn('LNURL-verify check failed', {
-      paymentIntentId: paymentIntent.id,
-      error,
-    });
     return false;
   }
+  const data = (answer.body ?? {}) as { status?: string; settled?: boolean };
+  return data.status === 'OK' && data.settled === true;
 }
 
 /**

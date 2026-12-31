@@ -12,6 +12,7 @@ import { useRouter } from 'next/navigation';
 import Button from '@/components/ui/Button';
 import { API_ROUTES } from '@/config/api-routes';
 import type { EventPayoutMethod } from '@/config/event-payouts';
+import PayoutUnconfirmed, { unconfirmedPayoutIn } from './PayoutUnconfirmed';
 
 interface RefundTicketButtonProps {
   eventId: string;
@@ -31,6 +32,9 @@ export default function RefundTicketButton({
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [unconfirmed, setUnconfirmed] = useState<{ payoutId: string; message: string } | null>(
+    null
+  );
 
   async function refund(method: EventPayoutMethod) {
     setBusy(true);
@@ -43,6 +47,11 @@ export default function RefundTicketButton({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
+        const waiting = unconfirmedPayoutIn(json);
+        if (waiting) {
+          setUnconfirmed(waiting);
+          return;
+        }
         throw new Error(json?.error?.message || 'The refund did not go through.');
       }
       setOpen(false);
@@ -52,6 +61,22 @@ export default function RefundTicketButton({
     } finally {
       setBusy(false);
     }
+  }
+
+  if (unconfirmed) {
+    return (
+      <PayoutUnconfirmed
+        payoutId={unconfirmed.payoutId}
+        message={unconfirmed.message}
+        onSettled={(_payout, arrived) => {
+          setUnconfirmed(null);
+          setOpen(false);
+          if (arrived) {
+            router.refresh();
+          }
+        }}
+      />
+    );
   }
 
   if (!open) {
