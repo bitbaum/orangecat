@@ -5,9 +5,14 @@
  * page's props, so both always travel together.
  */
 
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { EntityType } from '@/config/entity-registry';
 import { listPublicPaymentMethods, type PublicPaymentMethod } from './paymentMethodsService';
-import { resolveSellerReceiveInfo, type SellerReceiveInfo } from './walletResolutionService';
+import {
+  getSellerUserId,
+  resolveSellerReceiveInfo,
+  type SellerReceiveInfo,
+} from './walletResolutionService';
 
 export interface ListingPay {
   sellerReceive: SellerReceiveInfo | null;
@@ -24,4 +29,33 @@ export async function resolveListingPay(
     ownerUserId ? listPublicPaymentMethods(ownerUserId) : Promise.resolve([]),
   ]);
   return { sellerReceive, otherMethods };
+}
+
+export interface ProjectPay extends ListingPay {
+  /** The account a payment on this page is for. Null: nobody can be paid here. */
+  payeeUserId: string | null;
+}
+
+/**
+ * Who a project's page offers to pay, and how.
+ *
+ * The account is the one the server records a payment for (getSellerUserId:
+ * the owning actor's), never `projects.user_id`: that column names whoever
+ * created the row, and for a page set up for somebody else it stays that
+ * person after the owner takes over. Reading the ways to be paid from it put
+ * a helper's Twint on another person's project.
+ *
+ * A page its owner has not taken over receives nothing (ADR-0005), and says
+ * so in its band. It gets no way to pay at all.
+ */
+export async function resolveProjectPay(
+  supabase: SupabaseClient,
+  projectId: string,
+  unclaimed: boolean
+): Promise<ProjectPay> {
+  const payeeUserId = unclaimed ? null : await getSellerUserId(supabase, 'project', projectId);
+  if (!payeeUserId) {
+    return { payeeUserId: null, sellerReceive: null, otherMethods: [] };
+  }
+  return { payeeUserId, ...(await resolveListingPay('project', projectId, payeeUserId)) };
 }
