@@ -16,8 +16,8 @@
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
 import { NEEDS_YOU_TIMES } from '@/config/needs-you';
-import { projectSourceRef } from '@/config/project-source';
-import { readSource, sameAddress, type SourceReaders } from '@/lib/source-sync';
+import { projectFactRefs } from '@/config/project-source';
+import { readSources, sameAddress, type SourceReaders } from '@/lib/source-sync';
 import { fingerprint } from '@/lib/source-sync/fingerprint';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { fromTable } from '@/lib/supabase/untyped';
@@ -47,16 +47,23 @@ interface CheckRow {
  * Read one project's source again if its day has passed. `admin` is the
  * server's client (the table has no policies); the caller has already made
  * sure the project is this person's.
+ *
+ * What is read is what the owner's comparison reads (source-compare.ts): the
+ * source, and the project's website with it. If the website does not answer
+ * this time, the source by itself can only be judged against a confirmation
+ * that was made without the website too; otherwise nothing is said, and
+ * tomorrow it is read again. A website having a bad day is not a changed source.
  */
 export async function rereadSourceIfDue(
   admin: AnySupabaseClient,
   projectId: string,
   sourceUrl: string | null | undefined,
   now: Date = new Date(),
-  readers: SourceReaders = projectSourceReaders
+  readers: SourceReaders = projectSourceReaders,
+  websiteUrl: string | null = null
 ): Promise<Reread> {
-  const ref = projectSourceRef(sourceUrl);
-  if (!ref || !sourceUrl) {
+  const refs = projectFactRefs({ source_url: sourceUrl, website_url: websiteUrl });
+  if (!refs || !sourceUrl) {
     return 'skipped';
   }
   const table = () => fromTable(admin, DATABASE_TABLES.PROJECT_SOURCE_CHECKS);
@@ -84,11 +91,14 @@ export async function rereadSourceIfDue(
   if (!taken || taken.length === 0) {
     return 'skipped';
   }
-  const result = await readSource(ref, readers);
+  const result = await readSources(refs.source, refs.website, readers);
   if (!result.ok) {
     return 'skipped';
   }
   const read = fingerprint(result.reading.text);
+  if (result.notRead.length > 0 && read !== data.confirmed_fingerprint) {
+    return 'skipped';
+  }
   const { error } = (await table()
     .update({ read_fingerprint: read })
     .eq('project_id', projectId)) as { error: unknown };
@@ -123,7 +133,8 @@ export async function viewSourceOnOpen(
       caller.projectId,
       text(row.source_url),
       new Date(),
-      readers
+      readers,
+      text(row.website_url) || null
     ).catch(error => {
       logger.warn('a project source could not be read again', { error }, 'SourceReread');
     });
@@ -148,11 +159,11 @@ export async function rereadSourcesOf(
   }
   try {
     const { data } = (await fromTable(admin, ENTITY_REGISTRY.project.tableName)
-      .select('id, source_url')
+      .select('id, source_url, website_url')
       .in('actor_id', [...actorIds])
       .not('source_url', 'is', null)
       .limit(PROJECTS_PER_VISIT * 4)) as {
-      data: Array<{ id: string; source_url: string | null }> | null;
+      data: Array<{ id: string; source_url: string | null; website_url: string | null }> | null;
     };
     let changed = 0;
     let read = 0;
@@ -166,7 +177,8 @@ export async function rereadSourcesOf(
           project.id,
           project.source_url,
           now,
-          readers
+          readers,
+          project.website_url
         );
         if (outcome !== 'skipped') {
           read += 1;

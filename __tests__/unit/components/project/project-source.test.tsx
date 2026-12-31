@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ProjectSource } from '@/components/project/ProjectSource';
+import { identifiersIn } from '@/lib/source-sync';
 
 const FINGERPRINT = 'a'.repeat(64);
 const change = (name: string, label: string) => ({
@@ -10,8 +11,18 @@ const change = (name: string, label: string) => ({
   label,
   current: `Old ${name}`,
   proposed: `New ${name}`,
-  reason: 'The source says so.',
-  quote: null,
+  from: "the repository's README",
+  quote: null as string | null,
+  drops: [] as string[],
+});
+const compared = (over: object = {}) => ({
+  outcome: 'compared',
+  fingerprint: FINGERPRINT,
+  changes: [],
+  leftOut: [],
+  read: ['github.com/acme/well'],
+  notRead: [],
+  ...over,
 });
 
 const calls: Array<{ method: string; body: unknown }> = [];
@@ -64,12 +75,10 @@ describe('a visitor', () => {
 
 describe('the owner', () => {
   it('sees old beside new and decides on each; only then is anything saved', async () => {
-    answers.POST = {
-      outcome: 'compared',
-      fingerprint: FINGERPRINT,
+    answers.POST = compared({
       changes: [change('title', 'Title'), change('description', 'Description')],
       leftOut: ['Current status'],
-    };
+    });
     answers.PUT = { saved: ['description'], at: '2026-12-31T10:00:00.000Z' };
     await compare();
 
@@ -94,11 +103,15 @@ describe('the owner', () => {
     });
   });
 
-  it('is told when nothing needs changing, and can confirm that', async () => {
-    answers.POST = { outcome: 'compared', fingerprint: FINGERPRINT, changes: [], leftOut: [] };
+  it('is told when nothing in the source contradicts the text, and can confirm that', async () => {
+    answers.POST = compared({ read: ['github.com/acme/well', 'well.example'] });
     answers.PUT = { saved: [], at: '2026-12-31T10:00:00.000Z' };
     await compare();
-    expect(await screen.findByText(/Nothing needs changing/)).toBeTruthy();
+    expect(await screen.findByText('Nothing in the source contradicts your text.')).toBeTruthy();
+    // What it was compared with: the source, and the website with it.
+    expect(
+      screen.getByText(/Compared with github\.com\/acme\/well and well\.example\./)
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Confirm this page' }));
     await waitFor(() =>
       expect(calls.find(c => c.method === 'PUT')?.body).toEqual({
@@ -135,6 +148,98 @@ describe('the owner', () => {
     answers.POST = { outcome: 'failed', code: 'provider_unavailable' };
     await compare();
     expect(await screen.findByText(/Report this/)).toBeTruthy();
-    expect(screen.queryByText(/Nothing needs changing/)).toBeNull();
+    expect(screen.queryByText(/Nothing in the source contradicts/)).toBeNull();
+  });
+
+  it('is told which part of the source a proposal comes from, with its words', async () => {
+    answers.POST = compared({
+      changes: [
+        { ...change('work_status', 'Current status'), quote: 'Version 2.0 was released' },
+        { ...change('description', 'Description'), from: 'well.example' },
+      ],
+    });
+    await compare();
+    const status = within(await screen.findByRole('region', { name: 'Current status' }));
+    expect(
+      status.getByText("From the repository's README: “Version 2.0 was released”")
+    ).toBeTruthy();
+    const description = within(screen.getByRole('region', { name: 'Description' }));
+    expect(description.getByText('From well.example.')).toBeTruthy();
+  });
+
+  it('is told in plain words what of their own text a proposal leaves out', async () => {
+    answers.POST = compared({
+      changes: [{ ...change('description', 'Description'), drops: ['It is for 50 people.'] }],
+    });
+    await compare();
+    const description = within(await screen.findByRole('region', { name: 'Description' }));
+    expect(
+      description.getByText(
+        'The suggestion leaves out things your text says. Check before you take it.'
+      )
+    ).toBeTruthy();
+    expect(description.getByText('“It is for 50 people.”')).toBeTruthy();
+  });
+
+  it('is told when the website did not answer', async () => {
+    answers.POST = compared({ notRead: ['well.example'] });
+    await compare();
+    expect(
+      await screen.findByText(/well\.example did not answer, so it was not compared\./)
+    ).toBeTruthy();
+  });
+});
+
+/**
+ * 2026-12-31: under a proposal stood "Description contains facts not in
+ * source_text.", a model's note to the program. Nothing meant for the program
+ * may reach the reader. Whatever a model writes beside the proposal itself is
+ * not shown, and no string of the panel is written the way a program names
+ * things.
+ */
+describe('nothing meant for the program reaches the reader', () => {
+  const INNER = 'Description contains facts not in source_text.';
+
+  it('shows none of a model’s remarks, whatever the server passes along', async () => {
+    answers.POST = compared({
+      changes: [
+        {
+          ...change('description', 'Description'),
+          drops: ['It is for 50 people.'],
+          quote: 'gives water since May',
+          // What an answer may carry beside the text: none of it has a place on the page.
+          reason: INNER,
+          why: 'not_in_source',
+          note: 'current_text exceeds max_length',
+        },
+      ],
+      leftOut: ['Current status'],
+      notRead: ['well.example'],
+      debug: 'what_belongs_here',
+    });
+    await compare();
+    const panel = (await screen.findByRole('region', { name: 'Description' })).closest(
+      'section[aria-labelledby="source-heading"]'
+    ) as HTMLElement;
+    expect(panel.textContent).not.toContain(INNER);
+    expect(identifiersIn(panel.textContent ?? '')).toEqual([]);
+  });
+
+  it.each([
+    ['nothing to change', compared()],
+    ['a proposal left out', compared({ leftOut: ['Description'], notRead: ['well.example'] })],
+    [
+      'an unchanged source',
+      { outcome: 'unchanged', at: '2026-12-01T10:00:00.000Z', fingerprint: FINGERPRINT },
+    ],
+    ['no model answering', { outcome: 'failed', code: 'provider_unavailable' }],
+    ['an answer no program could read', { outcome: 'failed', code: 'unparseable_response' }],
+  ])('writes no program-style word when there is %s', async (_what, answer) => {
+    answers.POST = answer;
+    const { container } = show(true);
+    fireEvent.click(await screen.findByRole('button', { name: 'Update from source' }));
+    await waitFor(() => expect(calls.some(c => c.method === 'POST')).toBe(true));
+    await waitFor(() => expect(screen.queryByText('Reading the source…')).toBeNull());
+    expect(identifiersIn(container.textContent ?? '')).toEqual([]);
   });
 });

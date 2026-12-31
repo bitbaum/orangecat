@@ -82,7 +82,7 @@ beforeEach(() => {
   table.row = null;
   vi.mocked(readEditableRow).mockResolvedValue(PAGE);
   vi.mocked(hasPlatformProviders).mockReturnValue(true);
-  says({ field: 'description', text: 'The well gives water.', reason: 'It is dug.' });
+  says({ field: 'description', text: 'The well gives water.' });
 });
 
 describe('who may', () => {
@@ -112,7 +112,9 @@ describe('comparing', () => {
       data: {
         outcome: 'compared',
         fingerprint: fingerprint(SOURCE),
-        changes: [{ name: 'description', current: 'We will dig a well.' }],
+        changes: [{ name: 'description', current: 'We will dig a well.', from: 'well.example' }],
+        read: ['well.example'],
+        notRead: [],
       },
     });
     expect(updateEntityFields).not.toHaveBeenCalled();
@@ -175,6 +177,93 @@ describe('comparing', () => {
     );
     expect(result).toEqual({ ok: false, status: 400, message: 'Could not reach the site.' });
     expect(table.row).toBeNull();
+  });
+});
+
+/**
+ * 2026-12-31: a project with a repository as its source and a website. Only
+ * the README was read, two thin sentences, and the proposal was to replace a
+ * fuller description with them. Both are read now, and the two together are
+ * the facts.
+ */
+describe('a project with a source and a website', () => {
+  const BOTH = {
+    ...PAGE,
+    source_url: 'https://github.com/acme/well',
+    website_url: 'https://well.example',
+  };
+  const README = 'A well.';
+  const SITE = 'The well is 40 metres deep and gives water since May.';
+  const ALONE = `NAME: well\nREADME:\n${README}`;
+  const UNION = `${ALONE}\n\nALSO, AT https://well.example/:\n${SITE}`;
+  const both = (site: string | null = SITE): SourceReaders => ({
+    github: async path =>
+      path.endsWith('/readme')
+        ? { status: 200, body: README }
+        : { status: 200, body: JSON.stringify({ name: 'well', private: false }) },
+    page: async () =>
+      site === null ? { ok: false, error: 'No answer.' } : { ok: true, text: site },
+    listing: async () => null,
+  });
+
+  beforeEach(() => {
+    vi.mocked(readEditableRow).mockResolvedValue(BOTH);
+    says({ field: 'description', text: 'We will dig a well. It is 40 metres deep.' });
+  });
+
+  it('shows the model both, and takes a fact for shown when only the website has it', async () => {
+    const result = await checkSource(caller, {}, both());
+    const asked = JSON.parse(vi.mocked(callPlatformJson).mock.calls[0][1] as string);
+    expect(asked.sources).toEqual([
+      { source: "the repository's own description", text: 'NAME: well' },
+      { source: "the repository's README", text: `README:\n${README}` },
+      { source: 'well.example', text: SITE },
+    ]);
+    expect(result).toMatchObject({
+      data: {
+        outcome: 'compared',
+        // The number 40 stands on the website only; from the README alone it was left out.
+        changes: [{ name: 'description', from: 'well.example', drops: [] }],
+        leftOut: [],
+        read: ['github.com/acme/well', 'well.example'],
+        notRead: [],
+      },
+    });
+  });
+
+  it('remembers the two together, so a change of either is a change', async () => {
+    await checkSource(caller, {}, both());
+    expect(table.row?.read_fingerprint).toBe(fingerprint(UNION));
+    await confirmSource(caller, { fingerprint: fingerprint(UNION), accepted: [] });
+    expect(await checkSource(caller, {}, both())).toMatchObject({ data: { outcome: 'unchanged' } });
+    await checkSource(caller, {}, both('Version 2 is out.'));
+    expect(await viewSource(caller)).toMatchObject({ data: { state: { state: 'changed' } } });
+  });
+
+  it('compares with the source alone when the website does not answer, and says so', async () => {
+    const result = await checkSource(caller, {}, both(null));
+    expect(result).toMatchObject({
+      data: {
+        outcome: 'compared',
+        // Without the website nothing shows the 40 metres.
+        changes: [],
+        leftOut: ['Description'],
+        read: ['github.com/acme/well'],
+        notRead: ['well.example'],
+      },
+    });
+    expect(table.row?.read_fingerprint).toBe(fingerprint(ALONE));
+  });
+
+  it('offers nothing when the proposal only takes away what the sources do not mention', async () => {
+    vi.mocked(readEditableRow).mockResolvedValue({
+      ...BOTH,
+      description: 'We will dig a well for the 50 people of Aar. Their own hands dig it.',
+    });
+    says({ field: 'description', text: 'We will dig a well.' });
+    expect(await checkSource(caller, {}, both())).toMatchObject({
+      data: { outcome: 'compared', changes: [], leftOut: [] },
+    });
   });
 });
 

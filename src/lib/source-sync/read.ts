@@ -1,4 +1,5 @@
-import type { ReadResult, SourceRef } from './types';
+import { sourceAddress } from './parse';
+import type { ReadAllResult, ReadResult, SourcePart, SourceRef } from './types';
 
 /** How the app reaches the outside. Each answers null when nobody answered. */
 export interface SourceReaders {
@@ -85,20 +86,26 @@ async function readRepository(
     return { ok: false, message: 'This repository has no description and no README to read.' };
   }
   const topics = Array.isArray(repo.topics) ? repo.topics.filter(t => typeof t === 'string') : [];
+  const about = [
+    `NAME: ${words(repo.name)}`,
+    description && `DESCRIPTION: ${description}`,
+    words(repo.homepage) && `WEBSITE: ${words(repo.homepage)}`,
+    topics.length > 0 && `TOPICS: ${topics.join(', ')}`,
+    repo.archived === true && 'ARCHIVED: the repository is no longer worked on',
+  ]
+    .filter(Boolean)
+    .join('\n');
+  const readmePart = text && `README:\n${text}`;
   return {
     ok: true,
     reading: {
       ref,
-      text: [
-        `NAME: ${words(repo.name)}`,
-        description && `DESCRIPTION: ${description}`,
-        words(repo.homepage) && `WEBSITE: ${words(repo.homepage)}`,
-        topics.length > 0 && `TOPICS: ${topics.join(', ')}`,
-        repo.archived === true && 'ARCHIVED: the repository is no longer worked on',
-        text && `README:\n${text}`,
-      ]
-        .filter(Boolean)
-        .join('\n'),
+      // One text, in this order: the fingerprint of a confirmed page is taken of it.
+      text: [about, readmePart].filter(Boolean).join('\n'),
+      parts: [
+        { what: "the repository's own description", text: about },
+        ...(readmePart ? [{ what: "the repository's README", text: readmePart }] : []),
+      ],
     },
   };
 }
@@ -122,4 +129,65 @@ export async function readSource(ref: SourceRef, readers: SourceReaders): Promis
   return page.ok
     ? { ok: true, reading: { ref, text: page.text } }
     : { ok: false, message: page.error };
+}
+
+/** The parts of a reading; one that names none is one part, called by its address. */
+export function partsOf(reading: {
+  ref: SourceRef;
+  text: string;
+  parts?: SourcePart[];
+}): SourcePart[] {
+  return reading.parts && reading.parts.length > 0
+    ? reading.parts
+    : [
+        {
+          what:
+            reading.ref.kind === 'listing'
+              ? `the ${reading.ref.listing} project`
+              : sourceAddress(reading.ref),
+          text: reading.text,
+        },
+      ];
+}
+
+/**
+ * Read a source and, where the profile names a second place (its website
+ * beside its repository), that one too. The two together are the facts: a
+ * README of two sentences is not all that is known about a project whose
+ * website says the rest.
+ *
+ * The first source must answer. A second one that does not is named in
+ * `notRead` and the first stands alone: a website that refuses to be read
+ * must not keep a page from being compared at all.
+ */
+export async function readSources(
+  first: SourceRef,
+  second: SourceRef | null,
+  readers: SourceReaders
+): Promise<ReadAllResult> {
+  const [main, also] = await Promise.all([
+    readSource(first, readers),
+    second && sourceAddress(second) !== sourceAddress(first) ? readSource(second, readers) : null,
+  ]);
+  if (!main.ok) {
+    return main;
+  }
+  const alone = main.reading;
+  if (!second || !also) {
+    return { ok: true, reading: alone, alone, read: [first], notRead: [] };
+  }
+  if (!also.ok) {
+    return { ok: true, reading: alone, alone, read: [first], notRead: [second] };
+  }
+  return {
+    ok: true,
+    reading: {
+      ref: first,
+      text: `${alone.text}\n\nALSO, AT ${second.url}:\n${also.reading.text}`,
+      parts: [...partsOf(alone), ...partsOf(also.reading)],
+    },
+    alone,
+    read: [first, second],
+    notRead: [],
+  };
 }
