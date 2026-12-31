@@ -85,12 +85,18 @@ export const DISCOVER_PAGE_SIZE = 24;
 /** Cards per rail on the shelf. */
 export const DISCOVER_RAIL_SIZE = 8;
 
+/** The most rows the search answers in one call (`lim` in search_public). */
+export const SEARCH_PUBLIC_MAX_ROWS = 200;
+
 /**
- * Listings of each kind read for the shelf: twice a rail, so that a listing
- * with a picture can move up into its rail, and "Just listed" still has
- * something to show once one seller's row of eight has been cut to two.
+ * Listings of each kind read for the shelf: more than a rail, so that a
+ * listing with a picture can move up into its rail, and "Just listed" still
+ * has something to show once one seller's row of eight has been cut to two.
+ * As many as fit in one answer of the search for every kind at once: past its
+ * limit the oldest rows of all kinds are cut, and a kind with only old
+ * listings would lose its rail.
  */
-export const DISCOVER_SHELF_DEPTH = DISCOVER_RAIL_SIZE * 2;
+export const DISCOVER_SHELF_DEPTH = Math.floor(SEARCH_PUBLIC_MAX_ROWS / DISCOVER_ORDER.length);
 
 /**
  * The shop window: what is put in front on the home page and on Discover's

@@ -15,7 +15,13 @@ vi.mock('@/utils/logger', () => ({
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DISCOVER_RAIL_SIZE, SHOP_WINDOW } from '@/config/discover-tabs';
+import {
+  DISCOVER_ORDER,
+  DISCOVER_RAIL_SIZE,
+  DISCOVER_SHELF_DEPTH,
+  SEARCH_PUBLIC_MAX_ROWS,
+  SHOP_WINDOW,
+} from '@/config/discover-tabs';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
 import { sellersOf } from '@/services/discover/sellers';
 import { buildShelf } from '@/services/discover/view';
@@ -161,6 +167,25 @@ describe('a price far outside its kind is not put in front', () => {
       hit('project', 'small-goal-3', { amount: 100, currency: 'CHF' }),
     ];
     expect(farOutPrices(hits).size).toBe(0);
+  });
+});
+
+describe('what the shelf reads', () => {
+  // search_public cuts an answer at `lim` rows, newest first across kinds. A
+  // shelf that asks for more loses the oldest rows, and with them a kind's rail.
+  it('fits in one answer of the search, with more than a rail of each kind', () => {
+    expect(DISCOVER_SHELF_DEPTH * DISCOVER_ORDER.length).toBeLessThanOrEqual(
+      SEARCH_PUBLIC_MAX_ROWS
+    );
+    expect(DISCOVER_SHELF_DEPTH).toBeGreaterThan(DISCOVER_RAIL_SIZE);
+    const dir = join(process.cwd(), 'supabase', 'migrations');
+    const newest = readdirSync(dir)
+      .sort()
+      .filter(f => readFileSync(join(dir, f), 'utf8').includes('FUNCTION public.search_public('))
+      .pop() as string;
+    expect(readFileSync(join(dir, newest), 'utf8')).toContain(
+      `least(greatest(coalesce(p_limit, 24), 0), ${SEARCH_PUBLIC_MAX_ROWS})`
+    );
   });
 });
 

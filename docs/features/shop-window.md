@@ -28,8 +28,9 @@ midnight after its last day, in its own zone. It leaves the list, its count and
 the search together. Its page stays for anyone with the link.
 
 **Pictures first.** In "Just listed", and in each rail. The shelf reads the newest
-16 of each kind (`DISCOVER_SHELF_DEPTH`) and a rail shows 8, so a listing with a
-picture moves up into its rail.
+14 of each kind (`DISCOVER_SHELF_DEPTH`: what fits in one answer of the search
+for all 14 kinds) and a rail shows 8, so a listing with a picture moves up into
+its rail.
 
 **Two per seller.** In "Just listed" only: a rail of one kind shows every listing
 of that kind. Counted across kinds. The seller is the owner column the registry

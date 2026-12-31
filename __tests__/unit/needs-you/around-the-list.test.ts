@@ -176,7 +176,7 @@ describe('reading a project’s source again', () => {
     const readersOf = (source: string, site: string | null) =>
       ({
         page: vi.fn(async (url: string) =>
-          url.includes('example.com')
+          url === `${SITE}/`
             ? site === null
               ? { ok: false as const, error: 'no answer' }
               : { ok: true as const, text: site }
