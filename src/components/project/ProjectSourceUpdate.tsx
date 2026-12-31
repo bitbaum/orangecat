@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/Button';
 import type { SourceCheck } from '@/config/project-source';
 import { useDisplayDate } from '@/hooks/useDisplayDate';
 import { useProjectSource } from '@/hooks/useProjectSource';
-import type { SourceState } from '@/lib/source-sync';
+import type { SourceState } from '@bitbaum/bip-kit/source';
 import { ProjectSourceChanges } from './ProjectSourceChanges';
 
 function standing(state: SourceState, day: (iso: string) => string): string {

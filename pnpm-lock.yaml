@@ -59,8 +59,8 @@ importers:
         specifier: ^1.48.1
         version: 1.48.1(react@19.3.1)
       '@bitbaum/bip-kit':
-        specifier: ^0.18.0
-        version: 0.18.0(katex@0.18.11)(mermaid@11.17.2)(react@19.3.1)(shiki@4.4.3)
+        specifier: ^0.19.0
+        version: 0.19.0(katex@0.18.11)(mermaid@11.17.2)(react@19.3.1)(shiki@4.4.3)
       '@bitbaum/chartkit':
         specifier: ^0.10.2
         version: 0.10.2(react@19.3.1)
@@ -711,8 +711,8 @@ packages:
       react:
         optional: true
 
-  '@bitbaum/bip-kit@0.18.0':
-    resolution: {integrity: sha512-C6f53Gloxnpy3dbc+EEOOmvTsAfXEmWoAQAo2f8Rx5ii2iJsMJ+B1NYiI1TB2DdGXSeDbfNLzGUdtzXqwI3eJQ==}
+  '@bitbaum/bip-kit@0.19.0':
+    resolution: {integrity: sha512-yBt/eminNwvt0C22ND+El0mNc5MdetVjxT+UrbT+koq6mQlqlN3b3zdH4cdathrC6tKP1+ZaVjfCnpvSrMRcEA==}
     engines: {node: '>=20'}
     hasBin: true
     peerDependencies:
@@ -7414,7 +7414,7 @@ snapshots:
     transitivePeerDependencies:
       - canvas
 
-  '@bitbaum/bip-kit@0.18.0(katex@0.18.11)(mermaid@11.17.2)(react@19.3.1)(shiki@4.4.3)':
+  '@bitbaum/bip-kit@0.19.0(katex@0.18.11)(mermaid@11.17.2)(react@19.3.1)(shiki@4.4.3)':
     dependencies:
       react: 19.3.1
     optionalDependencies:

@@ -7,21 +7,14 @@
 import { projectFactRefs, SOURCE_TEXT_FIELDS, type SourceCheck } from '@/config/project-source';
 import { refuse, type ActResult } from '@/lib/act-result';
 import {
-  proposalPrompt,
-  readProposal,
-  readSources,
+  propose,
   sourceAddress,
   sourceState,
   type ProfileText,
-  type ReadAllResult,
   type SourceReaders,
-} from '@/lib/source-sync';
-import { fingerprint } from '@/lib/source-sync/fingerprint';
-import {
-  callPlatformJson,
-  hasPlatformProviders,
-  parseJsonLoose,
-} from '@/services/cat/platform-llm';
+} from '@bitbaum/bip-kit/source';
+import { read, type Facts } from '@bitbaum/bip-kit/source/server';
+import { callPlatformJson, hasPlatformProviders } from '@/services/cat/platform-llm';
 import {
   NO_SOURCE,
   NOT_YOURS,
@@ -41,29 +34,32 @@ function textsOf(row: Row): ProfileText[] {
 }
 
 async function compare(
-  facts: Extract<ReadAllResult, { ok: true }>,
-  row: Row,
-  read: string
+  now: Extract<Facts, { ok: true }>,
+  row: Row
 ): Promise<Extract<SourceCheck, { outcome: 'compared' | 'failed' }>> {
   if (!hasPlatformProviders()) {
     return { outcome: 'failed', code: 'provider_unavailable' };
   }
-  const texts = textsOf(row);
-  const { system, user } = proposalPrompt(facts.reading, texts);
-  const answer = await callPlatformJson(system, user, MODEL);
-  if (!answer) {
-    return { outcome: 'failed', code: 'provider_unavailable' };
+  const proposal = await propose({
+    fields: textsOf(row),
+    facts: now.facts,
+    // The platform's own models, through ai-kit: the package picks none.
+    ask: ({ system, user }) => callPlatformJson(system, user, MODEL),
+  });
+  if (!proposal.ok) {
+    return {
+      outcome: 'failed',
+      code: proposal.reason === 'no-answer' ? 'provider_unavailable' : 'unparseable_response',
+    };
   }
-  const proposal = readProposal(parseJsonLoose(answer), facts.reading, texts);
-  return proposal
-    ? {
-        outcome: 'compared',
-        fingerprint: read,
-        ...proposal,
-        read: facts.read.map(sourceAddress),
-        notRead: facts.notRead.map(sourceAddress),
-      }
-    : { outcome: 'failed', code: 'unparseable_response' };
+  return {
+    outcome: 'compared',
+    fingerprint: now.fingerprint,
+    changes: proposal.changes,
+    leftOut: proposal.leftOut,
+    read: now.read.map(sourceAddress),
+    notRead: now.notRead.map(sourceAddress),
+  };
 }
 
 /** Read the source and propose. Nothing on the page changes. */
@@ -82,18 +78,23 @@ export async function checkSource(
     return NO_SOURCE;
   }
   // The source and the project's website together: the union is the facts.
-  const result = await readSources(refs.source, refs.website, readers);
-  if (!result.ok) {
-    return refuse(400, result.message);
+  const now = await read(refs.source, { also: refs.website, readers });
+  if (!now.ok) {
+    return refuse(400, now.message);
   }
 
-  const read = fingerprint(result.reading.text);
   const before = await readRecord(caller.projectId);
-  await rememberReading(caller.projectId, sourceUrl, read, before);
+  await rememberReading(caller.projectId, sourceUrl, now.fingerprint, before);
 
-  const standing = sourceState(before && { ...before, readFingerprint: read }, sourceUrl);
+  const standing = sourceState(
+    before && { ...before, readFingerprint: now.fingerprint },
+    sourceUrl
+  );
   if (standing.state === 'confirmed' && !again) {
-    return { ok: true, data: { outcome: 'unchanged', at: standing.at, fingerprint: read } };
+    return {
+      ok: true,
+      data: { outcome: 'unchanged', at: standing.at, fingerprint: now.fingerprint },
+    };
   }
-  return { ok: true, data: await compare(result, row, read) };
+  return { ok: true, data: await compare(now, row) };
 }

@@ -12,7 +12,7 @@ import type { SourceConfirmation, SourceView } from '@/config/project-source';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { readEditableRow, updateEntityFields } from '@/domain/entities/update';
 import { refuse, type ActResult } from '@/lib/act-result';
-import { sameAddress, sourceState, type SourceRecord } from '@/lib/source-sync';
+import { sameAddress, sourceState, type SourceRecord } from '@bitbaum/bip-kit/source';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { fromTable } from '@/lib/supabase/untyped';

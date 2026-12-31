@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import type { SourceConfirmation, SourceTextField } from '@/config/project-source';
-import type { ProposedText } from '@/lib/source-sync';
+import type { ProposedText } from '@bitbaum/bip-kit/source';
 
 type Choice = 'open' | 'keep' | 'accept';
 
