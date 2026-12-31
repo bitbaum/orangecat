@@ -20,6 +20,9 @@ to the map, sub-bullets stay here for the human reader.
   - A price more than 20 times what its kind usually costs (the median of the
     other listings of that kind, in the same currency) is not put in front. It
     stays in its kind's list, in search and on its own page.
+  - An organization counts with the other listings of the person who made it.
+    Right after the release one person's two projects and their organization
+    stood in one row.
 
 - **"Update from source" reads your website too, and no longer offers a
   thinner text.** A project with a repository and a website was compared with

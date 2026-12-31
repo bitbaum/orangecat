@@ -25,7 +25,7 @@ import {
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
 import { sellersOf } from '@/services/discover/sellers';
 import { buildShelf } from '@/services/discover/view';
-import { farOutPrices, hitKey, type Sellers } from '@/services/discover/window';
+import { farOutPrices, fewPerSeller, hitKey, type Sellers } from '@/services/discover/window';
 import type { PublicHit } from '@/services/search/public-search';
 
 let day = 0;
@@ -221,7 +221,54 @@ describe('whose a listing is', () => {
       hit('profile', 'somebody'),
     ]);
     expect(sellers).toEqual({ 'product:p1': 'actor-1', 'group:g1': 'user-9' });
-    expect(db.asked.map(a => a.table).sort()).toEqual([group.tableName, product.tableName].sort());
+    expect(db.asked.map(a => a.table).sort()).toEqual(
+      ['actors', group.tableName, product.tableName].sort()
+    );
+  });
+
+  // Seen live after the first release: two projects and the organization of
+  // the same person stood in one row, because a project names the actor and an
+  // organization the account.
+  it('counts a person’s listings and the organization they made as one seller’s', async () => {
+    const project = ENTITY_REGISTRY.project;
+    const group = ENTITY_REGISTRY.group;
+    const db = client({
+      [project.tableName]: [
+        { id: 'a', [project.userIdField]: 'actor-of-ann' },
+        { id: 'b', [project.userIdField]: 'actor-of-ann' },
+        { id: 'c', [project.userIdField]: 'actor-of-a-group' },
+      ],
+      [group.tableName]: [{ id: 'g1', [group.userIdField]: 'ann' }],
+      actors: [
+        { id: 'actor-of-ann', user_id: 'ann' },
+        { id: 'actor-of-a-group', user_id: null },
+      ],
+    });
+    const hits = [
+      hit('project', 'a'),
+      hit('project', 'b'),
+      hit('group', 'g1'),
+      hit('project', 'c'),
+    ];
+    const sellers = await sellersOf(db as never, hits);
+    expect(sellers).toEqual({
+      'project:a': 'ann',
+      'project:b': 'ann',
+      'project:c': 'actor-of-a-group',
+      'group:g1': 'ann',
+    });
+    expect(ids(fewPerSeller(hits, sellers))).toEqual(['a', 'b', 'c']);
+  });
+
+  it('lets each actor count for itself when the accounts cannot be read', async () => {
+    const product = ENTITY_REGISTRY.product;
+    const db = client({
+      [product.tableName]: [{ id: 'p1', [product.userIdField]: 'actor-1' }],
+      actors: new Error('no'),
+    });
+    await expect(sellersOf(db as never, [hit('product', 'p1')])).resolves.toEqual({
+      'product:p1': 'actor-1',
+    });
   });
 
   it('leaves a kind without sellers when its read fails, and keeps the others', async () => {
