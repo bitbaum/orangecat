@@ -28,7 +28,9 @@ export class SendError extends Error {
  * a new id.
  */
 export function newSendRequestId(): string {
-  return crypto.randomUUID();
+  // An older browser has no randomUUID; the server takes any 16+ letters and digits.
+  const random = () => Math.random().toString(36).slice(2).padEnd(10, '0');
+  return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${random()}${random()}`;
 }
 
 /**

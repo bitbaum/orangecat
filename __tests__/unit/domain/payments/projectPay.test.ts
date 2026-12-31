@@ -115,6 +115,8 @@ describe('the project page', () => {
 
     const client = read('src/components/project/ProjectPageClient.tsx');
     expect(client).toContain('payeeUserId={payeeUserId}');
+    // "Add a wallet" is for an owner who can be paid, not for whoever set up a page not taken over.
+    expect(client).toContain('{!payable && payeeUserId && (');
     expect(client).not.toMatch(
       /(sellerUserId|sellerProfileId|payeeId|userId)=?:? ?\{?project\.user_id/
     );

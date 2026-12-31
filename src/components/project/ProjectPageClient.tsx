@@ -162,7 +162,7 @@ export default function ProjectPageClient({
                 getStatusInfo={getStatusInfo}
               />
 
-              {!payable && (
+              {!payable && payeeUserId && (
                 <MissingWalletBanner projectId={projectId} isOwner={isOwner} className="mb-6" />
               )}
             </div>

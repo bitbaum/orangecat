@@ -5,6 +5,7 @@
  * cannot receive funds does not show a pay form beside that sentence.
  */
 
+import type { ReactNode } from 'react';
 import { render, screen } from '@testing-library/react';
 import { ProjectPayBlock } from '@/components/project/ProjectPayBlock';
 
@@ -22,7 +23,7 @@ vi.mock('@/components/together/TogetherSection', () => ({
     children,
   }: {
     project: { payeeId: string | null };
-    children: React.ReactNode;
+    children: ReactNode;
   }) => (
     <div data-testid="together" data-payee={project.payeeId ?? ''}>
       {children}

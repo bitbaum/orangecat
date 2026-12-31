@@ -35,6 +35,9 @@ const refuse = (reason: SendFailure['reason'], message: string): SendFailure => 
   message,
 });
 
+const NOT_CONFIRMED =
+  "This payment was already sent off and could not be confirmed. Check your wallet's history before trying again.";
+
 const isSendResult = (value: unknown): value is SendResult =>
   typeof value === 'object' &&
   value !== null &&
@@ -86,6 +89,3 @@ export async function sendOnce(
     }
   }
 }
-
-const NOT_CONFIRMED =
-  "This payment was already sent off and could not be confirmed. Check your wallet's history before trying again.";

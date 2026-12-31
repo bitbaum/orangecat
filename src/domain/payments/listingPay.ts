@@ -5,8 +5,8 @@
  * page's props, so both always travel together.
  */
 
-import type { SupabaseClient } from '@supabase/supabase-js';
 import type { EntityType } from '@/config/entity-registry';
+import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { listPublicPaymentMethods, type PublicPaymentMethod } from './paymentMethodsService';
 import {
   getSellerUserId,
@@ -49,11 +49,17 @@ export interface ProjectPay extends ListingPay {
  * so in its band. It gets no way to pay at all.
  */
 export async function resolveProjectPay(
-  supabase: SupabaseClient,
+  supabase: AnySupabaseClient,
   projectId: string,
   unclaimed: boolean
 ): Promise<ProjectPay> {
-  const payeeUserId = unclaimed ? null : await getSellerUserId(supabase, 'project', projectId);
+  const payeeUserId = unclaimed
+    ? null
+    : await getSellerUserId(
+        supabase as Parameters<typeof getSellerUserId>[0],
+        'project',
+        projectId
+      );
   if (!payeeUserId) {
     return { payeeUserId: null, sellerReceive: null, otherMethods: [] };
   }
