@@ -255,8 +255,9 @@ export const CLIENT_SPECS: Record<string, ClientSpec> = {
     is_trusted: true,
   },
   klangy: {
-    name: 'Klangy',
-    origins: ['https://klangy.orangecat.ch'],
+    name: 'DJoyride',
+    // Moved to djoyride.com on 2026-12-31; the former address redirects there.
+    origins: ['https://klangy.orangecat.ch', 'https://djoyride.com'],
     scopes: 'openid profile email',
     is_confidential: true,
     is_trusted: true,
@@ -454,4 +455,17 @@ export function clientDocumentUpdates(): string[] {
         `AND (policy_uri IS DISTINCT FROM ${policy} OR tos_uri IS DISTINCT FROM ${tos});`
       );
     });
+}
+
+/**
+ * One UPDATE per registered client that brings the name people read on the
+ * consent screen in line with its spec, a no-op when it already is. Without
+ * it a renamed app (Klangy became DJoyride on 2026-12-31) kept its old name
+ * until someone re-ran register-client.ts on the box.
+ */
+export function clientNameUpdates(): string[] {
+  return Object.entries(CLIENT_SPECS).map(([clientId, spec]) => {
+    const name = sqlLiteral(spec.name);
+    return `UPDATE public.oauth_clients SET name = ${name} WHERE client_id = ${sqlLiteral(clientId)} AND name IS DISTINCT FROM ${name};`;
+  });
 }

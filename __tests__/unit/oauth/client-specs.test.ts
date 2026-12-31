@@ -7,6 +7,7 @@ import {
   CALLBACK_PATH,
   CLIENT_SPECS,
   clientDocumentUpdates,
+  clientNameUpdates,
   clientRedirectAdditions,
   clientRedirectUris,
   clientRowInserts,
@@ -221,5 +222,27 @@ describe('the deploy-time redirect additions', () => {
         expect(origin.startsWith('https://')).toBe(true);
       }
     }
+  });
+});
+
+describe('the deploy-time name refresh', () => {
+  it('covers every registered client and touches nothing but the name', () => {
+    const sql = clientNameUpdates();
+    expect(sql).toHaveLength(ids.length);
+    for (const statement of sql) {
+      expect(statement).toMatch(
+        /^UPDATE public\.oauth_clients SET name = '.+' WHERE client_id = '.+' AND name IS DISTINCT FROM '.+';$/
+      );
+    }
+  });
+
+  it('calls Klangy DJoyride and accepts it on both addresses', () => {
+    expect(clientNameUpdates()).toContain(
+      "UPDATE public.oauth_clients SET name = 'DJoyride' WHERE client_id = 'klangy' AND name IS DISTINCT FROM 'DJoyride';"
+    );
+    const klangy = clientRedirectAdditions().find(s => s.includes("c.client_id = 'klangy'"));
+    expect(klangy).toContain(
+      "ARRAY['https://klangy.orangecat.ch', 'https://djoyride.com']::text[]"
+    );
   });
 });
