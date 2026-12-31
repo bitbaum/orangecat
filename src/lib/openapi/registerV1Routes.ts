@@ -646,7 +646,7 @@ function registerProjectWriteRoutes() {
     path: `${PUBLIC_API_BASE}/projects/{id}`,
     summary: 'Change some fields of a project',
     description:
-      'Changes the text, links, pictures or status of a project; what is not sent stays as it is, and an empty string clears an optional field. Validates like the web form. Requires `project.write`, and the project must belong to the actor the credential is bound to. Any other field is refused by name and nothing is changed: the goal, currency, payment addresses, owner and profile visibility are changed by the person on OrangeCat.',
+      'Changes the text, links, pictures or status of a project; what is not sent stays as it is, and an empty string clears an optional field. Validates like the web form. Requires `project.write`, and the project must belong to the actor the credential is bound to. Any other field is refused by name and nothing is changed: the goal, currency, payment addresses, owner and profile visibility are changed by the person on the site.',
     tags: [getEntityMetadata('project').name],
     security: [{ IntegrationKey: [] }],
     request: {

@@ -42,7 +42,7 @@ export function useProjectSource(projectId: string) {
       setProblem(null);
       setCheck(null);
       try {
-        const res = await fetch(address, {
+        const res = await fetch(API_ROUTES.PROJECTS.SOURCE_COMPARE(projectId), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ again }),
@@ -54,7 +54,7 @@ export function useProjectSource(projectId: string) {
         setBusy(null);
       }
     },
-    [address]
+    [projectId]
   );
 
   const confirm = useCallback(

@@ -40,9 +40,11 @@ owner presses the button (10 an hour).
 - `src/lib/source-sync/`: reading, fingerprint, comparing. Free of OrangeCat's own
   types, so it can become a shared package.
 - `src/config/project-source.ts`: which texts may be proposed.
-- `src/domain/projects/source.ts` and `source-readers.ts`: who may, what is stored,
-  how the outside is reached.
-- `/api/projects/[id]/source`: GET the standing, POST compare, PUT save and confirm.
+- `src/domain/projects/source.ts`: who may, what is stored, saving. Asks no model.
+- `src/domain/projects/source-compare.ts` and `source-readers.ts`: reading and
+  proposing.
+- `/api/projects/[id]/source`: GET the standing, PUT save and confirm.
+  `/api/projects/[id]/source/compare`: POST, the only one that asks a model.
 
 Covered by `__tests__/unit/source-sync`, `__tests__/unit/domain/project-source.test.ts`
 and `__tests__/unit/components/project/project-source.test.tsx`.

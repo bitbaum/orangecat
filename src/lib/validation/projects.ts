@@ -58,7 +58,7 @@ export const projectSchema = z.object({
     .nullable()
     .or(z.literal('')),
   // Where the project's facts come from: a public GitHub repository, a website or
-  // a Loki project. "Update from source" reads it (src/domain/projects/source.ts).
+  // a Loki project. "Update from source" reads it (src/domain/projects/source-compare.ts).
   source_url: webUrl({
     message: 'Please enter a full address (e.g., https://github.com/you/your-project)',
     max: 2000,

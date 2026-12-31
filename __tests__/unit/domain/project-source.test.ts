@@ -2,7 +2,8 @@
  * "Update from source" on the server: reading saves nothing on the page, only
  * the owner's choices are saved, and a confirmation is about what they saw.
  */
-import { checkSource, confirmSource, viewSource } from '@/domain/projects/source';
+import { confirmSource, viewSource } from '@/domain/projects/source';
+import { checkSource } from '@/domain/projects/source-compare';
 import { fleetProjectText } from '@/domain/projects/source-readers';
 import { readFleetProject } from '@/domain/projectRooms/evidence/loki';
 import { readEditableRow, updateEntityFields } from '@/domain/entities/update';

@@ -91,9 +91,9 @@ const projectResult = (project: Record<string, unknown>) => {
 
 const updateProjectTool: McpTool = {
   name: 'orangecat_update_project',
-  title: 'Change an OrangeCat project',
+  title: 'Change a project',
   description:
-    'Changes the text, links and pictures of a project the signed-in person owns; send only what changes, the rest stays as it is. An empty string clears an optional field. Use it to correct a description, say where the work stands now (work_status), set the website or the source, or publish and unpublish (status). It cannot change the goal, the currency, payment addresses, the owner or whether the project stands on the profile: the person does that on OrangeCat. A public project changes for everyone at once, so show the person the new text and get their yes before calling. Needs the project id (orangecat_my_entities lists them).',
+    'Changes the text, links and pictures of a project the signed-in person owns; send only what changes, the rest stays as it is. An empty string clears an optional field. Use it to correct a description, say where the work stands now (work_status), set the website or the source, or publish and unpublish (status). It cannot change the goal, the currency, payment addresses, the owner or whether the project stands on the profile: the person does that on the site. A public project changes for everyone at once, so show the person the new text and get their yes before calling. Needs the project id (orangecat_my_entities lists them).',
   scope: 'project.write',
   inputSchema: {
     project_id: z.string().uuid().describe('The id of the project to change.'),

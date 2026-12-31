@@ -1,34 +1,18 @@
 /**
- * "Update from source": read the place a project's facts are kept, propose new
- * text, and save only what the owner accepts.
+ * A project and its source: where the page stands against it, and saving what
+ * the owner accepted. Reading and proposing is in source-compare.ts, apart from
+ * here because it asks a model and looking at the page never may.
  *
- * Reading changes nothing on the page. It leaves a fingerprint of what was read
- * in project_source_checks, and confirming leaves the fingerprint the owner
- * confirmed. When the two differ, the page may be out of date.
+ * Reading leaves a fingerprint of what was read in project_source_checks, and
+ * confirming leaves the fingerprint the owner confirmed. When the two differ,
+ * the page may be out of date.
  */
 
-import {
-  projectSourceRef,
-  SOURCE_TEXT_FIELDS,
-  type SourceCheck,
-  type SourceConfirmation,
-  type SourceView,
-} from '@/config/project-source';
+import type { SourceConfirmation, SourceView } from '@/config/project-source';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { readEditableRow, updateEntityFields } from '@/domain/entities/update';
 import { refuse, type ActResult } from '@/lib/act-result';
-import {
-  proposalPrompt,
-  readProposal,
-  readSource,
-  sameAddress,
-  sourceState,
-  type ProfileText,
-  type SourceReaders,
-  type SourceReading,
-  type SourceRecord,
-} from '@/lib/source-sync';
-import { fingerprint } from '@/lib/source-sync/fingerprint';
+import { sameAddress, sourceState, type SourceRecord } from '@/lib/source-sync';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { fromTable } from '@/lib/supabase/untyped';
@@ -36,28 +20,20 @@ import {
   ActorNotPermittedError,
   resolveCreationActor,
 } from '@/services/actors/resolveCreationActor';
-import {
-  callPlatformJson,
-  hasPlatformProviders,
-  parseJsonLoose,
-} from '@/services/cat/platform-llm';
-import { projectSourceReaders } from './source-readers';
 
-type Row = Record<string, unknown>;
+export type Row = Record<string, unknown>;
 
-interface Caller {
+export interface Caller {
   /** The person's own session: what they may not change, this does not change either. */
   supabase: AnySupabaseClient;
   userId: string;
   projectId: string;
 }
 
-const MODEL = { temperature: 0.2, maxTokens: 2000, timeoutMs: 30_000 } as const;
+export const NOT_YOURS = refuse(404, 'There is no project of yours at this address.');
+export const NO_SOURCE = refuse(400, 'This project has no source yet. Add one under Edit.');
 
-const NOT_YOURS = refuse(404, 'There is no project of yours at this address.');
-const NO_SOURCE = refuse(400, 'This project has no source yet. Add one under Edit.');
-
-const text = (value: unknown): string => (typeof value === 'string' ? value : '');
+export const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 
 /** Whether this person speaks for the owner: a plain member of an organization does not. */
 async function speaksForOwner(userId: string, row: Row): Promise<boolean> {
@@ -75,7 +51,7 @@ async function speaksForOwner(userId: string, row: Row): Promise<boolean> {
   }
 }
 
-async function readOwnRow({ supabase, userId, projectId }: Caller): Promise<Row | null> {
+export async function readOwnRow({ supabase, userId, projectId }: Caller): Promise<Row | null> {
   const row = await readEditableRow(supabase, userId, 'project', projectId);
   return row && (await speaksForOwner(userId, row)) ? row : null;
 }
@@ -86,7 +62,7 @@ const checks = () =>
     DATABASE_TABLES.PROJECT_SOURCE_CHECKS
   );
 
-async function readRecord(projectId: string): Promise<SourceRecord | null> {
+export async function readRecord(projectId: string): Promise<SourceRecord | null> {
   const { data, error } = await checks().select('*').eq('project_id', projectId).maybeSingle();
   if (error) {
     throw error;
@@ -103,7 +79,7 @@ async function readRecord(projectId: string): Promise<SourceRecord | null> {
 }
 
 /** Remember what was read. A confirmation of another address does not carry over. */
-async function rememberReading(
+export async function rememberReading(
   projectId: string,
   sourceUrl: string,
   read: string,
@@ -126,30 +102,6 @@ async function rememberReading(
   }
 }
 
-function textsOf(row: Row): ProfileText[] {
-  return SOURCE_TEXT_FIELDS.map(field => ({ ...field, current: text(row[field.name]) }));
-}
-
-async function compare(
-  reading: SourceReading,
-  row: Row,
-  read: string
-): Promise<Extract<SourceCheck, { outcome: 'compared' | 'failed' }>> {
-  if (!hasPlatformProviders()) {
-    return { outcome: 'failed', code: 'provider_unavailable' };
-  }
-  const texts = textsOf(row);
-  const { system, user } = proposalPrompt(reading, texts);
-  const answer = await callPlatformJson(system, user, MODEL);
-  if (!answer) {
-    return { outcome: 'failed', code: 'provider_unavailable' };
-  }
-  const proposal = readProposal(parseJsonLoose(answer), reading, texts);
-  return proposal
-    ? { outcome: 'compared', fingerprint: read, ...proposal }
-    : { outcome: 'failed', code: 'unparseable_response' };
-}
-
 /** Where the page stands against its source, without reading anything. */
 export async function viewSource(caller: Caller): Promise<ActResult<SourceView>> {
   const row = await readOwnRow(caller);
@@ -164,37 +116,6 @@ export async function viewSource(caller: Caller): Promise<ActResult<SourceView>>
     ok: true,
     data: { state: sourceState(await readRecord(caller.projectId), sourceUrl) },
   };
-}
-
-/** Read the source and propose. Nothing on the page changes. */
-export async function checkSource(
-  caller: Caller,
-  { again = false }: { again?: boolean } = {},
-  readers: SourceReaders = projectSourceReaders
-): Promise<ActResult<SourceCheck>> {
-  const row = await readOwnRow(caller);
-  if (!row) {
-    return NOT_YOURS;
-  }
-  const sourceUrl = text(row.source_url);
-  const ref = projectSourceRef(sourceUrl);
-  if (!ref) {
-    return NO_SOURCE;
-  }
-  const result = await readSource(ref, readers);
-  if (!result.ok) {
-    return refuse(400, result.message);
-  }
-
-  const read = fingerprint(result.reading.text);
-  const before = await readRecord(caller.projectId);
-  await rememberReading(caller.projectId, sourceUrl, read, before);
-
-  const standing = sourceState(before && { ...before, readFingerprint: read }, sourceUrl);
-  if (standing.state === 'confirmed' && !again) {
-    return { ok: true, data: { outcome: 'unchanged', at: standing.at, fingerprint: read } };
-  }
-  return { ok: true, data: await compare(result.reading, row, read) };
 }
 
 /** Save what the owner accepted, which may be nothing, and note that the page was confirmed. */
