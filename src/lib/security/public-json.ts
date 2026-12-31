@@ -15,6 +15,7 @@
  * refusal.
  */
 
+import { APP_NAME } from '@/config/brand';
 import { pinnedGetBytes } from './pinned-get';
 
 const DEFAULT_TIMEOUT_MS = 8_000;
@@ -50,7 +51,7 @@ export async function getPublicJson(
       maxBytes: MAX_BYTES,
       maxRedirects: opts.maxRedirects ?? 3,
       accept: 'application/json',
-      userAgent: 'OrangeCat',
+      userAgent: APP_NAME,
     });
     let body: unknown = null;
     try {

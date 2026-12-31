@@ -37,11 +37,11 @@ to the map, sub-bullets stay here for the human reader.
   from your connected wallet is made only when the invoice asks for exactly the
   sum you agreed to. An invoice for another sum, without a sum, past its time
   or for another network is refused, and nothing is sent. The same check runs
-  when an invoice is made for someone paying you. {#amount-checked}
+  when an invoice is made for someone paying you.
 
 - **A payment happens once.** A crew fee, a ticket refund and "Send" are each
   noted before the money moves, so pressing twice, a second tab or a slow
-  connection does not pay a second time. {#paid-once}
+  connection does not pay a second time.
   - When your wallet does not answer in time, the payment is shown as
     unconfirmed and is not tried again by itself. For a crew fee or a refund
     you look in your wallet and say "It arrived" or "It did not arrive".
@@ -54,14 +54,13 @@ to the map, sub-bullets stay here for the human reader.
 - **One Bitcoin transaction pays one order.** When a seller uses the same
   address for several orders, a transaction now counts for one of them only.
   A product with nothing left in stock can no longer be bought.
-  {#one-transaction-one-order}
 
 - **A project set up for someone else is paid to its owner.** Such a page
   showed the ways to be paid of the person who set it up. It now shows the
   owner's, and while the owner has not taken the page over it shows no way to
-  pay at all. {#project-paid-to-owner}
+  pay at all.
 
-- **Smaller safety fixes.** {#safety-2026-12-31}
+- **Smaller safety fixes.**
   - A key or a webhook made for a group works only while the person who made
     it is a founder or admin of that group.
   - A name or title that contains HTML arrives in a notification email as

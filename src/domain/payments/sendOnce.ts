@@ -19,10 +19,11 @@ import {
   completeIdempotencyResult,
   hashRequestBody,
 } from '@/services/idempotency/idempotencyResults';
+import { API_ROUTES } from '@/config/api-routes';
 import type { SendFailure, SendResult } from '@/domain/payments/sendPaymentService';
 
 /** The path the claims of this effect are filed under. */
-const EFFECT_PATH = '/api/send';
+const EFFECT_PATH = API_ROUTES.SEND;
 
 /** What a request id may look like: a UUID fits. */
 const REQUEST_ID = /^[A-Za-z0-9_-]{16,128}$/;
