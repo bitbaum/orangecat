@@ -11,6 +11,11 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-31
 
+- **A project's page names what shipped, in a few lines.** "Recently shipped"
+  held each day's whole changelog, thousands of words, with all but three
+  lines hidden from the eye only. It now shows the headline of a day's first
+  three changes and says how many more there were that day.
+
 - **The home page and Discover show what people made, not one seller's row.**
   The row of listings on the home page opened with seven passes of one seller,
   and Discover showed an event that had ended in September. Now an event that

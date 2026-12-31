@@ -95,3 +95,27 @@ export function groupChangelog<T extends { date: string; lines: unknown[] }>(
   }
   return { recent, months };
 }
+
+/** Headlines a product's page shows for one day of its changelog. */
+export const SHIPPED_HEADLINES_PER_DAY = 3;
+
+/**
+ * One day of a changelog as the map hands it over ("done": one entry a line)
+ * cut down to what a profile shows: the lead sentence of the first few
+ * entries, and how many more there were. The page used to print the whole
+ * day, thousands of characters, and hide all but three lines with CSS, so a
+ * screen reader and a search engine still got all of it.
+ */
+export function shippedHeadlines(
+  done: string,
+  max: number = SHIPPED_HEADLINES_PER_DAY
+): { headlines: string[]; more: number } {
+  const entries = done
+    .split('\n')
+    .map(line => line.trim())
+    .filter(line => !isHousekeeping(line));
+  return {
+    headlines: entries.slice(0, max).map(entry => splitLead(entry).lead),
+    more: Math.max(0, entries.length - max),
+  };
+}

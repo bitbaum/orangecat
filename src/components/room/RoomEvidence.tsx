@@ -6,6 +6,7 @@
 
 import { ArrowUpRight } from 'lucide-react';
 import type { FleetProject, RepoPace, RoadmapStatus } from '@/domain/projectRooms/evidence';
+import { shippedHeadlines } from '@/lib/development/changelog-view';
 import { APP_LOCALE } from '@/utils/locale';
 import { RoomPaceChart } from './RoomPaceChart';
 import { RoomSection } from './RoomSection';
@@ -74,7 +75,10 @@ export function RoomShipping({
   fleet: FleetProject | null;
   pace: RepoPace | null;
 }) {
-  const recent = (fleet?.changelog ?? []).slice(0, RECENT_CHANGES);
+  const recent = (fleet?.changelog ?? [])
+    .map(change => ({ date: change.date, ...shippedHeadlines(change.done) }))
+    .filter(day => day.headlines.length > 0)
+    .slice(0, RECENT_CHANGES);
   if (!pace && recent.length === 0) {
     return null;
   }
@@ -89,17 +93,21 @@ export function RoomShipping({
         <>
           <h3 className="mt-8 text-sm font-semibold text-fg-primary">Recently shipped</h3>
           <ol className="mt-3 space-y-3">
-            {recent.map(change => (
-              <li key={`${change.date}-${change.done.slice(0, 32)}`} className="flex gap-4">
-                <time
-                  dateTime={change.date}
-                  className="w-14 shrink-0 pt-0.5 text-xs text-fg-tertiary"
-                >
-                  {shortDate(change.date)}
+            {recent.map(day => (
+              <li key={day.date} className="flex gap-4">
+                <time dateTime={day.date} className="w-14 shrink-0 pt-0.5 text-xs text-fg-tertiary">
+                  {shortDate(day.date)}
                 </time>
-                <p className="line-clamp-3 min-w-0 text-sm leading-6 text-fg-secondary">
-                  {change.done}
-                </p>
+                <div className="min-w-0 text-sm leading-6 text-fg-secondary">
+                  <ul className="space-y-1">
+                    {day.headlines.map(headline => (
+                      <li key={headline}>{headline}</li>
+                    ))}
+                  </ul>
+                  {day.more > 0 && (
+                    <p className="mt-1 text-xs text-fg-tertiary">and {day.more} more that day</p>
+                  )}
+                </div>
               </li>
             ))}
           </ol>
