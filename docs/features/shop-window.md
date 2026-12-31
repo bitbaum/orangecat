@@ -35,7 +35,10 @@ its rail.
 **Two per seller.** In "Just listed" only: a rail of one kind shows every listing
 of that kind. Counted across kinds. The seller is the owner column the registry
 names for each kind (`src/services/discover/sellers.ts`), one small query per kind,
-cached with the shelf for two minutes. If that read fails, the row is shown uncut.
+cached with the shelf for two minutes. Most kinds name the actor a person acts as,
+an organization names the account that made it, so a person's actor is turned
+into their account: their listings and their organization count as one seller's.
+What a group owns is the group's. If a read fails, the row is shown uncut.
 
 **A price far outside its kind.** More than 20 times the median price of the other
 listings of the same kind in the same currency, with at least three of them to
