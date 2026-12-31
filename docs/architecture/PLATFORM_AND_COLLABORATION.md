@@ -261,6 +261,11 @@ things to know before changing them:
   (`orangecat_decide`) is the exception: it runs actions that rely on row-level
   security, so it runs on a short sign-in made for the person
   (`src/services/auth/clientAsPerson.ts`). When that cannot be made nothing runs.
+- A yes that pays is never taken over MCP. For the actions in
+  `CAT_SPENDING_ACTION_IDS` (`send_payment`, `fund_project`) `orangecat_decide`
+  refuses a yes and answers with the page: an app may hold `bots.run` and
+  `approvals.decide` together, and could otherwise ask for a payment and
+  approve it. A no is taken.
 - Their scopes have to be named. A key with full access (`*`) does not have them.
 - Every write answers with `undo`, and a test calls it.
 

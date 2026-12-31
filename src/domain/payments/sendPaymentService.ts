@@ -28,6 +28,9 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { auditLog, AUDIT_ACTIONS } from '@/lib/api/auditLog';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { isPayableBolt11, normalizeBolt11, parseBolt11 } from '@/lib/bitcoin/bolt11';
+import { assertPublicRelay } from '@/lib/security/public-relay';
+import { checkInvoiceForPayment, type InvoiceRefusal } from '@/lib/bitcoin/bolt11-check';
+import { bitcoinToSats } from '@/services/currency';
 import type { ResolvedWallet } from '@/domain/payments/types';
 import { logger } from '@/utils/logger';
 
@@ -44,6 +47,12 @@ export type SendFailureReason =
   | 'self_send'
   | 'invalid_invoice'
   | 'invoice_failed'
+  /** The invoice is not the one agreed: other amount, none, expired, or not mainnet. */
+  | 'invoice_refused'
+  /** The same request id came again with other details (sendOnce). */
+  | 'request_repeated'
+  /** The request could not be claimed, so nothing was sent (sendOnce). */
+  | 'not_started'
   | 'payment_failed'
   /** No answer in time. The wallet may still be paying — never "failed". */
   | 'payment_unconfirmed';
@@ -141,6 +150,7 @@ const WALLET_PROBE_TIMEOUT_MS = 6_000;
 export async function probeSenderWallet(nwcUri: string): Promise<SendFailure | null> {
   const client = new NWCClient(nwcUri, { timeoutMs: WALLET_PROBE_TIMEOUT_MS });
   try {
+    await assertPublicRelay(nwcUri);
     await client.connect();
     await client.getInfo();
     return null;
@@ -158,9 +168,28 @@ export async function probeSenderWallet(nwcUri: string): Promise<SendFailure | n
   }
 }
 
+const REFUSALS: Record<InvoiceRefusal, string> = {
+  not_an_invoice: 'What came back is not a Lightning invoice, so nothing was sent.',
+  wrong_network: 'That invoice is not for real Bitcoin, so nothing was sent.',
+  no_amount: 'That invoice names no amount, so nothing was sent.',
+  wrong_amount:
+    'That invoice asks for a different amount than the one agreed, so nothing was sent.',
+  expired: 'That invoice has expired, so nothing was sent. Start again for a new one.',
+};
+
 /**
- * Pay an already-minted invoice over the sender's NWC connection, and leave a
- * trace that we did.
+ * Pay an invoice over the sender's NWC connection, and leave a trace that we
+ * did. THE one place a connected wallet is asked to pay: every path that
+ * spends (Send, a pay page, the Cat, crew fees, refunds) ends here, and
+ * `__tests__/unit/payments/one-paying-path.test.ts` fails when a second call
+ * to the wallet's pay function appears anywhere else.
+ *
+ * `amountBtc` is what the payer agreed to. The invoice is written by the other
+ * side (the recipient's wallet or their Lightning address provider), so it is
+ * read here first and paid only when it is a live mainnet invoice for exactly
+ * that amount (lib/bitcoin/bolt11-check.ts). Spend caps and this audit row
+ * count the agreed amount; without the check they could count one figure
+ * while the wallet paid another.
  *
  * Until the trace, a successful send wrote nothing anywhere: our server moved a
  * user's money and could not later say that it had. The trace is an AUDIT row
@@ -177,16 +206,37 @@ export async function payOverNwc(
   userId: string,
   nwcUri: string,
   bolt11: string,
-  amountBtc: number | null,
+  amountBtc: number,
   destination: string
 ): Promise<SendResult> {
   // Resolved before any money moves: once the invoice is paid, nothing on the
   // way to returning success may throw, or a paid payment reads as failed.
   const auditClient = getAdminClient();
+  const checked = checkInvoiceForPayment(bolt11, bitcoinToSats(amountBtc));
+  if (!checked.ok) {
+    logger.warn(
+      'Invoice refused before paying',
+      { refusal: checked.refusal, destination },
+      'SendPayment'
+    );
+    await auditLog(
+      {
+        action: AUDIT_ACTIONS.PAYMENT_SEND_FAILED,
+        userId,
+        entityType: 'payment',
+        metadata: { rail: 'lightning', amountBtc, destination, refused: checked.refusal },
+        success: false,
+        errorMessage: `invoice refused before paying: ${checked.refusal}`,
+      },
+      auditClient
+    );
+    return fail('invoice_refused', REFUSALS[checked.refusal]);
+  }
   const client = new NWCClient(nwcUri);
   try {
+    await assertPublicRelay(nwcUri);
     await client.connect();
-    const result = await client.payInvoice(bolt11);
+    const result = await client.payInvoice(checked.invoice);
     await auditLog(
       {
         action: AUDIT_ACTIONS.PAYMENT_SENT,
@@ -200,12 +250,13 @@ export async function payOverNwc(
     return { ok: true, paymentHash: result.payment_hash, amountBtc, destination };
   } catch (error) {
     logger.warn('Lightning send failed', { error: String(error) }, 'SendPayment');
-    // A timeout is not a "no". The NWC request gives up after 30s while the
-    // wallet and the network may still be paying; calling that a failure sent
-    // people straight back to the filled-in form, and a retry mints a NEW
-    // invoice — a second real payment (audit, 2026-10-07). The record must not
+    // Only a plain "no" is a failure. A timeout is not one: the NWC request
+    // gives up after 30s while the wallet and the network may still be paying;
+    // calling that a failure sent people straight back to the filled-in form,
+    // and a retry mints a NEW invoice — a second real payment (audit,
+    // 2026-10-07). Neither is an answer we could not read. The record must not
     // say "failed" either, so it is classified before it is written.
-    const unconfirmed = isTimeout(error);
+    const unconfirmed = !isPlainNo(error);
     await auditLog(
       {
         action: unconfirmed
@@ -337,7 +388,26 @@ export async function sendToRecipient(
   return payOverNwc(userId, nwc, invoice.bolt11, amountBtc, trimmed);
 }
 
-/** NWC gave up waiting (lib/nostr/nwc: "NWC request timed out: …"). */
-function isTimeout(error: unknown): boolean {
-  return /timed out|timeout/i.test(error instanceof Error ? error.message : String(error));
+/**
+ * Did the wallet, or the way to it, say a plain no?
+ *
+ * True only where no money can have moved: the relay was never reached, the
+ * request was never published, or the wallet answered with a refusal
+ * (lib/nostr/nwc: "NWC pay_invoice failed: <message> (<CODE>)"). A timeout, an
+ * answer that could not be read, and the wallet's own "internal error" leave it
+ * open, and what is open is never called failed.
+ */
+const OPEN_CODES = /\((INTERNAL|OTHER)\)$/;
+function isPlainNo(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  if (/timed out|timeout/i.test(message)) {
+    return false;
+  }
+  if (message.startsWith('NWC pay_invoice failed:')) {
+    return !OPEN_CODES.test(message);
+  }
+  return (
+    message.startsWith('Failed to connect to NWC relay') ||
+    message.startsWith('Failed to publish NWC request')
+  );
 }

@@ -268,7 +268,6 @@ export const API_ROUTES = {
   },
   AUTH: {
     CALLBACK: '/api/auth/callback',
-    SYNC: '/api/auth/sync',
     VERIFY_CAPTCHA: '/api/auth/verify-captcha',
     OAUTH_PROVIDERS: '/api/auth/oauth-providers',
     EMAIL_CODE: '/api/auth/email-code',
@@ -392,6 +391,8 @@ export const API_ROUTES = {
     MANAGERS: (eventId: string) => `${ENTITY_REGISTRY['event'].apiEndpoint}/${eventId}/managers`,
     ROLE: (roleId: string) => `/api/event-roles/${roleId}`,
     PAY_CREW: (roleId: string) => `/api/event-roles/${roleId}/pay`,
+    /** The organizer says whether a payment that could not be confirmed arrived. */
+    PAYOUT_OUTCOME: (payoutId: string) => `/api/event-payouts/${payoutId}/outcome`,
     REFUNDS: (eventId: string) => `${ENTITY_REGISTRY['event'].apiEndpoint}/${eventId}/refunds`,
     /** The event as an .ics file — what "Add to calendar" opens. */
     CALENDAR: (eventId: string) => `${ENTITY_REGISTRY['event'].apiEndpoint}/${eventId}/calendar`,

@@ -8,6 +8,10 @@
  * This route only ever spends the CALLER's wallet: the sender is taken from the
  * session, never from the request body, so no input can redirect whose money
  * moves. Rate-limited as a write because each call really does move funds.
+ *
+ * Every POST carries an `Idempotency-Key`: the id of the one payment it asks
+ * for. A repeat of the same id gets the first answer, never a second payment
+ * (domain/payments/sendOnce).
  */
 
 import { z } from 'zod';
@@ -25,6 +29,7 @@ import {
   resolveSenderNwcUri,
   probeSenderWallet,
 } from '@/domain/payments/sendPaymentService';
+import { isSendRequestId, sendOnce } from '@/domain/payments/sendOnce';
 import { PAY_MAX_BTC, PAY_MIN_BTC } from '@/config/pay';
 import { SEND_NOTE_MAX_LENGTH } from '@/config/send';
 import { logger } from '@/utils/logger';
@@ -77,15 +82,17 @@ export const POST = withAuth(async (request: AuthenticatedRequest) => {
       return apiBadRequest('Invalid request', parsed.error.flatten());
     }
 
-    const result =
-      'invoice' in parsed.data
-        ? await payInvoice(user.id, parsed.data.invoice)
-        : await sendToRecipient(
-            user.id,
-            parsed.data.recipient,
-            parsed.data.amount_btc,
-            parsed.data.memo
-          );
+    const requestId = request.headers.get('idempotency-key');
+    if (!isSendRequestId(requestId)) {
+      return apiBadRequest('Reload the page and try again.', { reason: 'not_started' });
+    }
+
+    const data = parsed.data;
+    const result = await sendOnce(user.id, requestId, data, () =>
+      'invoice' in data
+        ? payInvoice(user.id, data.invoice)
+        : sendToRecipient(user.id, data.recipient, data.amount_btc, data.memo)
+    );
 
     if (!result.ok) {
       // Every failure here is something the payer can read and act on, so the

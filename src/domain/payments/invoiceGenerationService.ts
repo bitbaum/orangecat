@@ -26,6 +26,25 @@ import { materializeOnchainAddress } from './onchainAddressMaterialization';
 import type { ResolvedWallet, WalletPaymentMethod } from './types';
 import { logger } from '@/utils/logger';
 import { bitcoinToSats } from '@/services/currency';
+import { checkInvoiceForPayment } from '@/lib/bitcoin/bolt11-check';
+import { getPublicJson } from '@/lib/security/public-json';
+import { assertPublicRelay } from '@/lib/security/public-relay';
+
+/**
+ * The invoice came from the recipient's side. It is handed to a payer only
+ * when it asks for the amount that was requested (LUD-06 asks the same of any
+ * wallet); the paying path checks once more before it pays (payOverNwc).
+ */
+function assertInvoiceAsksFor(bolt11: unknown, amountSats: number, from: string): string {
+  const checked =
+    typeof bolt11 === 'string'
+      ? checkInvoiceForPayment(bolt11, amountSats)
+      : ({ ok: false, refusal: 'not_an_invoice' } as const);
+  if (!checked.ok) {
+    throw new Error(`${from} returned an invoice that cannot be used (${checked.refusal})`);
+  }
+  return bolt11 as string;
+}
 
 interface RailInvoice {
   /** BOLT11 invoice string (Lightning) or null (on-chain) */
@@ -149,6 +168,7 @@ async function generateNWCInvoice(
   const amountSats = bitcoinToSats(amountBtc);
 
   try {
+    await assertPublicRelay(nwcUri);
     await client.connect();
     const invoice = await client.makeInvoice(
       amountSats,
@@ -156,14 +176,16 @@ async function generateNWCInvoice(
       LIGHTNING_INVOICE_EXPIRY_SECS
     );
 
+    const bolt11 = assertInvoiceAsksFor(invoice.invoice, amountSats, 'NWC make_invoice');
+
     const expiresAt = new Date(Date.now() + LIGHTNING_INVOICE_EXPIRY_SECS * 1000).toISOString();
 
     return {
-      bolt11: invoice.invoice,
+      bolt11,
       payment_hash: invoice.payment_hash,
       onchain_address: null,
       lnurl_verify_url: null,
-      qr_data: invoice.invoice.toUpperCase(), // Uppercase for QR efficiency
+      qr_data: bolt11.toUpperCase(), // Uppercase for QR efficiency
       expires_at: expiresAt,
     };
   } catch (error) {
@@ -191,31 +213,46 @@ async function generateLightningAddressInvoice(
 
   const lnurlpUrl = `https://${domain}/.well-known/lnurlp/${user}`;
 
-  // Step 2: Fetch LNURL-pay metadata
-  const metaResponse = await fetch(lnurlpUrl);
+  // Step 2: Fetch LNURL-pay metadata. The host is the recipient's choice, and
+  // so is the callback it names below: both are asked through getPublicJson
+  // (public addresses only, a time limit).
+  const metaResponse = await getPublicJson(lnurlpUrl);
   if (!metaResponse.ok) {
     throw new Error(`LNURL-pay endpoint returned ${metaResponse.status}`);
   }
 
-  const meta = await metaResponse.json();
+  const meta = (metaResponse.body ?? {}) as {
+    tag?: unknown;
+    callback?: unknown;
+    minSendable?: unknown;
+    maxSendable?: unknown;
+    commentAllowed?: unknown;
+  };
 
-  if (meta.tag !== 'payRequest') {
+  if (meta.tag !== 'payRequest' || typeof meta.callback !== 'string') {
     throw new Error('LNURL endpoint is not a pay request');
   }
 
   // LNURL-pay protocol uses millisatoshis
   const amountSats = bitcoinToSats(amountBtc);
   const amountMsats = amountSats * 1000;
+  const minSendable = Number(meta.minSendable);
+  const maxSendable = Number(meta.maxSendable);
 
   // Validate amount is within bounds
-  if (amountMsats < meta.minSendable || amountMsats > meta.maxSendable) {
+  if (amountMsats < minSendable || amountMsats > maxSendable) {
     throw new Error(
-      `Amount ${amountSats} sat is outside allowed range: ${meta.minSendable / 1000}-${meta.maxSendable / 1000} sat`
+      `Amount ${amountSats} sat is outside allowed range: ${minSendable / 1000}-${maxSendable / 1000} sat`
     );
   }
 
   // Step 3: Request invoice from callback URL
-  const callbackUrl = new URL(meta.callback);
+  let callbackUrl: URL;
+  try {
+    callbackUrl = new URL(meta.callback);
+  } catch {
+    throw new Error('LNURL endpoint is not a pay request');
+  }
   callbackUrl.searchParams.set('amount', amountMsats.toString());
   if (description) {
     // LUD-12: the provider says how long a comment it takes and refuses a
@@ -227,16 +264,17 @@ async function generateLightningAddressInvoice(
     );
   }
 
-  const invoiceResponse = await fetch(callbackUrl.toString());
+  const invoiceResponse = await getPublicJson(callbackUrl.toString());
   if (!invoiceResponse.ok) {
     throw new Error(`LNURL callback returned ${invoiceResponse.status}`);
   }
 
-  const invoiceData = await invoiceResponse.json();
+  const invoiceData = (invoiceResponse.body ?? {}) as { pr?: unknown; verify?: unknown };
 
   if (!invoiceData.pr) {
     throw new Error('LNURL callback did not return a payment request');
   }
+  const bolt11 = assertInvoiceAsksFor(invoiceData.pr, amountSats, 'LNURL callback');
 
   // LUD-21: providers like Alby and Coinos return a `verify` URL alongside the
   // invoice. Polling it lets us detect settlement trustlessly — without it the
@@ -247,11 +285,11 @@ async function generateLightningAddressInvoice(
       : null;
 
   return {
-    bolt11: invoiceData.pr,
+    bolt11,
     payment_hash: null, // LNURL-pay doesn't always return payment_hash directly
     onchain_address: null,
     lnurl_verify_url: verifyUrl,
-    qr_data: invoiceData.pr.toUpperCase(),
+    qr_data: bolt11.toUpperCase(),
     expires_at: new Date(Date.now() + LIGHTNING_INVOICE_EXPIRY_SECS * 1000).toISOString(),
   };
 }

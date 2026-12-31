@@ -33,7 +33,7 @@ if (!supabaseUrl.startsWith('https://')) {
 // server (src/lib/supabase/server.ts + middleware) share ONE cookie-based
 // session. The previous `storage: safeStorage` (localStorage) override broke
 // that: password/anonymous logins only wrote localStorage, so server routes and
-// middleware couldn't see the session until the /api/auth/sync band-aid fired,
+// middleware couldn't see the session until a sync route (since removed) fired,
 // and nothing cleaned the server-set cookies on sign-out — they accumulated
 // across login cycles + project-ref changes until the Cookie header overflowed
 // (HTTP 431). Using the cookie default unifies the session and lets the client

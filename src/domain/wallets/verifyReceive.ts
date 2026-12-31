@@ -19,6 +19,7 @@
 
 import { logger } from '@/utils/logger';
 import { BITCOIN_FETCH_TIMEOUT_MS } from '@/lib/wallets/constants';
+import { getPublicJson } from '@/lib/security/public-json';
 
 /** A probe amount small enough to be under every provider's minimum ceiling. */
 const PROBE_MSATS = 1000;
@@ -71,20 +72,17 @@ function assertPublicHttpsUrl(raw: string): URL {
 
 async function getJson(url: string): Promise<{ ok: boolean; status: number; body: unknown }> {
   const target = assertPublicHttpsUrl(url);
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), BITCOIN_FETCH_TIMEOUT_MS);
-  try {
-    const res = await fetch(target, {
-      headers: { Accept: 'application/json' },
-      signal: controller.signal,
-      // A permitted host must not be able to bounce us somewhere private.
-      redirect: 'error',
-    });
-    const body = await res.json().catch(() => null);
-    return { ok: res.ok, status: res.status, body };
-  } finally {
-    clearTimeout(timer);
+  // The shape check above gives the person a sentence. The request itself goes
+  // through the guarded fetch: a name that points at a private address is
+  // refused by the socket's own lookup. No redirect is followed here.
+  const answer = await getPublicJson(target.toString(), {
+    timeoutMs: BITCOIN_FETCH_TIMEOUT_MS,
+    maxRedirects: 0,
+  });
+  if (answer.status === 0) {
+    throw new Error('UNREACHABLE');
   }
+  return answer;
 }
 
 /**

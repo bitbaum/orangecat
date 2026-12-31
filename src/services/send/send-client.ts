@@ -22,10 +22,34 @@ export class SendError extends Error {
   }
 }
 
-async function post(body: unknown): Promise<SendOutcome> {
+/**
+ * The id of one payment the screen is about to make. The same id goes with
+ * every repeat of that request, so the server pays it once; a new payment gets
+ * a new id.
+ */
+export function newSendRequestId(): string {
+  // An older browser has no randomUUID; the server takes any 16+ letters and digits.
+  const random = () => Math.random().toString(36).slice(2).padEnd(10, '0');
+  return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${random()}${random()}`;
+}
+
+/**
+ * Whether a failed send is finished, so the next attempt is a new payment
+ * with a new id. A send that may still be on its way, or whose answer never
+ * arrived, keeps its id: repeating it must not pay again.
+ */
+export function sendIsOver(error: unknown): boolean {
+  return (
+    error instanceof SendError &&
+    error.reason !== undefined &&
+    error.reason !== 'payment_unconfirmed'
+  );
+}
+
+async function post(body: unknown, requestId: string): Promise<SendOutcome> {
   const res = await fetch(API_ROUTES.SEND, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': requestId },
     body: JSON.stringify(body),
   });
   const json = (await res.json().catch(() => null)) ?? {};
@@ -40,8 +64,13 @@ async function post(body: unknown): Promise<SendOutcome> {
   return json.data as SendOutcome;
 }
 
-export function sendToPerson(recipient: string, amountBtc: number, memo?: string) {
-  return post({ recipient, amount_btc: amountBtc, ...(memo ? { memo } : {}) });
+export function sendToPerson(
+  recipient: string,
+  amountBtc: number,
+  memo: string | undefined,
+  requestId: string
+) {
+  return post({ recipient, amount_btc: amountBtc, ...(memo ? { memo } : {}) }, requestId);
 }
 
 /**
@@ -69,8 +98,8 @@ export async function payIntentFromWallet(
   return json.data as { paymentHash: string };
 }
 
-export function sendInvoice(invoice: string) {
-  return post({ invoice });
+export function sendInvoice(invoice: string, requestId: string) {
+  return post({ invoice }, requestId);
 }
 
 export interface SendCapability {

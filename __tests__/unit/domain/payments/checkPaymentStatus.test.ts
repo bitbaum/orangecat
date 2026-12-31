@@ -33,7 +33,7 @@ const SELLER = 'seller-1';
 function makeSupabase(intent: Record<string, unknown> | null) {
   const update = vi.fn();
   const builder: Record<string, unknown> = {};
-  for (const m of ['select', 'update', 'eq', 'in']) {
+  for (const m of ['select', 'update', 'eq', 'neq', 'in']) {
     builder[m] = vi.fn((...args: unknown[]) => {
       if (m === 'update') update(...args);
       return builder;

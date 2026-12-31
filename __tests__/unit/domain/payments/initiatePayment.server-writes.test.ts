@@ -24,6 +24,11 @@ vi.mock('@/domain/payments/walletResolutionService', () => ({
 }));
 vi.mock('@/domain/payments/invoiceGenerationService', () => ({ generateInvoice: vi.fn() }));
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: vi.fn() }));
+// Stock is asked of the server's client too; this file is about writes.
+vi.mock('@/domain/payments/stock', () => ({
+  productIsSoldOut: vi.fn().mockResolvedValue(false),
+  SOLD_OUT_MESSAGE: 'This product is sold out',
+}));
 vi.mock('@/domain/payments/paymentFlowHelpers', async importOriginal => ({
   ...(await importOriginal<Record<string, unknown>>()),
   resolveAmount: vi.fn().mockResolvedValue(0.001),

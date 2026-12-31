@@ -37,6 +37,7 @@ import {
   getEntityTitle,
 } from './paymentFlowHelpers';
 import type { InitiatePublicSupportResult } from './types';
+import { productIsSoldOut, SOLD_OUT_MESSAGE } from './stock';
 
 export interface GuestPurchaseInput {
   entityType: EntityType;
@@ -99,6 +100,9 @@ export async function initiateGuestPurchase(
     .maybeSingle();
   if (!visible) {
     throw new GuestPurchaseError(`${meta.name} not found`, 404);
+  }
+  if (await productIsSoldOut(entityType, entityId)) {
+    throw new GuestPurchaseError(SOLD_OUT_MESSAGE, 409);
   }
 
   // A pass is granted to the buyer's account at settlement. With no account

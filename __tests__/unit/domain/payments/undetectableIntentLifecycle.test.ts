@@ -44,7 +44,8 @@ function makeSupabase(): SupabaseClient {
     updates.push(patch);
     return builder;
   });
-  builder.eq = vi.fn(() => Promise.resolve({ error: null }));
+  builder.eq = vi.fn(() => builder);
+  builder.neq = vi.fn(() => Promise.resolve({ error: null }));
   const client = { from: vi.fn(() => builder) } as unknown as SupabaseClient;
   getAdminClientMock.mockReturnValue(client);
   return client;

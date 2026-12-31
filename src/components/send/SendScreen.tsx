@@ -19,7 +19,7 @@
  *    invoice with no amount is refused rather than paid blind.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { MoneyLoading, MoneyPage } from '@/components/money/MoneyPage';
 import { isAmountInRange } from '@/components/money/amount-draft';
@@ -39,8 +39,10 @@ import { useRequireAuth } from '@/hooks/useAuth';
 import { usePeopleFinder } from '@/hooks/usePeopleFinder';
 import { useDisplayCurrency } from '@/hooks/useDisplayCurrency';
 import {
+  newSendRequestId,
   SendError,
   sendInvoice,
+  sendIsOver,
   sendToPerson,
   fetchSendCapability,
   type SendOutcome,
@@ -75,6 +77,7 @@ export function SendScreen() {
   // A send that timed out. Not an error to retry from the primed form: the
   // wallet may still be paying, and a second tap would be a second payment.
   const [unconfirmed, setUnconfirmed] = useState(false);
+  const requestId = useRef<string | null>(null); // one payment, one id: see send-client
 
   // Asked once, before the form is offered — see fetchSendCapability.
   useEffect(() => {
@@ -127,6 +130,7 @@ export function SendScreen() {
   const isInvoice = destination.kind === 'invoice';
 
   const reset = useCallback(() => {
+    requestId.current = null;
     setOutcome(null);
     setUnconfirmed(false);
     setError(null);
@@ -140,20 +144,21 @@ export function SendScreen() {
   const handleSend = useCallback(async () => {
     setSending(true);
     setError(null);
+    const id = (requestId.current ??= newSendRequestId());
     try {
-      setOutcome(
+      const sent =
         destination.kind === 'invoice'
-          ? await sendInvoice(destination.invoice)
-          : await sendToPerson(recipientHandle, amount, memo || undefined)
-      );
+          ? await sendInvoice(destination.invoice, id)
+          : await sendToPerson(recipientHandle, amount, memo || undefined, id);
+      requestId.current = null;
+      setOutcome(sent);
     } catch (e) {
+      requestId.current = sendIsOver(e) ? null : id;
+      haptic('error');
+      setReviewing(false);
       if (e instanceof SendError && e.reason === 'payment_unconfirmed') {
-        haptic('error');
-        setReviewing(false);
         setUnconfirmed(true);
       } else {
-        haptic('error');
-        setReviewing(false);
         setError(e instanceof Error ? e.message : 'The payment did not go through.');
       }
     } finally {

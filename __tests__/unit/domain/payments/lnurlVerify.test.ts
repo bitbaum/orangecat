@@ -24,6 +24,8 @@ vi.mock('@/services/notifications/dispatcher', () => ({
   NotificationDispatcher: { dispatch: vi.fn().mockResolvedValue(undefined) },
 }));
 vi.mock('@/lib/supabase/admin', () => ({ getAdminClient: vi.fn() }));
+// The provider is asked through the guarded fetch; here the test's own stub answers.
+vi.mock('@/lib/security/public-json', () => import('../../../../test-utils/publicJsonOverFetch'));
 
 const VERIFY_URL = 'https://getalby.com/lnurlp/oc/verify/abc123';
 

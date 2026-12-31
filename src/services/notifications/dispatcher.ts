@@ -15,7 +15,7 @@ import type { InAppNotificationType } from '@/config/notification-types';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { isEmailConfigured, sendEmail } from '@/lib/email/client';
-import { EMAIL_COLORS } from '@/lib/email/templates/layout';
+import { EMAIL_COLORS, escapeHtml } from '@/lib/email/templates/layout';
 import { SITE_URL } from '@/config/brand';
 import { logger } from '@/utils/logger';
 import { NotificationEmailService } from './emailService';
@@ -253,23 +253,33 @@ export class NotificationDispatcher {
       .filter(Boolean)
       .join('\n');
 
+    // Title and message carry words people chose (a display name, a listing's
+    // title, a note). In the HTML they are text, never markup: a name written
+    // as a link must arrive as the characters it was typed with.
+    const safe = {
+      subject: escapeHtml(subject),
+      title: escapeHtml(params.title),
+      message: escapeHtml(params.message),
+      actionUrl: absoluteActionUrl ? escapeHtml(absoluteActionUrl) : null,
+    };
+
     const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${subject}</title>
+  <title>${safe.subject}</title>
 </head>
 <body style="margin:0;padding:0;background:#ffffff;font-family:Inter,system-ui,sans-serif;color:${EMAIL_COLORS.TEXT_PRIMARY};">
   <table width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:40px auto;padding:0 16px;">
     <tr>
       <td>
         <p style="font-size:13px;color:${EMAIL_COLORS.TEXT_MUTED};margin:0 0 24px;">OrangeCat</p>
-        <h1 style="font-size:22px;font-weight:600;margin:0 0 16px;">${params.title}</h1>
-        <p style="font-size:15px;color:${EMAIL_COLORS.TEXT_SECONDARY};margin:0 0 32px;">${params.message}</p>
+        <h1 style="font-size:22px;font-weight:600;margin:0 0 16px;">${safe.title}</h1>
+        <p style="font-size:15px;color:${EMAIL_COLORS.TEXT_SECONDARY};margin:0 0 32px;">${safe.message}</p>
         ${
-          absoluteActionUrl
-            ? `<a href="${absoluteActionUrl}"
+          safe.actionUrl
+            ? `<a href="${safe.actionUrl}"
                 style="display:inline-block;background:${EMAIL_COLORS.TIFFANY};color:#ffffff;text-decoration:none;
                        padding:12px 24px;border-radius:6px;font-size:14px;font-weight:500;">
                 View Details

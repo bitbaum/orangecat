@@ -12,6 +12,7 @@ const STATUS_FOR: Record<PayoutError['code'], number> = {
   invalid: 400,
   already: 409,
   send_failed: 402,
+  unconfirmed: 409,
 };
 
 export async function payoutResponse(run: () => Promise<EventPayout>, what: string) {
@@ -19,7 +20,13 @@ export async function payoutResponse(run: () => Promise<EventPayout>, what: stri
     return apiSuccess({ payout: await run() }, { status: 201 });
   } catch (error) {
     if (error instanceof PayoutError) {
-      return apiError(error.message, error.code.toUpperCase(), STATUS_FOR[error.code]);
+      return apiError(
+        error.message,
+        error.code.toUpperCase(),
+        STATUS_FOR[error.code],
+        // The payment that waits for the organizer to say whether it arrived.
+        error.code === 'unconfirmed' && error.payoutId ? { payout_id: error.payoutId } : undefined
+      );
     }
     logger.error(`Event ${what} failed`, error, 'EventPayouts');
     return apiError(`Could not complete the ${what}`, 'PAYOUT_FAILED', 500);

@@ -33,6 +33,7 @@ import {
   resolveCreationActor,
   ActorNotPermittedError,
 } from '@/services/actors/resolveCreationActor';
+import { stillActsFor } from '@/services/actors/stillActsFor';
 
 const SECRET_PREFIX = 'ock_whk_' as const;
 const SECRET_RANDOM_BYTES = 24; // 48 hex chars → ~192 bits of entropy
@@ -151,13 +152,24 @@ export async function listActiveEndpointsForActor(actorId: string): Promise<Webh
     throw error;
   }
 
-  return (data ?? []) as WebhookEndpoint[];
+  // An endpoint keeps receiving only while whoever set it up may still act
+  // for the actor: a former admin's address gets no more of the group's events.
+  const endpoints = (data ?? []) as WebhookEndpoint[];
+  const owners = [...new Set(endpoints.map(endpoint => endpoint.user_id))];
+  const allowed = new Set<string>();
+  for (const owner of owners) {
+    if (await stillActsFor(owner, actorId)) {
+      allowed.add(owner);
+    }
+  }
+  return endpoints.filter(endpoint => allowed.has(endpoint.user_id));
 }
 
 /**
  * Fetch the signing secret + url for a single endpoint — the firing
  * worker needs both to actually POST a delivery. Returns null if the
- * endpoint was revoked or deleted between enqueue and fire.
+ * endpoint was revoked or deleted between enqueue and fire, or if whoever
+ * set it up may no longer act for its actor.
  *
  * INTERNAL ONLY. Never expose the secret via the user-facing API.
  */
@@ -167,7 +179,7 @@ export async function getEndpointSigningContext(
   const admin = createAdminClient();
   const { data, error } = await admin
     .from(DATABASE_TABLES.WEBHOOK_ENDPOINTS)
-    .select('url, secret_encrypted, actor_id, revoked_at')
+    .select('url, secret_encrypted, actor_id, user_id, revoked_at')
     .eq('id', endpointId)
     .maybeSingle();
 
@@ -184,9 +196,13 @@ export async function getEndpointSigningContext(
     url: string;
     secret_encrypted: string | Buffer | null;
     actor_id: string;
+    user_id: string;
     revoked_at: string | null;
   };
   if (row.revoked_at) {
+    return null;
+  }
+  if (!(await stillActsFor(row.user_id, row.actor_id))) {
     return null;
   }
   if (!row.secret_encrypted) {
