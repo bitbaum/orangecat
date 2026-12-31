@@ -241,6 +241,8 @@ describe('the deploy-time name refresh', () => {
       "UPDATE public.oauth_clients SET name = 'DJoyride' WHERE client_id = 'klangy' AND name IS DISTINCT FROM 'DJoyride';"
     );
     const klangy = clientRedirectAdditions().find(s => s.includes("c.client_id = 'klangy'"));
-    expect(klangy).toContain("ARRAY['https://klangy.orangecat.ch', 'https://djoyride.com']::text[]");
+    expect(klangy).toContain(
+      "ARRAY['https://klangy.orangecat.ch', 'https://djoyride.com']::text[]"
+    );
   });
 });
