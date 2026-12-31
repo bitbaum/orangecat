@@ -1,6 +1,6 @@
 {
   "name": "@orangecat/sdk",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Official TypeScript SDK for the OrangeCat platform API (v1).",
   "license": "MIT",
   "private": false,

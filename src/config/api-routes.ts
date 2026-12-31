@@ -352,6 +352,8 @@ export const API_ROUTES = {
     /** PUT joins or changes the sum, DELETE steps back (?promise=<id>: the owner takes one out). */
     TOGETHER_PROMISE: (id: string) =>
       `${ENTITY_REGISTRY['project'].apiEndpoint}/${id}/together/promise`,
+    /** POST reads the project's source and proposes text, PUT saves what the owner accepted. */
+    SOURCE: (id: string) => `${ENTITY_REGISTRY['project'].apiEndpoint}/${id}/source`,
     ROOM: (id: string) => `${ENTITY_REGISTRY['project'].apiEndpoint}/${id}/room`,
     ROOM_LINKS: (id: string) => `${ENTITY_REGISTRY['project'].apiEndpoint}/${id}/room/links`,
     ROOM_DECK: (id: string) => `${ENTITY_REGISTRY['project'].apiEndpoint}/${id}/room/deck`,

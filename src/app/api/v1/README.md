@@ -53,10 +53,10 @@ landing the internal change.
 
 ## What's exposed today
 
-Only `POST` on the entity routes — entity _creation_ is the only
-end-to-end-tested API surface so far. GET / PUT / DELETE will land
-under `/v1/` once they accept integration-key auth (the internal
-handlers currently require a session).
+Every entity below can be created, listed (`GET` on the same address) and read
+by id (`GET /api/v1/<entity>/{id}`). Projects and events can also be changed;
+see the next two sections. There is no `DELETE`: set a project's or an event's
+`status` to `draft` to take it offline.
 
 | Endpoint              | Method | What it does                 |
 | --------------------- | ------ | ---------------------------- |
@@ -69,6 +69,39 @@ handlers currently require a session).
 | `/api/v1/investments` | POST   | Create an investment         |
 | `/api/v1/assets`      | POST   | Create an asset              |
 | `/api/v1/wishlists`   | POST   | Create a wishlist            |
+
+### Projects: change one
+
+| Endpoint                | Method | Scope           | What it does                |
+| ----------------------- | ------ | --------------- | --------------------------- |
+| `/api/v1/projects/{id}` | PATCH  | `project.write` | Change only the fields sent |
+
+Takes `title`, `description`, `work_status`, `funding_purpose`, `website_url`,
+`source_url`, `logo_url`, `cover_image_url`, `category`, `tags`, `start_date`,
+`target_completion` and `status`. What you leave out stays as it is; an empty
+string or `null` clears an optional field. The values are checked and written as
+the web form does it, and the project must belong to the actor your key or token
+acts as.
+
+```bash
+curl -X PATCH https://orangecat.ch/api/v1/projects/<id> \
+  -H "X-OrangeCat-Key: ock_…" -H "Content-Type: application/json" \
+  -d '{"work_status": "Beta is open."}'
+```
+
+The answer is the project as saved, with `changed` and `changed_fields`.
+
+Any other field is refused by name with 422, and nothing in the request is
+saved. That goes for the goal and its currency, `bitcoin_address`,
+`lightning_address`, `actor_id` and `show_on_profile`: they decide where money
+goes, whose page it is and where it stands, and a person changes them on
+OrangeCat. The list is `src/domain/projects/content-fields.ts`.
+
+`source_url` is where the project's facts are kept (a public GitHub repository,
+a website or a Loki project). It stands on the page as a link, and the owner can
+have the text compared with it there.
+
+MCP: `orangecat_update_project`. SDK: `orangecat.projects.update(id, changes)`.
 
 ### Events: change one, put a picture on it
 
@@ -101,8 +134,8 @@ The MCP server (`/api/mcp`) mirrors all of it: `orangecat_create_event`,
 
 ### A profile for someone who is not here yet
 
-| Endpoint                | Method | Scope            | What it does                                        |
-| ----------------------- | ------ | ---------------- | --------------------------------------------------- |
+| Endpoint                 | Method | Scope            | What it does                                         |
+| ------------------------ | ------ | ---------------- | ---------------------------------------------------- |
 | `/api/v1/profile-claims` | POST   | `identity.write` | Make a profile for a person; get the claim link back |
 
 `{ "name": "JD" }` makes a placeholder profile and returns `claimUrl`,

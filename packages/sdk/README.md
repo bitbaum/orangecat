@@ -76,7 +76,22 @@ const products = await orangecat.products.list({ limit: 20, offset: 0 });
 const one = await orangecat.products.get(product.id);
 ```
 
-Update + delete arrive when the server exposes PUT/DELETE under v1.
+Projects can also be changed. Send only what changes; the rest stays as it is:
+
+```ts
+// Needs the `project.write` scope, and the project must belong to the key's actor.
+const project = await orangecat.projects.update(id, {
+  description: 'What it is now.',
+  work_status: 'Beta is open.',
+  source_url: 'https://github.com/you/your-project',
+});
+project.changed_fields; // ['description', 'work_status', 'source_url']
+```
+
+`update` takes the text, links, pictures, tags, dates and `status` of a project.
+The goal, currency, payment addresses, owner and profile visibility are refused
+with `validation_error` and nothing is changed: a person changes those on
+OrangeCat.
 
 ## Error handling
 

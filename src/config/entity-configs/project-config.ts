@@ -102,6 +102,13 @@ const fieldGroups: FieldGroup[] = [
         hint: 'Your project website or landing page.',
       },
       {
+        name: 'source_url',
+        label: 'Source',
+        type: 'url',
+        placeholder: 'https://github.com/you/your-project',
+        hint: 'Where the facts about this project are kept: a public GitHub repository, a website or a Loki project. It is shown as a link, and you can compare your text with it at any time.',
+      },
+      {
         name: 'category',
         label: 'Category',
         type: 'text',
@@ -171,6 +178,7 @@ const wizardConfig: WizardConfig = {
       optional: true,
       fields: [
         'website_url',
+        'source_url',
         'category',
         'tags',
         'start_date',
@@ -206,6 +214,7 @@ export const projectConfig = createEntityConfig<ProjectData>({
     bitcoin_address: '',
     lightning_address: '',
     website_url: '',
+    source_url: '',
     logo_url: '',
     category: '',
     tags: [],

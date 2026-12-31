@@ -81,6 +81,14 @@ export const PUBLIC_API_INTEGRATION_ENDPOINTS = [
     endpoint: `${PUBLIC_API_BASE}/pay/{entity_type}/{entity_id}`,
   },
   {
+    // Change the text, links, pictures or status of a project the caller owns.
+    // Needs `project.write`; send only the fields to change. Goal, payment
+    // addresses, owner and profile visibility are refused by name.
+    name: 'projects.update',
+    methods: ['PATCH'] as const,
+    endpoint: `${PUBLIC_API_BASE}/projects/{id}`,
+  },
+  {
     // Change an event the caller manages. Needs `event.write`; PATCH takes only
     // the fields to change, PUT a whole event.
     name: 'events.update',

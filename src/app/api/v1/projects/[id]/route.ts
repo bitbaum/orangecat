@@ -3,131 +3,95 @@
  *
  * See /api/v1/README.md for the v1 contract.
  *
- * PATCH exists because publishing was one-way. Loki could create a
- * project here (POST /api/v1/projects) and had no way to take it back down:
- * the status primitive lived only behind session auth at
- * /api/projects/[id]/status, which an integration holding an OAuth token or an
- * `ock_` key cannot call. So a project published from another product stayed
- * publicly visible for good — the operator's only recourse was to sign in here
- * and change it by hand.
- *
- * Deliberately narrow: status only. It is the field that decides public
- * visibility (`PROJECT_PUBLICLY_VISIBLE_STATUSES` mirrors the RLS policy), and
- * a general-purpose write surface is a much larger promise than "let the
- * publisher unpublish".
- *
- * The rules are the internal route's rules, not a second set: the same valid
- * statuses, the same allowed transitions, the same ownership check.
+ * PATCH began as status only, because publishing was one-way: Loki could create
+ * a project here and had no way to take it back down. It now also takes the
+ * words, links and pictures of the page, so an app the owner gave
+ * `project.write` can keep them true. What money, ownership and visibility on
+ * the profile need stays with the person: src/domain/projects/content-fields.ts
+ * has the list and the reason.
  */
 
 import { NextRequest } from 'next/server';
-import { z } from 'zod';
 import { createEntityGetByIdHandler } from '@/lib/api/entityGetByIdHandler';
-import { resolveRequestAuth, hasScope } from '@/lib/api/resolveRequestAuth';
+import { authorizeV1Write } from '@/lib/api/v1WriteAuth';
+import { auditLog, AUDIT_ACTIONS } from '@/lib/api/auditLog';
 import {
   apiError,
   apiNotFound,
-  apiRateLimited,
   apiSuccess,
   apiValidationError,
+  handleApiError,
   handleSupabaseError,
 } from '@/lib/api/standardResponse';
-import {
-  rateLimitIntegrationKeyWrite,
-  rateLimitWriteAsync,
-  retryAfterSeconds,
-} from '@/lib/rate-limit';
+import { validateUUID, getValidationError } from '@/lib/api/validation';
+import { clientIpOrUndefined } from '@/lib/client-ip';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createServerClient } from '@/lib/supabase/server';
-import { getTableName } from '@/config/entity-registry';
-import { VALID_PROJECT_STATUSES, type ProjectStatus } from '@/config/project-statuses';
-import { getAllowedStatusTransitions } from '@/config/entity-status';
-import { validateUUID, getValidationError } from '@/lib/api/validation';
-import { logger } from '@/utils/logger';
+import type { AnySupabaseClient } from '@/lib/supabase/types';
+import { updateProjectFromApi, type ApiUpdateResult } from '@/domain/projects/api-update';
 
 export const GET = createEntityGetByIdHandler({ entityType: 'project' });
 
-const REQUIRED_SCOPE = 'project.write';
-const bodySchema = z.object({ status: z.string().min(1) });
+function refusal(result: Extract<ApiUpdateResult, { ok: false }>) {
+  switch (result.reason) {
+    case 'invalid':
+      return apiValidationError(result.message);
+    case 'forbidden':
+      return apiError(result.message, 'FORBIDDEN', 403);
+    case 'not_found':
+      return apiNotFound(result.message);
+    case 'database':
+      return handleSupabaseError(result.error);
+  }
+}
 
 export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
-  const auth = await resolveRequestAuth(request);
-  if (!auth || !auth.userId) {
-    return apiError('Authentication required', 'UNAUTHORIZED', 401);
+  const gate = await authorizeV1Write(request, 'project.write');
+  if ('response' in gate) {
+    return gate.response;
   }
-  if (!hasScope(auth.scopes, REQUIRED_SCOPE)) {
-    return apiError(`Missing required scope: ${REQUIRED_SCOPE}`, 'FORBIDDEN', 403);
-  }
-
-  // Same bucket split as the other v1 writers: per-key for integration keys so
-  // one busy key cannot starve the user's others; per-user otherwise.
-  const rl =
-    auth.source === 'integration_key' && auth.integrationKeyId
-      ? await rateLimitIntegrationKeyWrite(auth.integrationKeyId)
-      : await rateLimitWriteAsync(auth.userId);
-  if (!rl.success) {
-    return apiRateLimited('Too many requests. Please slow down.', retryAfterSeconds(rl));
-  }
-
+  const { auth } = gate;
   const { id } = await context.params;
-  const idValidation = getValidationError(validateUUID(id, 'project ID'));
-  if (idValidation) {
-    return idValidation;
+  const idError = getValidationError(validateUUID(id, 'project ID'));
+  if (idError) {
+    return idError;
   }
 
-  const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
-  if (!parsed.success) {
-    return apiValidationError('Status is required');
-  }
-  const next = parsed.data.status.toLowerCase() as ProjectStatus;
-  if (!VALID_PROJECT_STATUSES.includes(next)) {
-    return apiValidationError(
-      `Invalid status. Must be one of: ${VALID_PROJECT_STATUSES.join(', ')}`
-    );
-  }
+  try {
+    const body: unknown = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return apiValidationError('Send the fields to change as a JSON object.');
+    }
+    // A bearer caller carries no Supabase session, so a cookie client would run
+    // as anon and RLS would hide the row. Ownership is checked in
+    // updateProjectFromApi instead, the pattern entityPostHandler documents.
+    const supabase = (auth.source === 'session'
+      ? await createServerClient()
+      : createAdminClient()) as unknown as AnySupabaseClient;
+    const result = await updateProjectFromApi(supabase, auth, id, body as Record<string, unknown>);
+    if (!result.ok) {
+      return refusal(result);
+    }
 
-  // A bearer caller carries no Supabase session, so a cookie client would run
-  // as anon and RLS would hide the row. Ownership is enforced below in the app
-  // layer instead — the pattern entityPostHandler documents and uses.
-  const supabase = auth.source === 'session' ? await createServerClient() : createAdminClient();
-
-  const { data: existing, error: fetchError } = await supabase
-    .from(getTableName('project'))
-    .select('id, user_id, status')
-    .eq('id', id)
-    .single();
-  if (fetchError || !existing) {
-    return apiNotFound('Project not found');
+    if (result.changed.length > 0) {
+      void auditLog({
+        action: AUDIT_ACTIONS.ENTITY_UPDATED,
+        userId: auth.userId,
+        entityType: 'project',
+        entityId: id,
+        metadata: { actorId: auth.boundActorId, source: auth.source, fields: result.changed },
+        ipAddress: clientIpOrUndefined(request),
+        userAgent: request.headers.get('user-agent') || undefined,
+      });
+    }
+    // `changed: false` when the project already stood that way: a publisher
+    // retrying an unpublish it already did should not read a failure.
+    return apiSuccess({
+      ...result.row,
+      changed: result.changed.length > 0,
+      changed_fields: result.changed,
+    });
+  } catch (error) {
+    return handleApiError(error);
   }
-  if (existing.user_id !== auth.userId) {
-    return apiError('You can only update your own projects', 'FORBIDDEN', 403);
-  }
-
-  const current = existing.status?.toLowerCase() as ProjectStatus;
-  if (current === next) {
-    // Idempotent on purpose: a publisher retrying an unpublish it already did
-    // should not get an error that reads like a failure.
-    return apiSuccess({ id, status: next, changed: false });
-  }
-  const allowed = getAllowedStatusTransitions(current) as ProjectStatus[];
-  if (!allowed.includes(next)) {
-    return apiValidationError(
-      `Cannot transition from '${current}' to '${next}'. Allowed transitions: ${allowed.join(', ')}`
-    );
-  }
-
-  const { error: updateError } = await supabase
-    .from(getTableName('project'))
-    .update({ status: next, updated_at: new Date().toISOString() })
-    .eq('id', id);
-  if (updateError) {
-    return handleSupabaseError(updateError);
-  }
-
-  logger.info(
-    `Project ${id} status changed from ${current} to ${next} via v1`,
-    { userId: auth.userId, projectId: id, source: auth.source },
-    'api/v1/projects'
-  );
-  return apiSuccess({ id, status: next, changed: true });
 }

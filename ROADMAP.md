@@ -17,6 +17,9 @@ No fiat, privacy-coin, or smart-contract controls are presented as if they work 
 - [ ] One clear “Support with Bitcoin” action alongside buying, booking, or joining.
 - [ ] Tracked public payment requests with confirmed amounts attributed to the correct entity.
 - [ ] Consistent share controls and link previews across public entity pages.
+- [x] A project names the source of its facts; its owner compares the page with it and accepts or rejects each new text. {#project-source}
+- [x] An app with the owner's permission changes a project's text, links and pictures, never where money goes. {#project-update-api}
+- [ ] A project's source is looked at from time to time, and its owner is told when the page may be out of date. {#project-source-watch}
 - [x] Open accounting: a wallet can publish its balance, its transactions, and the owner’s note on each one. On for a plain address unless its owner turns it off; off for an extended key until its owner turns it on.
 - [x] A transparency score computed from what is observable in that ledger, never from what anyone claims about themselves.
 - [x] Decide where money paid to you goes, in order — a share for taxes first, then a debt, rent or insurance — with each payment landing in the first wallet still behind. {#money-routes}

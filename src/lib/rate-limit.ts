@@ -414,6 +414,8 @@ export const ACTION_RATE_LIMITS = {
   CONVERSATION_CREATE: { requests: 10, windowMs: 60 * 1000 },
   /** "Show text" under a voice message: 30 per minute (each new one is a speech call). */
   VOICE_TRANSCRIPT: { requests: 30, windowMs: 60 * 1000 },
+  /** "Update from source": 10 per hour (each one reads another site and asks a model). */
+  SOURCE_CHECK: { requests: 10, windowMs: 60 * 60 * 1000 },
 } as const;
 
 export type RateLimitAction = keyof typeof ACTION_RATE_LIMITS;

@@ -28,6 +28,8 @@ export interface FleetChange {
 
 export interface FleetProject {
   name: string;
+  /** What it is, in a sentence. */
+  what?: string | null;
   status: string | null;
   since: string | null;
   urls: { live: string | null; repo: string | null };
@@ -58,6 +60,7 @@ export function readFleetProject(raw: Record<string, unknown>): FleetProject {
 
   return {
     name: str(raw.name) ?? '',
+    what: str(raw.what),
     status: str(raw.status),
     since: str(raw.since),
     urls: { live: str(urls.live), repo: str(urls.repo) },
@@ -94,7 +97,9 @@ export function findInMap(map: unknown, projectId: string): Record<string, unkno
   return (hit as Record<string, unknown> | undefined) ?? null;
 }
 
-export async function getFleetProject(projectId: string): Promise<FleetProject | null> {
+async function readFromMap(
+  find: (map: unknown) => Record<string, unknown> | null
+): Promise<FleetProject | null> {
   try {
     const response = await fetch(new URL(LOKI_ENDPOINTS.fleetMap, ECOSYSTEM.loki.siteUrl), {
       signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -103,9 +108,25 @@ export async function getFleetProject(projectId: string): Promise<FleetProject |
     if (!response.ok) {
       return null;
     }
-    const raw = findInMap(await response.json(), projectId);
+    const raw = find(await response.json());
     return raw ? readFleetProject(raw) : null;
   } catch {
     return null;
   }
+}
+
+/** The map's project that names this OrangeCat project as its own. */
+export function getFleetProject(projectId: string): Promise<FleetProject | null> {
+  return readFromMap(map => findInMap(map, projectId));
+}
+
+/** The map's project by the name its Loki page has: /fleet/<slug>. */
+export function getFleetProjectBySlug(slug: string): Promise<FleetProject | null> {
+  return readFromMap(map => {
+    const projects = (map as { projects?: unknown })?.projects;
+    const hit = Array.isArray(projects)
+      ? projects.find(project => (project as { slug?: unknown } | null)?.slug === slug)
+      : null;
+    return (hit as Record<string, unknown> | undefined) ?? null;
+  });
 }

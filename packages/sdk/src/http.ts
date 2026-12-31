@@ -94,7 +94,7 @@ function normalizeServerCode(raw?: string): OrangeCatErrorCode | undefined {
 }
 
 const PKG_NAME = '@orangecat/sdk';
-const PKG_VERSION = '0.2.0';
+const PKG_VERSION = '0.5.0';
 const DEFAULT_BASE = 'https://orangecat.ch';
 const DEFAULT_TIMEOUT = 20_000;
 const DEFAULT_MAX_RETRIES = 3;
@@ -170,6 +170,14 @@ export class HttpClient {
     options: RequestOptions = {}
   ): Promise<TResponse> {
     return this.request<TResponse>('POST', path, body, options);
+  }
+
+  async patch<TResponse>(
+    path: string,
+    body: unknown,
+    options: RequestOptions = {}
+  ): Promise<TResponse> {
+    return this.request<TResponse>('PATCH', path, body, options);
   }
 
   async get<TResponse>(path: string, options: RequestOptions = {}): Promise<TResponse> {

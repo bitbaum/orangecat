@@ -28,9 +28,11 @@ import { OAUTH_SCOPES } from '@/lib/oauth/config';
 import { projectSchema } from '@/lib/validation/projects';
 import { webUrl } from '@/lib/validation/base';
 import { EVENT_TYPES, EVENT_STATUSES } from '@/config/events';
+import { projectContentSchema } from '@/domain/projects/content-fields';
 import { ownedProjectsFilter } from '@/domain/projects/service';
 import { searchPlatform, SEARCH_TYPES } from '@/services/cat/platform-search';
 import { POST as createProjectV1 } from '@/app/api/v1/projects/route';
+import { PATCH as updateProjectV1 } from '@/app/api/v1/projects/[id]/route';
 import { POST as createEventV1 } from '@/app/api/v1/events/route';
 import { PATCH as updateEventV1 } from '@/app/api/v1/events/[id]/route';
 import { POST as uploadMediaV1 } from '@/app/api/v1/media/route';
@@ -73,8 +75,60 @@ const projectInput = projectSchema.pick({
   category: true,
   tags: true,
   website_url: true,
+  source_url: true,
   status: true,
 }).shape;
+
+const projectResult = (project: Record<string, unknown>) => {
+  const meta = getEntityMetadata('project');
+  return {
+    id: project.id,
+    title: project.title,
+    status: project.status,
+    url: meta.detailPath ? absoluteUrl(meta.detailPath(String(project.id))) : null,
+  };
+};
+
+const updateProjectTool: McpTool = {
+  name: 'orangecat_update_project',
+  title: 'Change an OrangeCat project',
+  description:
+    'Changes the text, links and pictures of a project the signed-in person owns; send only what changes, the rest stays as it is. An empty string clears an optional field. Use it to correct a description, say where the work stands now (work_status), set the website or the source, or publish and unpublish (status). It cannot change the goal, the currency, payment addresses, the owner or whether the project stands on the profile: the person does that on OrangeCat. A public project changes for everyone at once, so show the person the new text and get their yes before calling. Needs the project id (orangecat_my_entities lists them).',
+  scope: 'project.write',
+  inputSchema: {
+    project_id: z.string().uuid().describe('The id of the project to change.'),
+    ...projectContentSchema.shape,
+    status: projectSchema.shape.status.describe(
+      'draft takes it offline, active publishes it. Leave it out to keep the status.'
+    ),
+  },
+  readOnly: false,
+  async run(args, { caller, request }) {
+    const { project_id: projectId, ...given } = args;
+    const changes = Object.fromEntries(
+      Object.entries(given).filter(([, value]) => value !== undefined)
+    );
+    const result = await callV1(updateProjectV1 as unknown as V1Handler, {
+      origin: request,
+      path: `${publicApiEndpoint('project')}/${String(projectId)}`,
+      bearer: caller.bearer,
+      body: changes,
+      method: 'PATCH',
+      ctx: { params: Promise.resolve({ id: String(projectId) }) },
+    });
+    if (result.status !== 200) {
+      return toolError(`The project was not changed. ${describeV1Failure(result)}`);
+    }
+    const project = (result.body?.data ?? {}) as Record<string, unknown>;
+    const fields = (project.changed_fields as string[] | undefined) ?? [];
+    return ok(
+      fields.length > 0
+        ? `Updated project "${String(project.title)}": ${fields.join(', ')}.`
+        : `Project "${String(project.title)}" already stood that way.`,
+      { ...projectResult(project), changed_fields: fields }
+    );
+  },
+};
 
 const timelinePath =
   PUBLIC_API_INTEGRATION_ENDPOINTS.find(e => e.name === 'timeline.publish')?.endpoint ?? '';
@@ -379,16 +433,13 @@ export const MCP_TOOLS: readonly McpTool[] = [
         return toolError(`The project was not created. ${describeV1Failure(result)}`);
       }
       const project = (result.body?.data ?? {}) as Record<string, unknown>;
-      const meta = getEntityMetadata('project');
-      const url = meta.detailPath ? absoluteUrl(meta.detailPath(String(project.id))) : null;
-      return ok(`Created project "${String(project.title)}" (${String(project.status)}).`, {
-        id: project.id,
-        title: project.title,
-        status: project.status,
-        url,
-      });
+      return ok(
+        `Created project "${String(project.title)}" (${String(project.status)}).`,
+        projectResult(project)
+      );
     },
   },
+  updateProjectTool,
   {
     name: 'orangecat_post_update',
     title: 'Post a project update',

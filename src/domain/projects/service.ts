@@ -68,6 +68,7 @@ export async function createProject(
       bitcoin_address: payload.bitcoin_address ?? null,
       lightning_address: payload.lightning_address ?? null,
       website_url: payload.website_url ?? null,
+      source_url: payload.source_url || null,
       logo_url: payload.logo_url || null,
       ...coverColumn('project', payload),
       category: payload.category ?? null,

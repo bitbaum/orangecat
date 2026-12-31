@@ -36,6 +36,7 @@ import {
   assetSchema,
   wishlistSchema,
 } from '@/lib/validation';
+import { projectContentSchema } from '@/domain/projects/content-fields';
 import { paymentCreateSchema, publicSupportCreateSchema } from '@/lib/validation/finance';
 
 /**
@@ -633,8 +634,62 @@ export function registerV1Routes(): void {
     },
   });
 
+  registerProjectWriteRoutes();
   registerEventWriteRoutes();
   registerProfileClaimRoutes();
+}
+
+/** Projects: keep the page of one true. */
+function registerProjectWriteRoutes() {
+  openApiRegistry.registerPath({
+    method: 'patch',
+    path: `${PUBLIC_API_BASE}/projects/{id}`,
+    summary: 'Change some fields of a project',
+    description:
+      'Changes the text, links, pictures or status of a project; what is not sent stays as it is, and an empty string clears an optional field. Validates like the web form. Requires `project.write`, and the project must belong to the actor the credential is bound to. Any other field is refused by name and nothing is changed: the goal, currency, payment addresses, owner and profile visibility are changed by the person on OrangeCat.',
+    tags: [getEntityMetadata('project').name],
+    security: [{ IntegrationKey: [] }],
+    request: {
+      params: z.object({
+        id: z.string().guid().openapi({ description: 'The project to change.' }),
+      }),
+      body: {
+        required: true,
+        content: {
+          'application/json': {
+            schema: projectContentSchema
+              .extend({ status: projectSchema.shape.status })
+              .openapi('ProjectUpdate'),
+          },
+        },
+      },
+    },
+    responses: {
+      200: {
+        description:
+          'The project as saved, with `changed` (false when it already stood that way) and `changed_fields`.',
+        content: {
+          'application/json': {
+            schema: buildEntityResponseSchema(projectSchema, 'ProjectUpdated'),
+          },
+        },
+      },
+      401: COMMON_ERROR_RESPONSES[401],
+      403: {
+        description:
+          'The credential lacks the `project.write` scope, or the project belongs to somebody else.',
+        content: { 'application/json': { schema: apiErrorSchema } },
+      },
+      404: COMMON_ERROR_RESPONSES[404],
+      422: {
+        description:
+          'A value was not accepted, a field cannot be changed here, or the status cannot move there. Nothing was changed.',
+        content: { 'application/json': { schema: apiErrorSchema } },
+      },
+      429: COMMON_ERROR_RESPONSES[429],
+      500: COMMON_ERROR_RESPONSES[500],
+    },
+  });
 }
 
 /** Events: change one, and put a picture on it. */
