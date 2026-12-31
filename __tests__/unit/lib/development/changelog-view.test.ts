@@ -5,6 +5,7 @@ import {
   forReaders,
   groupChangelog,
   isHousekeeping,
+  shippedHeadlines,
   splitLead,
 } from '@/lib/development/changelog-view';
 
@@ -87,5 +88,43 @@ describe('forReaders', () => {
       { date: '2026-11-12', lines: [{ text: 'e2e ok — no changes (mwdwf70c)' }] },
     ];
     expect(forReaders(days)).toEqual([days[0]]);
+  });
+});
+
+describe('shippedHeadlines', () => {
+  const day = [
+    'Listening together. Under every playlist there is a link, and whoever opens it hears it.',
+    'e2e ok — no changes (mwdwf70c)',
+    'Klangy knows how a record is built. Intro, break, drop and outro are measured.',
+    'Give a playlist away.',
+    'Twenty pieces by one artist. Titles are as the artist gave them.',
+    '',
+  ].join('\n');
+
+  it('shows the lead sentence of the first entries and counts the rest', () => {
+    expect(shippedHeadlines(day)).toEqual({
+      headlines: [
+        'Listening together.',
+        'Klangy knows how a record is built.',
+        'Give a playlist away.',
+      ],
+      more: 1,
+    });
+  });
+
+  it('never hands the page more text than its headlines', () => {
+    const long = Array.from({ length: 40 }, (_, i) => `Entry ${i}. ${'word '.repeat(200)}`).join(
+      '\n'
+    );
+    const { headlines, more } = shippedHeadlines(long);
+    expect(headlines.join(' ').length).toBeLessThan(60);
+    expect(more).toBe(37);
+  });
+
+  it('a day of housekeeping only has nothing to show', () => {
+    expect(shippedHeadlines('e2e ok\npicked up the QA findings')).toEqual({
+      headlines: [],
+      more: 0,
+    });
   });
 });
