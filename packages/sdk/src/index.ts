@@ -25,6 +25,8 @@ export type {
   ServiceResponse,
   CreateProjectInput,
   ProjectResponse,
+  UpdateProjectInput,
+  ProjectUpdateResponse,
   CreateCauseInput,
   CauseResponse,
   CreateEventInput,

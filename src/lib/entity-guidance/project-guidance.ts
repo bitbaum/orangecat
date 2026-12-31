@@ -36,6 +36,7 @@ export type ProjectFieldType =
   | 'bitcoinAddress'
   | 'lightning_address'
   | 'website_url'
+  | 'source_url'
   | 'category'
   | 'categories'
   | 'tags'
@@ -182,6 +183,19 @@ export const projectGuidanceContent: Record<NonNullable<ProjectFieldType>, Guida
       'https://github.com/your-org/privacy-tools',
       'https://communitygarden.ch',
     ],
+  },
+  source_url: {
+    icon: React.createElement(ExternalLink, { className: 'w-5 h-5 text-fg-primary' }),
+    title: 'Source',
+    description:
+      'The place where the facts about your project are kept. Readers see it as a link, and you can have your text compared with it.',
+    tips: [
+      'A public GitHub repository, a website or a Loki project',
+      'Pick the one that is updated first when something changes',
+      '"Update from source" on your project page proposes new text from it',
+      'Nothing changes on your page until you accept it',
+    ],
+    examples: ['https://github.com/your-org/your-project', 'https://your-project.com'],
   },
   category: {
     icon: React.createElement(Tag, { className: 'w-5 h-5 text-fg-primary' }),

@@ -132,6 +132,7 @@ export const ENTITY_UPDATES: Record<FormEditedType, EntityUpdateDefinition> = {
       { from: 'bitcoin_address', transform: entityTransforms.emptyStringToNull },
       { from: 'lightning_address', transform: entityTransforms.emptyStringToNull },
       commonFieldMappings.urlField('website_url'),
+      commonFieldMappings.urlField('source_url'),
       commonFieldMappings.urlField('logo_url'),
       ...coverFieldMapping('project'),
       { from: 'category', transform: entityTransforms.emptyStringToNull },

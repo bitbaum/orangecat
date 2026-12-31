@@ -42,6 +42,7 @@ interface Project {
   bitcoin_address: string | null;
   lightning_address: string | null;
   website_url: string | null;
+  source_url?: string | null;
   category: string | null;
   tags: string[] | null;
   status: string;

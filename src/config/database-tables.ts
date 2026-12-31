@@ -37,6 +37,8 @@ export const DATABASE_TABLES = {
   PROJECT_SUPPORT: 'project_support',
   PROJECT_SUPPORT_STATS: 'project_support_stats',
   PROJECT_DRAFTS: 'project_drafts',
+  /** What a project's source said when read and when confirmed (service role only; domain/projects/source). */
+  PROJECT_SOURCE_CHECKS: 'project_source_checks',
   // The investor room (ADR-0012) — service-role only.
   PROJECT_ROOMS: 'project_rooms',
   PROJECT_ROOM_LINKS: 'project_room_links',

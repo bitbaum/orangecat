@@ -9,6 +9,30 @@ reads, and [orangecat.ch/changelog](https://orangecat.ch/changelog) renders
 it from there. One `## YYYY-MM-DD` heading per day; bullets under it travel
 to the map, sub-bullets stay here for the human reader.
 
+## 2026-12-31
+
+- **A project can name its source, and you can bring its page up to date from
+  there.** On the project form there is a new field, "Source": a public GitHub
+  repository, a website or a Loki project. It stands on the project's page as a
+  link. As the owner you also see "Update from source" there: OrangeCat reads
+  the source, an AI suggests new text, and you see the old text beside the new
+  one for the title, the description and the current status. You choose for
+  each text, and nothing changes before you press Save. {#project-source}
+  - When nothing needs changing, it says so, and you can confirm the page.
+    The page then remembers the day, and tells you when a later look finds that
+    the source has changed.
+  - A suggestion with a number or an address the source does not show is left
+    out. The goal, the use of the money and payment addresses are never
+    suggested. Private repositories are not read.
+
+- **An app you gave permission to can now correct a project, not only create
+  one.** With "Create and update projects on your behalf" an app such as Claude
+  can change a project's text, links, pictures, tags and dates
+  (`PATCH /api/v1/projects/{id}`, the tool `orangecat_update_project`, and
+  `projects.update` in the SDK). It cannot change the goal, the currency, payment
+  addresses, whose project it is or whether it stands on your profile. A
+  request that tries is refused as a whole. {#project-update-api}
+
 ## 2026-12-28
 
 - **The roadmap and the questions page tell of Catbot.** Catbot was built

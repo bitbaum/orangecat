@@ -243,8 +243,8 @@ resource_metadata=".../.well-known/oauth-protected-resource"` (RFC 9728),
    for the other, and `/api/v1` refuses tokens minted for Loki.
 
 Tools OrangeCat offers: `orangecat_whoami`, `orangecat_search`,
-`orangecat_my_entities`, `orangecat_create_project`, `orangecat_post_update`
-(`src/services/mcp/tools.ts`). Writes run the same `/api/v1` handlers, so scope
+`orangecat_my_entities`, `orangecat_create_project`, `orangecat_update_project`,
+`orangecat_post_update` (`src/services/mcp/tools.ts`). Writes run the same `/api/v1` handlers, so scope
 checks, rate limits, audit and webhooks are identical. Clients configured by
 hand (a Claude Code or Cursor config file) may send an integration key
 (`Authorization: Bearer ock_…`) instead of signing in. Resource URIs and scopes

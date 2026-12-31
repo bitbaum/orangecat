@@ -12,6 +12,7 @@ import { Card, CardContent } from '@/components/ui/Card';
 import { CurrencyDisplay } from '@/components/ui/CurrencyDisplay';
 import { ExternalLink } from 'lucide-react';
 import { ProjectFavoriteButton } from './ProjectFavoriteButton';
+import { ProjectSource } from './ProjectSource';
 import { ProjectUpdatesTimeline } from './ProjectUpdatesTimeline';
 import { PLATFORM_DEFAULT_CURRENCY } from '@/config/currencies';
 
@@ -23,6 +24,7 @@ interface ProjectContentProps {
     funding_purpose: string | null;
     work_status?: string | null;
     website_url: string | null;
+    source_url?: string | null;
     category: string | null;
     tags: string[] | null;
     goal_amount: number | null;
@@ -91,6 +93,12 @@ export default function ProjectContent({ project }: ProjectContentProps) {
               </a>
             </section>
           )}
+
+          <ProjectSource
+            projectId={project.id}
+            sourceUrl={project.source_url}
+            isOwner={project.isOwner ?? false}
+          />
 
           {/* No Categories section: the header shows them under the title
               already, and on a phone the second copy was a screen away. */}

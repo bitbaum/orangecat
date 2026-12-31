@@ -72,9 +72,40 @@ export interface CreateProjectInput extends CreateOptions {
   category?: string;
   tags?: string[];
   images?: string[];
+  /** Where the project's facts come from: a public GitHub repository, a website or a Loki project. */
+  source_url?: string;
 }
 
 export type ProjectResponse = BaseEntityResponse & CreateProjectInput & Record<string, unknown>;
+
+/**
+ * What an app may change in a project: send only what changes. An empty string
+ * or null clears an optional field. The goal, currency, payment addresses, the
+ * owner and profile visibility are not here on purpose; the server refuses them.
+ */
+export interface UpdateProjectInput {
+  title?: string;
+  description?: string;
+  /** Where the work stands now (at most 280 characters). */
+  work_status?: string | null;
+  funding_purpose?: string | null;
+  website_url?: string | null;
+  source_url?: string | null;
+  logo_url?: string | null;
+  cover_image_url?: string | null;
+  category?: string | null;
+  tags?: string[] | null;
+  start_date?: string | null;
+  target_completion?: string | null;
+  /** `draft` takes the project offline, `active` publishes it. */
+  status?: string;
+}
+
+export type ProjectUpdateResponse = ProjectResponse & {
+  /** False when the project already stood that way. */
+  changed: boolean;
+  changed_fields: string[];
+};
 
 // ── Cause ──────────────────────────────────────────────────────────────────
 

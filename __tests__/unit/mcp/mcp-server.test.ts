@@ -33,6 +33,7 @@ vi.mock('@/services/cat/platform-search', async () => {
 });
 // The write tools run the v1 handlers in-process; those have their own tests.
 vi.mock('@/app/api/v1/projects/route', () => ({ POST: vi.fn() }));
+vi.mock('@/app/api/v1/projects/[id]/route', () => ({ PATCH: vi.fn() }));
 vi.mock('@/app/api/v1/timeline/publish/route', () => ({ POST: vi.fn() }));
 vi.mock('@/services/mcp/v1Bridge', async () => {
   const actual =
@@ -163,6 +164,7 @@ describe('tools', () => {
       'orangecat_search',
       'orangecat_my_entities',
       'orangecat_create_project',
+      'orangecat_update_project',
       'orangecat_post_update',
       'orangecat_create_event',
       'orangecat_update_event',
@@ -294,6 +296,52 @@ describe('tools', () => {
     expect(body.result.content[0].text).toContain('nothing was sent');
     const call = (callV1 as MockedFunction<typeof callV1>).mock.calls[0];
     expect(call[1]).toMatchObject({ path: '/api/v1/profile-claims', bearer: token });
+  });
+
+  it('update_project sends only the fields named, so the rest of the page stays', async () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    (callV1 as MockedFunction<typeof callV1>).mockResolvedValue({
+      status: 200,
+      body: {
+        success: true,
+        data: { id, title: 'Well', status: 'active', changed_fields: ['description'] },
+      },
+    });
+    const token = await tokenFor(OAUTH_RESOURCES.orangecat.uri, ['project.write']);
+    const res = await POST(
+      rpc(
+        {
+          method: 'tools/call',
+          params: {
+            name: 'orangecat_update_project',
+            arguments: { project_id: id, description: 'What it is now.' },
+          },
+        },
+        token
+      )
+    );
+    const body = await res.json();
+    expect(body.result.isError).toBeFalsy();
+    expect(body.result.structuredContent).toMatchObject({ id, changed_fields: ['description'] });
+    const call = (callV1 as MockedFunction<typeof callV1>).mock.calls[0];
+    expect(call[1]).toMatchObject({ path: `/api/v1/projects/${id}`, method: 'PATCH' });
+    // Not `tags: []`: the form's default would have emptied them.
+    expect(call[1].body).toEqual({ description: 'What it is now.' });
+  });
+
+  it('update_project does not offer the fields that decide about money or ownership', () => {
+    const tool = MCP_TOOLS.find(t => t.name === 'orangecat_update_project')!;
+    const offered = Object.keys(tool.inputSchema);
+    for (const field of [
+      'goal_amount',
+      'currency',
+      'bitcoin_address',
+      'lightning_address',
+      'actor_id',
+      'show_on_profile',
+    ]) {
+      expect(offered).not.toContain(field);
+    }
   });
 
   it('create_event runs the v1 create with venue-local times and Europe/Zurich by default', async () => {

@@ -7,6 +7,7 @@
  *   v0.2: `.list()`
  *   v0.4: `.get(id)` — added here, matches the server's GET-by-id
  *         shipped in 94e99909.
+ *   v0.5: `projects.update(id, changes)`.
  *
  * Usage (Loki, hirn.li, third parties):
  *
@@ -32,6 +33,8 @@ import type {
   ServiceResponse,
   CreateProjectInput,
   ProjectResponse,
+  UpdateProjectInput,
+  ProjectUpdateResponse,
   CreateCauseInput,
   CauseResponse,
   CreateEventInput,
@@ -62,8 +65,8 @@ export interface ListParams {
 
 class EntityResource<Input, Response> {
   constructor(
-    private readonly http: HttpClient,
-    private readonly path: string
+    protected readonly http: HttpClient,
+    protected readonly path: string
   ) {}
 
   create(input: Input, options?: RequestOptions): Promise<Response> {
@@ -100,6 +103,26 @@ class EntityResource<Input, Response> {
    */
   get(id: string, options?: RequestOptions): Promise<Response> {
     return this.http.get<Response>(`${this.path}/${encodeURIComponent(id)}`, options);
+  }
+}
+
+class ProjectsResource extends EntityResource<CreateProjectInput, ProjectResponse> {
+  /**
+   * Change some fields of a project the key's actor owns. Send only what
+   * changes. Needs the `project.write` scope. A field that cannot be changed
+   * here (goal, payment addresses, owner) throws `validation_error`, and
+   * nothing is changed.
+   */
+  update(
+    id: string,
+    changes: UpdateProjectInput,
+    options?: RequestOptions
+  ): Promise<ProjectUpdateResponse> {
+    return this.http.patch<ProjectUpdateResponse>(
+      `${this.path}/${encodeURIComponent(id)}`,
+      changes,
+      options
+    );
   }
 }
 
@@ -140,7 +163,7 @@ export class OrangeCatClient {
 
   readonly products: EntityResource<CreateProductInput, ProductResponse>;
   readonly services: EntityResource<CreateServiceInput, ServiceResponse>;
-  readonly projects: EntityResource<CreateProjectInput, ProjectResponse>;
+  readonly projects: ProjectsResource;
   readonly causes: EntityResource<CreateCauseInput, CauseResponse>;
   readonly events: EntityResource<CreateEventInput, EventResponse>;
   readonly loans: EntityResource<CreateLoanInput, LoanResponse>;
@@ -154,7 +177,7 @@ export class OrangeCatClient {
     this.http = new HttpClient(options);
     this.products = new EntityResource(this.http, `${V1}/products`);
     this.services = new EntityResource(this.http, `${V1}/services`);
-    this.projects = new EntityResource(this.http, `${V1}/projects`);
+    this.projects = new ProjectsResource(this.http, `${V1}/projects`);
     this.causes = new EntityResource(this.http, `${V1}/causes`);
     this.events = new EntityResource(this.http, `${V1}/events`);
     this.loans = new EntityResource(this.http, `${V1}/loans`);

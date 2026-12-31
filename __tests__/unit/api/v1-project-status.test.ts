@@ -36,6 +36,11 @@ vi.mock('@/lib/api/standardResponse', () => ({
   apiValidationError: vi.fn((message: string) => ({ status: 422, message })),
   apiRateLimited: vi.fn(() => ({ status: 429 })),
   handleSupabaseError: vi.fn(() => ({ status: 500 })),
+  handleApiError: vi.fn(() => ({ status: 500 })),
+}));
+vi.mock('@/lib/api/auditLog', () => ({
+  auditLog: vi.fn(),
+  AUDIT_ACTIONS: { ENTITY_UPDATED: 'entity.updated' },
 }));
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: vi.fn() }));
 vi.mock('@/lib/supabase/server', () => ({ createServerClient: vi.fn() }));
@@ -62,15 +67,21 @@ function authAs(overrides: Record<string, unknown> = {}) {
 
 /** A Supabase double that answers the one select and records the one update. */
 function supabaseWith(row: { user_id: string; status: string } | null) {
-  const update = vi.fn().mockReturnValue({ eq: vi.fn().mockResolvedValue({ error: null }) });
+  const update = vi.fn((values: Record<string, unknown>) => ({
+    eq: () => ({
+      select: () => ({
+        single: async () => ({ data: { id: PROJECT_ID, ...row, ...values }, error: null }),
+      }),
+    }),
+  }));
   mockAdmin.mockReturnValue({
     from: () => ({
       select: () => ({
         eq: () => ({
-          single: async () =>
-            row
-              ? { data: { id: PROJECT_ID, ...row }, error: null }
-              : { data: null, error: { message: 'no rows' } },
+          maybeSingle: async () => ({
+            data: row ? { id: PROJECT_ID, ...row } : null,
+            error: null,
+          }),
         }),
       }),
       update,
@@ -79,10 +90,10 @@ function supabaseWith(row: { user_id: string; status: string } | null) {
   return update;
 }
 
-// The route reads only `json()` off the request; a real NextRequest needs a
+// The route reads only the body and the headers off the request; a real NextRequest needs a
 // fetch environment these unit tests deliberately do not build.
 function req(body: unknown) {
-  return { json: () => Promise.resolve(body) } as never;
+  return { json: () => Promise.resolve(body), headers: new Headers() } as never;
 }
 const ctx = { params: Promise.resolve({ id: PROJECT_ID }) };
 
@@ -152,7 +163,7 @@ describe('what it accepts', () => {
     expect(res.status).toBe(422);
   });
 
-  it('requires a status at all', async () => {
+  it('requires something to change', async () => {
     authAs();
     supabaseWith({ user_id: OWNER, status: 'active' });
     expect((await PATCH(req({}), ctx)).status).toBe(422);

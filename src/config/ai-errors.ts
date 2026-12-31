@@ -43,7 +43,8 @@ export type AiErrorCode =
 
 /** Which AI surface the failure came from. Carried into the bug report so a
  *  triager never has to ask "where were you?". */
-export type AiSurface = 'cat-chat' | 'cat-action' | 'form-prefill' | 'writing' | 'image-generation';
+export type AiSurface =
+  'cat-chat' | 'cat-action' | 'form-prefill' | 'writing' | 'image-generation' | 'source-update';
 
 export interface AiErrorFix {
   label: string;

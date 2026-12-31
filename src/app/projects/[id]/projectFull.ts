@@ -31,6 +31,7 @@ type ProjectFull = {
   lightning_address: string | null;
   funding_purpose: string | null;
   website_url: string | null;
+  source_url?: string | null;
   tags: string[] | null;
   created_at: string;
   updated_at: string;
