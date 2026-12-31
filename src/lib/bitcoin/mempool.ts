@@ -113,8 +113,9 @@ async function getAddressTransactions(address: string): Promise<MempoolTransacti
  * Check if an address has received a payment of at least the expected amount.
  *
  * Looks at all transactions for the address and finds one whose outputs
- * pay at least `expectedAmountSats` to the address. Optionally filters
- * to transactions after `sinceTimestamp` (confirmed block_time).
+ * pay at least `expectedAmountSats` to the address, preferring the one that
+ * pays exactly that. Optionally filters to transactions after
+ * `sinceTimestamp` (confirmed block_time) and leaves out `excludeTxids`.
  *
  * Handles Mempool API errors gracefully — returns `{ found: false }` on failure
  * so that callers never break when the API is unavailable.
@@ -124,8 +125,17 @@ export async function checkAddressPayment(params: {
   expectedAmountSats: number;
   /** Unix timestamp — ignore confirmed txs with block_time before this */
   sinceTimestamp?: number;
+  /**
+   * Transactions that already settled another payment to this address. An
+   * address used for several orders sees each order's transaction; one
+   * transaction must not count for two of them.
+   */
+  excludeTxids?: readonly string[];
+  /** Look only at this transaction: the one this payment already took. */
+  onlyTxid?: string | null;
 }): Promise<OnchainPaymentCheck> {
-  const { address, expectedAmountSats, sinceTimestamp } = params;
+  const { address, expectedAmountSats, sinceTimestamp, onlyTxid } = params;
+  const taken = new Set(params.excludeTxids ?? []);
 
   try {
     const [transactions, tipHeight] = await Promise.all([
@@ -133,7 +143,11 @@ export async function checkAddressPayment(params: {
       getCurrentBlockHeight(),
     ]);
 
+    const matches: OnchainPaymentCheck[] = [];
     for (const tx of transactions) {
+      if (onlyTxid ? tx.txid !== onlyTxid : taken.has(tx.txid)) {
+        continue;
+      }
       // If sinceTimestamp is set, skip confirmed transactions that are too old
       if (
         sinceTimestamp &&
@@ -155,13 +169,20 @@ export async function checkAddressPayment(params: {
             ? tipHeight - tx.status.block_height + 1
             : 0;
 
-        return {
+        matches.push({
           found: true,
           txid: tx.txid,
           confirmations,
           amountSats: receivedSats,
-        };
+        });
       }
+    }
+
+    // Among several that would do, the one for exactly this amount is this
+    // payment's; a larger one is more likely another order's.
+    const match = matches.find(m => m.amountSats === expectedAmountSats) ?? matches[0];
+    if (match) {
+      return match;
     }
 
     return { found: false };

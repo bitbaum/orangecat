@@ -24,7 +24,7 @@ import { settleUnconfirmedPayout } from '@/domain/events/payoutOutcome';
 import { HOLDING_STATUSES, PENDING_IS_STALE_AFTER_MS } from '@/domain/events/payoutEffects';
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
-import { fakeTables, type Row } from '../../../test-utils/fakeTables';
+import { createFakeSupabase, type Row } from '../../../test-utils/fakeSupabase';
 
 const PAYOUTS = DATABASE_TABLES.EVENT_PAYOUTS;
 const TICKETS = DATABASE_TABLES.EVENT_ATTENDEES;
@@ -50,7 +50,22 @@ const REFUSED = { ok: false, reason: 'payment_failed', message: 'Not enough bala
 
 /** The tables an event's payments touch, and a context for the organizer. */
 function world(seed: Record<string, Row[]> = {}) {
-  const db = fakeTables(
+  const rpcErrors: unknown[] = [];
+  const failing: { insertError: Record<string, unknown> } = { insertError: {} };
+  let tick = 0;
+  // refund_ticket as the database does it: only a paid ticket is cancelled.
+  const refundTicketRpc = vi.fn((args: Row, tables: Record<string, Row[]>) => {
+    if (rpcErrors.length > 0) {
+      return { error: rpcErrors.shift() };
+    }
+    const ticket = tables[TICKETS]?.find(t => t.id === args.p_attendee_id);
+    if (!ticket || ticket.payment_status !== 'paid') {
+      return { error: { message: 'No paid ticket to refund' } };
+    }
+    Object.assign(ticket, { status: 'cancelled', payment_status: 'refunded' });
+    return { error: null };
+  });
+  const db = createFakeSupabase(
     {
       [ENTITY_REGISTRY.event.tableName]: [EVENT],
       [DATABASE_TABLES.EVENT_ROLES]: [ROLE],
@@ -61,23 +76,22 @@ function world(seed: Record<string, Row[]> = {}) {
       [PAYOUTS]: [],
       ...seed,
     },
-    { [PAYOUTS]: onePerEffect }
+    {
+      unique: { [PAYOUTS]: onePerEffect },
+      // Each payment row is a second later than the last.
+      defaults: {
+        [PAYOUTS]: count => ({
+          id: `payout-${count + 1}`,
+          created_at: new Date(Date.now() + tick++ * 1000).toISOString(),
+        }),
+      },
+      rpc: { refund_ticket: refundTicketRpc },
+      insertError: failing.insertError,
+    }
   );
-  const rpcErrors: unknown[] = [];
-  // refund_ticket as the database does it: only a paid ticket is cancelled.
-  const rpc = vi.fn((_name: string, args: Row) => {
-    if (rpcErrors.length > 0) {
-      return { error: rpcErrors.shift() };
-    }
-    const ticket = db.tables[TICKETS]?.find(t => t.id === args.p_attendee_id);
-    if (!ticket || ticket.payment_status !== 'paid') {
-      return { error: { message: 'No paid ticket to refund' } };
-    }
-    Object.assign(ticket, { status: 'cancelled', payment_status: 'refunded' });
-    return { error: null };
-  });
-  const ctx = { supabase: db.client(rpc), admin: db.client(), organizerId: 'org' };
-  return { db, ctx, rpc, rpcErrors, payouts: () => db.tables[PAYOUTS] };
+  const ctx = { supabase: db.client, admin: db.client, organizerId: 'org' };
+  const rpc = () => db.rpcs.map(call => [call.fn, call.args]);
+  return { db, ctx, rpc, rpcErrors, failing, payouts: () => db.tables[PAYOUTS] };
 }
 
 const payDj = (ctx: ReturnType<typeof world>['ctx'], method: 'lightning' | 'other' = 'lightning') =>
@@ -164,10 +178,11 @@ describe('paying the crew', () => {
   });
 
   it('sends nothing when the claim cannot be written', async () => {
-    const { ctx, db } = world();
-    db.failNextInsert(PAYOUTS);
+    const { ctx, failing, payouts } = world();
+    failing.insertError[PAYOUTS] = { message: 'connection lost' };
     await expect(payDj(ctx)).rejects.toMatchObject({ code: 'invalid' });
     expect(sendToRecipient).not.toHaveBeenCalled();
+    expect(payouts()).toEqual([]);
   });
 
   it('Bitcoin needs a fee; another way does not', async () => {
@@ -328,7 +343,9 @@ describe('refunding a ticket', () => {
     amount_btc: amountBtc,
     paid_at: paidAt,
   });
-  const FIRST = intent('pi1', 0.0002, '2026-12-30T10:00:00.000Z');
+  /** A time relative to now: refunds are recorded now, payments before or after. */
+  const daysFromNow = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
+  const FIRST = intent('pi1', 0.0002, daysFromNow(-1));
   const refundWorld = (ticket: Row | null = TICKET, intents: Row[] = [FIRST]) =>
     world({
       [TICKETS]: ticket ? [ticket] : [],
@@ -352,7 +369,7 @@ describe('refunding a ticket', () => {
       0.0002,
       'Refund — Electronic night'
     );
-    expect(rpc).toHaveBeenCalledWith('refund_ticket', { p_event_id: 'e1', p_attendee_id: 'a1' });
+    expect(rpc()).toEqual([['refund_ticket', { p_event_id: 'e1', p_attendee_id: 'a1' }]]);
     expect(db.tables[TICKETS][0]).toMatchObject({ payment_status: 'refunded' });
     expect(db.tables[ORDERS][0]).toMatchObject({ status: 'refunded' });
     expect(payout).toMatchObject({
@@ -398,7 +415,7 @@ describe('refunding a ticket', () => {
 
     // Bought again: the same ticket row is paid again, by a new payment.
     Object.assign(db.tables[TICKETS][0], { payment_status: 'paid', transaction_id: 'pi2' });
-    db.tables[INTENTS].push(intent('pi2', 0.0005, '2027-01-02T10:00:00.000Z'));
+    db.tables[INTENTS].push(intent('pi2', 0.0005, daysFromNow(1)));
     db.tables[ORDERS].push({ id: 'o-pi2', payment_intent_id: 'pi2', status: 'paid' });
 
     const again = await refund(ctx);
@@ -471,12 +488,12 @@ describe('refunding a ticket', () => {
 
   describe('a guest who bought without an account', () => {
     const GUEST = { ...TICKET, user_id: null, transaction_id: 'pi9' };
-    const PAID_BY_GUEST = intent('pi9', 0.0003, '2026-12-30T10:00:00.000Z', null);
+    const PAID_BY_GUEST = intent('pi9', 0.0003, daysFromNow(-1), null);
 
     it('is refunded another way: recorded with what they paid, no one to notify', async () => {
       const { ctx, rpc, payouts } = refundWorld(GUEST, [PAID_BY_GUEST]);
       const payout = await refund(ctx, 'other');
-      expect(rpc).toHaveBeenCalledWith('refund_ticket', { p_event_id: 'e1', p_attendee_id: 'a1' });
+      expect(rpc()).toEqual([['refund_ticket', { p_event_id: 'e1', p_attendee_id: 'a1' }]]);
       expect(payouts()[0]).toMatchObject({
         recipient_user_id: null,
         amount_btc: 0.0003,
@@ -491,7 +508,7 @@ describe('refunding a ticket', () => {
       const { ctx, rpc } = refundWorld(GUEST, [PAID_BY_GUEST]);
       await expect(refund(ctx)).rejects.toThrow(/no wallet on record/);
       expect(sendToRecipient).not.toHaveBeenCalled();
-      expect(rpc).not.toHaveBeenCalled();
+      expect(rpc()).toEqual([]);
     });
   });
 });

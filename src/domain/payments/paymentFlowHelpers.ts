@@ -128,10 +128,15 @@ export async function updatePaymentStatus(
   // zero rows with NO error, and the intent silently stays in its old status
   // while the caller reports success.
   const admin = getAdminClient() as unknown as SupabaseClient;
+  //
+  // Paid is final. A check that started before the payment settled and
+  // finishes after it (a slow "expired", a late "buyer confirmed") must not
+  // write over it: the next check would then settle the same payment again.
   const { error } = await admin
     .from(DATABASE_TABLES.PAYMENT_INTENTS)
     .update(updates)
-    .eq('id', paymentIntentId);
+    .eq('id', paymentIntentId)
+    .neq('status', 'paid');
 
   // A swallowed error here leaves the payment intent in a stale status while the
   // caller reports success — money state diverging from reality. Surface it.

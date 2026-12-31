@@ -49,6 +49,10 @@ export type SendFailureReason =
   | 'invoice_failed'
   /** The invoice is not the one agreed: other amount, none, expired, or not mainnet. */
   | 'invoice_refused'
+  /** The same request id came again with other details (sendOnce). */
+  | 'request_repeated'
+  /** The request could not be claimed, so nothing was sent (sendOnce). */
+  | 'not_started'
   | 'payment_failed'
   /** No answer in time. The wallet may still be paying — never "failed". */
   | 'payment_unconfirmed';
