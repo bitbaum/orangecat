@@ -526,6 +526,23 @@ describe('a yes', () => {
     expect(JSON.stringify(db.tables)).not.toContain('You said no');
   });
 
+  it.each(['send_payment', 'fund_project'])(
+    'that pays (%s) is not taken from an app: the person gives it on the page',
+    async action => {
+      const card = db.table('cat_pending_actions').find(c => c.id === CARD);
+      Object.assign(card ?? {}, { action_id: action });
+
+      const { error } = await call('decide', { id: CARD, decision: 'yes' });
+
+      expect(error).toContain('the yes is theirs to give on the page');
+      expect(held.ran).toEqual([]);
+      expect(card?.status).toBe('pending');
+      // A no is still taken from here.
+      expect((await call('decide', { id: CARD, decision: 'no' })).data.decision).toBe('no');
+      expect(held.ran).toEqual([]);
+    }
+  );
+
   it('is not what a no is: nothing runs, and a later yes does not either', async () => {
     const no = await call('decide', { id: CARD, decision: 'no', reason: 'Too early' });
     expect(no.data).toMatchObject({ decision: 'no', undo: null });

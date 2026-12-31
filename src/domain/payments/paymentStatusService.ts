@@ -15,6 +15,8 @@ import { DATABASE_TABLES } from '@/config/database-tables';
 import { checkAddressPayment, type OnchainPaymentCheck } from '@/lib/bitcoin/mempool';
 import { decrypt } from './encryptionService';
 import { logger } from '@/utils/logger';
+import { getPublicJson } from '@/lib/security/public-json';
+import { assertPublicRelay } from '@/lib/security/public-relay';
 import { bitcoinToSats } from '@/services/currency';
 import type { PaymentIntent } from './types';
 
@@ -68,6 +70,7 @@ export async function checkNWCPaymentStatus(paymentIntent: PaymentIntent): Promi
   const client = new NWCClient(nwcUri);
 
   try {
+    await assertPublicRelay(nwcUri);
     await client.connect();
     const invoice = await client.lookupInvoice(paymentIntent.payment_hash);
 
@@ -98,23 +101,19 @@ export async function checkLnurlVerifyPaymentStatus(
     return false;
   }
 
-  try {
-    const response = await fetch(paymentIntent.lnurl_verify_url, {
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!response.ok) {
-      return false;
+  // The link was given by the recipient's provider when the invoice was made,
+  // and this runs again from the reconcile job: asked through the guarded
+  // fetch (public addresses only), which answers `ok: false`
+  // rather than throwing.
+  const answer = await getPublicJson(paymentIntent.lnurl_verify_url, { timeoutMs: 5000 });
+  if (!answer.ok) {
+    if (answer.status === 0) {
+      logger.warn('LNURL-verify check failed', { paymentIntentId: paymentIntent.id });
     }
-
-    const data = (await response.json()) as { status?: string; settled?: boolean };
-    return data.status === 'OK' && data.settled === true;
-  } catch (error) {
-    logger.warn('LNURL-verify check failed', {
-      paymentIntentId: paymentIntent.id,
-      error,
-    });
     return false;
   }
+  const data = (answer.body ?? {}) as { status?: string; settled?: boolean };
+  return data.status === 'OK' && data.settled === true;
 }
 
 /**
@@ -143,13 +142,39 @@ export async function checkOnchainPaymentStatus(
 
   // Convert BTC to sats for mempool API (protocol level)
   const expectedAmountSats = bitcoinToSats(paymentIntent.amount_btc);
-  const result: OnchainPaymentCheck = await checkAddressPayment({
-    address: paymentIntent.onchain_address,
-    expectedAmountSats,
-    sinceTimestamp,
-  });
+  const address = paymentIntent.onchain_address;
 
-  if (!result.found) {
+  // One transaction settles one payment. A seller's address is often the same
+  // for every order, so each order takes its transaction by writing the id on
+  // its own row, and the database refuses the same (address, transaction)
+  // twice. An order that has taken one looks only at that one from then on.
+  const claims = await claimedTransactions(paymentIntent.id, address);
+  if (!claims) {
+    return 'not_found';
+  }
+  const look = (onlyTxid: string | null) =>
+    checkAddressPayment({
+      address,
+      expectedAmountSats,
+      sinceTimestamp,
+      excludeTxids: claims.byOthers,
+      onlyTxid,
+    });
+  let result: OnchainPaymentCheck = await look(claims.own);
+  let taken = Boolean(claims.own && result.found);
+  if (claims.own && !result.found) {
+    // The transaction it took is gone (replaced with a higher fee, say):
+    // look for another free one, and move the claim to it.
+    result = await look(null);
+  }
+
+  if (!result.found || !result.txid) {
+    return 'not_found';
+  }
+  if (!taken) {
+    taken = await claimTransaction(paymentIntent.id, result.txid, claims.own);
+  }
+  if (!taken) {
     return 'not_found';
   }
 
@@ -169,4 +194,59 @@ export async function checkOnchainPaymentStatus(
   }
 
   return 'in_mempool';
+}
+
+/**
+ * Which transactions to this address are spoken for: the one this payment
+ * took earlier, and those other payments took. Null when that cannot be read;
+ * the caller then settles nothing, because it cannot tell a free transaction
+ * from a taken one.
+ */
+async function claimedTransactions(
+  paymentIntentId: string,
+  address: string
+): Promise<{ own: string | null; byOthers: string[] } | null> {
+  const { data, error } = await (getAdminClient() as unknown as SupabaseClient)
+    .from(DATABASE_TABLES.PAYMENT_INTENTS)
+    .select('id, onchain_txid')
+    .eq('onchain_address', address)
+    .not('onchain_txid', 'is', null);
+  if (error) {
+    logger.error('Could not read the transactions already taken', { paymentIntentId, error });
+    return null;
+  }
+  const rows = (data ?? []) as Array<{ id: string; onchain_txid: string }>;
+  return {
+    own: rows.find(row => row.id === paymentIntentId)?.onchain_txid ?? null,
+    byOthers: rows.filter(row => row.id !== paymentIntentId).map(row => row.onchain_txid),
+  };
+}
+
+/**
+ * Take the transaction for this payment, in place of `previous` when it had
+ * taken one that is gone. False when another payment has it, or the write failed.
+ */
+async function claimTransaction(
+  paymentIntentId: string,
+  txid: string,
+  previous: string | null
+): Promise<boolean> {
+  const update = (getAdminClient() as unknown as SupabaseClient)
+    .from(DATABASE_TABLES.PAYMENT_INTENTS)
+    .update({ onchain_txid: txid })
+    .eq('id', paymentIntentId);
+  const { data, error } = await (
+    previous ? update.eq('onchain_txid', previous) : update.is('onchain_txid', null)
+  )
+    .select('id')
+    .maybeSingle();
+  if (error || !data) {
+    logger.warn(
+      'On-chain transaction not taken for this payment',
+      { paymentIntentId, txid, code: (error as { code?: string } | null)?.code },
+      'mempool'
+    );
+    return false;
+  }
+  return true;
 }

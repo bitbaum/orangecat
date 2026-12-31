@@ -190,6 +190,63 @@ export async function claimIdempotencyKey(params: {
   return { kind: 'wait' };
 }
 
+/**
+ * The claim for a request that moves money. Same as claimIdempotencyKey, with
+ * one difference that matters: when the claim cannot be made or read, the
+ * answer is 'unavailable' and the caller does nothing. The ordinary claim
+ * goes on without one so a write still serves the user; a payment that goes
+ * on without its claim is a payment that can happen twice.
+ */
+export async function claimIdempotencyKeyStrict(params: {
+  userId: string;
+  key: string;
+  method: string;
+  path: string;
+  bodyHash: string;
+}): Promise<IdempotencyClaim | { kind: 'unavailable' }> {
+  const admin = createAdminClient();
+  const { error: insertError } = await fromTable(admin, TABLE).insert({
+    user_id: params.userId,
+    key: params.key,
+    method: params.method,
+    path: params.path,
+    body_hash: params.bodyHash,
+    status: 'pending',
+    response_status: null,
+    response_body: null,
+  });
+  if (!insertError) {
+    return { kind: 'won' };
+  }
+  if (insertError.code !== '23505') {
+    logger.warn('idempotency claim insert failed (refusing: strict)', {
+      error: insertError,
+      userId: params.userId,
+      path: params.path,
+    });
+    return { kind: 'unavailable' };
+  }
+  const existing = await lookupRow(params);
+  if (!existing) {
+    // Held by a row that could not be read, or one past its time: not ours.
+    return { kind: 'unavailable' };
+  }
+  if (existing.body_hash !== params.bodyHash) {
+    return { kind: 'body_mismatch' };
+  }
+  if (existing.status === 'complete' && existing.response_status !== null) {
+    return {
+      kind: 'replay',
+      hit: {
+        responseStatus: existing.response_status,
+        responseBody: existing.response_body,
+        bodyHash: existing.body_hash,
+      },
+    };
+  }
+  return { kind: 'wait' };
+}
+
 interface IdempotencyRow {
   body_hash: string;
   status: string;

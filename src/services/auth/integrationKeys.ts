@@ -26,6 +26,7 @@ import {
   resolveCreationActor,
   ActorNotPermittedError,
 } from '@/services/actors/resolveCreationActor';
+import { stillActsFor } from '@/services/actors/stillActsFor';
 
 const KEY_LIVE_PREFIX = 'ock_' as const;
 const KEY_TEST_PREFIX = 'ock_test_' as const;
@@ -123,8 +124,9 @@ export async function createIntegrationKey(params: {
 
 /**
  * Resolve a plaintext key to its bound user + actor. Returns null for any
- * malformed / unknown / revoked / expired key — callers should not branch
- * on the failure reason (avoid leaking detail to attackers).
+ * malformed / unknown / revoked / expired key, and for one whose maker may no
+ * longer act for its actor — callers should not branch on the failure reason
+ * (avoid leaking detail to attackers).
  *
  * Touches last_used_at on success so the UI shows fresh activity.
  */
@@ -175,6 +177,12 @@ export async function verifyIntegrationKey(plaintext: string): Promise<{
   };
 
   if (row.expires_at && new Date(row.expires_at) <= new Date()) {
+    return null;
+  }
+
+  // The key was made by someone who could act for its actor then. Having left
+  // the group, or lost the role, since, it no longer works.
+  if (!(await stillActsFor(row.user_id, row.actor_id))) {
     return null;
   }
 

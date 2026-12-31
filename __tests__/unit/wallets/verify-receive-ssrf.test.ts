@@ -12,6 +12,8 @@
 vi.mock('@/utils/logger', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
+// The provider is asked through the guarded fetch; here the test's own stub answers.
+vi.mock('@/lib/security/public-json', () => import('../../../test-utils/publicJsonOverFetch'));
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { verifyReceiveCapability } from '@/domain/wallets/verifyReceive';

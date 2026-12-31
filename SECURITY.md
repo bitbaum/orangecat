@@ -33,6 +33,9 @@ This project implements the following security measures:
 - Code scanning (where applicable)
 - Signed commits required from maintainers
 - SSRF guard on user-supplied webhook URLs (`src/lib/security/ssrfGuard.ts`) — private/reserved addresses rejected at mint time and before every delivery
+- The same guard on Lightning addresses, their callbacks and wallet relays a person enters (`src/lib/security/public-json.ts`, `src/lib/security/public-relay.ts`)
+- A payment from a connected wallet goes through one function that first checks the invoice against the agreed amount (`src/domain/payments/sendPaymentService.ts`, `src/lib/bitcoin/bolt11-check.ts`); a test fails when another file calls the wallet's pay function
+- A payment's effect is claimed in the database before the money moves, so it happens once (`src/domain/events/payoutEffects.ts`, `src/domain/payments/sendOnce.ts`)
 
 ## Disclosure Policy
 

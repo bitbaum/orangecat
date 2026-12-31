@@ -69,6 +69,12 @@ function makeBuilder() {
   };
 }
 
+// Whether the key's maker may still act for its actor (services/actors/stillActsFor).
+const stillActsFor = vi.fn(async (_userId: string, _actorId: string) => true);
+vi.mock('@/services/actors/stillActsFor', () => ({
+  stillActsFor: (userId: string, actorId: string) => stillActsFor(userId, actorId),
+}));
+
 vi.mock('@/lib/supabase/admin', () => ({
   createAdminClient: () => ({
     from: () => makeBuilder(),
@@ -181,6 +187,38 @@ describe('verifyIntegrationKey', () => {
       };
       expect(await verifyIntegrationKey('ock_xxxxxxxxxx')).not.toBeNull();
     });
+  });
+});
+
+// =============================================================================
+// A key works only while its maker may act for its actor
+// =============================================================================
+
+describe('verifyIntegrationKey: the maker left the group, or lost the role', () => {
+  beforeEach(() => {
+    resetState();
+    stillActsFor.mockReset().mockResolvedValue(true);
+    state.selectRow = {
+      id: 'k-1',
+      user_id: 'u-1',
+      actor_id: 'group-actor',
+      scopes: ['*'],
+      is_test: false,
+      expires_at: null,
+      revoked_at: null,
+    };
+  });
+
+  it('asks again, for the person and actor of the key, each time the key is used', async () => {
+    expect(await verifyIntegrationKey('ock_xxxxxxxxxx')).not.toBeNull();
+    expect(await verifyIntegrationKey('ock_xxxxxxxxxx')).not.toBeNull();
+    expect(stillActsFor).toHaveBeenCalledTimes(2);
+    expect(stillActsFor).toHaveBeenCalledWith('u-1', 'group-actor');
+  });
+
+  it('no longer works once they may not act for the actor, with no reason given', async () => {
+    stillActsFor.mockResolvedValue(false);
+    expect(await verifyIntegrationKey('ock_xxxxxxxxxx')).toBeNull();
   });
 });
 

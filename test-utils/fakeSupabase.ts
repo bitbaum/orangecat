@@ -52,13 +52,32 @@ export interface FakeSupabase {
 }
 
 export interface FakeSupabaseOptions {
-  /** Result for a named RPC — a value, or a thrown/returned error. */
-  rpc?: Record<string, { data?: unknown; error?: unknown }>;
+  /** Result for a named RPC — a value, a returned error, or a function of its arguments. */
+  rpc?: Record<
+    string,
+    | { data?: unknown; error?: unknown }
+    | ((args: Row, tables: FakeTables) => { data?: unknown; error?: unknown })
+  >;
   /** Force `.update()` to fail, to exercise write-failure paths. */
   updateError?: unknown;
   /** Force `.insert()` into the named tables to fail, leaving them untouched. */
   insertError?: Record<string, unknown>;
+  /** Force reads of the named tables to fail. */
+  selectError?: Record<string, unknown>;
+  /**
+   * A table's unique index: says whether two rows may not both exist. An
+   * insert or update that would break it changes nothing and answers 23505,
+   * which is what code that claims a key before acting relies on.
+   */
+  unique?: Record<string, (a: Row, b: Row) => boolean>;
+  /** Columns the database fills in on insert (an id, a timestamp), given the rows already there. */
+  defaults?: Record<string, (count: number) => Row>;
 }
+
+const UNIQUE_VIOLATION = {
+  code: '23505',
+  message: 'duplicate key value violates unique constraint',
+};
 
 type Predicate = (row: Row) => boolean;
 
@@ -137,12 +156,27 @@ export function createFakeSupabase(
         if (options.updateError) {
           return { data: null, error: options.updateError };
         }
+        const collides = options.unique?.[table];
+        const patch = pendingUpdate;
+        if (
+          collides &&
+          affected.some(row =>
+            (state[table] ?? []).some(
+              other => other !== row && collides(other, { ...row, ...patch })
+            )
+          )
+        ) {
+          return { data: null, error: UNIQUE_VIOLATION };
+        }
         for (const row of affected) {
           Object.assign(row, pendingUpdate);
         }
         // `.update(...).select()` returns the affected rows — the exactly-once
         // paid transition reads that array to learn whether IT won the race.
         return { data: affected, error: null };
+      }
+      if (options.selectError?.[table]) {
+        return { data: null, error: options.selectError[table] };
       }
       return { data: rows(), error: null };
     };
@@ -180,6 +214,15 @@ export function createFakeSupabase(
             ? v >= val
             : Number(v) >= Number(val);
         });
+        return builder;
+      },
+      gt: (col: string, val: string) => {
+        predicates.push(r => typeof r[col] === 'string' && (r[col] as string) > val);
+        return builder;
+      },
+      // `not(col, 'is', null)`: the column has a value.
+      not: (col: string, _op: 'is', val: unknown) => {
+        predicates.push(r => (r[col] ?? null) !== val);
         return builder;
       },
       // Range filter on timestamps; a NULL never satisfies it.
@@ -228,8 +271,18 @@ export function createFakeSupabase(
           return builder;
         }
         const list = Array.isArray(values) ? values : [values];
-        inserted = list.map(v => ({ ...v }));
-        state[table] = [...(state[table] ?? []), ...inserted];
+        const there = state[table] ?? [];
+        const fresh = list.map((v, i) => ({
+          ...options.defaults?.[table]?.(there.length + i),
+          ...v,
+        }));
+        const collides = options.unique?.[table];
+        if (collides && fresh.some(row => there.some(other => collides(other, row)))) {
+          insertFailed = UNIQUE_VIOLATION;
+          return builder;
+        }
+        inserted = fresh;
+        state[table] = [...there, ...inserted];
         return builder;
       },
       // One row by its conflict columns: added, or changed unless duplicates are ignored.
@@ -277,6 +330,9 @@ export function createFakeSupabase(
           const { data, error } = settle();
           return Promise.resolve({ data: Array.isArray(data) ? (data[0] ?? null) : data, error });
         }
+        if (options.selectError?.[table]) {
+          return Promise.resolve({ data: null, error: options.selectError[table] });
+        }
         return Promise.resolve({ data: rows()[0] ?? null, error: null });
       },
       then: (resolve: (v: unknown) => unknown, reject?: (e: unknown) => unknown) =>
@@ -288,6 +344,10 @@ export function createFakeSupabase(
   function rpc(fn: string, args: Row) {
     rpcs.push({ fn, args });
     const configured = options.rpc?.[fn];
+    if (typeof configured === 'function') {
+      const answer = configured(args, state);
+      return Promise.resolve({ data: answer.data ?? null, error: answer.error ?? null });
+    }
     return Promise.resolve(configured ?? { data: null, error: { message: `no rpc ${fn}` } });
   }
 

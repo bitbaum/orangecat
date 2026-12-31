@@ -11,6 +11,7 @@ import { Check } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import { API_ROUTES } from '@/config/api-routes';
 import type { EventPayout } from '@/domain/events/payouts';
+import PayoutUnconfirmed, { unconfirmedPayoutIn } from './PayoutUnconfirmed';
 
 interface CrewPayButtonProps {
   roleId: string;
@@ -30,6 +31,9 @@ export default function CrewPayButton({
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [unconfirmed, setUnconfirmed] = useState<{ payoutId: string; message: string } | null>(
+    null
+  );
 
   if (paid) {
     return (
@@ -50,6 +54,11 @@ export default function CrewPayButton({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
+        const waiting = unconfirmedPayoutIn(json);
+        if (waiting) {
+          setUnconfirmed(waiting);
+          return;
+        }
         throw new Error(json?.error?.message || 'The payment did not go through.');
       }
       onPaid(json.data.payout as EventPayout);
@@ -59,6 +68,22 @@ export default function CrewPayButton({
     } finally {
       setBusy(false);
     }
+  }
+
+  if (unconfirmed) {
+    return (
+      <PayoutUnconfirmed
+        payoutId={unconfirmed.payoutId}
+        message={unconfirmed.message}
+        onSettled={(payout, arrived) => {
+          setUnconfirmed(null);
+          setOpen(false);
+          if (arrived) {
+            onPaid(payout);
+          }
+        }}
+      />
+    );
   }
 
   if (!open) {

@@ -10,7 +10,13 @@ export type EventPayoutKind = (typeof EVENT_PAYOUT_KINDS)[number];
 export const EVENT_PAYOUT_METHODS = ['lightning', 'other'] as const;
 export type EventPayoutMethod = (typeof EVENT_PAYOUT_METHODS)[number];
 
-export const EVENT_PAYOUT_STATUSES = ['sent', 'failed'] as const;
+/**
+ * 'pending': the payment is claimed and being sent. 'unconfirmed': the wallet
+ * gave no answer, so it may have gone through; the organizer says which.
+ * 'sent' and 'failed' are final. A payment that is pending, unconfirmed or
+ * sent holds its key: the same fee or refund cannot be started again.
+ */
+export const EVENT_PAYOUT_STATUSES = ['pending', 'unconfirmed', 'sent', 'failed'] as const;
 export type EventPayoutStatus = (typeof EVENT_PAYOUT_STATUSES)[number];
 
 export const EVENT_PAYOUT_NOTE_MAX = 200;

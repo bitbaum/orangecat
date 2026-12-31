@@ -13,6 +13,7 @@ import { getAdminClient } from '@/lib/supabase/admin';
 import { decrypt, isEncryptionConfigured } from '@/domain/payments/encryptionService';
 import { NWCClient } from '@/lib/nostr/nwc';
 import { auditLog } from '@/lib/api/auditLog';
+import { testInvoice } from '../../../../test-utils/bolt11';
 
 import type { Mock } from 'vitest';
 
@@ -44,7 +45,10 @@ const generateInvoiceMock = generateInvoice as Mock;
 const NWCClientMock = NWCClient as unknown as Mock;
 const auditLogMock = auditLog as Mock;
 
-const MAINNET_INVOICE = 'lnbc100u1pabcdef';
+/** A well-formed invoice for 0.0001 BTC, as a recipient's wallet would mint it. */
+const MAINNET_INVOICE = testInvoice({ sats: 10_000 });
+/** How a wallet says no (lib/nostr/nwc). */
+const WALLET_SAID_NO = 'NWC pay_invoice failed: Not enough balance (INSUFFICIENT_BALANCE)';
 const payInvoiceSpy = vi.fn();
 
 /** Admin client whose wallets query yields the given NWC row. */
@@ -159,9 +163,35 @@ describe('payInvoice', () => {
 
   it('surfaces a rejected payment as payment_failed', async () => {
     mockAdmin({ nwc: 'enc' });
-    payInvoiceSpy.mockRejectedValue(new Error('insufficient balance'));
+    payInvoiceSpy.mockRejectedValue(new Error(WALLET_SAID_NO));
     const result = await payInvoice('user-1', MAINNET_INVOICE);
     expect(result).toMatchObject({ ok: false, reason: 'payment_failed' });
+  });
+
+  it.each([
+    ['an answer that could not be read', 'Failed to decrypt NWC response: bad mac'],
+    ['an empty answer', 'NWC pay_invoice returned empty result'],
+    ['the wallet’s own internal error', 'NWC pay_invoice failed: try later (INTERNAL)'],
+    ['a publish that timed out', 'Failed to publish NWC request: publish timed out'],
+  ])('%s is unconfirmed too: only a plain no is a failure', async (_label, message) => {
+    mockAdmin({ nwc: 'enc' });
+    payInvoiceSpy.mockRejectedValue(new Error(message));
+    const result = await payInvoice('user-1', MAINNET_INVOICE);
+    expect(result).toMatchObject({ ok: false, reason: 'payment_unconfirmed' });
+  });
+
+  it('a relay that was never reached is a failure: nothing was asked of the wallet', async () => {
+    mockAdmin({ nwc: 'enc' });
+    NWCClientMock.mockImplementation(function () {
+      return {
+        connect: vi.fn().mockRejectedValue(new Error('Failed to connect to NWC relay: wss://r')),
+        payInvoice: payInvoiceSpy,
+        disconnect: vi.fn(),
+      };
+    });
+    const result = await payInvoice('user-1', MAINNET_INVOICE);
+    expect(result).toMatchObject({ ok: false, reason: 'payment_failed' });
+    expect(payInvoiceSpy).not.toHaveBeenCalled();
   });
 
   it('a timeout is unconfirmed, never "failed" — a retry would pay twice', async () => {
@@ -233,6 +263,56 @@ describe('sendToRecipient', () => {
 });
 
 /**
+ * The invoice is written by the recipient's side. It is paid only when it
+ * asks for exactly what the payer entered; anything else is refused before
+ * the wallet is asked, and the refusal is on record.
+ */
+describe('the invoice is checked before it is paid', () => {
+  const send = (bolt11: string) => {
+    mockAdmin({ nwc: 'enc' });
+    generateInvoiceMock.mockResolvedValue({ bolt11 });
+    return sendToRecipient('user-1', 'alice@getalby.com', 0.0001);
+  };
+
+  it.each([
+    ['asks for more than was entered', testInvoice({ sats: 10_001 })],
+    ['asks for a hundred times as much', testInvoice({ sats: 1_000_000 })],
+    ['asks for less', testInvoice({ sats: 9_999 })],
+    ['names no amount', testInvoice()],
+    ['is for another network', testInvoice({ sats: 10_000, network: 'tb' })],
+    [
+      'has expired',
+      testInvoice({ sats: 10_000, createdAt: new Date(Date.now() - 7_200_000) }),
+    ],
+    ['is not an invoice', 'lnbc100u1pabcdef'],
+  ])('refuses an invoice that %s, and the wallet is never asked', async (_label, bolt11) => {
+    const result = await send(bolt11);
+    expect(result).toMatchObject({ ok: false, reason: 'invoice_refused' });
+    expect(payInvoiceSpy).not.toHaveBeenCalled();
+    expect(NWCClientMock).not.toHaveBeenCalled();
+  });
+
+  it('pays the invoice that asks for exactly what was entered', async () => {
+    const bolt11 = testInvoice({ sats: 10_000 });
+    const result = await send(bolt11);
+    expect(result).toMatchObject({ ok: true, amountBtc: 0.0001 });
+    expect(payInvoiceSpy).toHaveBeenCalledTimes(1);
+    expect(payInvoiceSpy).toHaveBeenCalledWith(bolt11);
+  });
+
+  it('leaves a record of a refused invoice, with the amount that was agreed', async () => {
+    await send(testInvoice({ sats: 1_000_000 }));
+    expect(auditLogMock).toHaveBeenCalledTimes(1);
+    expect(auditLogMock.mock.calls[0][0]).toMatchObject({
+      action: 'PAYMENT_SEND_FAILED',
+      userId: 'user-1',
+      success: false,
+      metadata: { amountBtc: 0.0001, destination: 'alice@getalby.com', refused: 'wrong_amount' },
+    });
+  });
+});
+
+/**
  * A successful send used to write nothing anywhere: our server moved a user's
  * money and could not later say it had. These pin the trace — and pin that it
  * is written through the admin client, because the Cat calls this path too and
@@ -257,7 +337,7 @@ describe('the trace a send leaves', () => {
 
   it('records who was paid when paying a person', async () => {
     mockAdmin({ nwc: 'enc' });
-    generateInvoiceMock.mockResolvedValue({ bolt11: MAINNET_INVOICE });
+    generateInvoiceMock.mockResolvedValue({ bolt11: testInvoice({ sats: 20_000 }) });
     await sendToRecipient('user-1', 'alice@getalby.com', 0.0002);
 
     expect(auditLogMock).toHaveBeenCalledWith(
@@ -271,7 +351,7 @@ describe('the trace a send leaves', () => {
 
   it('records a refused payment too — an attempt to move money is worth a trace', async () => {
     mockAdmin({ nwc: 'enc' });
-    payInvoiceSpy.mockRejectedValue(new Error('insufficient balance'));
+    payInvoiceSpy.mockRejectedValue(new Error(WALLET_SAID_NO));
     const result = await payInvoice('user-1', MAINNET_INVOICE);
 
     expect(result).toMatchObject({ ok: false, reason: 'payment_failed' });
@@ -280,7 +360,7 @@ describe('the trace a send leaves', () => {
         action: 'PAYMENT_SEND_FAILED',
         userId: 'user-1',
         success: false,
-        errorMessage: expect.stringContaining('insufficient balance'),
+        errorMessage: expect.stringContaining('INSUFFICIENT_BALANCE'),
       }),
       expect.anything()
     );

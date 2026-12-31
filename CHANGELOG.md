@@ -33,6 +33,43 @@ to the map, sub-bullets stay here for the human reader.
   addresses, whose project it is or whether it stands on your profile. A
   request that tries is refused as a whole. {#project-update-api}
 
+- **Before OrangeCat pays from your wallet, it checks the amount.** A payment
+  from your connected wallet is made only when the invoice asks for exactly the
+  sum you agreed to. An invoice for another sum, without a sum, past its time
+  or for another network is refused, and nothing is sent. The same check runs
+  when an invoice is made for someone paying you.
+
+- **A payment happens once.** A crew fee, a ticket refund and "Send" are each
+  noted before the money moves, so pressing twice, a second tab or a slow
+  connection does not pay a second time.
+  - When your wallet does not answer in time, the payment is shown as
+    unconfirmed and is not tried again by itself. For a crew fee or a refund
+    you look in your wallet and say "It arrived" or "It did not arrive".
+  - A ticket that was refunded and bought again is refunded for the new
+    payment only.
+  - A payment marked paid stays paid: a later check cannot change it.
+  - "Send" over the API now needs an `Idempotency-Key` header. The app sends
+    it by itself.
+
+- **One Bitcoin transaction pays one order.** When a seller uses the same
+  address for several orders, a transaction now counts for one of them only.
+  A product with nothing left in stock can no longer be bought.
+
+- **A project set up for someone else is paid to its owner.** Such a page
+  showed the ways to be paid of the person who set it up. It now shows the
+  owner's, and while the owner has not taken the page over it shows no way to
+  pay at all.
+
+- **Smaller safety fixes.**
+  - A key or a webhook made for a group works only while the person who made
+    it is a founder or admin of that group.
+  - A name or title that contains HTML arrives in a notification email as
+    plain text.
+  - An app you connected can no longer answer yes to a payment the Cat asks
+    about. You give that yes yourself, on the Cat's page. It can still say no.
+  - Lightning addresses and wallet relays that point into a private network
+    are refused. A Lightning address has to answer on the standard HTTPS port.
+
 ## 2026-12-28
 
 - **The roadmap and the questions page tell of Catbot.** Catbot was built

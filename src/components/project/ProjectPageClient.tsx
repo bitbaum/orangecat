@@ -6,18 +6,16 @@ import dynamic from 'next/dynamic';
 import { Breadcrumb, PUBLIC_BREADCRUMB_ROOT } from '@/components/ui/Breadcrumb';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
 import { ROUTES } from '@/config/routes';
-import { STATUS } from '@/config/database-constants';
 import { useState, type ReactNode } from 'react';
 import { getStatusInfo } from '@/config/status-config';
-import { PublicEntityPaymentSection } from '@/components/payment';
 import type { PublicPaymentMethod } from '@/domain/payments/paymentMethodsService';
 import type { SellerReceiveInfo } from '@/domain/payments';
 import type { LokiProjectLink } from '@/services/loki/project-link';
 import type { TogetherView } from '@/config/together';
-import { TogetherSection } from '@/components/together/TogetherSection';
 import type { FleetTile } from '@/components/ecosystem/studio-fleet';
 import { WishlistDonationTiers } from '@/components/wishlist/WishlistDonationTiers';
 import { ProjectMobileFundBar, useMobileFundBar } from './ProjectMobileFundBar';
+import { ProjectPayBlock } from './ProjectPayBlock';
 
 const MissingWalletBanner = dynamic(() => import('@/components/project/MissingWalletBanner'));
 const ProjectShare = dynamic(() => import('@/components/sharing/ProjectShare'));
@@ -78,6 +76,8 @@ interface ProjectPageClientProps {
   sellerReceive: SellerReceiveInfo | null;
   /** The owner's other ways to be paid (Twint, PayPal…), as on their pay page. */
   otherMethods?: PublicPaymentMethod[];
+  /** The account a payment here is for (listingPay.ts). Null: nobody can be paid. */
+  payeeUserId: string | null;
   /**
    * Resolved on the server: the OWNER (by actor, not by who created the row)
    * or the steward of a page set up for someone who has not claimed it yet
@@ -108,6 +108,7 @@ export default function ProjectPageClient({
   project,
   sellerReceive,
   otherMethods = [],
+  payeeUserId,
   canManage,
   lokiBuild,
   studio,
@@ -161,7 +162,7 @@ export default function ProjectPageClient({
                 getStatusInfo={getStatusInfo}
               />
 
-              {!payable && (
+              {!payable && payeeUserId && (
                 <MissingWalletBanner projectId={projectId} isOwner={isOwner} className="mb-6" />
               )}
             </div>
@@ -199,43 +200,21 @@ export default function ProjectPageClient({
             </div>
           </div>
           <div className="contents lg:block lg:space-y-6">
-            <div id="pay" className="order-2 scroll-mt-24">
-              <TogetherSection
-                view={together}
-                project={{
-                  id: project.id,
-                  goal: project.goal_amount,
-                  currency: project.currency,
-                  payee: recipientName ?? 'the person collecting',
-                  payeeId: project.user_id,
-                }}
-                isOwner={isOwner}
-                canStart={payable && project.status === STATUS.PROJECTS.ACTIVE}
-                onShare={() => setShowShareDialog(true)}
-              >
-                <PublicEntityPaymentSection
-                  entityType="project"
-                  entityId={project.id}
-                  entityTitle={project.title}
-                  recipientName={recipientName}
-                  sellerProfileId={project.user_id}
-                  sellerUserId={project.user_id}
-                  sellerReceive={sellerReceive}
-                  otherMethods={otherMethods}
-                  signInRedirect={ROUTES.PROJECTS.VIEW(project.id)}
-                  openingAmount={
-                    together?.mine?.state === 'unpaid'
-                      ? { value: together.mine.amount, currency: together.currency }
-                      : undefined
-                  }
-                />
-              </TogetherSection>
-            </div>
+            <ProjectPayBlock
+              project={project}
+              payeeUserId={payeeUserId}
+              recipientName={recipientName}
+              sellerReceive={sellerReceive}
+              otherMethods={otherMethods}
+              together={together}
+              isOwner={isOwner}
+              onShare={() => setShowShareDialog(true)}
+            />
 
             <div className="order-4 space-y-6">
-              {!isOwner && project.user_id && (
+              {!isOwner && payeeUserId && (
                 <WishlistDonationTiers
-                  userId={project.user_id}
+                  userId={payeeUserId}
                   projectId={project.id}
                   projectTitle={project.title}
                 />

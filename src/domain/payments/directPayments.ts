@@ -32,6 +32,7 @@ import { notifyRecipientOfClaim, type ClaimGuard } from './paymentStatusFlow';
 import type { InitiatePublicSupportResult, PaymentIntent, PaymentIntentKind } from './types';
 import { planPurchase } from './planPurchase';
 import { getSellerUserId } from './walletResolutionService';
+import { productIsSoldOut, SOLD_OUT_MESSAGE } from './stock';
 
 export class DirectPaymentError extends Error {
   constructor(
@@ -113,6 +114,9 @@ async function resolveListing(
     if ((await getSeatsLeft(viewer, entityId)) === 0) {
       throw new DirectPaymentError('This event is sold out', 409);
     }
+  }
+  if (price && (await productIsSoldOut(entityType, entityId))) {
+    throw new DirectPaymentError(SOLD_OUT_MESSAGE, 409);
   }
   if (price && !input.payerId) {
     if (!input.name?.trim()) {

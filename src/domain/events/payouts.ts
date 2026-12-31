@@ -8,49 +8,43 @@
  * on the crew; never twice) and the event's own record of who was paid what,
  * which the organizer and the person paid can both read.
  *
+ * Never twice is kept by the database, not by looking first: each payment
+ * claims its key before the wallet is asked (payoutEffects.ts), and a send
+ * that got no answer stays 'unconfirmed' until the organizer says what their
+ * wallet shows (settleUnconfirmedPayout). It is never sent again by itself.
+ *
  * "Paid another way" is recorded too (method 'other'): Twint and cash are how
  * a lot of crews are paid, and a record that pretends otherwise is wrong.
  */
 
 import { DATABASE_TABLES } from '@/config/database-tables';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
-import { STATUS } from '@/config/database-constants';
 import { EVENT_PAYOUT_NOTE_MAX, type EventPayoutMethod } from '@/config/event-payouts';
-import { sendToRecipient } from '@/domain/payments/sendPaymentService';
+import {
+  sendToRecipient,
+  type SendResult,
+  type SendSuccess,
+} from '@/domain/payments/sendPaymentService';
 import { convertToBtcOrNull } from '@/services/currency/rates.server';
 import { NotificationDispatcher } from '@/services/notifications/dispatcher';
-import { looseClient } from '@/lib/supabase/untyped';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { ROUTES } from '@/config/routes';
 import type { EventRole } from './crew';
+import {
+  PayoutError,
+  UNCONFIRMED_SENTENCE,
+  claimPayout,
+  closeClaim,
+  crewEffect,
+  refundEffect,
+  refusalFor,
+  type EventPayout,
+} from './payoutEffects';
+import { cancelRefundedTicket, refundsOf, ticketPayments, type TicketRow } from './refundedTickets';
 
-/** A refusal with a sentence the organizer can act on. */
-export class PayoutError extends Error {
-  constructor(
-    message: string,
-    readonly code: 'forbidden' | 'not_found' | 'invalid' | 'already' | 'send_failed'
-  ) {
-    super(message);
-  }
-}
+export { PayoutError, type EventPayout } from './payoutEffects';
 
-export interface EventPayout {
-  id: string;
-  kind: 'crew' | 'refund';
-  role_id: string | null;
-  attendee_id: string | null;
-  /** Null for a refund to a guest, who has no account. */
-  recipient_user_id: string | null;
-  amount: number | null;
-  currency: string | null;
-  amount_btc: number | null;
-  method: EventPayoutMethod;
-  status: 'sent' | 'failed';
-  note: string | null;
-  created_at: string;
-}
-
-interface Ctx {
+export interface PayoutCtx {
   /** The organizer's own client (RLS as them). */
   supabase: AnySupabaseClient;
   /** System client, for the writes made after the organizer was checked. */
@@ -58,7 +52,7 @@ interface Ctx {
   organizerId: string;
 }
 
-async function organizerEvent(ctx: Ctx, eventId: string) {
+export async function organizerEvent(ctx: PayoutCtx, eventId: string) {
   const { data: event } = await ctx.supabase
     .from(ENTITY_REGISTRY.event.tableName)
     .select('id, title, user_id, currency')
@@ -85,20 +79,36 @@ async function usernameOf(admin: AnySupabaseClient, userId: string): Promise<str
   return data.username as string;
 }
 
-async function record(
-  ctx: Ctx,
-  row: Omit<EventPayout, 'id' | 'created_at'> & { event_id: string; payment_hash?: string | null }
-) {
-  const { data, error } = await looseClient(ctx.admin)
-    .from(DATABASE_TABLES.EVENT_PAYOUTS)
-    .insert({ ...row, created_by: ctx.organizerId })
-    .select('*')
-    .single();
-  if (error) {
-    // The money may already have moved; never hide that the record failed.
-    throw new PayoutError(`Paid, but the record could not be saved: ${error.message}`, 'invalid');
+/**
+ * Send for a claim that is already held, and close the claim with the answer
+ * when it is not a yes: a plain no frees the key, no answer keeps it.
+ */
+async function sendClaimed(
+  ctx: PayoutCtx,
+  claim: EventPayout,
+  username: string,
+  amountBtc: number,
+  memo: string
+): Promise<SendSuccess> {
+  let sent: SendResult;
+  try {
+    sent = await sendToRecipient(ctx.organizerId, username, amountBtc, memo);
+  } catch {
+    // No answer either way: the wallet may have paid.
+    sent = { ok: false, reason: 'payment_unconfirmed', message: '' };
   }
-  return data as EventPayout;
+  if (sent.ok) {
+    return sent;
+  }
+  if (sent.reason === 'payment_unconfirmed') {
+    await closeClaim(ctx.admin, claim.id, { status: 'unconfirmed' });
+    throw new PayoutError(UNCONFIRMED_SENTENCE, 'unconfirmed', claim.id);
+  }
+  await closeClaim(ctx.admin, claim.id, {
+    status: 'failed',
+    note: sent.message.slice(0, EVENT_PAYOUT_NOTE_MAX),
+  });
+  throw new PayoutError(sent.message, 'send_failed');
 }
 
 const cleanNote = (note: unknown) =>
@@ -110,7 +120,7 @@ const cleanNote = (note: unknown) =>
  * paid outside OrangeCat and is recording it.
  */
 export async function payCrewMember(
-  ctx: Ctx,
+  ctx: PayoutCtx,
   params: { roleId: string; recipientUserId: string; method: EventPayoutMethod; note?: unknown }
 ): Promise<EventPayout> {
   const { data: roleRow } = await ctx.supabase
@@ -156,8 +166,16 @@ export async function payCrewMember(
     note: cleanNote(params.note),
   };
 
+  const effect = crewEffect(role.id, params.recipientUserId);
+
   if (params.method === 'other') {
-    const row = await record(ctx, { ...base, amount_btc: null, method: 'other', status: 'sent' });
+    const row = await claimPayout(
+      ctx.admin,
+      ctx.organizerId,
+      effect,
+      { ...base, amount_btc: null, method: 'other' },
+      'sent'
+    );
     await notifyPaid(params.recipientUserId, event, 'crew', 'recorded');
     return row;
   }
@@ -173,26 +191,21 @@ export async function payCrewMember(
     );
   }
   const username = await usernameOf(ctx.admin, params.recipientUserId);
-  const sent = await sendToRecipient(
+  const claim = await claimPayout(
+    ctx.admin,
     ctx.organizerId,
+    effect,
+    { ...base, amount_btc: amountBtc, method: 'lightning' },
+    'pending'
+  );
+  const sent = await sendClaimed(
+    ctx,
+    claim,
     username,
     amountBtc,
     `${role.role_title} — ${event.title}`
   );
-  if (!sent.ok) {
-    await record(ctx, {
-      ...base,
-      amount_btc: amountBtc,
-      method: 'lightning',
-      status: 'failed',
-      note: sent.message,
-    });
-    throw new PayoutError(sent.message, 'send_failed');
-  }
-  const row = await record(ctx, {
-    ...base,
-    amount_btc: amountBtc,
-    method: 'lightning',
+  const row = await closeClaim(ctx.admin, claim.id, {
     status: 'sent',
     payment_hash: sent.paymentHash,
   });
@@ -206,7 +219,7 @@ export async function payCrewMember(
  * either way the ticket is cancelled and its seat freed.
  */
 export async function refundTicket(
-  ctx: Ctx,
+  ctx: PayoutCtx,
   params: { eventId: string; attendeeId: string; method: EventPayoutMethod; note?: unknown }
 ): Promise<EventPayout> {
   const event = await organizerEvent(ctx, params.eventId);
@@ -229,34 +242,37 @@ export async function refundTicket(
     );
   }
 
-  // What they paid: every settled ticket payment for this event by this buyer,
-  // or, for a guest, the one payment that issued this ticket.
-  const settled = ctx.admin
-    .from(DATABASE_TABLES.PAYMENT_INTENTS)
-    .select('id, amount_btc')
-    .eq('entity_type', 'event')
-    .eq('entity_id', event.id)
-    .eq('status', STATUS.PAYMENT_INTENTS.PAID);
-  const guestIntentId = (ticket.transaction_id as string | null) ?? null;
-  const { data: intents } = buyerId
-    ? await settled.eq('buyer_id', buyerId)
-    : guestIntentId
-      ? await settled.eq('id', guestIntentId).is('buyer_id', null)
-      : { data: [] };
-  const paid = (intents ?? []) as Array<{ id: string; amount_btc: number }>;
+  const ticketRow = ticket as TicketRow;
+  const effect = refundEffect(ticketRow.id, ticketRow.transaction_id);
+  const earlier = await refundsOf(ctx.admin, ticketRow.id);
+  const open = earlier.find(r => r.status !== 'sent');
+  if (open) {
+    throw refusalFor(open);
+  }
+  const done = earlier.find(r => r.effect_key === effect);
+  // Payments from before the last refund already went back.
+  const refundedUpTo = earlier.find(r => r !== done)?.created_at ?? null;
+  const paid = await ticketPayments(ctx, event.id, ticketRow, refundedUpTo);
+  if (done) {
+    // The money for this purchase already went back but the ticket is still
+    // paid (cancelling it failed then): finish that, and send nothing.
+    await cancelRefundedTicket(ctx, event.id, ticketRow.id, paid);
+    return done;
+  }
   const amountBtc = paid.reduce((sum, p) => sum + Number(p.amount_btc || 0), 0);
 
   const base = {
     event_id: event.id,
     kind: 'refund' as const,
     role_id: null,
-    attendee_id: ticket.id as string,
+    attendee_id: ticketRow.id,
     recipient_user_id: buyerId,
     amount: null,
     currency: null,
     note: cleanNote(params.note),
   };
 
+  let claim: EventPayout;
   let paymentHash: string | null = null;
   if (params.method === 'lightning') {
     if (!(amountBtc > 0)) {
@@ -266,63 +282,48 @@ export async function refundTicket(
       );
     }
     const username = await usernameOf(ctx.admin, buyerId as string);
-    const sent = await sendToRecipient(
+    claim = await claimPayout(
+      ctx.admin,
       ctx.organizerId,
-      username,
-      amountBtc,
-      `Refund — ${event.title}`
+      effect,
+      { ...base, amount_btc: amountBtc, method: 'lightning' },
+      'pending'
     );
-    if (!sent.ok) {
-      await record(ctx, {
-        ...base,
-        amount_btc: amountBtc,
-        method: 'lightning',
-        status: 'failed',
-        note: sent.message,
-      });
-      throw new PayoutError(sent.message, 'send_failed');
-    }
-    paymentHash = sent.paymentHash;
+    paymentHash = (await sendClaimed(ctx, claim, username, amountBtc, `Refund — ${event.title}`))
+      .paymentHash;
+  } else {
+    claim = await claimPayout(
+      ctx.admin,
+      ctx.organizerId,
+      effect,
+      { ...base, amount_btc: amountBtc > 0 ? amountBtc : null, method: 'other' },
+      'pending'
+    );
   }
 
-  const { error } = await ctx.supabase.rpc('refund_ticket', {
-    p_event_id: event.id,
-    p_attendee_id: ticket.id,
-  });
-  if (error) {
-    if (paymentHash) {
-      // The money already went back; the record must say so even though the
-      // ticket could not be cancelled (someone else refunded it meanwhile).
-      await record(ctx, {
-        ...base,
-        amount_btc: amountBtc,
-        method: 'lightning',
-        status: 'sent',
-        payment_hash: paymentHash,
-        note: `Sent, but the ticket was not cancelled: ${error.message}`.slice(
-          0,
-          EVENT_PAYOUT_NOTE_MAX
-        ),
-      });
-    }
-    throw new PayoutError(error.message, 'invalid');
+  try {
+    await cancelRefundedTicket(ctx, event.id, ticketRow.id, paid);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : 'unknown';
+    // When the money already went back the record must say so, even though
+    // the ticket could not be cancelled; asking again finishes it (above).
+    await closeClaim(
+      ctx.admin,
+      claim.id,
+      params.method === 'lightning'
+        ? {
+            status: 'sent',
+            payment_hash: paymentHash,
+            note: `Sent, but the ticket was not cancelled: ${reason}`.slice(
+              0,
+              EVENT_PAYOUT_NOTE_MAX
+            ),
+          }
+        : { status: 'failed', note: reason.slice(0, EVENT_PAYOUT_NOTE_MAX) }
+    );
+    throw error;
   }
-  if (paid.length > 0) {
-    await ctx.admin
-      .from(DATABASE_TABLES.ORDERS)
-      .update({ status: STATUS.ORDERS.REFUNDED })
-      .in(
-        'payment_intent_id',
-        paid.map(p => p.id)
-      );
-  }
-  const row = await record(ctx, {
-    ...base,
-    amount_btc: amountBtc > 0 ? amountBtc : null,
-    method: params.method,
-    status: 'sent',
-    payment_hash: paymentHash,
-  });
+  const row = await closeClaim(ctx.admin, claim.id, { status: 'sent', payment_hash: paymentHash });
   if (buyerId) {
     await notifyPaid(buyerId, event, 'refund', params.method === 'lightning' ? 'sent' : 'recorded');
   }
@@ -344,7 +345,7 @@ export async function listPayouts(
   return (data ?? []) as EventPayout[];
 }
 
-async function notifyPaid(
+export async function notifyPaid(
   userId: string,
   event: { id: string; title: string },
   what: 'crew' | 'refund',

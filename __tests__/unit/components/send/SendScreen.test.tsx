@@ -99,3 +99,41 @@ describe('SendScreen — when a send does not finish', () => {
     expect(screen.queryByText('Not confirmed yet')).toBeNull();
   });
 });
+
+/**
+ * One payment, one id. The id travels with the request so the server can tell
+ * a repeat from a new payment: it is kept while the first attempt may still
+ * be on its way, and replaced once that attempt is over.
+ */
+describe('SendScreen — the id of a payment', () => {
+  const idOfCall = (n: number) => (sendToPerson as Mock).mock.calls[n][3] as string;
+
+  async function confirmAgain() {
+    fireEvent.click(await screen.findByRole('button', { name: 'Review payment' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send payment' }));
+    await waitFor(() => expect(sendToPerson).toHaveBeenCalledTimes(2));
+  }
+
+  it('repeats the same id when the answer never arrived', async () => {
+    (sendToPerson as Mock).mockRejectedValue(new TypeError('Failed to fetch'));
+    await reviewAndConfirm();
+    await waitFor(() => expect(screen.getByText('Failed to fetch')).toBeTruthy());
+
+    await confirmAgain();
+
+    expect(idOfCall(0)).toMatch(/^[A-Za-z0-9_-]{16,128}$/);
+    expect(idOfCall(1)).toBe(idOfCall(0));
+  });
+
+  it('takes a new id after a plain refusal: the next attempt is a new payment', async () => {
+    (sendToPerson as Mock).mockRejectedValue(
+      new SendError('The payment did not go through.', 'payment_failed')
+    );
+    await reviewAndConfirm();
+    await waitFor(() => expect(screen.getByText('The payment did not go through.')).toBeTruthy());
+
+    await confirmAgain();
+
+    expect(idOfCall(1)).not.toBe(idOfCall(0));
+  });
+});

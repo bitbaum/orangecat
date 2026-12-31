@@ -33,6 +33,7 @@ import {
   resolveAmount,
   getEntityTitle,
 } from './paymentFlowHelpers';
+import { productIsSoldOut, SOLD_OUT_MESSAGE } from './stock';
 
 /**
  * Initiate a payment flow for a buyer purchasing/supporting an entity.
@@ -70,6 +71,10 @@ export async function initiatePayment(
   }
   if (isEvent && (await getSeatsLeft(supabase, entity_id)) === 0) {
     throw new Error('This event is sold out');
+  }
+  // The same for a product whose counted stock is at zero.
+  if (await productIsSoldOut(entity_type, entity_id)) {
+    throw new Error(SOLD_OUT_MESSAGE);
   }
 
   // 1. Resolve seller
