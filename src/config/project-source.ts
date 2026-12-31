@@ -2,8 +2,8 @@
  * A project's source: the place its facts are kept. The owner enters it, the
  * page shows it as a link, and "Update from source" compares the page with it.
  *
- * What a source is and how it is compared lives in src/lib/source-sync, which
- * knows nothing of OrangeCat. This file is what OrangeCat adds: which register
+ * What a source is and how it is compared lives in @bitbaum/bip-kit/source,
+ * which knows nothing of OrangeCat (it was written here and moved there). This file is what OrangeCat adds: which register
  * it can read, which texts may be proposed, and what travels between the page
  * and the server.
  */
@@ -18,7 +18,7 @@ import {
   type ProposedText,
   type SourceRef,
   type SourceState,
-} from '@/lib/source-sync';
+} from '@bitbaum/bip-kit/source';
 
 /** Loki's public project pages, whose content its fleet map answers as data. */
 const LISTINGS: readonly Listing[] = [

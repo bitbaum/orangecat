@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ProjectSource } from '@/components/project/ProjectSource';
-import { identifiersIn } from '@/lib/source-sync';
+import { identifiersIn } from '@bitbaum/bip-kit/source';
 
 const FINGERPRINT = 'a'.repeat(64);
 const change = (name: string, label: string) => ({

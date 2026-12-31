@@ -15,7 +15,7 @@ import {
 } from '@/config/needs-you';
 import { ROUTES } from '@/config/routes';
 import { ownerPathFor } from '@/domain/entities/reach';
-import { sourceState } from '@/lib/source-sync';
+import { sourceState } from '@bitbaum/bip-kit/source';
 import { fromTable } from '@/lib/supabase/untyped';
 import { readWaiting } from '@/services/planner/waiting';
 import { rowsOf, type FeedContext, type NeedsYouItem } from '../types';

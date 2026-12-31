@@ -21,13 +21,13 @@ The owner sees a button of that name under the link.
 3. The platform's AI compares them with the title, the description and the
    current status, and proposes new text. What was read reaches the model as
    quoted data, each part with its name, 8,000 characters in all.
-4. Code decides what is offered (`readProposal` in `src/lib/source-sync/propose.ts`):
+4. Code decides what is offered (`propose` of `@bitbaum/bip-kit/source`):
    - **Not shown by the source: left out, and the owner is told.** A text that is
      too long, or that holds a number, a web address, an e-mail address or a
      program-style name (`like_this`) found neither in what was read nor on the
      page.
    - **Brings nothing: not offered.** A proposal is counted in the words that
-     carry meaning (`src/lib/source-sync/words.ts`). One that holds no word the
+     carry meaning (the package's `weigh`). One that holds no word the
      page lacks and the source shows only removes or rewords. The page then says
      "Nothing in the source contradicts your text." and the owner can confirm.
    - **A thinner text for a fuller one: left out, and the owner is told.** A
@@ -79,14 +79,20 @@ you" list. See [Needs you](needs-you.md).
 
 ## Where it lives
 
-- `src/lib/source-sync/`: reading, fingerprint, comparing. Free of OrangeCat's own
-  types, so it can become a shared package.
+- `@bitbaum/bip-kit/source` and `@bitbaum/bip-kit/source/server` (the bip-kit
+  package in bitbaum/kits): reading, fingerprint, comparing, and the tests of
+  those rules. Written here first and moved there on 2026-12-31, so that other
+  products use the same. A change to the rules is made in the package and
+  released.
 - `src/config/project-source.ts`: which texts may be proposed.
 - `src/domain/projects/source.ts`: who may, what is stored, saving. Asks no model.
 - `src/domain/projects/source-compare.ts` and `source-readers.ts`: reading and
-  proposing.
+  proposing, with OrangeCat's pinned fetch and the platform's models handed to
+  the package.
 - `/api/projects/[id]/source`: GET the standing, PUT save and confirm.
   `/api/projects/[id]/source/compare`: POST, the only one that asks a model.
 
-Covered by `__tests__/unit/source-sync`, `__tests__/unit/domain/project-source.test.ts`
-and `__tests__/unit/components/project/project-source.test.tsx`.
+Covered by `__tests__/unit/domain/project-source.test.ts`,
+`__tests__/unit/needs-you/around-the-list.test.ts` and
+`__tests__/unit/components/project/project-source.test.tsx` here, and by the
+package's own `test/source.test.js`.

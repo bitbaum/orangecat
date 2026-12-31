@@ -17,8 +17,8 @@ import { DATABASE_TABLES } from '@/config/database-tables';
 import { ENTITY_REGISTRY } from '@/config/entity-registry';
 import { NEEDS_YOU_TIMES } from '@/config/needs-you';
 import { projectFactRefs } from '@/config/project-source';
-import { readSources, sameAddress, type SourceReaders } from '@/lib/source-sync';
-import { fingerprint } from '@/lib/source-sync/fingerprint';
+import { sameAddress, type SourceReaders } from '@bitbaum/bip-kit/source';
+import { changed, read as readFacts } from '@bitbaum/bip-kit/source/server';
 import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { fromTable } from '@/lib/supabase/untyped';
 import type { SourceView } from '@/config/project-source';
@@ -91,21 +91,21 @@ export async function rereadSourceIfDue(
   if (!taken || taken.length === 0) {
     return 'skipped';
   }
-  const result = await readSources(refs.source, refs.website, readers);
+  const result = await readFacts(refs.source, { also: refs.website, readers });
   if (!result.ok) {
     return 'skipped';
   }
-  const read = fingerprint(result.reading.text);
-  if (result.notRead.length > 0 && read !== data.confirmed_fingerprint) {
+  const moved = changed(data.confirmed_fingerprint, result.facts);
+  if (result.notRead.length > 0 && moved) {
     return 'skipped';
   }
   const { error } = (await table()
-    .update({ read_fingerprint: read })
+    .update({ read_fingerprint: result.fingerprint })
     .eq('project_id', projectId)) as { error: unknown };
   if (error) {
     throw error;
   }
-  return read === data.confirmed_fingerprint ? 'same' : 'changed';
+  return moved ? 'changed' : 'same';
 }
 
 /** Projects read per visit: a person with more is looked at over several visits. */

@@ -2,7 +2,7 @@
 
 import { ExternalLink } from 'lucide-react';
 import { projectSourceRef } from '@/config/project-source';
-import { sourceAddress, sourceLabel } from '@/lib/source-sync';
+import { sourceAddress, sourceLabel } from '@bitbaum/bip-kit/source';
 import { ProjectSourceUpdate } from './ProjectSourceUpdate';
 
 interface ProjectSourceProps {

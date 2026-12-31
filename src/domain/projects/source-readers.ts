@@ -1,51 +1,28 @@
 /**
- * How OrangeCat reaches a project's source (src/lib/source-sync does the
+ * How OrangeCat reaches a project's source (@bitbaum/bip-kit/source does the
  * reading). Every address a person typed goes through the pinned fetch, whose
  * socket refuses private addresses however a name resolves.
  */
 
+import type { SourceReaders } from '@bitbaum/bip-kit/source';
+import { githubReader } from '@bitbaum/bip-kit/source/server';
 import { getFleetProjectBySlug, type FleetProject } from '@/domain/projectRooms/evidence/loki';
-import type { SourceReaders } from '@/lib/source-sync';
 import { fetchWebsiteText, type FetchLike } from '@/services/cat/website-analysis';
 import { pinnedFetch } from '@/services/connections/pinned-fetch';
 
-const GITHUB_API = 'https://api.github.com';
-const GITHUB_TIMEOUT_MS = 8_000;
 /** The map holds more; what a page needs is what happened lately. */
 const CHANGES_READ = 5;
 
-async function github(
-  path: string,
-  accept: string
-): Promise<{ status: number; body: string } | null> {
-  const token = process.env.GITHUB_TOKEN;
-  let url = new URL(path, GITHUB_API);
-  try {
-    // A renamed repository answers with its new address, once.
-    for (let hop = 0; hop < 2; hop++) {
-      const res = await pinnedFetch(url, {
-        signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
-        headers: {
-          Accept: accept,
-          'User-Agent': 'orangecat-project-source',
-          'X-GitHub-Api-Version': '2022-11-28',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-      });
-      const moved = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
-      if (!moved) {
-        return { status: res.status, body: await res.text() };
-      }
-      url = new URL(moved, url);
-      if (url.origin !== GITHUB_API) {
-        return null;
-      }
-    }
-  } catch {
-    // Reported as "did not answer": nothing here is the owner's to fix.
-  }
-  return null;
-}
+/**
+ * GitHub's API through the pinned fetch: the package's reader (api.github.com
+ * only, a renamed repository followed once), with this app's name and token.
+ */
+const github: SourceReaders['github'] = (path, accept) =>
+  githubReader({
+    fetch: pinnedFetch,
+    token: process.env.GITHUB_TOKEN,
+    userAgent: 'orangecat-project-source',
+  })(path, accept);
 
 /** What Loki's map says about a project, as text. Exported for tests. */
 export function fleetProjectText(project: FleetProject): string {

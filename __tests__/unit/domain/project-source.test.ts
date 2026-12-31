@@ -7,8 +7,8 @@ import { checkSource } from '@/domain/projects/source-compare';
 import { fleetProjectText } from '@/domain/projects/source-readers';
 import { readFleetProject } from '@/domain/projectRooms/evidence/loki';
 import { readEditableRow, updateEntityFields } from '@/domain/entities/update';
-import { fingerprint } from '@/lib/source-sync/fingerprint';
-import type { SourceReaders } from '@/lib/source-sync';
+import { fingerprint } from '@bitbaum/bip-kit/source/server';
+import type { SourceReaders } from '@bitbaum/bip-kit/source';
 import {
   ActorNotPermittedError,
   resolveCreationActor,
