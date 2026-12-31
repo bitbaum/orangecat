@@ -10,8 +10,19 @@
 
 import { User } from 'lucide-react';
 import Link from '@/components/ui/Link';
+import { isBookedBeforePaid } from '@/config/payment-flow';
 import type { EntityOwner } from '@/lib/entities/fetchEntityOwner';
 import { postAuthor } from '@/utils/byline';
+
+/**
+ * Whether the first lines belong on the page at all: only in front of a pay
+ * form. Where no form follows (a project nobody can pay yet, a service, which
+ * is booked first and shows a visitor no form), the lines stood right above
+ * the same text in the About card (seen on orangecat.ch, 2026-12-31).
+ */
+export function firstLinesBeforePay(hasPayBlock: boolean, entityType: string): boolean {
+  return hasPayBlock && !isBookedBeforePaid(entityType);
+}
 
 /** One paragraph up to this long fits here whole: four lines at 390px. */
 const WHOLE_CHARS = 150;

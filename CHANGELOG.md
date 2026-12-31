@@ -50,6 +50,9 @@ to the map, sub-bullets stay here for the human reader.
     say "1 other way".
   - For a way that is shared only when asked, "I've paid" is offered after you
     asked, not before.
+  - Fixed the same day: a service, and a project that cannot be paid yet,
+    showed their first lines right above the same text. The first lines now
+    appear only where a pay form follows them.
 
 - **A seller can mark an order as sent.** A paid order stayed "Paid" for ever.
   On Orders and on Home there is now "Mark as sent", and the buyer is told.

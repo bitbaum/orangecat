@@ -15,6 +15,7 @@ import type { TogetherView } from '@/config/together';
 import type { FleetTile } from '@/components/ecosystem/studio-fleet';
 import { WishlistDonationTiers } from '@/components/wishlist/WishlistDonationTiers';
 import { ProjectMobileFundBar, useMobileFundBar } from './ProjectMobileFundBar';
+import { firstLinesBeforePay } from '@/components/public/PublicEntityGlance';
 import { ProjectPayBlock } from './ProjectPayBlock';
 
 const MissingWalletBanner = dynamic(() => import('@/components/project/MissingWalletBanner'));
@@ -174,8 +175,10 @@ export default function ProjectPageClient({
                   <PublicEntityHero images={[project.cover_image_url]} title={project.title} />
                 </div>
               )}
-              {/* A phone's alone: on a wide screen the About card is beside the form. */}
-              {project.description && (
+              {/* A phone's alone: on a wide screen the About card is beside the
+                  form. Only in front of a pay block: without one the same
+                  text would stand twice in a row. */}
+              {project.description && firstLinesBeforePay(!!payeeUserId, 'project') && (
                 <p className="mb-0 line-clamp-4 whitespace-pre-line text-fg-primary lg:hidden">
                   {project.description}
                 </p>

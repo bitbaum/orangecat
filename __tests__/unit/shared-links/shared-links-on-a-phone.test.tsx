@@ -11,7 +11,10 @@ import { authWords } from '@/app/auth/AuthTitle';
 import { aiAssistantDetailConfig } from '@/components/public/detail-configs/ai-assistant';
 import { PaidInAnotherApp } from '@/components/payment/PaidInAnotherApp';
 import { WayChooser, WAYS_NAMED_AT_ONCE } from '@/components/payment/WayChooser';
-import PublicEntityGlance, { fitsGlance } from '@/components/public/PublicEntityGlance';
+import PublicEntityGlance, {
+  firstLinesBeforePay,
+  fitsGlance,
+} from '@/components/public/PublicEntityGlance';
 import { DIRECT_COPY, PAYMENT_FLOW_COPY } from '@/config/payment-flow';
 import { PAYMENT_METHODS_COPY } from '@/config/payment-methods';
 import type { PublicPaymentMethod } from '@/domain/payments/paymentMethodsService';
@@ -147,6 +150,15 @@ describe('what a shared link is, before its pay form', () => {
   it('renders nothing without a text or an owner', () => {
     const { container } = render(<PublicEntityGlance description="  " owner={null} />);
     expect(container.firstElementChild).toBeNull();
+  });
+
+  it('stands only in front of a pay form, never right above the same text', () => {
+    expect(firstLinesBeforePay(true, 'product')).toBe(true);
+    expect(firstLinesBeforePay(true, 'project')).toBe(true);
+    // A project nobody can pay yet has no form: its About card follows the title.
+    expect(firstLinesBeforePay(false, 'project')).toBe(false);
+    // A service is booked first; a visitor gets no pay form on its page.
+    expect(firstLinesBeforePay(true, 'service')).toBe(false);
   });
 
   it('knows when its lines are the whole text, so a phone need not show it twice', () => {
