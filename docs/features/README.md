@@ -13,6 +13,7 @@ Feature-level notes. The list of entity types is not repeated here — it lives 
 - [A project's source](project-source.md) - Keep a project's page true to where its facts are kept
 - [Needs you](needs-you.md) - The one list of what waits for a person, and who is told outside the app
 - [A shared link on a phone](shared-links-on-a-phone.md) - What a visitor meets first, a bot's Talk, and how the ways to pay are named
+- [The shop window](shop-window.md) - What stands in front on the home page and on Discover, by rule
 
 ## Related Documentation
 

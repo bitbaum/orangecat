@@ -2,7 +2,10 @@
  * What /discover shows, decided on the server from its URL.
  *
  *   no query, no type  → the shelf: what was just listed, then one rail per
- *                        kind of thing, then the rest as chips. It ends.
+ *                        kind of thing, then the rest as chips. It ends. What
+ *                        stands in front follows the shop window's rules
+ *                        (./window.ts): pictures first, a few per seller, no
+ *                        price far outside its kind.
  *   a type             → that kind, newest first, a page at a time.
  *   a query            → everything public that matches, typo-tolerant and
  *                        ranked (services/search/find.ts, the same search
@@ -21,6 +24,7 @@ import {
   DISCOVER_PAGE_SIZE,
   DISCOVER_RAIL_SIZE,
   DISCOVER_SEARCH_DEPTH,
+  DISCOVER_SHELF_DEPTH,
 } from '@/config/discover-tabs';
 import { getAdminClient } from '@/lib/supabase/admin';
 import {
@@ -32,6 +36,8 @@ import {
 import { findPublic, type FoundHit } from '@/services/search/find';
 import type { DiscoverParams } from './params';
 import { withoutTestListings } from './quality';
+import { sellersOf } from './sellers';
+import { farOutPrices, justListed, rail, type Sellers } from './window';
 
 export type TypeCounts = Partial<Record<PublicHitType, number>>;
 
@@ -80,32 +86,31 @@ export function presentTypes(counts: TypeCounts): PublicHitType[] {
   return DISCOVER_ORDER.filter(type => (counts[type] ?? 0) > 0);
 }
 
-/** Newest first across kinds. */
-function newest(hits: PublicHit[], n: number): PublicHit[] {
-  return [...hits].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '')).slice(0, n);
-}
-
 /**
- * The shelf from one browse of every kind (up to a rail's worth each). The
- * newest few across all kinds are necessarily inside that set, so "Just
- * listed" needs no second query.
+ * The shelf from one browse of every kind (the newest DISCOVER_SHELF_DEPTH of
+ * each), so "Just listed" needs no second query. What stands in front is
+ * decided by ./window.ts; `sellers` says whose each listing is, and a listing
+ * without one is counted against nobody.
  */
-export function buildShelf(hits: PublicHit[], counts: TypeCounts) {
+export function buildShelf(hits: PublicHit[], counts: TypeCounts, sellers: Sellers = {}) {
   const byType = new Map<PublicHitType, PublicHit[]>();
   for (const hit of hits) {
     byType.set(hit.type, [...(byType.get(hit.type) ?? []), hit]);
   }
   const types = presentTypes(counts).filter(type => byType.has(type));
+  const far = farOutPrices(hits);
   return {
     // Things listed, not people joining: a new account is not a listing,
     // and sign-ups outnumber listings, so they would fill the row.
-    fresh: newest(
+    fresh: justListed(
       hits.filter(hit => hit.type !== 'profile'),
+      sellers,
+      far,
       DISCOVER_RAIL_SIZE
     ),
     rails: types.slice(0, DISCOVER_MAX_RAILS).map(type => ({
       type,
-      hits: byType.get(type) ?? [],
+      hits: rail(byType.get(type) ?? [], far, DISCOVER_RAIL_SIZE),
       total: counts[type] ?? 0,
     })),
     more: types.slice(DISCOVER_MAX_RAILS),
@@ -130,30 +135,42 @@ async function cachedCounts(): Promise<TypeCounts> {
   }
 }
 
-const cachedShelfHits = unstable_cache(
-  async () =>
-    withoutTestListings(
+/** The shelf's listings and whose they are, read together and cached together. */
+const cachedShelf = unstable_cache(
+  async (): Promise<{ hits: PublicHit[]; sellers: Sellers }> => {
+    const client = getAdminClient();
+    const hits = withoutTestListings(
       (
-        await searchPublic(getAdminClient(), {
-          perType: DISCOVER_RAIL_SIZE,
-          limit: DISCOVER_RAIL_SIZE * DISCOVER_ORDER.length,
+        await searchPublic(client, {
+          perType: DISCOVER_SHELF_DEPTH,
+          limit: DISCOVER_SHELF_DEPTH * DISCOVER_ORDER.length,
           strict: true,
         })
       ).hits
-    ),
-  ['discover-shelf'],
+    );
+    return { hits, sellers: await sellersOf(client, hits) };
+  },
+  // Not the old key: what is cached under it has another shape.
+  ['discover-window'],
   { revalidate: 120 }
 );
 
+/** "Just listed" by itself, for a page with nothing of its own to show. */
+async function cachedJustListed(): Promise<PublicHit[]> {
+  const { hits, sellers } = await cachedShelf();
+  return buildShelf(hits, {}, sellers).fresh;
+}
+
 /**
  * Discover's "Just listed", for a page that is not Discover (the home page
- * shows it as proof that people make things here). The same cached rows, so
- * the two can never disagree, and the same fixture filters. A failed read is
- * an empty list: that page leaves the row out rather than failing with it.
+ * shows it as proof that people make things here). The same cached rows and
+ * the same rules for what stands in front, so the two can never disagree. A
+ * failed read is an empty list: that page leaves the row out rather than
+ * failing with it.
  */
 export async function loadJustListed(): Promise<PublicHit[]> {
   try {
-    return buildShelf(await cachedShelfHits(), {}).fresh;
+    return await cachedJustListed();
   } catch {
     return [];
   }
@@ -172,7 +189,7 @@ export async function loadDiscoverView({ q, type, page }: DiscoverParams): Promi
       counts[hit.type] = (counts[hit.type] ?? 0) + 1;
     }
     const matching = type ? hits.filter(hit => hit.type === type) : hits;
-    const fallback = hits.length === 0 ? buildShelf(await cachedShelfHits(), {}).fresh : [];
+    const fallback = hits.length === 0 ? await cachedJustListed() : [];
     return {
       mode: 'search',
       counts,
@@ -192,13 +209,13 @@ export async function loadDiscoverView({ q, type, page }: DiscoverParams): Promi
     ]);
     const { total } = browsed;
     const hits = withoutTestListings(browsed.hits);
-    const fallback = hits.length === 0 ? buildShelf(await cachedShelfHits(), {}).fresh : [];
+    const fallback = hits.length === 0 ? await cachedJustListed() : [];
     // More exist only past the rows this page asked for. Comparing with the
     // hits kept would offer "Show more" for ever whenever a row is dropped
     // after the query: the next page asks again and drops the same row.
     return { mode: 'browse', counts, type, hits, total, hasMore: total > shown, fallback };
   }
 
-  const [counts, hits] = await Promise.all([cachedCounts(), cachedShelfHits()]);
-  return { mode: 'shelf', counts, ...buildShelf(hits, counts) };
+  const [counts, shelf] = await Promise.all([cachedCounts(), cachedShelf()]);
+  return { mode: 'shelf', counts, ...buildShelf(shelf.hits, counts, shelf.sellers) };
 }

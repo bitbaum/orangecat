@@ -86,6 +86,39 @@ export const DISCOVER_PAGE_SIZE = 24;
 export const DISCOVER_RAIL_SIZE = 8;
 
 /**
+ * Listings of each kind read for the shelf: twice a rail, so that a listing
+ * with a picture can move up into its rail, and "Just listed" still has
+ * something to show once one seller's row of eight has been cut to two.
+ */
+export const DISCOVER_SHELF_DEPTH = DISCOVER_RAIL_SIZE * 2;
+
+/**
+ * The shop window: what is put in front on the home page and on Discover's
+ * shelf. Rules, not a hand-kept list; nothing here hides or changes a listing,
+ * and every listing stays in its kind's list, in search and on its own page
+ * (src/services/discover/window.ts).
+ */
+export const SHOP_WINDOW = {
+  /** Listings one seller may have in "Just listed", so one account cannot fill it. */
+  perSeller: 2,
+  /** The kinds with a price somebody pays. A goal or an ask is not a price. */
+  pricedKinds: ['product', 'service', 'event'],
+  /**
+   * A price more than this many times the usual one is not put in front. The
+   * usual price is the median of the other listings of the same kind in the
+   * same currency.
+   */
+  farOutTimes: 20,
+  /** With fewer other prices than this to compare with, no price is judged. */
+  minToCompare: 3,
+} as const satisfies {
+  perSeller: number;
+  pricedKinds: readonly PublicHitType[];
+  farOutTimes: number;
+  minToCompare: number;
+};
+
+/**
  * Cards a rail shows from sm up; the rest are hidden until "See all". Mirrors
  * `.oc-discover-rail-item:nth-child(n + 5)` in globals.css — change both.
  */
