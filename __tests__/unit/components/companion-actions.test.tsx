@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * A companion's profile offers Talk to everyone (routing the signed-out
- * through login with a way back), Clone to the signed-in. Edit is in the bar above, for the
+ * through the account screen with a way back), Clone to the signed-in. Edit is in the bar above, for the
  * owner only. It says plainly whether the companion is private or public.
  */
 
@@ -13,11 +13,16 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 const base = { id: 'c1', isPublic: true, conversations: 3, clonedFrom: null };
 
 describe('CompanionActions', () => {
-  it('sends the signed-out through login and back to the room', () => {
+  it('sends the signed-out to start without an email, and back to the room', () => {
     render(<CompanionActions {...base} isSignedIn={false} />);
     const talk = screen.getByRole('link', { name: 'Talk' });
-    expect(talk.getAttribute('href')).toContain('/auth?mode=login&from=');
+    // A shared link's visitor is new: the side with "Start instantly" opens.
+    expect(talk.getAttribute('href')).toContain('/auth?mode=register&from=');
     expect(decodeURIComponent(talk.getAttribute('href') ?? '')).toContain('/companions/c1/talk');
+    // Cloning is for somebody who builds here already.
+    expect(screen.getByRole('link', { name: 'Clone' }).getAttribute('href')).toContain(
+      '/auth?mode=login&from='
+    );
   });
 
   it('links the signed-in straight to the room and offers Clone', () => {

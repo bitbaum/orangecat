@@ -2,7 +2,8 @@
 
 /**
  * What you can do from a companion's profile: Talk and Clone. Talk is the only
- * accent on the page. The owner's Edit is in the bar above it, as on every page.
+ * accent on the page and leads it. The owner's Edit is in the bar above it, as
+ * on every page.
  */
 
 import { useState } from 'react';
@@ -35,7 +36,13 @@ export function CompanionActions({
   const [cloneError, setCloneError] = useState<string | null>(null);
   const copy = COMPANION_COPY.actions;
   const talkHref = `${ROUTES.AI_ASSISTANTS.VIEW(id)}/talk`;
-  const signInHref = `${ROUTES.AUTH}?mode=login&from=${encodeURIComponent(talkHref)}`;
+  const back = `from=${encodeURIComponent(talkHref)}`;
+  const signInHref = `${ROUTES.AUTH}?mode=login&${back}`;
+  // Somebody who opens a shared bot link is new far more often than not: the
+  // side that starts without an email is the one that opens, and "Sign in" is
+  // the switch right above it. Either way they come back to the talk, and the
+  // screen names the bot (lib/auth/talk-return.ts).
+  const startHref = `${ROUTES.AUTH}?mode=register&${back}`;
 
   const clone = async () => {
     setCloning(true);
@@ -57,7 +64,7 @@ export function CompanionActions({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Button href={isSignedIn ? talkHref : signInHref} variant="accent">
+        <Button href={isSignedIn ? talkHref : startHref} variant="accent">
           {copy.talk}
         </Button>
         {isSignedIn ? (

@@ -65,6 +65,8 @@ export const DIRECT_COPY = {
   noteLabel: 'A note for the seller (optional)',
   noteHint: 'How to reach you, or where to send it. Only they see this.',
   amountFirst: 'Enter the amount first.',
+  /** A way shared only when asked: reporting is offered after the asking. */
+  paidAfterAsking: 'Asked and paid already? Say so here',
   hint: (payee: string) => `Tap this once you have paid. ${payee} checks and confirms.`,
   /** Cash and gold: the payment is a handshake, not an app. */
   handedOver: 'I handed it over',

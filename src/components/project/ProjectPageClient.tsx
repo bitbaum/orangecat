@@ -146,9 +146,10 @@ export default function ProjectPageClient({
         />
 
         {/* Layout: main + rail. On a phone the two columns dissolve
-            (`contents`) into one list in reading order: title, then the way
-            to pay, then what it is, then the goal and the rest. The pay block used to come
-            last, after every section of the main column. */}
+            (`contents`) into one list in reading order: title and who, the
+            picture and the first lines, then the way to pay, then all of what
+            it is, then the goal and the rest. The pay block used to come last,
+            after every section; then second, before a word about the project. */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="contents lg:block lg:col-span-2">
             <div className="order-1">
@@ -167,13 +168,21 @@ export default function ProjectPageClient({
               )}
             </div>
 
-            <div className="order-3">
+            <div className="order-2 space-y-4 empty:hidden">
               {project.cover_image_url && (
-                <div className="mb-6">
+                <div className="lg:mb-6">
                   <PublicEntityHero images={[project.cover_image_url]} title={project.title} />
                 </div>
               )}
+              {/* A phone's alone: on a wide screen the About card is beside the form. */}
+              {project.description && (
+                <p className="mb-0 line-clamp-4 whitespace-pre-line text-fg-primary lg:hidden">
+                  {project.description}
+                </p>
+              )}
+            </div>
 
+            <div className="order-4">
               <ProjectMediaGallery projectId={projectId} className="mb-6" />
 
               <ProjectContent
@@ -189,7 +198,7 @@ export default function ProjectPageClient({
 
             {/* Last on a phone, after the rail's goal and evidence; on a wide
                 screen still under the About card in the main column. */}
-            <div className="order-5 space-y-8 empty:hidden lg:mt-8">
+            <div className="order-6 space-y-8 empty:hidden lg:mt-8">
               {productRecord}
 
               <ProjectTimeline
@@ -211,7 +220,7 @@ export default function ProjectPageClient({
               onShare={() => setShowShareDialog(true)}
             />
 
-            <div className="order-4 space-y-6">
+            <div className="order-5 space-y-6">
               {!isOwner && payeeUserId && (
                 <WishlistDonationTiers
                   userId={payeeUserId}

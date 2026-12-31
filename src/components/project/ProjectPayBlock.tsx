@@ -53,7 +53,7 @@ export function ProjectPayBlock({
   }
   const payable = !!sellerReceive || otherMethods.length > 0;
   return (
-    <div id="pay" className="order-2 scroll-mt-24">
+    <div id="pay" className="order-3 scroll-mt-24">
       <TogetherSection
         view={together}
         project={{

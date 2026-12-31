@@ -37,7 +37,6 @@ vi.mock('@/services/currency/format-for-user.server', () => ({
 const SELLER = 'user-seller';
 const BUYER = 'user-buyer';
 const STARTED = new Date('2027-01-01T00:00:00Z');
-const HOUR = 3600_000;
 const at = (iso: string) => new Date(iso);
 
 const item = (over: Partial<NeedsYouItem>): NeedsYouItem => ({

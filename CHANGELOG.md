@@ -38,6 +38,19 @@ to the map, sub-bullets stay here for the human reader.
   Each of these can be switched off in Settings, Notifications. {#needs-you-told}
   - Nothing that was already waiting on the day this arrived is mailed.
 
+- **A link you share says what it is before it asks for money.** On a phone a
+  shared product, project, cause or service opened on its title and then a pay
+  form. Now the price, the picture, the first lines and whose it is come first,
+  and the pay form right after. The button at the foot of the screen still
+  leads to it in one tap. {#shared-links-phone}
+  - A shared bot opens on Talk. Its support card moved to the end. The screen
+    that Talk opens when you are not signed in names the bot, shows its face
+    and starts without an email, and you land in the conversation.
+  - With two or three ways to pay, each is named: "Bitcoin", "Twint". It used to
+    say "1 other way".
+  - For a way that is shared only when asked, "I've paid" is offered after you
+    asked, not before.
+
 - **A seller can mark an order as sent.** A paid order stayed "Paid" for ever.
   On Orders and on Home there is now "Mark as sent", and the buyer is told.
   {#order-sent}

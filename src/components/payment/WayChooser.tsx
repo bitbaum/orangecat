@@ -1,21 +1,27 @@
 'use client';
 
 /**
- * How this is paid: the way that is open, and every other one a tap behind it.
+ * How this is paid: the way that is open, and every other one a tap away.
  *
  * Nobody should have to pick from a dozen names to hand over five francs, so
- * the likeliest way is already open (bestWay) and named here in one row. "Other
- * ways" lists them all as equals, each saying what happens next, and the choice
- * is remembered on this device.
+ * the likeliest way is already open (bestWay). With two or three ways each is
+ * named in one row and a tap switches: somebody without Bitcoin read
+ * "Bitcoin … 1 other way" and never learned that the other way was Twint.
+ * With more, the open one is named and "Other ways" lists them all as equals,
+ * each saying what happens next. The choice is remembered on this device.
  */
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { RailGlyph } from '@/components/payment/RailGlyph';
 import { PAYMENT_METHODS, PAYMENT_METHODS_COPY, type HandleKind } from '@/config/payment-methods';
 import type { PublicPaymentMethod } from '@/domain/payments/paymentMethodsService';
 import { BITCOIN_WAY } from '@/lib/payments/best-way';
 import { cn } from '@/lib/utils';
+
+/** Up to this many ways are all named at once; more than that is a list to open. */
+export const WAYS_NAMED_AT_ONCE = 3;
 
 function hintFor(row: PublicPaymentMethod): string {
   if (!row.handle) {
@@ -38,12 +44,22 @@ export function WayChooser({
   onChoose: (way: string) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const ways: { id: string; name: string; hint: string; glyph: HandleKind | 'bitcoin' }[] = [
+  // Two rows of one kind (two Twint numbers) are told apart by their label.
+  const twice = (row: PublicPaymentMethod) =>
+    methods.filter(other => other.method === row.method).length > 1;
+  const ways: {
+    id: string;
+    name: string;
+    short: string;
+    hint: string;
+    glyph: HandleKind | 'bitcoin';
+  }[] = [
     ...(bitcoin
       ? [
           {
             id: BITCOIN_WAY,
             name: PAYMENT_METHODS_COPY.bitcoinWay,
+            short: PAYMENT_METHODS_COPY.bitcoinWay,
             hint: PAYMENT_METHODS_COPY.bitcoinWayHint,
             glyph: 'bitcoin' as const,
           },
@@ -52,12 +68,27 @@ export function WayChooser({
     ...methods.map(row => ({
       id: row.id,
       name: PAYMENT_METHODS[row.method].name + (row.label ? ` · ${row.label}` : ''),
+      short: (twice(row) && row.label) || PAYMENT_METHODS[row.method].name,
       hint: hintFor(row),
       glyph: PAYMENT_METHODS[row.method].handleKind,
     })),
   ];
 
   const current = ways.find(way => way.id === chosen);
+  if (current && ways.length <= WAYS_NAMED_AT_ONCE) {
+    return (
+      <div>
+        <SegmentedControl
+          label={PAYMENT_METHODS_COPY.chooseHeading}
+          items={ways.map(way => ({ value: way.id, label: way.short }))}
+          value={current.id}
+          onChange={onChoose}
+        />
+        {/* What the open way asks of the payer, as the long list says it for each. */}
+        <p className="mb-0 mt-2 text-center text-sm text-fg-secondary">{current.hint}</p>
+      </div>
+    );
+  }
   if (current && !open) {
     return (
       <div className="flex min-h-14 items-center gap-3 rounded-lg border border-subtle bg-surface-base px-4 py-2">

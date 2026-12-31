@@ -17,6 +17,7 @@ No fiat, privacy-coin, or smart-contract controls are presented as if they work 
 - [ ] One clear “Support with Bitcoin” action alongside buying, booking, or joining.
 - [ ] Tracked public payment requests with confirmed amounts attributed to the correct entity.
 - [ ] Consistent share controls and link previews across public entity pages.
+- [x] On a phone a shared link says what the thing is and whose it is before its pay form; a bot's link opens on Talk; two or three ways to pay are each named. {#shared-links-phone}
 - [x] A project names the source of its facts; its owner compares the page with it and accepts or rejects each new text. {#project-source}
 - [x] An app with the owner's permission changes a project's text, links and pictures, never where money goes. {#project-update-api}
 - [x] A project's source is read again, at most once a day, when its owner opens Home or the project, and Home says when the page may be out of date. {#project-source-watch}

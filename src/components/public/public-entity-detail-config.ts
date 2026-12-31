@@ -120,6 +120,12 @@ export interface EntityDetailConfig {
    */
   paymentSectionFor?: (entity: EntityData) => boolean;
   /**
+   * True when the payment section stays where the desktop has it on a phone
+   * too: after everything else. For a kind that is not paid for first (a bot
+   * is talked to; supporting it is an extra).
+   */
+  payLastOnPhone?: boolean;
+  /**
    * True when a visitor should see no payment section at all unless a wallet
    * can be reached. A support card that only says "hasn't connected a wallet
    * yet" reads as broken on a page whose action is elsewhere (a companion's is

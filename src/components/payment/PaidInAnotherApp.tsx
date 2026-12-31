@@ -7,6 +7,10 @@
  * to come) and the person paid confirms it. The answer is waited for here and
  * kept on this device, so a buyer without an account still gets their order's
  * reference or their ticket after closing the page.
+ *
+ * A way whose details are shared only when asked shows no "I've paid" at
+ * first: the payer cannot have paid a number this page never showed them. The
+ * way to report stays one tap away, for the payer who asked and paid since.
  */
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
@@ -66,6 +70,8 @@ export function PaidInAnotherApp({
   const [name, setName] = useState('');
   const [note, setNote] = useState('');
   const [orderRef, setOrderRef] = useState<string | null>(null);
+  // The details are not on this page: asking comes before reporting.
+  const [afterAsking, setAfterAsking] = useState(false);
   const app = PAYMENT_METHODS[way.method].name;
   const inPerson = PAYMENT_METHODS[way.method].region === 'in_person';
   const linked =
@@ -117,6 +123,21 @@ export function PaidInAnotherApp({
           inPerson ? DIRECT_COPY.waitingInPerson(recipientName) : DIRECT_COPY.waiting(recipientName)
         }
       />
+    );
+  }
+
+  if (!way.handle && !afterAsking) {
+    return (
+      <div className="space-y-3">
+        {children}
+        <button
+          type="button"
+          onClick={() => setAfterAsking(true)}
+          className="mx-auto flex min-h-11 items-center text-sm text-fg-secondary underline underline-offset-2 hover:text-fg-primary"
+        >
+          {DIRECT_COPY.paidAfterAsking}
+        </button>
+      </div>
     );
   }
 
