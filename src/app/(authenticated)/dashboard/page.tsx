@@ -6,8 +6,9 @@ import {
   DashboardInviteCTA,
   DashboardJourney,
   DashboardNameCard,
+  DashboardNeedsYou,
   DashboardProjects,
-  DashboardSection,
+  DashboardThings,
 } from '@/components/dashboard/sections';
 import { CatNudges } from '@/components/dashboard/CatNudges';
 import { DashboardSkeleton } from '@/components/dashboard/DashboardSkeleton';
@@ -43,6 +44,8 @@ export default function DashboardPage() {
     timelineError,
     pendingActions,
     pendingActionsLoaded,
+    things,
+    needs,
     safeProjects,
     totalDrafts,
     projectStats,
@@ -67,12 +70,25 @@ export default function DashboardPage() {
     return <DashboardSkeleton />;
   }
 
-  // Projects and drafts are what this page loads; with neither, the door (and
-  // its examples) is the way in, and an empty "Your projects" box is not shown.
-  const ownsNothing = safeProjects.length === 0 && totalDrafts === 0;
+  // With nothing made yet, the door (and its examples) is the way in. "Nothing"
+  // counts everything a person can have: Home used to look at projects alone,
+  // so somebody with only products or services got the newcomer's page.
+  // Not said before the answer is in: a seller is not shown the newcomer's page for a moment.
+  const ownsNothing = safeProjects.length === 0 && totalDrafts === 0 && things?.length === 0;
+  // Only projects: the list with what they raised. Anything else too: one list of all of it.
+  const onlyProjects = (things ?? []).every(thing => thing.type === 'project');
+
+  // The Cat's questions stay cards with their own yes and no; the list holds
+  // the same questions as rows, so those are left out of the rows here.
+  const asked = new Set(pendingActions.map(action => `question:${action.id}`));
+  const needsRows = needs.items?.filter(item => !asked.has(item.key)) ?? null;
+  const needsCount =
+    needsRows && pendingActionsLoaded
+      ? pendingActions.length + needsRows.filter(item => item.group !== 'offer').length
+      : undefined;
 
   // One column, in the order a person asks: does anything need me (the
-  // header line and the Cat's pending questions), what do I want to do (the
+  // header line and the "Needs you" list), what do I want to do (the
   // door), what could I do next (setup, while unfinished, and the Cat's
   // suggestions), what do I have (projects), what is everyone else doing (the
   // feed). Each section is a heading and one list — no card around a card.
@@ -84,12 +100,7 @@ export default function DashboardPage() {
       <div className="oc-page-container pb-8">
         <div className="mx-auto max-w-2xl space-y-8">
           <div className="space-y-5">
-            <DashboardHeader
-              profile={profile}
-              waiting={pendingActionsLoaded ? pendingActions.length : undefined}
-              totalDrafts={totalDrafts}
-              ownsNothing={ownsNothing}
-            />
+            <DashboardHeader profile={profile} waiting={needsCount} ownsNothing={ownsNothing} />
             {/* A name before anything else, while others still see `user_<hex>`. */}
             <DashboardNameCard profile={profile} />
             {/* The door: one sentence in, the right thing out. The Cat answers
@@ -98,30 +109,36 @@ export default function DashboardPage() {
             <TheDoor
               // A person with nothing yet has nothing to recognise in an empty
               // box; the examples say what kind of sentence it takes.
-              examples={safeProjects.length === 0 && totalDrafts === 0 ? DOOR_EXAMPLES : undefined}
+              examples={ownsNothing ? DOOR_EXAMPLES : undefined}
             />
           </div>
 
-          {pendingActions.length > 0 && (
-            <DashboardSection id="dashboard-needs-you" title="Needs you">
-              <div className="space-y-3">
-                {pendingActions.map(action => (
-                  <PendingActionsCard
-                    key={action.id}
-                    action={action}
-                    onConfirm={handleConfirmAction}
-                    onReject={handleRejectAction}
-                  />
-                ))}
-              </div>
-            </DashboardSection>
-          )}
+          <DashboardNeedsYou
+            items={needsRows}
+            failed={needs.failed}
+            onRetry={() => void needs.reload()}
+            onSettled={needs.settle}
+            cards={pendingActions.length}
+          >
+            {pendingActions.map(action => (
+              <PendingActionsCard
+                key={action.id}
+                action={action}
+                onConfirm={handleConfirmAction}
+                onReject={handleRejectAction}
+              />
+            ))}
+          </DashboardNeedsYou>
 
           <DashboardJourney />
 
           <CatNudges />
 
-          <DashboardProjects projects={safeProjects} stats={projectStats} />
+          {onlyProjects ? (
+            <DashboardProjects projects={safeProjects} stats={projectStats} />
+          ) : (
+            <DashboardThings things={things ?? []} />
+          )}
 
           <DashboardTimeline
             timelineFeed={timelineFeed}

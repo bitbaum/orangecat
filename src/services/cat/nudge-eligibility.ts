@@ -44,8 +44,17 @@ export function canSuggestAssetListing(name: string): boolean {
   return normalized.length > 0 && !moneyNames.has(normalized) && !productNames.has(normalized);
 }
 
-/** Apply on cached responses too, so an old inappropriate card cannot survive the fix. */
+/**
+ * Apply on cached responses too, so an old inappropriate card cannot survive the fix.
+ *
+ * An unpublished draft is on Home's "Needs you" list now (src/domain/needs-you),
+ * so the card about it is not shown a second time below. The weekly digest
+ * still gets the suggestion: it reads generateNudges, not this.
+ */
 export function isEligibleNudge(nudge: { dedupe_key: string }): boolean {
+  if (nudge.dedupe_key.startsWith('completion:publish:')) {
+    return false;
+  }
   const prefix = 'growth:asset:';
   return (
     !nudge.dedupe_key.startsWith(prefix) ||

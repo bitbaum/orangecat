@@ -161,6 +161,10 @@ export const DATABASE_TABLES = {
   DEAL_PROBLEMS: 'deal_problems',
   DEAL_REVIEWS: 'deal_reviews',
   DEAL_REVIEW_NUDGES: 'deal_review_nudges',
+  /** What a person was told about, once per item and step (src/domain/needs-you/tell.ts). */
+  NEEDS_YOU_TOLD: 'needs_you_told',
+  /** One row: since when the needs-you list tells people outside the app. */
+  NEEDS_YOU_START: 'needs_you_start',
   DEAL_REVIEW_REPLIES: 'deal_review_replies',
   DEAL_REVIEW_REPORTS: 'deal_review_reports',
 

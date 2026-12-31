@@ -13,3 +13,5 @@ export { DashboardJourney } from './DashboardJourney';
 export { DashboardNameCard } from './DashboardNameCard';
 export { DashboardSection } from './DashboardSection';
 export { DashboardProjects } from './DashboardProjects';
+export { DashboardNeedsYou } from './DashboardNeedsYou';
+export { DashboardThings } from './DashboardThings';

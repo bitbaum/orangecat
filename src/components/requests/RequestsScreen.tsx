@@ -191,6 +191,10 @@ export function RequestsScreen() {
 
   return (
     <MoneyPage title={REQUEST_COPY.title} subtitle={REQUEST_COPY.subtitle}>
+      {/* Somebody who says they paid waits for a yes: before the form, so the
+          link in "did this arrive?" lands on the answer, not above a form to
+          scroll past. Renders nothing when nobody waits. */}
+      <ClaimsToConfirm onConfirmed={load} />
       {!receive.hasWallet && receive.otherWays === 0 ? (
         <MoneyPrompt heading={REQUEST_COPY.noWalletTitle} body={REQUEST_COPY.noWalletBody}>
           <Button variant="primary" className="w-full" href={ROUTES.RECEIVE}>
@@ -269,7 +273,6 @@ export function RequestsScreen() {
         </div>
       )}
 
-      <ClaimsToConfirm onConfirmed={load} />
       <RequestList
         title={REQUEST_COPY.incomingTitle}
         emptyText={REQUEST_COPY.incomingEmpty}

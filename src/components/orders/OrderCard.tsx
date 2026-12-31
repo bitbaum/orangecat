@@ -1,8 +1,14 @@
 'use client';
 
+import { useState } from 'react';
+import { toast } from 'sonner';
 import Link from '@/components/ui/Link';
+import { Button } from '@/components/ui/Button';
 import { Card, CardContent } from '@/components/ui/Card';
-import { ORDER_COPY, ORDER_STATUS_LABEL } from '@/config/orders';
+import { API_ROUTES } from '@/config/api-routes';
+import { STATUS } from '@/config/database-constants';
+import { ORDER_COPY, ORDER_SENT_COPY, ORDER_STATUS_LABEL } from '@/config/orders';
+import { unwrapApiResponse } from '@/lib/api/client-response';
 import { PAYMENT_METHODS, isPaymentMethodId } from '@/config/payment-methods';
 import { ROUTES } from '@/config/routes';
 import { useDisplayCurrency } from '@/hooks/useDisplayCurrency';
@@ -17,6 +23,26 @@ export function OrderCard({ order }: { order: MyOrder }) {
   const selling = order.role === 'seller';
   const who = order.counterpartyName || ORDER_COPY.someone;
   const when = order.paidAt ?? order.createdAt;
+  const [status, setStatus] = useState(order.status);
+  const [marking, setMarking] = useState(false);
+  // The seller's one step on a paid order. A booking's order is settled by the
+  // booking, and a ticket is the delivery of an event's order.
+  const canMarkSent =
+    selling && status === STATUS.ORDERS.PAID && !order.bookingId && order.entityType !== 'event';
+
+  const markSent = async () => {
+    setMarking(true);
+    try {
+      const res = await fetch(API_ROUTES.ORDER_SENT(order.id), { method: 'POST' });
+      await unwrapApiResponse<unknown>(res, ORDER_SENT_COPY.failed);
+      setStatus(STATUS.ORDERS.SHIPPED);
+      toast.success(ORDER_SENT_COPY.done);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : ORDER_SENT_COPY.failed);
+    } finally {
+      setMarking(false);
+    }
+  };
 
   return (
     <Card>
@@ -53,7 +79,7 @@ export function OrderCard({ order }: { order: MyOrder }) {
                 <span className="tabular-nums"> · {displayBTC(order.amountBtc)}</span>
               )
             )}{' '}
-            · {ORDER_STATUS_LABEL[order.status]}
+            · {ORDER_STATUS_LABEL[status]}
           </p>
         </div>
 
@@ -72,6 +98,12 @@ export function OrderCard({ order }: { order: MyOrder }) {
               <p className="mb-0 text-sm text-fg-secondary">{ORDER_COPY.guestNoNote}</p>
             )}
           </div>
+        )}
+
+        {canMarkSent && (
+          <Button variant="primary" size="sm" isLoading={marking} onClick={() => void markSent()}>
+            {marking ? ORDER_SENT_COPY.working : ORDER_SENT_COPY.action}
+          </Button>
         )}
 
         <p className="mb-0 flex flex-wrap items-center gap-x-3 text-xs text-fg-tertiary">

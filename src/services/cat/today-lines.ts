@@ -29,6 +29,7 @@ import {
 import { APP_LOCALE } from '@/utils/locale';
 import { isValidTimeZone } from '@/utils/timezone';
 import type { FullUserContext } from '@/services/ai/document-context-types';
+import type { NeedsYouItem } from '@/domain/needs-you/types';
 import { MAX_TITLE_CHARS, truncate } from './cat-home-text';
 
 /** The person's wall clock: their calendar day, hour and part of day. */
@@ -85,12 +86,29 @@ const dateIn = (iso: string, zone: string): string =>
 const waitsOnOwner = (p: { status: string; blockReason: string | null }): boolean =>
   p.status === 'blocked' && !!p.blockReason?.startsWith('awaiting_user');
 
+/** From the needs-you list: somebody waits for an answer about money or a booking. */
+const WAITING_KINDS: ReadonlySet<string> = new Set(['claim', 'order', 'booking_request']);
+/** From the needs-you list: an event, a ticket or a booking, shown on its day. */
+const DATED_KINDS: ReadonlySet<string> = new Set(['event', 'ticket', 'booking']);
+
+/** A sentence of the list is longer than a title: who, how much and for what. */
+const MAX_LINE_CHARS = 110;
+
+/** A needs-you item as a line: its sentence, and the page its one action is on. */
+const lineOf = (item: NeedsYouItem, key: string): CatTodayLine => ({
+  key,
+  text: truncate(item.text, MAX_LINE_CHARS),
+  href: item.action.href,
+});
+
 /**
  * Every line that could be shown, most pressing first:
  *
  *   1. what Loki marks urgent (a site down, a hole)      → Loki's page for it
+ *   1b. somebody waits for this person: "I've paid" to
+ *       confirm, a paid order to send, a booking request → where it is settled
  *   2. a project Loki is waiting on, in Loki's words     → that project
- *   3. a booking today                                   → the booking
+ *   3. a booking, an event or a ticket today             → the booking, the event
  *   4. a task overdue or due today                       → the task
  *   5. a decision waiting in Loki (an approval)          → /approvals
  *   6. a message waiting for a reply                     → the thread
@@ -99,7 +117,9 @@ const waitsOnOwner = (p: { status: string; blockReason: string | null }): boolea
 export function todayCandidates(
   context: FullUserContext,
   now: Date = new Date(),
-  zone?: string | null
+  zone?: string | null,
+  /** What waits for the person (src/domain/needs-you), read by the caller. */
+  needs: readonly NeedsYouItem[] = []
 ): CatTodayLine[] {
   const clock = localClock(now, zone ?? context.profile?.timezone);
   const lines: CatTodayLine[] = [];
@@ -109,6 +129,10 @@ export function todayCandidates(
 
   for (const item of lokiItems.filter(i => i.urgent)) {
     lines.push({ key: `loki:${item.key}`, text: item.label, href: item.href, urgent: true });
+  }
+
+  for (const item of needs.filter(i => WAITING_KINDS.has(i.kind))) {
+    lines.push(lineOf(item, `needs:${item.key}`));
   }
 
   const waiting = loki.filter(waitsOnOwner);
@@ -132,6 +156,15 @@ export function todayCandidates(
       text: `Booking${who ? ` with ${who}` : ''} at ${timeIn(b.starts_at, clock.zone)}`,
       href: ROUTES.DASHBOARD.BOOKINGS_VIEW(b.id),
     });
+  }
+
+  for (const item of needs) {
+    if (!DATED_KINDS.has(item.kind) || !item.at || dayIn(item.at, clock.zone) !== clock.day) {
+      continue;
+    }
+    // A booking the lines above already hold keeps one line: the same key.
+    const [kind, id] = item.key.split(':');
+    lines.push(lineOf(item, `${kind}:${id}`));
   }
 
   // The context loads only open tasks, so a past due date is overdue.
@@ -197,11 +230,12 @@ export function todayCandidates(
 export function composeToday(
   context: FullUserContext,
   now: Date = new Date(),
-  zone?: string | null
+  zone?: string | null,
+  needs: readonly NeedsYouItem[] = []
 ): CatToday {
   const clock = localClock(now, zone ?? context.profile?.timezone);
   const seen = new Set<string>();
-  const lines = todayCandidates(context, now, zone).filter(l => {
+  const lines = todayCandidates(context, now, zone, needs).filter(l => {
     if (seen.has(l.key)) {
       return false;
     }

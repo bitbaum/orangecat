@@ -78,7 +78,7 @@ export function ClaimsToConfirm({ onConfirmed }: { onConfirmed: () => void }) {
   };
 
   return (
-    <section className="mt-8">
+    <section className="mb-8">
       <h2 className="mb-2 text-sm font-semibold uppercase tracking-caps text-fg-tertiary">
         {REQUEST_COPY.claimsTitle}
       </h2>

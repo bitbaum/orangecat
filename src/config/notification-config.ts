@@ -193,6 +193,60 @@ export const NOTIFICATION_CONFIG: Record<string, NotificationTypeConfig> = {
     description: 'Asking you to review people you bought from or sold to',
   },
 
+  // Somebody waits for this person: a payer who says they paid, a booking
+  // request, a paid order not sent. One email when it starts to wait and one
+  // reminder, each once per item (src/domain/needs-you/tell.ts keeps the
+  // ledger); several items due together are one email. The cap is a second
+  // lock for a burst.
+  needs_you: {
+    type: 'needs_you',
+    category: 'economic',
+    emailEnabled: true,
+    emailDefaultOn: true,
+    canOptOut: true,
+    frequencyCap: { maxPerHour: 4, maxPerDay: 12 },
+    batchable: true,
+    subject: data =>
+      (typeof data.title === 'string' && data.title) || 'Something is waiting for you',
+    catVoice: false,
+    label: 'Somebody is waiting for you',
+    description:
+      'A payment to confirm, a booking request, a paid order to send: once, and one reminder',
+  },
+
+  // Somebody wrote and has waited hours for an answer. A message is social, so
+  // it follows that switch, not the one for money.
+  needs_reply: {
+    type: 'needs_reply',
+    category: 'social',
+    emailEnabled: true,
+    emailDefaultOn: true,
+    canOptOut: true,
+    frequencyCap: { maxPerHour: 2, maxPerDay: 6 },
+    batchable: true,
+    subject: data =>
+      (typeof data.title === 'string' && data.title) || 'Somebody is waiting for your reply',
+    catVoice: false,
+    label: 'Somebody waits for your reply',
+    description:
+      'A person wrote to you and has had no answer for some hours: once, and one reminder',
+  },
+
+  // The day before an event you host or hold a ticket for, or a booking.
+  coming_up: {
+    type: 'coming_up',
+    category: 'progress',
+    emailEnabled: true,
+    emailDefaultOn: true,
+    canOptOut: true,
+    frequencyCap: { maxPerDay: 4 },
+    batchable: true,
+    subject: data => (typeof data.title === 'string' && data.title) || 'Coming up tomorrow',
+    catVoice: false,
+    label: 'Reminders before events and bookings',
+    description: 'The day before an event or a booking of yours',
+  },
+
   room_opened: {
     type: 'room_opened',
     category: 'economic',

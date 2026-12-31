@@ -71,7 +71,10 @@ export const GET = withAuth(async (req: AuthenticatedRequest) => {
       .eq('status', 'dismissed');
     // Never a dismissed one again, one per kind, three at most, and a kind
     // dismissed twice this month stays quiet for a month (nudge-policy.ts).
-    const toStore = selectNudges(fresh, (dismissedRows ?? []) as DismissedNudge[]);
+    const toStore = selectNudges(
+      fresh.filter(isEligibleNudge),
+      (dismissedRows ?? []) as DismissedNudge[]
+    );
 
     await db
       .from(DATABASE_TABLES.USER_NUDGES)

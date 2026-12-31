@@ -8,6 +8,10 @@ import { logger } from '@/utils/logger';
 import { toast } from 'sonner';
 import { PLATFORM_DEFAULT_CURRENCY } from '@/config/currencies';
 import { usePendingActions } from '@/components/ai-chat/PendingActionsCard';
+import { useNeedsYou } from '@/hooks/useNeedsYou';
+import { API_ROUTES } from '@/config/api-routes';
+import { unwrapApiResponse } from '@/lib/api/client-response';
+import type { Thing } from '@/domain/things/service';
 import { useDashboardTimeline } from './useDashboardTimeline';
 
 export function useDashboard() {
@@ -23,6 +27,30 @@ export function useDashboard() {
   // Tells "no pending actions" apart from "not loaded yet", so the header
   // does not count zero before getPendingActions() resolves.
   const [pendingActionsLoaded, setPendingActionsLoaded] = useState(false);
+  // Everything the person has, not only projects: null until it answered, so
+  // a seller with products is not taken for a newcomer while it loads. When
+  // it cannot be read, Home goes by the projects alone, as it did before.
+  const [things, setThings] = useState<Thing[] | null>(null);
+  const needs = useNeedsYou(Boolean(user?.id && hydrated));
+
+  useEffect(() => {
+    if (!user?.id || !hydrated) {
+      return;
+    }
+    let cancelled = false;
+    fetch(API_ROUTES.THINGS)
+      .then(res => unwrapApiResponse<{ things: Thing[] }>(res, ''))
+      .then(data => !cancelled && setThings(data.things))
+      .catch(error => {
+        logger.error('Failed to load things', { error }, 'Dashboard');
+        if (!cancelled) {
+          setThings([]);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, hydrated]);
 
   const { timelineFeed, timelineLoading, timelineError, reloadTimeline } = useDashboardTimeline({
     userId: user?.id,
@@ -156,6 +184,8 @@ export function useDashboard() {
     timelineError,
     pendingActions,
     pendingActionsLoaded,
+    things,
+    needs,
     safeProjects,
     totalDrafts,
     projectStats: {

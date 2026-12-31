@@ -103,6 +103,12 @@ No. List the ways you want to be paid: Twint, PayPal, a bank transfer, cash and 
 
 The Lightning Network is a payment layer built on top of Bitcoin. It enables near-instant transactions with fees of a fraction of a cent — far cheaper and faster than on-chain Bitcoin. Think of it as Bitcoin's payment rails for everyday transactions. Once you connect a Lightning-capable wallet, your username becomes a Lightning address (e.g. yourname@orangecat.ch) people can pay you at.
 
+## How do I know when somebody is waiting for me?
+
+Home has one list, "Needs you": a payment somebody says they made and you have not confirmed, a message you have not answered, a paid order you have not sent, a booking request, an event or a booking coming up. Each line has the one button that settles it. The same things are counted on the bell, and your Cat names them in its morning message.
+
+When money or a person is waiting you also get one email, and one reminder if it still waits. After that there are no more emails about it. The day before an event or a booking of yours there is a reminder too. You switch each of these off in Settings, under Notifications.
+
 ## Does OrangeCat hold my money?
 
 No, never. A payment goes from the person paying straight to you, in the app, bank or wallet you listed. OrangeCat keeps a note that it happened, not the money.

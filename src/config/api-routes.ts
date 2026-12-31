@@ -57,6 +57,10 @@ export const API_ROUTES = {
   },
   /** Everything the signed-in person made or joined (My things). */
   THINGS: '/api/things',
+  /** GET: everything that waits for the signed-in person. POST: read their projects' sources again (once a day each). */
+  NEEDS_YOU: '/api/needs-you',
+  /** POST: the seller marks a paid order as sent. */
+  ORDER_SENT: (id: string) => `/api/orders/${id}/sent`,
   /** People the signed-in person can pay or ask: their circle first, then everyone with a handle. */
   PEOPLE: '/api/people',
   // Public feedback + Ask Cat (no auth required)
