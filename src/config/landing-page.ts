@@ -287,13 +287,13 @@ export const HERO_COPY = {
 } as const;
 
 /**
- * "Made on OrangeCat": the newest public listings, the same rows and the same
- * cards as Discover's "Just listed". Nothing here is written by hand.
+ * "Made on OrangeCat": what was listed lately, the same rows and the same
+ * cards as Discover's "Just listed": pictures first, two per seller at most
+ * (src/services/discover/window.ts). Nothing here is written by hand.
  */
 export const HOME_MAKERS_COPY = {
   title: `Made on ${APP_NAME}`,
-  subtitle:
-    'The newest things people have listed. Open one to see the page a buyer or backer sees.',
+  subtitle: 'Things people have listed lately. Open one to see the page a buyer or backer sees.',
   seeAll: 'See everything',
 } as const;
 

@@ -169,6 +169,51 @@ describe('reading a project’s source again', () => {
     expect(db.rows('project_source_checks')[0].read_fingerprint).toBe(fingerprint('what it said'));
   });
 
+  describe('with a website beside the source', () => {
+    const SITE = 'https://example.com';
+    const BOTH = 'what it said\n\nALSO, AT https://example.com/:\nwhat the website said';
+    /** The source says `source`; the website says `site`, or does not answer. */
+    const readersOf = (source: string, site: string | null) =>
+      ({
+        page: vi.fn(async (url: string) =>
+          url === `${SITE}/`
+            ? site === null
+              ? { ok: false as const, error: 'no answer' }
+              : { ok: true as const, text: site }
+            : { ok: true as const, text: source }
+        ),
+      }) as unknown as SourceReaders;
+    const reread = (db: MemoryDb, readers: SourceReaders) =>
+      rereadSourceIfDue(clientOf(db), 'p-1', URL, NOW, readers, SITE);
+
+    it('reads both: what the owner confirmed is the two together', async () => {
+      const db = new MemoryDb();
+      db.tables.project_source_checks = [check({ confirmed_fingerprint: fingerprint(BOTH) })];
+      expect(await reread(db, readersOf('what it said', 'what the website said'))).toBe('same');
+    });
+
+    it('notes a change on the website alone', async () => {
+      const db = new MemoryDb();
+      db.tables.project_source_checks = [check({ confirmed_fingerprint: fingerprint(BOTH) })];
+      expect(await reread(db, readersOf('what it said', 'version 2 is out'))).toBe('changed');
+    });
+
+    it('does not take a website that did not answer for a changed source', async () => {
+      const db = new MemoryDb();
+      db.tables.project_source_checks = [check({ confirmed_fingerprint: fingerprint(BOTH) })];
+      expect(await reread(db, readersOf('what it said', null))).toBe('skipped');
+      expect(db.rows('project_source_checks')[0].read_fingerprint).toBe(
+        fingerprint('what it said')
+      );
+    });
+
+    it('still knows "same" when the page was confirmed without the website', async () => {
+      const db = new MemoryDb();
+      db.tables.project_source_checks = [check()];
+      expect(await reread(db, readersOf('what it said', null))).toBe('same');
+    });
+  });
+
   it('opening Home reads the person’s own projects only, and counts what changed', async () => {
     const db = new MemoryDb();
     db.tables.projects = [

@@ -13,6 +13,7 @@ import { ECOSYSTEM } from '@/config/ecosystem';
 import type { AiErrorCode } from '@/config/ai-errors';
 import {
   parseSource,
+  sourceAddress,
   type Listing,
   type ProposedText,
   type SourceRef,
@@ -26,6 +27,28 @@ const LISTINGS: readonly Listing[] = [
 
 export function projectSourceRef(url: string | null | undefined): SourceRef | null {
   return url ? parseSource(url, LISTINGS) : null;
+}
+
+/**
+ * Where a project's facts are read: its source, and its website when it names
+ * one that is another place. Both together are the facts ("Update from
+ * source" compares the page with the union, never with the thinner of the
+ * two). Null when the project has no source.
+ */
+export function projectFactRefs(project: {
+  source_url?: unknown;
+  website_url?: unknown;
+}): { source: SourceRef; website: SourceRef | null } | null {
+  const address = (value: unknown) => (typeof value === 'string' ? value : null);
+  const source = projectSourceRef(address(project.source_url));
+  if (!source) {
+    return null;
+  }
+  const website = projectSourceRef(address(project.website_url));
+  return {
+    source,
+    website: website && sourceAddress(website) !== sourceAddress(source) ? website : null,
+  };
 }
 
 /**
@@ -64,8 +87,20 @@ export interface SourceView {
 export type SourceCheck =
   /** The source says the same as when the page was last confirmed. No model was asked. */
   | { outcome: 'unchanged'; at: string; fingerprint: string }
-  /** The source was read; `changes` is empty when nothing needs changing. */
-  | { outcome: 'compared'; fingerprint: string; changes: ProposedText[]; leftOut: string[] }
+  /**
+   * The source was read; `changes` is empty when nothing in it contradicts the
+   * page or is new. `read` and `notRead` are the places as a person reads
+   * them ("github.com/acme/well"): what the comparison rests on, and a
+   * website that did not answer.
+   */
+  | {
+      outcome: 'compared';
+      fingerprint: string;
+      changes: ProposedText[];
+      leftOut: string[];
+      read: string[];
+      notRead: string[];
+    }
   /** The source was read, and no model could compare it. */
   | { outcome: 'failed'; code: AiErrorCode };
 

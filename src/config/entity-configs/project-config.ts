@@ -106,7 +106,7 @@ const fieldGroups: FieldGroup[] = [
         label: 'Source',
         type: 'url',
         placeholder: 'https://github.com/you/your-project',
-        hint: 'Where the facts about this project are kept: a public GitHub repository, a website or a Loki project. It is shown as a link, and you can compare your text with it at any time.',
+        hint: 'Where the facts about this project are kept: a public GitHub repository, a website or a Loki project. It is shown as a link, and you can compare your text with it at any time. Your website above is read with it.',
       },
       {
         name: 'category',

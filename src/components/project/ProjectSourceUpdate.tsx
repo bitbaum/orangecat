@@ -19,17 +19,28 @@ function standing(state: SourceState, day: (iso: string) => string): string {
   }
 }
 
-/** Said when a proposal went beyond the source, so an empty result is not read as "all is well". */
+/** Said when a proposal was not good enough to offer, so an empty result is not read as "all is well". */
 function LeftOut({ labels }: { labels: string[] }) {
   return labels.length === 0 ? null : (
     <p className="mb-0 text-sm text-fg-secondary">
-      A suggestion for {labels.join(' and ')} was left out: it was too long, or said something the
-      source does not show.
+      A suggestion for {labels.join(' and ')} was left out: it was too long, said something the
+      source does not show, or dropped most of what your text says.
     </p>
   );
 }
 
 type Compared = Extract<SourceCheck, { outcome: 'compared' }>;
+
+/** What the comparison rests on: the source, and the website with it when the project has one. */
+function ReadFrom({ result }: { result: Compared }) {
+  return (
+    <p className="mb-0 break-words text-sm text-fg-secondary">
+      Compared with {result.read.join(' and ')}.
+      {result.notRead.length > 0 &&
+        ` ${result.notRead.join(' and ')} did not answer, so it was not compared.`}
+    </p>
+  );
+}
 
 /**
  * The owner compares the page with its source, sees old beside new for each
@@ -47,8 +58,9 @@ export function ProjectSourceUpdate({ projectId }: { projectId: string }) {
       <p className="mb-0 text-fg-primary">
         {result.leftOut.length > 0
           ? 'There is no new text to accept.'
-          : 'Nothing needs changing. Your page matches its source.'}
+          : 'Nothing in the source contradicts your text.'}
       </p>
+      <ReadFrom result={result} />
       <LeftOut labels={result.leftOut} />
       <Button
         size="sm"
@@ -104,6 +116,7 @@ export function ProjectSourceUpdate({ projectId }: { projectId: string }) {
             onSave={accepted => confirm({ fingerprint: check.fingerprint, accepted })}
             onCancel={cancel}
           />
+          <ReadFrom result={check} />
           <LeftOut labels={check.leftOut} />
         </>
       )}

@@ -8,7 +8,8 @@ import { ROUTES } from '@/config/routes';
 import { loadJustListed } from '@/services/discover/view';
 
 /**
- * "Made on OrangeCat": what people have listed, newest first.
+ * "Made on OrangeCat": what people have listed lately. With a picture first,
+ * at most two of one seller, never an event that is over.
  *
  * The proof the hero cannot give on its own. This place used to hold three
  * small counts and then the studio's own product grid (letter plates,

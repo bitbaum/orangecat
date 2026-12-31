@@ -4,16 +4,17 @@
  * (__tests__/unit/ci/no-background-ai.test.ts). Saves nothing on the page.
  */
 
-import { projectSourceRef, SOURCE_TEXT_FIELDS, type SourceCheck } from '@/config/project-source';
+import { projectFactRefs, SOURCE_TEXT_FIELDS, type SourceCheck } from '@/config/project-source';
 import { refuse, type ActResult } from '@/lib/act-result';
 import {
   proposalPrompt,
   readProposal,
-  readSource,
+  readSources,
+  sourceAddress,
   sourceState,
   type ProfileText,
+  type ReadAllResult,
   type SourceReaders,
-  type SourceReading,
 } from '@/lib/source-sync';
 import { fingerprint } from '@/lib/source-sync/fingerprint';
 import {
@@ -40,7 +41,7 @@ function textsOf(row: Row): ProfileText[] {
 }
 
 async function compare(
-  reading: SourceReading,
+  facts: Extract<ReadAllResult, { ok: true }>,
   row: Row,
   read: string
 ): Promise<Extract<SourceCheck, { outcome: 'compared' | 'failed' }>> {
@@ -48,14 +49,20 @@ async function compare(
     return { outcome: 'failed', code: 'provider_unavailable' };
   }
   const texts = textsOf(row);
-  const { system, user } = proposalPrompt(reading, texts);
+  const { system, user } = proposalPrompt(facts.reading, texts);
   const answer = await callPlatformJson(system, user, MODEL);
   if (!answer) {
     return { outcome: 'failed', code: 'provider_unavailable' };
   }
-  const proposal = readProposal(parseJsonLoose(answer), reading, texts);
+  const proposal = readProposal(parseJsonLoose(answer), facts.reading, texts);
   return proposal
-    ? { outcome: 'compared', fingerprint: read, ...proposal }
+    ? {
+        outcome: 'compared',
+        fingerprint: read,
+        ...proposal,
+        read: facts.read.map(sourceAddress),
+        notRead: facts.notRead.map(sourceAddress),
+      }
     : { outcome: 'failed', code: 'unparseable_response' };
 }
 
@@ -70,11 +77,12 @@ export async function checkSource(
     return NOT_YOURS;
   }
   const sourceUrl = text(row.source_url);
-  const ref = projectSourceRef(sourceUrl);
-  if (!ref) {
+  const refs = projectFactRefs(row);
+  if (!refs) {
     return NO_SOURCE;
   }
-  const result = await readSource(ref, readers);
+  // The source and the project's website together: the union is the facts.
+  const result = await readSources(refs.source, refs.website, readers);
   if (!result.ok) {
     return refuse(400, result.message);
   }
@@ -87,5 +95,5 @@ export async function checkSource(
   if (standing.state === 'confirmed' && !again) {
     return { ok: true, data: { outcome: 'unchanged', at: standing.at, fingerprint: read } };
   }
-  return { ok: true, data: await compare(result.reading, row, read) };
+  return { ok: true, data: await compare(result, row, read) };
 }

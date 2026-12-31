@@ -14,10 +14,23 @@ export type SourceRef =
   | { kind: 'listing'; url: string; listing: string; slug: string }
   | { kind: 'website'; url: string };
 
+/**
+ * A part of what was read that a reader would name: the README, the
+ * repository's own description, a website. A change is traced to one of them.
+ */
+export interface SourcePart {
+  /** The part in a few words, as it is said to a person: "the repository's README". */
+  what: string;
+  text: string;
+}
+
 /** What was read, as plain text. */
 export interface SourceReading {
   ref: SourceRef;
+  /** All of it as one text: what the fingerprint is taken of. */
   text: string;
+  /** The same in its parts. Without them the whole text is one part. */
+  parts?: SourcePart[];
 }
 
 export type ReadResult =
@@ -36,19 +49,45 @@ export interface ProfileText {
   current: string;
 }
 
+/**
+ * A proposed text. Everything in it that a person is shown is either the
+ * proposal itself, words found in the source, words of their own text, or
+ * made by code. A model's remarks about its own work never travel: one read
+ * "Description contains facts not in source_text." under a proposal (seen
+ * 2026-12-31), which is a note for the program, not for a reader.
+ */
 export interface ProposedText {
   name: string;
   label: string;
   current: string;
   proposed: string;
-  /** Why, in one sentence. */
-  reason: string;
-  /** Words of the source, only when they were found in it. */
+  /** The part of the source it comes from, in a few words. Worked out by code. */
+  from: string;
+  /** Words of that part, only when they were found in it. */
   quote: string | null;
+  /** Sentences of the current text the proposal no longer says. Empty when it keeps them all. */
+  drops: string[];
 }
 
 export interface Proposal {
   changes: ProposedText[];
-  /** Labels of proposals left out because they said something the source does not show. */
+  /**
+   * Labels of proposals left out: too long, saying something the source does
+   * not show, or dropping most of what the profile says.
+   */
   leftOut: string[];
 }
+
+/** One or two sources read as one: the union is the facts. */
+export type ReadAllResult =
+  | {
+      ok: true;
+      /** Everything that answered. */
+      reading: SourceReading;
+      /** The first source by itself, as it was read before a second one was added. */
+      alone: SourceReading;
+      /** What was read, and what did not answer. */
+      read: SourceRef[];
+      notRead: SourceRef[];
+    }
+  | { ok: false; message: string };

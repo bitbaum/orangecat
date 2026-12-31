@@ -40,13 +40,20 @@ export const DASHBOARD_DOOR_LINE =
  * The one line under the greeting: how many things wait for the person. The
  * number is the "Needs you" list's own (a payment to confirm, a buyer, an
  * order, the Cat's questions, a draft), so the line and the list below never
- * disagree. Nothing waiting is an empty line here: the list says so itself,
- * once. Before the list has answered the line is empty too, not a guess. An
- * account that owns nothing gets the sentence that explains the door instead.
+ * disagree. The Cat's suggestions stand in the same list, so the line names
+ * them too, as what they are: the rows shown are the two numbers added.
+ * Nothing waiting is an empty line here: the list says so itself, once, and
+ * the suggestions under it are marked as such. Before the list has answered
+ * the line is empty too, not a guess. An account that owns nothing gets the
+ * sentence that explains the door instead.
  */
-export function dashboardStatusLine(waiting: number | undefined, ownsNothing = false): string {
+export function dashboardStatusLine(
+  waiting: number | undefined,
+  ownsNothing = false,
+  suggestions = 0
+): string {
   if (waiting !== undefined && waiting > 0) {
-    return NEEDS_YOU_COPY.headline(waiting);
+    return NEEDS_YOU_COPY.headline(waiting, suggestions);
   }
   return ownsNothing ? DASHBOARD_DOOR_LINE : '';
 }
@@ -60,6 +67,8 @@ interface DashboardHeaderProps {
   waiting: number | undefined;
   /** The account has made nothing yet: the line explains the door. */
   ownsNothing?: boolean;
+  /** How many of the Cat's suggestions the list shows beside what waits. */
+  suggestions?: number;
 }
 
 /**
@@ -67,14 +76,19 @@ interface DashboardHeaderProps {
  * no icon tile, no project count: the count said nothing a person could act
  * on, and the box around two lines of text cost a third of a phone screen.
  */
-export function DashboardHeader({ profile, waiting, ownsNothing = false }: DashboardHeaderProps) {
+export function DashboardHeader({
+  profile,
+  waiting,
+  ownsNothing = false,
+  suggestions = 0,
+}: DashboardHeaderProps) {
   const name =
     profile &&
     (profile.name || profile.username) &&
     !isPlaceholderName(profile.name, profile.username)
       ? capitalizeName(profile.name || profile.username || '')
       : null;
-  const status = dashboardStatusLine(waiting, ownsNothing);
+  const status = dashboardStatusLine(waiting, ownsNothing, suggestions);
   return (
     <header className="min-w-0">
       <h1 className="font-heading text-2xl font-bold leading-tight tracking-display text-fg-primary sm:text-3xl">

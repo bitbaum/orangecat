@@ -85,6 +85,45 @@ export const DISCOVER_PAGE_SIZE = 24;
 /** Cards per rail on the shelf. */
 export const DISCOVER_RAIL_SIZE = 8;
 
+/** The most rows the search answers in one call (`lim` in search_public). */
+export const SEARCH_PUBLIC_MAX_ROWS = 200;
+
+/**
+ * Listings of each kind read for the shelf: more than a rail, so that a
+ * listing with a picture can move up into its rail, and "Just listed" still
+ * has something to show once one seller's row of eight has been cut to two.
+ * As many as fit in one answer of the search for every kind at once: past its
+ * limit the oldest rows of all kinds are cut, and a kind with only old
+ * listings would lose its rail.
+ */
+export const DISCOVER_SHELF_DEPTH = Math.floor(SEARCH_PUBLIC_MAX_ROWS / DISCOVER_ORDER.length);
+
+/**
+ * The shop window: what is put in front on the home page and on Discover's
+ * shelf. Rules, not a hand-kept list; nothing here hides or changes a listing,
+ * and every listing stays in its kind's list, in search and on its own page
+ * (src/services/discover/window.ts).
+ */
+export const SHOP_WINDOW = {
+  /** Listings one seller may have in "Just listed", so one account cannot fill it. */
+  perSeller: 2,
+  /** The kinds with a price somebody pays. A goal or an ask is not a price. */
+  pricedKinds: ['product', 'service', 'event'],
+  /**
+   * A price more than this many times the usual one is not put in front. The
+   * usual price is the median of the other listings of the same kind in the
+   * same currency.
+   */
+  farOutTimes: 20,
+  /** With fewer other prices than this to compare with, no price is judged. */
+  minToCompare: 3,
+} as const satisfies {
+  perSeller: number;
+  pricedKinds: readonly PublicHitType[];
+  farOutTimes: number;
+  minToCompare: number;
+};
+
 /**
  * Cards a rail shows from sm up; the rest are hidden until "See all". Mirrors
  * `.oc-discover-rail-item:nth-child(n + 5)` in globals.css — change both.
