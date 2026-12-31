@@ -17,9 +17,14 @@ No fiat, privacy-coin, or smart-contract controls are presented as if they work 
 - [ ] One clear “Support with Bitcoin” action alongside buying, booking, or joining.
 - [ ] Tracked public payment requests with confirmed amounts attributed to the correct entity.
 - [ ] Consistent share controls and link previews across public entity pages.
+- [x] On a phone a shared link says what the thing is and whose it is before its pay form; a bot's link opens on Talk; two or three ways to pay are each named. {#shared-links-phone}
 - [x] A project names the source of its facts; its owner compares the page with it and accepts or rejects each new text. {#project-source}
 - [x] An app with the owner's permission changes a project's text, links and pictures, never where money goes. {#project-update-api}
-- [ ] A project's source is looked at from time to time, and its owner is told when the page may be out of date. {#project-source-watch}
+- [x] A project's source is read again, at most once a day, when its owner opens Home or the project, and Home says when the page may be out of date. {#project-source-watch}
+- [x] One list of what waits for you, on Home, in the Cat's lines, in the morning message and on the bell: a payment to confirm, a buyer to answer, a paid order to send, a booking, an event coming up. {#needs-you}
+- [x] You are told once by email, and reminded once, when somebody waits for you; reminders the day before an event or a booking. Each can be switched off. {#needs-you-told}
+- [x] A seller marks a paid order as sent, and the buyer is told. {#order-sent}
+- [ ] Reminders to a guest who bought a ticket without an account. {#needs-you-guests}
 - [x] Open accounting: a wallet can publish its balance, its transactions, and the owner’s note on each one. On for a plain address unless its owner turns it off; off for an extended key until its owner turns it on.
 - [x] A transparency score computed from what is observable in that ledger, never from what anyone claims about themselves.
 - [x] Decide where money paid to you goes, in order — a share for taxes first, then a debt, rent or insurance — with each payment landing in the first wallet still behind. {#money-routes}

@@ -18,8 +18,13 @@ import { countUnreadNotifications } from '@/services/notifications/unread-count'
 import { EARLIEST_DUE } from '@/services/planner/when-text';
 import { displayBTC } from '@/services/currency/formatting';
 import { notifyOwnerViaLoki, type OwnerNotice } from '@/services/loki/notify-owner';
+import { NEEDS_YOU_TIMES, type NeedsYouKind } from '@/config/needs-you';
+import { needsYou } from '@/domain/needs-you/read';
+import { tellingStartedAt } from '@/domain/needs-you/start';
+import { peopleWaitedFor } from '@/domain/needs-you/tell-candidates';
+import type { AnySupabaseClient } from '@/lib/supabase/types';
 import { catWritesTo } from './cat-dm';
-import { dayDigestMessage, dayDigestNotice, readDayDigest } from './day-digest';
+import { dayDigestMessage, dayDigestNotice, readDayDigest, type WaitingLine } from './day-digest';
 
 const LOG_SOURCE = 'CatProactive';
 
@@ -263,6 +268,51 @@ export async function findPlannerUsers(admin: SupabaseClient, limit: number): Pr
   );
 }
 
+/** Somebody waits for the person: the kinds the morning message opens with. */
+const MORNING_KINDS: NeedsYouKind[] = ['claim', 'order', 'booking_request', 'message'];
+
+/**
+ * Who waits for this person, for the morning message: from the needs-you
+ * list, and only what began to wait since the list tells people at all and
+ * within the last few days. Older things stay on Home; a morning message does
+ * not repeat them for ever. Empty on any failure.
+ */
+export async function morningWaiting(
+  admin: AnySupabaseClient,
+  userId: string,
+  now: Date = new Date()
+): Promise<WaitingLine[]> {
+  try {
+    const startedAt = await tellingStartedAt(admin);
+    if (!startedAt) {
+      return [];
+    }
+    const from = Math.max(startedAt.getTime(), now.getTime() - NEEDS_YOU_TIMES.morningForMs);
+    const items = await needsYou(admin, userId, { kinds: MORNING_KINDS, now });
+    return items
+      .filter(item => new Date(item.since).getTime() >= from)
+      .map(item => ({ text: item.text, label: item.action.label, path: item.action.href }));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * People somebody is waiting for (a payer, a buyer, an order): they get the
+ * morning message even when they never talked to the Cat. Only for what began
+ * to wait since the list tells people at all; empty when that is unknown.
+ */
+async function findWaitedFor(admin: SupabaseClient, limit: number): Promise<string[]> {
+  try {
+    const db = admin as unknown as AnySupabaseClient;
+    const startedAt = await tellingStartedAt(db);
+    return startedAt ? await peopleWaitedFor(db, new Date(), startedAt, limit) : [];
+  } catch (error) {
+    logger.warn('findWaitedFor failed', { error }, LOG_SOURCE);
+    return [];
+  }
+}
+
 /** One user's brief. Never throws: a failure is counted, not propagated. */
 async function briefOneUser(
   admin: SupabaseClient,
@@ -278,7 +328,9 @@ async function briefOneUser(
     // "Your day" when there is anything in the calendar or on the list;
     // otherwise the one actionable fact (a booking, a sale), if any.
     // One composition for the app and the phone: the same thing, the same tap.
-    const day = await readDayDigest(admin, userId, facts.overdueTitles);
+    const db = admin as unknown as AnySupabaseClient;
+    const waiting = await morningWaiting(db, userId);
+    const day = await readDayDigest(db, userId, facts.overdueTitles, new Date(), waiting);
     const notice = day ? dayDigestNotice(day) : ownerBriefNotice(facts);
     if (!notice) {
       return 'skipped';
@@ -300,7 +352,9 @@ async function briefOneUser(
       recipientUserId: userId,
       type: 'system',
       title: day ? 'Your day' : 'Your Cat daily brief',
-      message: day ? [day.title, ...day.lines].join('\n') : notice.title,
+      message: day
+        ? [day.title, ...day.waiting.map(w => w.text), ...day.lines].join('\n')
+        : notice.title,
       actionUrl: notice.action?.path ?? ROUTES.DASHBOARD.CAT,
       metadata: { kind: 'cat_brief' },
     });
@@ -338,8 +392,12 @@ export async function runDailyBrief(
   };
 
   const users = await withinBudget(
-    Promise.all([findActiveCatUsers(admin, limit), findPlannerUsers(admin, limit)]).then(
-      ([active, planner]) => [...new Set([...active, ...planner])].slice(0, limit)
+    Promise.all([
+      findWaitedFor(admin, limit),
+      findActiveCatUsers(admin, limit),
+      findPlannerUsers(admin, limit),
+    ]).then(([waitedFor, active, planner]) =>
+      [...new Set([...waitedFor, ...active, ...planner])].slice(0, limit)
     ),
     budgetMs
   );

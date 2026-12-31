@@ -49,6 +49,7 @@ describe('Your day, the morning message', () => {
         'Overdue: File the tax return',
       ],
       ready: [],
+      waiting: [],
     });
   });
 

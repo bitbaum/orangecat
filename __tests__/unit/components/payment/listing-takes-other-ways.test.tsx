@@ -107,18 +107,16 @@ describe('a listing whose owner has PayPal and no Bitcoin wallet', () => {
 });
 
 describe('a listing whose owner has both', () => {
-  it('opens one way and keeps the others a tap behind it', () => {
+  it('opens one way and names the other beside it, a tap away', () => {
     render(
       section('project', { sellerReceive: { method: 'lightning_address', address: 'a@b.c' } })
     );
     // PayPal opens with the amount in it, so it takes the fewest steps.
-    expect(screen.queryAllByRole('radio')).toHaveLength(0);
     expect(screen.getByRole('button', { name: PAYMENT_FLOW_COPY.iPaid })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: PAYMENT_METHODS_COPY.otherWays(1) }));
-    expect(screen.getAllByRole('radio')).toHaveLength(2);
-    fireEvent.click(screen.getByRole('radio', { name: /Bitcoin/ }));
+    expect(screen.queryByRole('button', { name: PAYMENT_METHODS_COPY.otherWays(1) })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Bitcoin' }));
     expect(screen.getByTestId('bitcoin')).toBeTruthy();
-    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: PAYMENT_FLOW_COPY.iPaid })).toBeNull();
   });
 
   it('opens what was paid with last time', () => {

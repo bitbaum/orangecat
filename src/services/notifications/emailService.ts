@@ -41,6 +41,8 @@ import {
 import { reengagementTemplate, type ReengagementStage } from '@/lib/email/templates/reengagement';
 import { dealReviewTemplate } from '@/lib/email/templates/deal-review';
 import { roomOpenedTemplate } from '@/lib/email/templates/room-opened';
+import { needsYouEmail } from '@/lib/email/templates/needs-you';
+import { NEEDS_YOU_EMAIL } from '@/config/needs-you';
 import { logger } from '@/utils/logger';
 
 const LOG_SOURCE = 'NotificationEmailService';
@@ -431,6 +433,12 @@ export class NotificationEmailService {
       return isDeal
         ? dealReviewTemplate({ displayName, title, message, dealsUrl: url, unsubscribeUrl })
         : roomOpenedTemplate({ displayName, title, message, roomUrl: url, unsubscribeUrl });
+    }
+
+    // --- What waits for the person, and what is coming up (src/domain/needs-you) ---
+    if ((Object.values(NEEDS_YOU_EMAIL) as string[]).includes(type)) {
+      const comingUp = type === NEEDS_YOU_EMAIL.comingUp;
+      return needsYouEmail(data, { displayName, comingUp, appUrl: APP_URL, unsubscribeUrl });
     }
 
     // No matching template

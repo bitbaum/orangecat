@@ -17,6 +17,7 @@ import { generateEntityJsonLd, JsonLdScript } from '@/lib/seo/structured-data';
 import EntityShare from '@/components/sharing/EntityShare';
 import PublicEntityOwnerCard from '@/components/public/PublicEntityOwnerCard';
 import PublicEntityHero from '@/components/public/PublicEntityHero';
+import PublicEntityGlance, { fitsGlance } from '@/components/public/PublicEntityGlance';
 import { entityCoverImages } from '@/lib/entities/cover';
 import { PublicEntityPaymentSection } from '@/components/payment';
 import { resolveSellerReceiveInfo, type SellerReceiveInfo } from '@/domain/payments';
@@ -194,6 +195,8 @@ export default async function PublicEntityDetailPage({
   const payable = !!sellerReceive || takesOtherWays(config.entityType, otherMethods.length);
   const plan = config.entityType === 'product' ? planOf(entity.tags, owner?.user_id) : null;
   const showPayment = hasPaymentSurface && (isOwner || payable || !config.paymentNeedsWallet);
+  // On a phone the pay form comes right after what the thing is; see the grid below.
+  const payEarly = showPayment && !config.payLastOnPhone;
 
   const jsonLd = generateEntityJsonLd({
     type: config.entityType,
@@ -280,14 +283,27 @@ export default async function PublicEntityDetailPage({
         })()}
 
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          {/* On a phone the columns dissolve (`contents`) into one list and the
-              pay block moves first, right under the title: it used to come
-              after the owner card, share and every CTA. Desktop is unchanged. */}
+          {/* On a phone the columns dissolve (`contents`) into one list, in this
+              order: what leads the page (price, when and where, Talk), the
+              first lines and who it is from, then the pay block, then the
+              rest. The pay block used to come first, before a word about the
+              thing; before that it came last, after every card. The sticky
+              bar keeps it one tap away. Desktop is unchanged. */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="contents lg:col-span-2 lg:block lg:space-y-6">
-              {config.renderLead?.(entity, isOwner, !!user)}
+              {config.renderLead && (
+                <div className="order-first space-y-6 lg:order-none">
+                  {config.renderLead(entity, isOwner, !!user)}
+                </div>
+              )}
+              {payEarly && <PublicEntityGlance description={entity.description} owner={owner} />}
               {entity.description && (
-                <Card>
+                <Card
+                  // Said whole in the lines above the pay form: not twice on a phone.
+                  className={
+                    payEarly && fitsGlance(entity.description) ? 'hidden lg:block' : undefined
+                  }
+                >
                   <CardHeader>
                     <CardTitle className="text-lg">
                       {config.descriptionTitle || `About this ${meta.name.toLowerCase()}`}
@@ -342,7 +358,7 @@ export default async function PublicEntityDetailPage({
               {config.renderSidebarExtra?.(entity, isOwner, !!user, contactHref)}
 
               {showPayment && (
-                <div id="pay" className="order-first lg:order-none">
+                <div id="pay" className={payEarly ? 'order-first lg:order-none' : undefined}>
                   <PublicEntityPaymentSection
                     entityType={config.entityType}
                     entityId={id}

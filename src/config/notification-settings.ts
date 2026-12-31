@@ -12,12 +12,14 @@ export const CATEGORIES: Array<{
   {
     key: 'economic_emails',
     label: 'Payments & orders',
-    description: 'Receipts, contribution confirmations, order status changes.',
+    description:
+      'Receipts, contribution confirmations, order status changes, and a note when somebody waits for you: a payment to confirm, a booking request, a paid order to send.',
   },
   {
     key: 'social_emails',
     label: 'Social',
-    description: 'Follows, mentions, comments, direct messages.',
+    description:
+      'Follows, mentions, comments, and a note when a person who wrote to you has had no answer for some hours.',
   },
   {
     key: 'group_emails',
@@ -27,7 +29,8 @@ export const CATEGORIES: Array<{
   {
     key: 'progress_emails',
     label: 'Progress & digests',
-    description: 'Onboarding tips, milestones, review reminders, the periodic digest.',
+    description:
+      'Onboarding tips, milestones, review reminders, the day before an event or a booking of yours, the periodic digest.',
   },
   {
     key: 'reengagement_emails',

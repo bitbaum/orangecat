@@ -10,7 +10,8 @@ import Loading from '@/components/Loading';
 import { MFAVerify } from '@/components/auth/MFAVerify';
 import { AuthHeroPanel, type AuthHeroOwnApp } from './AuthHeroPanel';
 import { AnonymousEntry, AuthNotices } from './AuthNotices';
-import { AuthTitle } from './AuthTitle';
+import { AuthTitle, authWords } from './AuthTitle';
+import { Face } from '@/components/companions/talk/CompanionFace';
 import { KeptSentence } from './KeptSentence';
 import { AuthDivider } from './AuthDivider';
 import { AuthFormBody } from './AuthFormBody';
@@ -37,6 +38,7 @@ export default function AuthPageClient({
   clientName,
   clientHome = null,
   ownApp = null,
+  talkTo = null,
   emailCodeAvailable,
   passkeysAvailable = false,
 }: {
@@ -45,6 +47,8 @@ export default function AuthPageClient({
   clientHome?: string | null;
   /** One of our own apps with its own name (Catbot) that the person is signing in to. */
   ownApp?: AuthHeroOwnApp | null;
+  /** The public bot whose Talk button led here, looked up by the server from the return path. */
+  talkTo?: { name: string; avatarUrl: string | null } | null;
   emailCodeAvailable: boolean;
   /** Whether the auth server has passkeys switched on; the button is hidden otherwise. */
   passkeysAvailable?: boolean;
@@ -136,29 +140,17 @@ export default function AuthPageClient({
               here — never touch-target sizes — clears it without a layout
               rewrite. */}
           <AuthTitle
-            title={
-              mode === 'forgot'
-                ? 'Reset password'
-                : clientName
-                  ? mode === 'login'
-                    ? `Sign in to continue to ${clientName}`
-                    : `Create your account for ${clientName}`
-                  : ownApp
-                    ? mode === 'login'
-                      ? `Sign in to ${ownApp.name}`
-                      : `Create your account for ${ownApp.name}`
-                    : mode === 'login'
-                      ? 'Welcome back'
-                      : 'Get started'
-            }
-            lede={
-              mode === 'forgot'
-                ? 'Enter your email to receive reset instructions'
-                : clientName
-                  ? `One account for ${clientName}, ${APP_NAME} and the apps built with it.`
-                  : mode === 'login'
-                    ? `Sign in to your ${APP_NAME} account`
-                    : `Create your ${APP_NAME} account`
+            {...authWords(mode, {
+              clientName,
+              talkTo: talkTo?.name ?? null,
+              ownApp: ownApp?.name ?? null,
+            })}
+            above={
+              talkTo &&
+              !clientName &&
+              mode !== 'forgot' && (
+                <Face name={talkTo.name} avatarUrl={talkTo.avatarUrl} size={56} />
+              )
             }
           />
 

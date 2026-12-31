@@ -32,8 +32,13 @@ If no model answers, the page says so. It never reads as "nothing needs changing
 the fingerprint (SHA-256 of the text) and time of the last reading, and of the
 last confirmation. The text of the source is not kept. When the two fingerprints
 differ, the page says it may be out of date. Changing the source starts again as
-unconfirmed. Nothing reads sources by itself yet; today a look happens when the
-owner presses the button (10 an hour).
+unconfirmed.
+
+A look happens when the owner presses the button (10 an hour). Since 2026-12-31
+the source is also read again, without a model, when the owner opens Home or the
+project: at most once a day, and only once the page was confirmed
+(`src/domain/projects/source-reread.ts`). A change then stands on Home's "Needs
+you" list. See [Needs you](needs-you.md).
 
 ## Where it lives
 

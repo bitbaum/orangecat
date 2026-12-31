@@ -66,7 +66,7 @@ export const eventDetailConfig: EntityDetailConfig = {
     return eventHasEnded(entity) ? 'Ended' : (VISITOR_STATUS[entity.status as string] ?? null);
   },
   // A free ticket is in the first screen already (renderLead); a paid one is
-  // bought in the pay panel, which on a phone sits at the very bottom.
+  // bought in the pay panel, which on a phone comes after when and where.
   mobileStickyCTA: entity =>
     onSale(entity) && entity.status !== 'full' ? { href: '#pay', label: 'Buy a ticket' } : null,
   renderLead: (entity, isOwner) => (

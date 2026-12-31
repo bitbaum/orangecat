@@ -2,7 +2,8 @@
 /**
  * The payer chooses how to pay (walked on orangecat.ch with two accounts,
  * 2026-12-25): Bitcoin was the page and Twint a line under it. One way is open
- * so that paying takes a tap, and every other one is a tap behind it.
+ * so that paying takes a tap, and with two or three ways each is named beside
+ * it: "1 other way" never told a payer without Bitcoin that it was Twint.
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 import { PayPageClient } from '@/app/(public)/pay/[username]/PayPageClient';
@@ -42,8 +43,7 @@ const twint = {
 const base = { username: 'anna', recipientName: 'Anna', recipientId: 'anna', methods: [twint] };
 const asked = { id: 'r1', claimedWith: null };
 
-const openWays = () =>
-  fireEvent.click(screen.getByRole('button', { name: PAYMENT_METHODS_COPY.otherWays(1) }));
+const chooseTwint = () => fireEvent.click(screen.getByRole('button', { name: 'Twint' }));
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -51,12 +51,17 @@ beforeEach(() => {
 });
 
 describe('paying someone who takes several ways', () => {
-  it('opens the way with the fewest steps, and the others are one tap away', () => {
+  it('opens the way with the fewest steps, and names the other beside it', () => {
     render(<PayPageClient {...base} canReceive />);
     expect(screen.getByText('bitcoin flow')).toBeTruthy();
-    expect(screen.queryAllByRole('radio')).toHaveLength(0);
-    openWays();
-    expect(screen.getAllByRole('radio')).toHaveLength(2);
+    // Both by name, with no list to open first.
+    expect(screen.queryByRole('button', { name: PAYMENT_METHODS_COPY.otherWays(1) })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Bitcoin' }).getAttribute('aria-pressed')).toBe(
+      'true'
+    );
+    chooseTwint();
+    expect(screen.queryByText('bitcoin flow')).toBeNull();
+    expect(screen.getByText('+41790000000')).toBeTruthy();
   });
 
   it('typing an amount does not restart the Bitcoin form', () => {
@@ -67,8 +72,7 @@ describe('paying someone who takes several ways', () => {
 
   it('anyone can say they paid, once there is an amount', () => {
     const { unmount } = render(<PayPageClient {...base} canReceive payerRequest={asked} />);
-    openWays();
-    fireEvent.click(screen.getByRole('radio', { name: /Twint/ }));
+    chooseTwint();
     expect(screen.getByRole('button', { name: PAYMENT_FLOW_COPY.iPaid })).toBeTruthy();
     unmount();
     // Twint was used just now on this device, so it is what opens.

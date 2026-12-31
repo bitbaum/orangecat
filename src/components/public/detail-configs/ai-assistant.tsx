@@ -51,10 +51,13 @@ export const aiAssistantDetailConfig: EntityDetailConfig = {
   // this card pays the wallet its owner chose under "Pay into", directly. Not
   // on a private companion, and not for a visitor when no wallet can be
   // reached (the owner still sees how to add one). No sticky bar: it would
-  // anchor "Support" above Talk on a phone.
+  // anchor "Support" above Talk on a phone. For the same reason the support
+  // card comes last on a phone, not first: a shared bot link opened on
+  // "Support, CHF 0" with Talk a screen and a half below.
   showPaymentSection: false,
   paymentSectionFor: entity => entity.is_public === true,
   paymentNeedsWallet: true,
+  payLastOnPhone: true,
   supportTitle: entity => `Support ${(entity.title as string) || 'this companion'}`,
   mobileStickyCTA: null,
   statusBadge: ownerOnlyStatus,
@@ -91,7 +94,18 @@ export const aiAssistantDetailConfig: EntityDetailConfig = {
       </div>
     );
   },
-  renderDetails: (entity, _payable, isOwner, isSignedIn) => {
+  // Talk leads the page, before the text about the bot: it is the one thing
+  // a visitor came to do.
+  renderLead: (entity, _isOwner, isSignedIn) => (
+    <CompanionActions
+      id={entity.id as string}
+      isSignedIn={isSignedIn}
+      isPublic={entity.is_public === true}
+      conversations={Number(entity.total_conversations ?? 0)}
+      clonedFrom={entity.cloned_from as string | null | undefined}
+    />
+  ),
+  renderDetails: entity => {
     const tags: string[] = Array.isArray(entity.tags) ? entity.tags : [];
     const traits: string[] = Array.isArray(entity.personality_traits)
       ? entity.personality_traits
@@ -99,14 +113,6 @@ export const aiAssistantDetailConfig: EntityDetailConfig = {
 
     return (
       <>
-        <CompanionActions
-          id={entity.id as string}
-          isSignedIn={isSignedIn}
-          isPublic={entity.is_public === true}
-          conversations={Number(entity.total_conversations ?? 0)}
-          clonedFrom={entity.cloned_from as string | null | undefined}
-        />
-
         {(tags.length > 0 || traits.length > 0) && (
           <div className="flex flex-wrap items-center gap-2">
             {tags.map(tag => (

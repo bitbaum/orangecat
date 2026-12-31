@@ -45,7 +45,9 @@ export function useUnreadNotifications() {
         }
         const data = await response.json();
         if (data.success) {
-          setCount(data.data.count);
+          // Unread rows, and what still waits for an answer with no unread row
+          // of its own (a payment to confirm that was looked at, not answered).
+          setCount(data.data.count + (data.data.uncounted ?? 0));
         }
       } catch (err) {
         logger.error('Failed to fetch notification count', err, 'Notifications');

@@ -43,6 +43,7 @@ import { isValidTimeZone } from '@/utils/timezone';
 import { composeToday, localClock } from './today-lines';
 import { MAX_TITLE_CHARS, fingerprint, plural, truncate } from './cat-home-text';
 import type { EntitySummary, FullUserContext } from '@/services/ai/document-context-types';
+import type { NeedsYouItem } from '@/domain/needs-you/types';
 
 /** Openers held in reserve behind the one shown, so dismissing has somewhere to go. */
 const MAX_OPENERS = 6;
@@ -269,10 +270,15 @@ export async function generateCatHome(
   _userId: string,
   context: FullUserContext,
   memories: string[] = [],
-  /** `zone` is the viewer's own (their browser's); the profile's is the fallback. */
-  at: { now?: Date; zone?: string | null } = {}
+  /**
+   * `zone` is the viewer's own (their browser's); the profile's is the fallback.
+   * `needs` is what waits for them (src/domain/needs-you), for the today lines.
+   */
+  at: { now?: Date; zone?: string | null; needs?: readonly NeedsYouItem[] } = {}
 ): Promise<CatHome> {
-  if (!hasRichContext(context) && memories.length === 0) {
+  const needs = at.needs ?? [];
+  // Somebody waiting is reason enough to say so, also to a person the Cat knows nothing else about.
+  if (!hasRichContext(context) && memories.length === 0 && needs.length === 0) {
     return STARTER_HOME;
   }
 
@@ -280,7 +286,7 @@ export async function generateCatHome(
   const zone = isValidTimeZone(at.zone) ? at.zone : context.profile?.timezone;
   const { openers: facts, timelyCount } = detect(context);
   return {
-    today: composeToday(context, now, zone),
+    today: composeToday(context, now, zone, needs),
     openers: facts,
     chips: chipsFrom(
       facts.slice(0, timelyCount),

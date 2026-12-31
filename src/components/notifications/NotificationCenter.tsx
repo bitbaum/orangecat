@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { useNotificationCenter, type UIFilter } from './useNotificationCenter';
 import { NotificationItem } from './NotificationItem';
+import { WaitingInBell } from '@/components/needs-you/WaitingInBell';
 
 interface NotificationCenterProps {
   isOpen: boolean;
@@ -102,6 +103,8 @@ export default function NotificationCenter({
                 </Button>
               </div>
             )}
+
+            {!loadFailed && <WaitingInBell onOpen={onClose} />}
 
             {/* The shared control, in one line that scrolls sideways when five
                 labels do not fit (a phone): never a wrapped second row. */}

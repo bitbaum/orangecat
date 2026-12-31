@@ -11,6 +11,55 @@ to the map, sub-bullets stay here for the human reader.
 
 ## 2026-12-31
 
+- **Home says what is waiting for you, in one list.** "Needs you" now holds
+  everything that waits for your answer: somebody pressed "I've paid" and you
+  have not said whether it arrived, a message you have not answered, a paid
+  order you have not sent, a booking request, an event or a booking in the next
+  two days, a project whose source has changed, a match you have not seen, a
+  draft you left. Each line has the one button that settles it, and "It
+  arrived" and "Mark as sent" work right on the line. When nothing waits it says
+  so in one line. {#needs-you}
+  - The same list stands in your Cat's lines for today and opens its morning
+    message, and the bell keeps counting a payment to confirm, an order and a
+    booking request until you have answered them.
+  - Your Cat adds what would bring money, two at most: something is live and
+    nobody can pay you, it has no picture, nothing has come in, your backers
+    have had no news, an event is over. It only opens the page or drafts for
+    you, and asks before anything is public.
+  - Home showed only projects before. With products or services and no project
+    you saw the page for a newcomer. Now Home lists all your things.
+
+- **You are told once when somebody is waiting for you.** When a payer says
+  they paid, you get an email within ten minutes, and one reminder a day later
+  if you have not answered. A message nobody answered for three hours, a paid
+  order not sent after two days and a booking request open for a day are told
+  the same way: once, one reminder, then nothing more. The day before an event
+  you host or hold a ticket for, and before a booking, there is a reminder.
+  Each of these can be switched off in Settings, Notifications. {#needs-you-told}
+  - Nothing that was already waiting on the day this arrived is mailed.
+
+- **A link you share says what it is before it asks for money.** On a phone a
+  shared product, project, cause or service opened on its title and then a pay
+  form. Now the price, the picture, the first lines and whose it is come first,
+  and the pay form right after. The button at the foot of the screen still
+  leads to it in one tap. {#shared-links-phone}
+  - A shared bot opens on Talk. Its support card moved to the end. The screen
+    that Talk opens when you are not signed in names the bot, shows its face
+    and starts without an email, and you land in the conversation.
+  - With two or three ways to pay, each is named: "Bitcoin", "Twint". It used to
+    say "1 other way".
+  - For a way that is shared only when asked, "I've paid" is offered after you
+    asked, not before.
+
+- **A seller can mark an order as sent.** A paid order stayed "Paid" for ever.
+  On Orders and on Home there is now "Mark as sent", and the buyer is told.
+  {#order-sent}
+
+- **A project's source is looked at again by itself.** When you open Home or
+  your project, the source is read again, at most once a day and without an
+  AI. If it says something else than when you confirmed the page, Home tells
+  you. {#project-source-watch}
+
 - **A project can name its source, and you can bring its page up to date from
   there.** On the project form there is a new field, "Source": a public GitHub
   repository, a website or a Loki project. It stands on the project's page as a
